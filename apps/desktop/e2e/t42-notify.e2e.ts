@@ -27,7 +27,9 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
   await startSession(page, 'Check the environment', 't42-notify');
   // `env sleep 3` asks first: allowing it on the card leaves time to put another window in front.
   const allowOnce = (p = page) =>
-    p.locator('[data-approval-card=command] button').filter({ hasText: /^Allow once$/u });
+    p
+      .locator('[data-approval-card=command]')
+      .getByRole('button', { name: 'Allow once', exact: true });
   await allowOnce().click();
   const { page: foreground } = await openProbe(app);
   await expect
@@ -66,8 +68,8 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
     })
     .toBe(true);
   await page
-    .locator('[data-approval-card=command] button')
-    .filter({ hasText: /^Decline$/u })
+    .locator('[data-approval-card=command]')
+    .getByRole('button', { name: 'Decline', exact: true })
     .first()
     .click();
   await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0));
@@ -83,14 +85,17 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
     .toEqual(['Open']);
   await page.screenshot({ path: path.join(EVIDENCE, 'notification-stale-reminder.png') });
   await page
-    .locator('[data-approval-card=command] button')
-    .filter({ hasText: /^Decline$/u })
+    .locator('[data-approval-card=command]')
+    .getByRole('button', { name: 'Decline', exact: true })
     .first()
     .click();
   await expect(page.getByTestId('composer')).toHaveAttribute('data-running', 'false', {
     timeout: 30_000,
   });
   // The command allowed from the notification ran; the audit says where the answer came from.
+  // The finished turn's commands fold into one group (ADR-0079): open it to read them.
+  const group = page.getByTestId('tool-group').filter({ hasText: /Ran \d+ commands|运行了/u });
+  await group.getByTestId('tool-group-toggle').first().click();
   await expect(page.getByTestId('conversation')).toContainText('printenv HOME');
   const shown = await notified();
   await writeFile(

@@ -44,7 +44,8 @@ test('About finds, downloads and verifies a newer release through the menu', asy
   });
   const about = page.getByTestId('about-page');
   await expect(about).toBeVisible();
-  await expect(about.getByTestId('about-version')).toContainText(/Version 0\.0\.0|版本 0\.0\.0/u);
+  // The running version (package.json), older than the published 1.1.0.
+  await expect(about.getByTestId('about-version')).toContainText(/(Version|版本) 1\.0\.0/u);
   const status = about.getByTestId('about-update');
   await expect(status).toContainText(/PiArc 1\.1\.0 (is available|可用)/u);
   await expect(about.getByTestId('about-notes')).toContainText(/In-app updates|应用内更新/u);

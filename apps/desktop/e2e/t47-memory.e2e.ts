@@ -240,6 +240,8 @@ managedTest.describe('managed settings', () => {
       await expect(settings.getByTestId('managed-sandbox-enabled')).toBeVisible();
       await expect(settings.getByTestId('sandbox-enabled')).toBeDisabled();
       await settings.getByTestId('settings-nav-skills').click();
+      // Output styles have their own tab since the Skills & plugins page has tabs.
+      await settings.getByTestId('skills-tab-styles').check({ force: true });
       await expect(settings.getByTestId('managed-output-style')).toBeVisible();
       await expect(settings.getByTestId('output-style-select')).toBeDisabled();
       await settings.screenshot({ path: path.join(EVIDENCE, 'managed-skills.png') });
