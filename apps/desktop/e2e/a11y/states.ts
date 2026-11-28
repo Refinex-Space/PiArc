@@ -15,6 +15,11 @@ interface Base {
   readonly area: A11yArea;
   /** What is on screen. */
   readonly note: string;
+  /**
+   * The platforms whose journey reaches the state (all when absent): a state only a test
+   * skipped elsewhere reaches is checked there and not required on the others.
+   */
+  readonly platforms?: readonly ('darwin' | 'linux' | 'win32')[];
 }
 
 export type A11yState =
@@ -288,16 +293,22 @@ export const A11Y_STATES = [
     id: 'state:git-pull-request',
     area: 'state',
     note: "Git tool: the Commit view with the branch's pull request on GitHub (fake gh)",
+    // The fake gh is a script with a shebang: the GitHub journey is skipped on Windows.
+    platforms: ['darwin', 'linux'],
   },
   {
     id: 'state:git-review-inline',
     area: 'state',
     note: 'Git tool: review findings under their lines in the diff',
+    // The fake gh is a script with a shebang: the GitHub journey is skipped on Windows.
+    platforms: ['darwin', 'linux'],
   },
   {
     id: 'state:git-review-list',
     area: 'state',
     note: 'Git tool: review findings as a list grouped by file',
+    // The fake gh is a script with a shebang: the GitHub journey is skipped on Windows.
+    platforms: ['darwin', 'linux'],
   },
   { id: 'panel:side-chat', area: 'panel', panel: 'side-chat', note: 'side conversation' },
   {
@@ -478,6 +489,8 @@ export const A11Y_STATES = [
     area: 'dialog',
     source: 'changes/git/PullRequest.tsx',
     note: 'Git: create a pull request',
+    // The fake gh is a script with a shebang: the GitHub journey is skipped on Windows.
+    platforms: ['darwin', 'linux'],
   },
   {
     id: 'dialog:terminal-text',

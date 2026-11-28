@@ -10,7 +10,7 @@ import type { Page } from '@playwright/test';
 
 import { exerciseElicitation } from './elicitation.js';
 import { AXE_DIR, checkState } from './a11y.js';
-import { A11Y_STATES } from './a11y/states.js';
+import { A11Y_STATES, type A11yState } from './a11y/states.js';
 import { L4_USER_SETTINGS } from './fixtures.js';
 import { expect, focusMain, makeWorkspace, openFolder, test } from './sessions.js';
 import { IPC_CHANNELS } from '../src/shared/ipc.js';
@@ -935,8 +935,10 @@ test('every listed state was checked in this run', async () => {
       .filter((f) => f.endsWith('.checked'))
       .map((f) => f.slice(0, -'.checked'.length)),
   );
-  const missing = A11Y_STATES.map((s) => s.id).filter(
-    (id) => !checked.has(id.replace(/[^a-z0-9-]+/giu, '_')),
-  );
+  const states: readonly A11yState[] = A11Y_STATES;
+  const missing = states
+    .filter((s) => s.platforms === undefined || s.platforms.some((p) => p === process.platform))
+    .map((s) => s.id)
+    .filter((id) => !checked.has(id.replace(/[^a-z0-9-]+/giu, '_')));
   expect(missing).toEqual([]);
 });
