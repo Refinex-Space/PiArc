@@ -76,7 +76,8 @@ test('Ctrl+` opens cmd in the session directory; closing a tab ends what it star
   const { ws, terminal } = await openCmd(app, page, workspaces);
   await expect(page.getByTestId('terminal-input')).toBeFocused();
   await run(page, 'cd');
-  await waitForPanel(page, (text) => lines(text).includes(ws), 'the session directory');
+  // A narrow panel wraps the long temporary path over two lines.
+  await waitForPanel(page, (text) => lines(text).join('').includes(ws), 'the session directory');
   // A process the shell started outside itself: closing the tab must end it too (Job Object).
   await run(
     page,
