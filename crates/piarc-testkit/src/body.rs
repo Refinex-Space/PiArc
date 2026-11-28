@@ -7,7 +7,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 
 use hyper::body::{Body, Bytes, Frame, SizeHint};
-use tokio::time::Sleep;
+use tokio::time::{Instant, Sleep};
 
 /// The error that aborts a response, making hyper close the connection mid-body.
 #[derive(Debug, thiserror::Error)]
@@ -34,9 +34,13 @@ pub(crate) struct ScriptBody {
     chunks: VecDeque<Bytes>,
     ending: Ending,
     flushed: bool,
-    /// The pause before each chunk after the first (a model streaming at a known rate).
+    /// The interval between chunks (a model streaming at a known rate): chunk `n` goes out
+    /// `n` intervals after the first, so the time a slow reader or machine spends between
+    /// chunks does not add up and lower the rate.
     pace: Option<Duration>,
     sent: usize,
+    /// When the first chunk went out.
+    started: Option<Instant>,
     sleep: Option<Pin<Box<Sleep>>>,
 }
 
@@ -48,11 +52,12 @@ impl ScriptBody {
             flushed: false,
             pace: None,
             sent: 0,
+            started: None,
             sleep: None,
         }
     }
 
-    /// The same body, waiting `pace` before each chunk after the first.
+    /// The same body, sending a chunk every `pace` after the first.
     pub(crate) fn paced(self, pace: Option<Duration>) -> Self {
         Self { pace, ..self }
     }
@@ -82,16 +87,20 @@ impl Body for ScriptBody {
     ) -> Poll<Option<Result<Frame<Bytes>, ScriptedDisconnect>>> {
         let this = self.get_mut();
         if !this.chunks.is_empty() {
-            if let Some(pace) = this.pace.filter(|_| this.sent > 0) {
+            if let (Some(pace), Some(started)) = (this.pace, this.started) {
+                let due = started + pace.saturating_mul(u32::try_from(this.sent).unwrap_or(u32::MAX));
                 let sleep = this
                     .sleep
-                    .get_or_insert_with(|| Box::pin(tokio::time::sleep(pace)));
+                    .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(due)));
                 if sleep.as_mut().poll(context).is_pending() {
                     return Poll::Pending;
                 }
                 this.sleep = None;
             }
             if let Some(chunk) = this.chunks.pop_front() {
+                if this.sent == 0 {
+                    this.started = Some(Instant::now());
+                }
                 this.sent += 1;
                 return Poll::Ready(Some(Ok(Frame::data(chunk))));
             }
@@ -120,5 +129,33 @@ impl Body for ScriptBody {
         }
         let length = self.chunks.iter().map(Bytes::len).sum::<usize>();
         SizeHint::with_exact(u64::try_from(length).unwrap_or(u64::MAX))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use http_body_util::BodyExt as _;
+    use tokio::time::Instant;
+
+    use super::ScriptBody;
+
+    #[tokio::test(start_paused = true)]
+    async fn paced_chunks_keep_their_schedule_when_the_reader_is_slow() {
+        let pace = Duration::from_millis(36);
+        let mut body = ScriptBody::complete((0..11).map(|i| i.to_string())).paced(Some(pace));
+        let start = Instant::now();
+        let mut got = 0;
+        while let Some(frame) = body.frame().await {
+            frame.expect("a chunk");
+            got += 1;
+            // Every chunk costs the reader 5 ms: it must not stretch the 36 ms schedule.
+            tokio::time::advance(Duration::from_millis(5)).await;
+        }
+        assert_eq!(got, 11);
+        let elapsed = start.elapsed();
+        assert!(elapsed >= pace * 10, "{elapsed:?}");
+        assert!(elapsed <= pace * 10 + Duration::from_millis(5), "{elapsed:?}");
     }
 }

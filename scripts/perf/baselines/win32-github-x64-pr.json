@@ -1,0 +1,20 @@
+{
+  "machine": "github-x64",
+  "lane": "pr",
+  "platform": "win32-x64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
+  "updated": "2026-11-28T18:42:10.994Z",
+  "reason": "First PR baseline of the GitHub Windows x64 runner (CI run 46172845946)",
+  "values": {
+    "cold-start": 658,
+    "workspace-ready": 580,
+    "main-loop-p99": -9.351168000000001,
+    "stream-frame-p99": 17.882,
+    "stream-long-tasks": 0,
+    "switch-cached": 66.89999999990687,
+    "switch-cold": 154.29999999981374,
+    "core-to-renderer-p95": 0.12099999999918509,
+    "ahp-round-trip-p95": 1.144,
+    "policy-decision-p95": 2.0902
+  }
+}
