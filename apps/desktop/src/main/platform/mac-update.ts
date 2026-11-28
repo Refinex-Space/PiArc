@@ -9,7 +9,10 @@
 // 3. `startSwap`: a detached `/bin/sh` helper waits for PiArc to exit, moves the old bundle
 //    aside, moves the new one in (restoring the old one on failure), opens it and removes the
 //    old one. Every value is a separate argument; nothing is put into the script text.
-import path from 'node:path';
+import nodePath from 'node:path';
+
+// macOS paths whatever the platform the code is checked on (the unit tests run on Windows too).
+const path = nodePath.posix;
 
 /** Runs a program; resolves with its exit code and stdout. */
 export type RunProgram = (
