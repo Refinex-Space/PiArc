@@ -11,7 +11,7 @@ async function bounds(locator: Locator) {
   return box;
 }
 
-test('the docked file title aligns with the workbench, row highlights are separated, and the filter has one focus ring', async ({
+test('the docked file title aligns with the workbench, row highlights are separated, and the filter keeps one frame', async ({
   app,
   page,
   workspaces,
@@ -74,15 +74,20 @@ test('the docked file title aligns with the workbench, row highlights are separa
     expect(Math.min(...paint.heights)).toBeGreaterThanOrEqual(24);
     expect(paint.colors).not.toContain('rgba(0, 0, 0, 0)');
   }
+  // The filter's own hairline is its only frame: focus adds no outline to the field or the
+  // strip (app.css, "Focus must not add a second frame"), by pointer or by keyboard.
+  const strip = filter.locator('..');
   await search.click();
   await expect(filter).toBeFocused();
   await expect.soft(filter).toHaveCSS('outline-style', 'none', { timeout: 300 });
-  await expect(filter.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(strip).toHaveCSS('outline-style', 'none');
+  await expect(strip).toHaveCSS('border-top-style', 'solid');
   await search.focus();
   await search.press('Enter');
   await expect(filter).toBeFocused();
   await expect.soft(filter).toHaveCSS('outline-style', 'none', { timeout: 300 });
-  await expect(filter.locator('..')).toHaveCSS('outline-style', 'solid');
+  await expect(strip).toHaveCSS('outline-style', 'none');
+  await expect(strip).toHaveCSS('border-top-style', 'solid');
 });
 
 async function checkSubmenu(page: Page, row: Locator, direction: 'right' | 'left') {
