@@ -48,10 +48,22 @@ export async function checkState(
   for (const theme of ['light', 'dark'] as const) {
     await prefer(options.themeOwner ?? page, { key: 'appearance.theme', value: theme });
     await expect(page.locator('html')).toHaveAttribute('data-color-mode', theme);
-    // Let transitions settle so colors are measured at rest.
-    await page.evaluate(
-      () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
-    );
+    // Let transitions settle so colors are measured at rest: the theme's color transitions and
+    // the rail cards' fade-in (a card at 75% opacity measures a lighter text color). Only what
+    // ends within a second is awaited: spinners and the mascot's long animations are not.
+    await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const ending = document.getAnimations().filter((a) => {
+        const timing = a.effect?.getComputedTiming();
+        const end = typeof timing?.endTime === 'number' ? timing.endTime : Infinity;
+        const now = typeof timing?.localTime === 'number' ? timing.localTime : 0;
+        return end - now <= 1000;
+      });
+      await Promise.race([
+        Promise.all(ending.map((a) => a.finished.catch(() => undefined))),
+        new Promise((resolve) => setTimeout(resolve, 1200)),
+      ]);
+    });
     let builder = new AxeBuilder({ page })
       // Electron cannot open the extra page axe merges results in; run axe in this page.
       .setLegacyMode(true)
