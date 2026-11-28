@@ -19,5 +19,5 @@
 
 ## 易错点
 
-- `mock-provider.ts` 的 `buildMockProvider` 用 `cargo build --message-format json` 找到可执行文件路径，所以不依赖 `target/` 位置；第一次运行要编译，`beforeAll` 超时设为 300 s。
+- `mock-provider.ts` 的 `buildMockProvider` 用 `cargo build --message-format json` 找到可执行文件路径，所以不依赖 `target/` 位置；第一次运行要编译，`beforeAll` 超时设为 900 s（Windows runner 冷编译超过 5 分钟）。
 - 用完调用 `stop()`（关闭 stdin），否则子进程会留到 Vitest 退出。

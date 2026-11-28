@@ -46,9 +46,10 @@ const readFile: Tool = {
 
 let mock: MockProviderProcess;
 
+// The first run compiles the mock provider: more than 5 minutes on a cold Windows runner.
 beforeAll(async () => {
   mock = await startMockProvider(await buildMockProvider(), [SCENARIOS]);
-}, 300_000);
+}, 900_000);
 
 afterAll(async () => {
   expect(await mock.stop()).toBe(0);
