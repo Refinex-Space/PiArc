@@ -37,6 +37,9 @@ export async function makeRepository(ws: string): Promise<void> {
     ['user.name', 'PiArc Test'],
     ['user.email', 'test@example.invalid'],
     ['commit.gpgsign', 'false'],
+    // The app's git reads the system configuration, and Git for Windows sets core.autocrlf
+    // there: checkouts would turn the fixtures' LF into CRLF.
+    ['core.autocrlf', 'false'],
   ] as const) {
     await git(ws, 'config', key, value);
   }

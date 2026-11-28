@@ -197,7 +197,9 @@ test('stashing from the Commit view, popping from the Log view, and a remote bra
   await expect(page.getByTestId('git-stash-detail')).toContainText('半成品');
   await screenshots(page, info, 'git-stash');
   await page.getByTestId('git-stash-pop').click();
-  await expect.poll(() => git(ws, 'stash', 'list')).toBe('');
+  // While the app's pop drops the stash, `stash list` can fail for a moment (refs/stash gone,
+  // its reflog not yet): read again instead of failing.
+  await expect.poll(() => git(ws, 'stash', 'list').catch(() => 'reading')).toBe('');
   expect(await readFile(path.join(ws, 'notes.txt'), 'utf8')).toBe('remember the tests\n');
 
   // Delete feature/login on the remote: asked natively, then pushed back from the notice.
