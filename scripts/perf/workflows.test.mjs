@@ -34,7 +34,7 @@ async function job(file, job) {
 
 describe('performance pipelines', () => {
   it('runs the PR smoke on both platforms', async () => {
-    const desktop = await job('ci.yml', 'desktop');
+    const desktop = await job('ci.yml', 'desktop-release');
     expect(desktop.os).toEqual(['macos-latest', 'windows-latest']);
     expect(desktop.runs).toContain('node scripts/perf/run.mjs --lane pr --runs 3');
   });
@@ -49,12 +49,21 @@ describe('performance pipelines', () => {
 });
 
 it('keeps release checks scheduled when an independent desktop test fails', async () => {
-  const { steps } = await job('ci.yml', 'desktop');
+  // The release checks run in their own job, beside the L4 shards; within it the performance
+  // smoke runs last and a failed development package does not skip the release checks.
+  const { steps } = await job('ci.yml', 'desktop-release');
   const development = steps.find((step) => step.name === 'Package the development flavor');
   const release = steps.find((step) => step.name === 'Package the release flavor');
-  expect(development?.id).toBe('development');
   expect(release?.id).toBe('release');
-  expect(release?.if).toBe("${{ !cancelled() && steps.development.outcome == 'success' }}");
+  expect(development?.id).toBe('development');
+  expect(steps.indexOf(release ?? {})).toBeLessThan(steps.indexOf(development ?? {}));
+  expect(steps.find((step) => step.name === 'Performance smoke')?.if).toBe(
+    "${{ !cancelled() && steps.development.outcome == 'success' }}",
+  );
+  const l4 = await job('ci.yml', 'desktop-l4');
+  expect(
+    l4.runs.some((run) => run.includes('check:fuses') || run.includes('--flavor release')),
+  ).toBe(false);
   for (const command of [
     'npm run check:fuses',
     'node scripts/ci/check-release-runtime.mjs',
