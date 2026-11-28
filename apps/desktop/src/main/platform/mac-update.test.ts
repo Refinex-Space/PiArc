@@ -2,9 +2,12 @@ import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import os from 'node:os';
-import path from 'node:path';
+import nodePath from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
+
+// The installer works in macOS paths whatever the platform the tests run on.
+const path = nodePath.posix;
 
 import {
   SWAP_SCRIPT,

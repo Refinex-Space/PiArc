@@ -88,7 +88,8 @@ impl Body for ScriptBody {
         let this = self.get_mut();
         if !this.chunks.is_empty() {
             if let (Some(pace), Some(started)) = (this.pace, this.started) {
-                let due = started + pace.saturating_mul(u32::try_from(this.sent).unwrap_or(u32::MAX));
+                let due =
+                    started + pace.saturating_mul(u32::try_from(this.sent).unwrap_or(u32::MAX));
                 let sleep = this
                     .sleep
                     .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(due)));
@@ -156,6 +157,9 @@ mod tests {
         assert_eq!(got, 11);
         let elapsed = start.elapsed();
         assert!(elapsed >= pace * 10, "{elapsed:?}");
-        assert!(elapsed <= pace * 10 + Duration::from_millis(5), "{elapsed:?}");
+        assert!(
+            elapsed <= pace * 10 + Duration::from_millis(5),
+            "{elapsed:?}"
+        );
     }
 }

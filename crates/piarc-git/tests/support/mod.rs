@@ -163,14 +163,15 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-/// A home whose `.gitconfig` sets the test identity.
+/// A home whose `.gitconfig` sets the test identity, and turns off `core.autocrlf`, which Git
+/// for Windows sets in its system configuration (the Writer reads it): checkouts keep LF.
 pub fn home(root: &Path) -> PathBuf {
     let home = root.join("home 主目录");
     std::fs::create_dir_all(&home).expect("home");
     std::fs::write(
         home.join(".gitconfig"),
         "[user]\n\tname = PiArc Test\n\temail = test@example.invalid\n\
-[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n\
+[commit]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n[core]\n\tautocrlf = false\n\
 [protocol \"file\"]\n\tallow = always\n",
     )
     .expect("gitconfig");
