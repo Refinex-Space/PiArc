@@ -121,6 +121,20 @@ jobs:
       - name: Package the development flavor
         run: npm run package:desktop -- --flavor development
 
+      # The runners' displays are 1024 × 768; L4 opens windows up to about 1600 × 900, which
+      # macOS shrinks to the screen and Windows lays out at 1024 wide.
+      - name: Use a 1920 × 1080 display (macOS)
+        if: runner.os == 'macOS'
+        run: xcrun swift scripts/ci/display-mode.swift 1920 1080
+
+      - name: Use a 1920 × 1080 display (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          Set-DisplayResolution -Width 1920 -Height 1080 -Force
+          Add-Type -AssemblyName System.Windows.Forms
+          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+
       - name: L4 smoke and security tests (dev form and packaged app), shard ${{ matrix.shard }}/4
         run: npm run test:e2e -w @piarc/desktop -- --shard=${{ matrix.shard }}/4
 
