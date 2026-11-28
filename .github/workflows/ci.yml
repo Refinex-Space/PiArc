@@ -21,7 +21,9 @@ jobs:
         # macos-latest is arm64; windows-latest is x64.
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    # Windows needs about 45 minutes for the 16 steps on a cold cache (building Core and the
+    # Rust tests take most of it); the hour was too close.
+    timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: always
     steps:
