@@ -151,8 +151,26 @@ export function MenuPopup({
     setLeft(at.cascade && width > at.cascade.rightRoom ? at.cascade.leftEdge - width : at.x);
   }, [at, choices, win]);
   const returnToParent = useRef(false);
+  // A list that replaced this menu leaves it under a pointer that has not moved, and Chromium
+  // sends the row there boundary events: not a choice. Until the pointer moves, the item that
+  // opened the list stays active, so the arrow keys go back into it.
+  const replacing = useRef(false);
+  const restingPointer = useRef<{ x: number; y: number } | 'unknown' | null>(null);
+  const pointerMoved = (event: React.MouseEvent) => {
+    const resting = restingPointer.current;
+    if (resting === null) return true;
+    if (resting === 'unknown') {
+      restingPointer.current = { x: event.clientX, y: event.clientY };
+      return false;
+    }
+    if (resting.x === event.clientX && resting.y === event.clientY) return false;
+    restingPointer.current = null;
+    return true;
+  };
   const closeChild = useCallback(() => {
     returnToParent.current = true;
+    if (replacing.current) restingPointer.current = 'unknown';
+    replacing.current = false;
     setChild(undefined);
   }, []);
   useLayoutEffect(() => {
@@ -178,6 +196,7 @@ export function MenuPopup({
     const replacesParent = maxWidth < (parseFloat(css.minWidth) || 128);
     // A compact replacement is a navigation action. Hover can still inspect sibling rows.
     if (replacesParent && interaction === 'hover') return;
+    replacing.current = replacesParent;
     setChild({
       id: item.id,
       replacesParent,
@@ -319,6 +338,11 @@ export function MenuPopup({
     transform: `translate(clamp(var(--menu-edge), calc(${String(left)}px - ${at.end === true ? '100%' : '0%'}), calc(100vw - 100% - var(--menu-edge))), clamp(var(--menu-edge), calc(${String(top)}px - ${at.above === true ? '100%' : '0%'}), calc(100vh - 100% - var(--menu-edge))))`,
     ...(at.cascade ? { maxWidth: `min(23rem, ${String(at.cascade.maxWidth)}px)` } : {}),
   };
+  const hover = (item: MenuItem, i: number) => {
+    setActive(i);
+    if (item.submenu) openChild(item, i, 'hover');
+    else setChild(undefined);
+  };
   const ChildMenu = child?.replacesParent ? CompactSubmenu : MenuPopup;
   const activeId = items[active] ? `${id}-${String(active)}` : undefined;
   const rows = items.map((item, i) => (
@@ -336,10 +360,12 @@ export function MenuPopup({
       aria-expanded={item.submenu ? child?.id === item.id : undefined}
       aria-current={item.selected === true ? 'true' : undefined}
       data-testid={item.testId ?? `menu-${item.id}`}
-      onMouseEnter={() => {
-        setActive(i);
-        if (item.submenu) openChild(item, i, 'hover');
-        else setChild(undefined);
+      onMouseEnter={(event) => {
+        if (pointerMoved(event)) hover(item, i);
+      }}
+      onMouseMove={(event) => {
+        // The first move after a resting pointer chooses the row it is already on.
+        if (restingPointer.current !== null && pointerMoved(event)) hover(item, i);
       }}
       onClick={() => {
         run(item, false);

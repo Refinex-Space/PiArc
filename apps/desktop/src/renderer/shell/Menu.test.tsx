@@ -5,6 +5,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
+import { DEFAULT_PREFERENCES } from '../../shared/preferences.js';
+import { AppProvider } from '../app/app-context.js';
 import { ChoiceButton, MenuButton } from './Menu.js';
 
 it('gives the focus back to its button when Escape or an item closes it', () => {
@@ -175,6 +177,99 @@ it('searches into a searchable submenu and lists its matches with the parent in 
     expect(rows()).toEqual(['gpt-5 | OpenAI · GPT-5']);
     search('');
     expect(rows()).toEqual(['DeepSeek', 'OpenAI', 'Effort', 'Manage providers']);
+  } finally {
+    act(() => {
+      root.unmount();
+    });
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps the item that opened a replacing list when its parent comes back under a resting pointer', () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  // Too narrow for a submenu beside the menu: the submenu replaces it and offers Back.
+  vi.stubGlobal('innerWidth', 100);
+  vi.stubGlobal('piarc', { onAppEvent: () => () => undefined });
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const row = (name: string) => {
+    const found = [...host.querySelectorAll<HTMLElement>('[role="menuitem"]')].find(
+      (item) => item.textContent === name,
+    );
+    if (found === undefined) throw new Error(`no item ${name}`);
+    return found;
+  };
+  // React derives onMouseEnter from mouseover; Chromium sends one when a list appears under
+  // a pointer that does not move.
+  const over = (target: HTMLElement, at: { x: number; y: number }) => {
+    act(() => {
+      target.dispatchEvent(
+        new MouseEvent('mouseover', { bubbles: true, clientX: at.x, clientY: at.y }),
+      );
+    });
+  };
+  try {
+    act(() => {
+      root.render(
+        // The Back label of a replacing list comes from the catalog.
+        <AppProvider
+          initial={{
+            platform: 'win32',
+            preferences: DEFAULT_PREFERENCES,
+            locale: 'en',
+            focused: true,
+            notificationsSupported: true,
+          }}
+        >
+          <MenuButton
+            label="File actions"
+            testId="open"
+            items={[
+              { id: 'attach', label: 'Attach as context', run: () => undefined },
+              {
+                id: 'copy',
+                label: 'Copy',
+                submenu: [{ id: 'relative', label: 'Relative path', run: () => undefined }],
+              },
+            ]}
+          >
+            …
+          </MenuButton>
+        </AppProvider>,
+      );
+    });
+    act(() => {
+      host.querySelector<HTMLButtonElement>('[data-testid="open"]')?.click();
+    });
+    over(row('Copy'), { x: 40, y: 30 });
+    act(() => {
+      row('Copy').click();
+    });
+    const parent = host.querySelector<HTMLElement>('[role="menu"][aria-label="File actions"]');
+    expect(parent?.hidden).toBe(true);
+    // Back sits where the parent's first row comes back: the pointer rests on it.
+    act(() => {
+      row('Back').click();
+    });
+    expect(parent?.hidden).toBe(false);
+    expect(document.activeElement).toBe(parent);
+    over(row('Attach as context'), { x: 40, y: 10 });
+    act(() => {
+      parent?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    });
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Copy');
+    act(() => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      );
+    });
+    // Escape brings the parent back under the same resting pointer; one that moves chooses.
+    over(row('Attach as context'), { x: 40, y: 10 });
+    expect(row('Copy').classList.contains('is-active')).toBe(true);
+    over(row('Attach as context'), { x: 42, y: 12 });
+    expect(row('Attach as context').classList.contains('is-active')).toBe(true);
   } finally {
     act(() => {
       root.unmount();
