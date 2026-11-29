@@ -16,6 +16,12 @@ export const SCROLL_FOLLOW = {
    * content growth does not pull the viewport down during it either (ms).
    */
   userInputWindowMs: 150,
+  /**
+   * However late they run, scroll events within this many animation frames after the input are
+   * the user's too: a busy renderer runs the frames that deliver a key's or wheel's scroll after
+   * the window (a compositor-driven smooth scroll reaches the page a frame or two later still).
+   */
+  inputFrames: 4,
   /** Earlier history is loaded once the viewport's top is this close to the list's top (px). */
   loadEarlierPx: 400,
 } as const;

@@ -37,7 +37,54 @@ describe('ScrollFollow', () => {
     expect(follow.resized(at(bottom(), 5_100), 1_000 + SCROLL_FOLLOW.userInputWindowMs)).toBe(
       false,
     );
+    // An input that scrolled nothing (already at the bottom) holds pins until its frames ran.
+    expect(follow.resized(at(bottom(), 5_100), 1_001 + SCROLL_FOLLOW.userInputWindowMs)).toBe(
+      false,
+    );
+    follow.inputSettled();
     expect(follow.resized(at(bottom(), 5_100), 1_001 + SCROLL_FOLLOW.userInputWindowMs)).toBe(true);
+  });
+
+  it("counts the scroll an input causes as the user's when slow frames deliver it late", () => {
+    // A busy renderer (or a slow machine) runs the frame that scrolls after the window: the
+    // key or wheel still released following.
+    const follow = new ScrollFollow();
+    follow.scrolled(at(bottom()), 0);
+    follow.userInput(1_000);
+    const late = 1_000 + SCROLL_FOLLOW.userInputWindowMs * 3;
+    expect(follow.resized(at(bottom(), 5_100), late)).toBe(false);
+    expect(follow.scrolled(at(bottom() - 300), late)).toBe(false);
+    expect(follow.state.following).toBe(false);
+  });
+
+  it("keeps the rest of a smooth scroll the user's while its events keep coming", () => {
+    const follow = new ScrollFollow();
+    follow.scrolled(at(bottom()), 0);
+    follow.userInput(1_000);
+    follow.scrolled(at(bottom() - 900), 1_010);
+    expect(follow.state.following).toBe(false);
+    follow.userInput(2_000);
+    follow.inputSettled();
+    const step = SCROLL_FOLLOW.userInputWindowMs - 10;
+    follow.scrolled(at(bottom() - 600), 2_000 + step);
+    follow.scrolled(at(bottom() - 300), 2_000 + step * 2);
+    follow.scrolled(at(bottom() - SCROLL_FOLLOW.resumePx), 2_000 + step * 3);
+    expect(follow.state.following).toBe(true);
+    // Once the series ended, a scroll is a layout shift again.
+    expect(
+      follow.scrolled(at(bottom() - 300), 2_000 + step * 3 + SCROLL_FOLLOW.userInputWindowMs + 1),
+    ).toBe(true);
+  });
+
+  it('stops waiting for the scroll once the frames after the input went by', () => {
+    const follow = new ScrollFollow();
+    follow.scrolled(at(bottom()), 0);
+    follow.userInput(1_000);
+    follow.inputSettled();
+    const late = 1_000 + SCROLL_FOLLOW.userInputWindowMs * 3;
+    expect(follow.resized(at(bottom(), 5_100), late)).toBe(true);
+    expect(follow.scrolled(at(bottom() - 300), late)).toBe(true);
+    expect(follow.state.following).toBe(true);
   });
 
   it('resumes when the user scrolls back down within the resume distance', () => {
