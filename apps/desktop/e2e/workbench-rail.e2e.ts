@@ -1,5 +1,34 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './sessions.js';
 import { idle, openSession, prefer } from './t19.js';
+
+/**
+ * The rail's width in every frame from now until it has kept one width for `settle` frames
+ * after a change, or `limitMs` passes: a slow runner can run a timer only after the whole
+ * transition, but it still draws the frames between.
+ */
+function railWidths(page: Page, settle = 10, limitMs = 3_000): Promise<number[]> {
+  return page.evaluate(
+    ({ settle: still, limit }) =>
+      new Promise<number[]>((resolve) => {
+        const widths: number[] = [];
+        const start = performance.now();
+        let same = 0;
+        const step = () => {
+          const rail = document.querySelector('[data-testid=panel-area-rail]');
+          const width = rail === null ? 0 : rail.getBoundingClientRect().width;
+          same = widths.length > 0 && widths.at(-1) === width ? same + 1 : 0;
+          widths.push(width);
+          const changed = new Set(widths).size > 1;
+          if ((changed && same >= still) || performance.now() - start > limit) resolve(widths);
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }),
+    { settle, limit: limitMs },
+  );
+}
 
 test('the session rail remembers disclosure and pointer or keyboard ordering', async ({
   app,
@@ -62,31 +91,16 @@ test('the rail slides in and out, and a held card lifts while the others make ro
 
   // Closing eases the width to nothing, then the rail goes; opening eases it back.
   const toggle = page.getByTestId('tool-rail');
+  const closing = railWidths(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'closed');
-  const closing = await rail.evaluate(
-    (el) =>
-      new Promise<number>((resolve) => {
-        setTimeout(() => {
-          resolve(el.getBoundingClientRect().width);
-        }, 90);
-      }),
-  );
-  expect(closing).toBeGreaterThan(0);
-  expect(closing).toBeLessThan(full);
+  const between = (width: number) => width > 0 && width < full;
+  expect((await closing).filter(between), 'widths while closing').not.toHaveLength(0);
   await expect(rail).toHaveCount(0);
+  const opening = railWidths(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'open');
-  const opening = await rail.evaluate(
-    (el) =>
-      new Promise<number>((resolve) => {
-        setTimeout(() => {
-          resolve(el.getBoundingClientRect().width);
-        }, 90);
-      }),
-  );
-  expect(opening).toBeGreaterThan(0);
-  expect(opening).toBeLessThan(full);
+  expect((await opening).filter(between), 'widths while opening').not.toHaveLength(0);
   await expect.poll(() => rail.evaluate((el) => el.getBoundingClientRect().width)).toBe(full);
 
   // Hold the context card by its heading and carry it above the environment card.
