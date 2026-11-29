@@ -11,6 +11,9 @@
 //!   with their process, process group and parent; it is stopped after [`LSOF_TIMEOUT`].
 //! - **Windows**: `GetExtendedTcpTable` for IPv4 and IPv6 listeners with their owning
 //!   process (`tcp_table`, the safe wrapper), and a ToolHelp snapshot for the parent links.
+//!   A parent pid stays on record after the parent exits and may be reused, so the start times
+//!   of the processes on those links are read too: a "parent" that started after its child is
+//!   not its parent.
 //!
 //! Only this user's processes are visible, which is what the question is about: a session's
 //! processes run as the user.
@@ -45,6 +48,9 @@ pub struct Table {
     pub sockets: Vec<Socket>,
     /// Process → parent.
     pub parents: HashMap<u32, u32>,
+    /// Process → when it started, in a clock only compared within one table (Windows, for the
+    /// processes on the parent links of the sockets; missing when it cannot be read).
+    pub started: HashMap<u32, u64>,
 }
 
 /// The ports each of `trees` listens on, in order, each list sorted.
@@ -80,16 +86,46 @@ fn belongs(table: &Table, tree: &Tree, socket: &Socket) -> bool {
     if tree.root != 0 && socket.group == Some(tree.root) {
         return true;
     }
-    // Up the parent links, a bounded number of steps (pids can be reused into loops).
+    // Up the parent links, a bounded number of steps (pids can be reused into loops). A
+    // "parent" started after its child holds a reused pid: the real parent exited, and the
+    // chain ends there.
     let mut pid = socket.pid;
     for _ in 0..64 {
         match table.parents.get(&pid) {
+            Some(&parent) if started_after(table, parent, pid) => return false,
             Some(&parent) if parent == tree.root && parent != 0 => return true,
             Some(&parent) if parent != 0 && parent != pid => pid = parent,
             _ => return false,
         }
     }
     false
+}
+
+/// Whether `parent` started after `child`, as far as the table knows.
+fn started_after(table: &Table, parent: u32, child: u32) -> bool {
+    matches!(
+        (table.started.get(&parent), table.started.get(&child)),
+        (Some(parent), Some(child)) if parent > child
+    )
+}
+
+/// The processes on the parent links of `table`'s sockets, the sockets' own included.
+#[cfg(any(windows, test))]
+fn on_parent_links(table: &Table) -> BTreeSet<u32> {
+    let mut pids = BTreeSet::new();
+    for socket in &table.sockets {
+        let mut pid = socket.pid;
+        for _ in 0..64 {
+            if !pids.insert(pid) {
+                break;
+            }
+            match table.parents.get(&pid) {
+                Some(&parent) if parent != 0 && parent != pid => pid = parent,
+                _ => break,
+            }
+        }
+    }
+    pids
 }
 
 /// Parses `lsof -F pgRn` output: `p<pid>`, `g<pgid>`, `R<ppid>` start and describe a process,
@@ -251,6 +287,7 @@ mod platform {
 
 #[cfg(windows)]
 mod platform {
+    use std::collections::HashMap;
     use std::io;
 
     use super::{Table, parse_tcp_table};
@@ -266,7 +303,17 @@ mod platform {
             .into_iter()
             .map(|entry| (entry.pid, entry.parent))
             .collect();
-        Ok(Table { sockets, parents })
+        let mut table = Table {
+            sockets,
+            parents,
+            started: HashMap::new(),
+        };
+        // Only the processes the matching walks through: a parent pid outlives its process.
+        table.started = super::on_parent_links(&table)
+            .into_iter()
+            .filter_map(|pid| crate::job::started_at(pid).map(|at| (pid, at)))
+            .collect();
+        Ok(table)
     }
 }
 
@@ -342,6 +389,7 @@ mod tests {
                 },
             ],
             parents: HashMap::from([(30, 20), (20, 10), (40, 4), (4, 4)]),
+            started: HashMap::new(),
         };
         assert_eq!(
             ports_of(
@@ -363,6 +411,57 @@ mod tests {
             )
             .is_empty()
         );
+    }
+
+    /// Windows keeps a process's parent pid after the parent exits, and the pid can be reused:
+    /// a process started after its "child" is not its parent (CI run 46268598292, where the
+    /// preview's proxy refused a test server's port as PiArc's own).
+    #[test]
+    fn a_reused_pid_is_not_a_parent() {
+        let table = Table {
+            sockets: vec![Socket {
+                port: 53803,
+                pid: 30,
+                group: None,
+            }],
+            // 30's parent 20 exited; 20's recorded parent 10 is a pid that the tree's root,
+            // started later, took again.
+            parents: HashMap::from([(30, 20), (20, 10)]),
+            started: HashMap::from([(30, 300), (20, 200), (10, 900)]),
+        };
+        let root = Tree {
+            root: 10,
+            members: vec![],
+        };
+        assert!(ports_of(&table, &root).is_empty());
+        // The same links with the root started first: a real descendant.
+        let mut real = table.clone();
+        real.started.insert(10, 100);
+        assert_eq!(ports_of(&real, &root), [53803]);
+        // Start times nobody could read leave the links as they are.
+        real.started.clear();
+        assert_eq!(ports_of(&real, &root), [53803]);
+    }
+
+    /// The start times the Windows table reads order a child after its parent.
+    #[cfg(windows)]
+    #[test]
+    fn windows_start_times_put_a_child_after_its_parent() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
+        let port = listener.local_addr().expect("address").port();
+        let mut child = std::process::Command::new("cmd")
+            .args(["/c", "ping -n 3 127.0.0.1 >nul"])
+            .spawn()
+            .expect("start cmd");
+        let me = std::process::id();
+        let mine = crate::job::started_at(me).expect("own start time");
+        let its = crate::job::started_at(child.id()).expect("child start time");
+        assert!(its >= mine, "child {its} before parent {mine}");
+        let table = platform::table().expect("table");
+        assert!(table.sockets.iter().any(|s| s.port == port && s.pid == me));
+        assert_eq!(table.started.get(&me), Some(&mine));
+        let _ = child.kill();
+        let _ = child.wait();
     }
 
     fn row(buffer: &mut Vec<u8>, size: usize, port_at: usize, pid_at: usize, port: u16, pid: u32) {
