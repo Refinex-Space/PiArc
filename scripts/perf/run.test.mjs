@@ -184,3 +184,41 @@ it('takes the worse median of several reports, for a baseline one lucky run does
     await rm(out, { recursive: true, force: true });
   }
 });
+
+it('records without judging under --record-only, but still fails a broken measurement', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'piarc record only '));
+  try {
+    const slow = path.join(out, 'slow.json');
+    await writeFile(
+      slow,
+      JSON.stringify({ platform: 'darwin-arm64', lane: 'pr', runs: { 'cold-start': [5000] } }),
+    );
+    const broken = path.join(out, 'broken.json');
+    await writeFile(
+      broken,
+      JSON.stringify({
+        platform: 'darwin-arm64',
+        lane: 'pr',
+        runs: { 'cold-start': [450] },
+        errors: ['transcript: load generator stopped before the target rate'],
+      }),
+    );
+    const { spawnSync } = await import('node:child_process');
+    const run = (/** @type {string[]} */ extra) =>
+      spawnSync(
+        process.execPath,
+        ['scripts/perf/run.mjs', '--lane', 'pr', '--absolute', '--only', 'cold-start', ...extra],
+        { encoding: 'utf8' },
+      );
+    expect(run(['--from-report', slow]).status).toBe(1);
+    const recorded = run(['--record-only', '--from-report', slow]);
+    expect(recorded.status).toBe(0);
+    expect(recorded.stdout + recorded.stderr).toContain('over budget');
+    const failed = run(['--record-only', '--from-report', broken]);
+    expect(failed.status).toBe(1);
+    expect(failed.stdout + failed.stderr).toContain('load generator stopped');
+    expect(run(['--record-only', '--update-baseline', 'x', '--from-report', slow]).status).toBe(1);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});

@@ -215,11 +215,13 @@ jobs:
       # baseline in scripts/perf/baselines/ (hosted runners are not the reference machines, so
       # the absolute budgets are not checked here). A runner class without a baseline fails:
       # record one from this job's perf-pr-<os> artifact with --from-report and
-      # --update-baseline (docs/engineering/performance.md section 2.1). Last, so that a
-      # performance failure does not skip the release checks above (R5).
+      # --update-baseline (docs/engineering/performance.md section 2.1). The macOS runner only
+      # records (--record-only): its run-to-run spread is wider than the 10% gate; a failed
+      # probe still fails. Last, so that a performance failure does not skip the release checks
+      # above (R5).
       - name: Performance smoke
         if: ${{ !cancelled() && steps.development.outcome == 'success' }}
-        run: node scripts/perf/run.mjs --lane pr --runs 5
+        run: node scripts/perf/run.mjs --lane pr --runs 5 ${{ runner.os == 'macOS' && '--record-only' || '' }}
 
       - name: Upload the performance report
         if: always()

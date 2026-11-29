@@ -36,7 +36,10 @@ describe('performance pipelines', () => {
   it('runs the PR smoke on both platforms', async () => {
     const desktop = await job('ci.yml', 'desktop-release');
     expect(desktop.os).toEqual(['macos-latest', 'windows-latest']);
-    expect(desktop.runs).toContain('node scripts/perf/run.mjs --lane pr --runs 5');
+    const smoke = desktop.runs.find((run) => run.startsWith('node scripts/perf/run.mjs --lane pr'));
+    expect(smoke).toBe(
+      "node scripts/perf/run.mjs --lane pr --runs 5 ${{ runner.os == 'macOS' && '--record-only' || '' }}",
+    );
   });
 
   it('runs the full measurement and the one-hour long run nightly on both platforms', async () => {

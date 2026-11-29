@@ -72,9 +72,11 @@ git add scripts/perf/baselines && git commit -m "perf: update the <machine> base
 
 | 流水线 | 在哪里运行 | 内容 | 命令 |
 |---|---|---|---|
-| PR 冒烟 | `ci.yml` 的 `desktop-release` 作业（macOS 与 Windows，打包开发构建之后） | 标 `pr` 的 10 项，较短的负载，每个探针运行 5 次取中位数（托管 runner 波动约 15%，2026-11-28 由 3 次改为 5 次）；只做回归判定 | `node scripts/perf/run.mjs --lane pr --runs 5` |
+| PR 冒烟 | `ci.yml` 的 `desktop-release` 作业（macOS 与 Windows，打包开发构建之后） | 标 `pr` 的 10 项，较短的负载，每个探针运行 5 次取中位数（托管 runner 波动约 15%，2026-11-28 由 3 次改为 5 次）；Windows 只做回归判定，macOS 只记录不判定（见下） | `node scripts/perf/run.mjs --lane pr --runs 5`，macOS 加 `--record-only` |
 | Nightly | `perf-nightly.yml`（每天北京时间 03:00，macOS 与 Windows） | 除长跑外的全部指标；另打发布安装包测体积；之后运行缩短版长跑（1 小时） | `node scripts/perf/run.mjs --lane nightly`，`PIARC_LONG_RUN_HOURS=1 node scripts/perf/run.mjs --lane long` |
 | 长跑 | 本机或自托管 runner | 8 小时长会话的内存增长 | `node scripts/perf/run.mjs --lane long --absolute` |
+
+macOS 托管 runner 的 PR 冒烟只记录不判定（2026-11-29 维护者决定）：同一次运行内 5 次测量的离散超过 10% 门槛（`switch-cached` 在 61–161 ms 之间），应用代码不变时中位数也从 62.8 ms 变到 118.7 ms，回归判定只会反映噪声。`--record-only` 照常测量、上传报告并以 `NOTE (recorded, not judged)` 列出超预算与回归，退出码只因测量本身的错误（探针失败、缺指标）为 1；它不能与 `--update-baseline` 同用。macOS 的回归由 Nightly（较长的负载，按其基线判定）与第 5 节的本机测量把关。
 
 两个工作流都上传 `tmp/perf/` 下的报告。托管 runner 单个 job 最长 6 小时，Nightly 作业的上限设为 240 分钟（完整测量约 1 小时、缩短版长跑 1 小时、打包约半小时），8 小时长跑放不进托管 runner。`scripts/perf/workflows.test.mjs` 解析两个工作流，核对上述步骤与命令。
 

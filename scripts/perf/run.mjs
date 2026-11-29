@@ -2,7 +2,7 @@
 //
 //   node scripts/perf/run.mjs --lane pr|nightly|long [--only <metric,…>] [--runs <n>]
 //                             [--absolute] [--machine <class>] [--update-baseline "<reason>"]
-//                             [--from-report <report.json> …]
+//                             [--from-report <report.json> …] [--record-only]
 //
 // Each probe (an existing benchmark or a script in scripts/perf/) runs `runs` times and every
 // metric's value is the median of the runs. Two judgements (gate.mjs): `--absolute` compares
@@ -14,6 +14,9 @@
 // with `--machine github-arm64 --update-baseline …` it records that runner class's baseline).
 // Given several times (reports of the same platform), each metric takes the worse of the
 // reports' medians: a baseline from several CI runs that one lucky run does not set.
+// `--record-only` measures and reports the verdicts without failing on them (macOS hosted
+// runners, whose run-to-run spread is wider than the 10% gate); a probe that failed or a
+// metric that was not measured still fails the run.
 //
 // Needs the development-flavor package (`npm run package:desktop -- --flavor development`);
 // the size probe also needs the release build's installer (`-- --flavor release --make`).
@@ -501,8 +504,13 @@ async function main() {
       machine: { type: 'string' },
       'update-baseline': { type: 'string' },
       'from-report': { type: 'string', multiple: true },
+      'record-only': { type: 'boolean', default: false },
     },
   });
+  const recordOnly = args['record-only'];
+  if (recordOnly && args['update-baseline'] !== undefined) {
+    throw new Error('--record-only does not judge, so it records no baseline either');
+  }
   const lane = /** @type {Lane} */ (
     args.lane === 'nightly' || args.lane === 'long' ? args.lane : 'pr'
   );
@@ -541,7 +549,7 @@ async function main() {
     .map((m) => `${m.id}: not measured`);
   // Recording a baseline is how an unjudged value gets judged next time.
   const nothingJudged =
-    args['update-baseline'] === undefined ? unjudged(verdicts, args.absolute) : [];
+    args['update-baseline'] === undefined && !recordOnly ? unjudged(verdicts, args.absolute) : [];
   const measurementErrors = [...new Set([...measured.errors, ...missing])];
   const report = {
     date: new Date().toISOString(),
@@ -549,6 +557,7 @@ async function main() {
     machine,
     ...host,
     absolute: args.absolute,
+    recordOnly,
     verdicts,
     runs: measured.values,
     measurementErrors,
@@ -569,7 +578,10 @@ async function main() {
       `${mark} ${v.id.padEnd(26)}${`${f(v.value)} ${v.unit}`.padStart(12)}${f(v.budget).padStart(10)}${f(v.baseline).padStart(12)}  ${String(v.runs)}`,
     );
   }
-  const failed = [...failures(verdicts), ...report.errors];
+  const failed = recordOnly ? report.errors : [...failures(verdicts), ...report.errors];
+  if (recordOnly) {
+    for (const line of failures(verdicts)) console.log(`NOTE (recorded, not judged) ${line}`);
+  }
   for (const line of failed) console.error(`FAIL ${line}`);
   if (args['update-baseline'] !== undefined) {
     if (args['update-baseline'].trim() === '') throw new Error('--update-baseline needs a reason');
