@@ -195,6 +195,44 @@ describe('Attention', () => {
     expect(attention.observed().notified.at(-1)?.actions).toEqual(['Allow once', 'Deny']);
   });
 
+  it('presses the notification whose body names the request, not only the newest', async () => {
+    const { port } = fakePort();
+    const answers: Record<string, unknown>[] = [];
+    const opened: string[] = [];
+    const attention = new Attention('darwin', (id) => opened.push(id), {
+      notifications: port,
+      answer: (json) => {
+        answers.push(JSON.parse(json) as Record<string, unknown>);
+        return Promise.resolve('{"status":"applied"}');
+      },
+    });
+    const t = new Translator('en');
+    attention.notify(
+      background(),
+      { kind: 'awaiting', sessionId: 'main-1', title: 'Fix', approval: CARD },
+      t,
+      true,
+    );
+    // A later request the notification may not allow arrives before the first one is pressed.
+    attention.notify(
+      background(),
+      {
+        kind: 'awaiting',
+        sessionId: 'main-1',
+        title: 'Fix',
+        approval: { ...CARD, requestId: 'req-2', summary: 'printenv LONG', allow: false },
+      },
+      t,
+      true,
+    );
+    await attention.pressAction(1, 'npm test');
+    expect(answers).toEqual([expect.objectContaining({ requestId: 'req-1', decision: 'deny' })]);
+    expect(opened).toEqual([]);
+    await expect(attention.pressAction(0, 'nothing like this')).rejects.toThrow(
+      'no notification with actions',
+    );
+  });
+
   it('only opens a request a notification may not allow', async () => {
     const { port, shown } = fakePort();
     const opened: string[] = [];

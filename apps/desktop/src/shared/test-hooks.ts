@@ -233,10 +233,11 @@ export interface PiarcTestHooks {
   /** What the attention module did (T18): notifications, Dock bounces, the badge count. */
   attention(): AttentionObservation;
   /**
-   * Presses action `index` of the newest shown notification, as the system would on a button
-   * (T42): Playwright cannot reach system notifications. Resolves once the answer is handled.
+   * Presses action `index` of the newest shown notification with buttons, or of the newest one
+   * whose body contains `body`, as the system would on a button (T42): Playwright cannot reach
+   * system notifications. Resolves once the answer is handled.
    */
-  notificationAction(index: number): Promise<void>;
+  notificationAction(index: number, body?: string): Promise<void>;
   /** Makes the next call on IPC `channel` fail with `message` before it reaches Core (T18). */
   failNext(channel: string, message: string): void;
   /** Makes the next answer on IPC `channel` reach the window `ms` after Core gave it. */

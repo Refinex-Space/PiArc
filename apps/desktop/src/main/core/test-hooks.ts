@@ -34,7 +34,7 @@ export function installTestHooks(options: {
   readonly terminalOwners: TerminalOwners;
   readonly terminalStats: TerminalForwardStats;
   readonly attention: () => AttentionObservation;
-  readonly notificationAction: (index: number) => Promise<void>;
+  readonly notificationAction: (index: number, body?: string) => Promise<void>;
   readonly failNext: (channel: string, message: string) => void;
   readonly holdNext: (channel: string, ms: number) => void;
   readonly answerConfirm: (answer: boolean) => void;

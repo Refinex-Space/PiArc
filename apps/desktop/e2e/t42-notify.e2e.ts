@@ -59,7 +59,7 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
       path.join(EVIDENCE, 'macos-notification-banner.png'),
     ]);
   }
-  await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0));
+  await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0, 'printenv HOME'));
 
   // `printenv PATH`: answered on the card first; the notification's answer comes too late.
   await expect
@@ -73,7 +73,9 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
   await pathCard.getByRole('button', { name: 'Decline', exact: true }).first().click();
   // Core took the card's answer (the card is gone) before the notification's comes in.
   await expect(pathCard).toHaveCount(0);
-  await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0));
+  // By then the next request (`LONG_VARIABLE…`, Open only) may have its own notification: press
+  // the `printenv PATH` one, as the user would.
+  await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0, 'printenv PATH'));
   await expect(
     page.getByText('That request was already answered or is no longer current.'),
   ).toBeVisible();

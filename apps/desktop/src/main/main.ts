@@ -225,7 +225,7 @@ function startTestHooks(core: CoreHost, terminalOwners: TerminalOwners, app: App
       return (await browserAgent.spaces.share(sessionId, tabId)) ?? null;
     },
     attention: () => app.attention.observed(),
-    notificationAction: (index) => app.attention.pressAction(index),
+    notificationAction: (index, body) => app.attention.pressAction(index, body),
     failNext: (channel, message) => {
       faults.failNext(channel, message);
     },

@@ -91,8 +91,8 @@ export class Attention {
    * on Windows, where a toast stays clickable in the notification center after it closes (W1).
    */
   private readonly held = new Set<ShownNotification>();
-  /** Action handlers of the newest notification with buttons (test hooks). */
-  private lastActions: ((index: number) => Promise<void>) | undefined;
+  /** Action handlers of the latest notifications with buttons, oldest first (test hooks). */
+  private readonly actionable: { body: string; act: (index: number) => Promise<void> }[] = [];
   private options: AttentionOptions;
   private readonly record: {
     notified: {
@@ -176,7 +176,8 @@ export class Attention {
         notification.onAction((index) => {
           void act(index);
         });
-        this.lastActions = act;
+        this.actionable.push({ body, act });
+        if (this.actionable.length > HELD_NOTIFICATIONS) this.actionable.shift();
       }
       this.held.add(notification);
       for (const oldest of this.held) {
@@ -255,10 +256,14 @@ export class Attention {
     }
   }
 
-  /** Presses a button of the newest notification with buttons (test hooks). */
-  async pressAction(index: number): Promise<void> {
-    if (this.lastActions === undefined) throw new Error('no notification with actions');
-    await this.lastActions(index);
+  /**
+   * Presses a button of the newest notification with buttons, or of the newest one whose body
+   * contains `body` (test hooks).
+   */
+  async pressAction(index: number, body?: string): Promise<void> {
+    const target = this.actionable.findLast((n) => body === undefined || n.body.includes(body));
+    if (target === undefined) throw new Error('no notification with actions');
+    await target.act(index);
   }
 
   /** How many shown notifications are kept for their `click` (unit tests). */
