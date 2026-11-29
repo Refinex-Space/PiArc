@@ -173,6 +173,52 @@ test('a menu over the page hides it behind a still frame', async ({ app, page, w
   await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(true);
 });
 
+/**
+ * What the occlusion check (`renderer/browser/occlusion.ts`) may see over the viewport: the
+ * element at each sample point that is not the viewport or a divider, and the open menus,
+ * tooltips and dialogs that intersect it. Only a message for a failed expectation.
+ */
+async function coverOf(page: Page): Promise<string> {
+  return page.evaluate(() => {
+    const viewport = document.querySelector('[data-testid="browser-viewport"]');
+    if (viewport === null) return 'no viewport';
+    const rect = viewport.getBoundingClientRect();
+    const name = (element: Element) =>
+      [
+        element.tagName.toLowerCase(),
+        element.getAttribute('data-testid') ?? '',
+        element.getAttribute('role') ?? '',
+        typeof element.className === 'string' ? element.className : '',
+      ].join('|');
+    const hits = new Set<string>();
+    for (let row = 0; row < 5; row += 1) {
+      for (let column = 0; column < 5; column += 1) {
+        const x = rect.left + 4 + ((rect.width - 8) * column) / 4;
+        const y = rect.top + 4 + ((rect.height - 8) * row) / 4;
+        const hit = document.elementFromPoint(x, y);
+        if (hit === null || hit === viewport || viewport.contains(hit)) continue;
+        if (hit.closest('[role="separator"]') !== null) continue;
+        hits.add(`${String(Math.round(x))},${String(Math.round(y))} ${name(hit)}`);
+      }
+    }
+    const overlays = [
+      ...document.querySelectorAll('[role="menu"], [role="tooltip"], [role="dialog"], .tooltip'),
+    ]
+      .filter((element) => {
+        const box = element.getBoundingClientRect();
+        return (
+          box.width > 0 &&
+          box.left < rect.right &&
+          box.right > rect.left &&
+          box.top < rect.bottom &&
+          box.bottom > rect.top
+        );
+      })
+      .map(name);
+    return `viewport ${JSON.stringify(rect)}; hits [${[...hits].join('; ')}]; overlays [${overlays.join('; ')}]`;
+  });
+}
+
 test('a tool tiled under the preview leaves the page shown', async ({ app, page, workspaces }) => {
   test.setTimeout(120_000);
   const { id } = await openSession(app, page, workspaces, 'Browser tiled', 't18-chat', 'Hello');
@@ -189,7 +235,7 @@ test('a tool tiled under the preview leaves the page shown', async ({ app, page,
   // It stays shown: hiding it would take a moment after the tiles settle.
   for (let i = 0; i < 10; i += 1) {
     const seen = await observe(app, id);
-    expect(seen.placement?.occluded).toBe(false);
+    expect(seen.placement?.occluded, await coverOf(page)).toBe(false);
     expect(seen.tabs[0]?.visible).toBe(true);
     await page.waitForTimeout(150);
   }
