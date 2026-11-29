@@ -74,8 +74,9 @@ test('the new message shows at once; a failed create rolls it back into the inpu
   // the message sits where the conversation will show it, under it the working line, and the
   // input shows its placeholder instead of the same text again.
   await watchOptimistic(page);
+  // Held long enough for the checks below on a slow CI runner (2 s ran out before the last).
   await app.evaluate((_electron, channel) => {
-    globalThis.__piarcTestHooks?.holdNext(channel, 2000);
+    globalThis.__piarcTestHooks?.holdNext(channel, 6000);
   }, IPC_CHANNELS.sessionCreate);
   await page.getByTestId('home-start').click();
   const pending = page.getByTestId('optimistic-message');
