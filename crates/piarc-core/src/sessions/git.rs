@@ -41,13 +41,34 @@ impl Hub {
         if call_json.len() > MAX_CALL {
             return Err(invalid("request is too large"));
         }
+        // How long each step takes, in debug logs only (L4 keeps them with a failed case).
+        let timing = tracing::enabled!(target: "piarc_core", tracing::Level::DEBUG)
+            .then(|| (op_name(&call_json), std::time::Instant::now()));
+        let answer = self.git_call(&id, &call_json, timing.as_ref()).await;
+        if let Some((op, started)) = &timing {
+            tracing::debug!(target: "piarc_core", session = %id, op = %op,
+                ms = started.elapsed().as_millis(), ok = answer.is_ok(), "git request answered");
+        }
+        answer
+    }
+
+    async fn git_call(
+        &self,
+        id: &str,
+        call_json: &str,
+        timing: Option<&(String, std::time::Instant)>,
+    ) -> Result<Value> {
         let call: GitCall =
-            serde_json::from_str(&call_json).map_err(|_| invalid("invalid Git request"))?;
-        let place = self.git_place(&id).await?;
+            serde_json::from_str(call_json).map_err(|_| invalid("invalid Git request"))?;
+        let place = self.git_place(id).await?;
         let (read, user) = match self.ctx.tool_io.git_panel_runners(&place.root).await {
             Ok(runners) => runners,
             Err(_) => return reply_failure(GitFailure::of(GitFailureKind::GitMissing)),
         };
+        if let Some((op, started)) = timing {
+            tracing::debug!(target: "piarc_core", session = %id, op = %op,
+                ms = started.elapsed().as_millis(), "git request has its runners");
+        }
         let (cancel, _registration) = self.ctx.git.begin(call.op_id.as_deref());
         if call.request.is_read_only() {
             return self.git_read(&place, read, call.request).await;
@@ -58,7 +79,7 @@ impl Hub {
         };
         let context = crate::git::write::Context {
             hub: self,
-            session: &id,
+            session: id,
             place: &place,
             reader,
             user,
@@ -495,6 +516,21 @@ impl ReadOnly for GitRequest {
                 | Self::PullRequest
         )
     }
+}
+
+/// The `op` of a `gitRequest` call, for the logs (`?` when it has none).
+fn op_name(call_json: &str) -> String {
+    #[derive(serde::Deserialize)]
+    struct Call {
+        request: Request,
+    }
+    #[derive(serde::Deserialize)]
+    struct Request {
+        op: String,
+    }
+    serde_json::from_str::<Call>(call_json)
+        .map(|call| call.request.op.chars().take(32).collect())
+        .unwrap_or_else(|_| "?".into())
 }
 
 fn invalid(reason: &str) -> Error {
