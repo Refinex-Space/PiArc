@@ -166,6 +166,11 @@ fn check_references(spec: &ScenarioSpec, action: &Action, field: &str, problems:
                 problems.push(format!("{field}/provider: no such endpoint"))
             }
         }
+        Action::WaitRequests { provider, .. } => {
+            if let Err(why) = spec.provider_label(provider.as_deref()) {
+                problems.push(format!("{field}/provider: {why}"));
+            }
+        }
         // Checked by `check_labels`.
         Action::Prompt(_)
         | Action::Steer(_)

@@ -394,6 +394,7 @@ expect: { events, files, fixtures, requests, request_counts, tool_batches, core_
 | `set_output_style` | `name`（可省略） | 经 Core 的 `set_output_style` 设置工作区的输出风格（写 `.piarc/settings.local.json`，省略即删除该键），运行中的 Agent Host 随即重新取 skills 与风格（T37） |
 | `write_managed` | `path`（键同 `managed.files`）、`content`（`null` 删除） | 写或删一个托管设置文件，然后等到 Core 配置诊断里的托管报告发生变化（Core 每 100 ms 读一次，不靠计时）；场景必须有 `managed` 段（T47） |
 | `set_web_search_key` | `backend`（`brave`）、`key`（可省略） | 经 Core 的 `set_web_search_key` 把 WebSearch 第三方后端的 API key 存进保险箱（省略即删除）；`WebSearch` 是否提供在会话打开时决定，所以用到它的会话设为 `deferred`（T38）。场景有 `web` 段时 Brave Search 的端点指向本地网页服务器，`/res/v1/web/search` 页面就是搜索回答 |
+| `wait_requests` | `provider`（只有一个端点时可省略）、`count` | 等到该端点的 mock 一共收到 `count` 个请求（至多 30 s，每 20 ms 读一次记录）：下一个动作要求请求已经到达 mock，例如后台子 agent 先向模型发出请求、再被停止 |
 | `advance_clock` | `seconds` | 推进任务管理器的时钟（T32）：前台命令的超时转后台、Monitor 的超时与唤醒都按它计时，场景不靠真实等待 |
 | `stop_task` | `kind`（可选） | 停止该会话（主会话）最新的运行中后台任务，同面板的停止按钮（T32） |
 | `open_terminal` | — | 为用户在该会话打开一个终端（Core 的 `open_session_terminal`，同终端面板），不共享（T34） |
