@@ -23,17 +23,50 @@ async function prefer(page: Page, change: PreferenceChange): Promise<void> {
   await page.evaluate((c) => window.piarc.setPreference(c), change);
 }
 
+/** Whether `screencapture` works here: macOS gives it only to apps with screen recording. */
+let screenCaptureAllowed: boolean | undefined;
+
+/**
+ * Off CI, a machine whose terminal lacks the screen recording permission captures the page
+ * instead of the native window (no vibrancy, no traffic lights) and says so in the report.
+ * CI has the permission and keeps the native captures required.
+ */
+function nativeCaptureOff(): boolean {
+  if (process.env.CI !== undefined) return false;
+  if (screenCaptureAllowed === undefined) {
+    try {
+      execFileSync(
+        'screencapture',
+        ['-x', '-R0,0,1,1', test.info().outputPath('capture-probe.png')],
+        {
+          stdio: 'ignore',
+        },
+      );
+      screenCaptureAllowed = true;
+    } catch {
+      screenCaptureAllowed = false;
+      test.info().annotations.push({
+        type: 'page screenshots',
+        description:
+          'no screen recording permission: the main window shots are page screenshots, without the native chrome and vibrancy',
+      });
+    }
+  }
+  return !screenCaptureAllowed;
+}
+
 /**
  * A screenshot of the main window as the user sees it. On macOS the window itself is captured
  * (`screencapture -l`): the sidebar is translucent over the system's vibrancy material, which a
- * page screenshot would composite onto white. Elsewhere the page is captured.
+ * page screenshot would composite onto white (unless `nativeCaptureOff`). Elsewhere the page is
+ * captured.
  */
 async function captureMain(app: ElectronApplication, page: Page, file: string): Promise<void> {
   if (process.platform === 'win32') {
     await captureWindowsScreen(app, page, file);
     return;
   }
-  if (process.platform !== 'darwin') {
+  if (process.platform !== 'darwin' || nativeCaptureOff()) {
     await page.screenshot({ path: file });
     return;
   }
