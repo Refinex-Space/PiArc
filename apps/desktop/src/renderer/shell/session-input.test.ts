@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { PiarcApi } from '../../shared/ipc.js';
 import { AppStore } from '../store/app-store.js';
-import { compactFocus, SessionInput, type Draft } from './session-input.js';
+import { compactFocus, resumesOnShow, SessionInput, type Draft } from './session-input.js';
 
 function setup() {
   const store = new AppStore();
@@ -219,5 +219,19 @@ describe('compactFocus', () => {
     expect(
       compactFocus(draft('/compact', { mentions: [{ path: 'a', start: 0, end: 1 }] })),
     ).toBeUndefined();
+  });
+});
+
+describe('resumesOnShow', () => {
+  it('opens a listed session that is closed in Core', () => {
+    expect(resumesOnShow({ open: false, archived: false })).toBe(true);
+    expect(resumesOnShow({ open: true, archived: false })).toBe(false);
+    expect(resumesOnShow(undefined)).toBe(false);
+  });
+
+  it('leaves an archived session closed: archiving the shown one must not reopen it', () => {
+    // Archiving closes the session; the conversation can still be shown when that snapshot
+    // arrives, and reopening it would bring back the files the archive just removed.
+    expect(resumesOnShow({ open: false, archived: true })).toBe(false);
   });
 });

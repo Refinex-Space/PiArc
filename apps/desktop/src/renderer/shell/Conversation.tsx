@@ -44,7 +44,7 @@ import { UsageRing } from './ContextUsage.js';
 import { GitBranchIcon } from './icons.js';
 import { NoticeBar } from './NoticeBar.js';
 import { QueueList } from './QueueList.js';
-import { compactFocus, SessionInput } from './session-input.js';
+import { compactFocus, resumesOnShow, SessionInput } from './session-input.js';
 import { useUi } from './ui.js';
 import { OutputStyleDialog } from './OutputStyleDialog.js';
 import { showPanel } from './registry.js';
@@ -303,7 +303,7 @@ export function Conversation({
 
   // Indexed sessions carry no live policy. Resume alongside the history read so the
   // environment bar reflects the latest persisted mode as soon as Core restores it.
-  const needsResume = session?.open === false;
+  const needsResume = resumesOnShow(session);
   useEffect(() => {
     if (!needsResume) return;
     let current = true;

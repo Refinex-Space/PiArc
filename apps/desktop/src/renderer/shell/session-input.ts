@@ -11,6 +11,7 @@ import type { InputAttachment, InputMention } from '@piarc/protocol';
 
 import type { OutgoingInput, PiarcApi } from '../../shared/ipc.js';
 import type { AppStore } from '../store/app-store.js';
+import type { SessionEntry } from '../store/snapshots.js';
 import {
   chipOf,
   storedAttachmentOf,
@@ -77,6 +78,18 @@ function parseAttachment(text: string): InputAttachment {
 }
 
 /** One session's input path. Recovery data lives with the optimistic row until Core echoes it. */
+/**
+ * Whether showing a session opens it in Core: a listed session that is closed there, so the
+ * environment bar shows its persisted mode. An archived one stays closed: archiving the shown
+ * session closes it before the view moves away, and reopening it would recreate the files the
+ * archive removed. Sending to it still opens it (`ensureOpen`).
+ */
+export function resumesOnShow(
+  session: Pick<SessionEntry, 'open' | 'archived'> | undefined,
+): boolean {
+  return session?.open === false && !session.archived;
+}
+
 export class SessionInput {
   private opening: Promise<string> | undefined;
 
