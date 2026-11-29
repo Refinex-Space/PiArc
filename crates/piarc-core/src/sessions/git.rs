@@ -241,7 +241,6 @@ impl Hub {
 
     /// Titles of the sessions in a turn that work in `root` (worktrees under it excluded).
     pub(crate) fn busy_sessions(&self, root: &Path) -> Vec<String> {
-        let worktrees = root.join(".piarc").join("worktrees");
         self.ctx
             .snapshots
             .running_sessions()
@@ -249,8 +248,7 @@ impl Hub {
             .filter(|s| {
                 s.cwd
                     .as_deref()
-                    .map(Path::new)
-                    .is_some_and(|cwd| cwd.starts_with(root) && !cwd.starts_with(&worktrees))
+                    .is_some_and(|cwd| works_in(Path::new(cwd), root))
             })
             .map(|s| s.title.unwrap_or(s.id))
             .collect()
@@ -503,5 +501,43 @@ fn invalid(reason: &str) -> Error {
     Error::InvalidArgument {
         field: "request",
         reason: reason.to_owned(),
+    }
+}
+
+/// Whether a session whose cwd is `cwd` works in the repository at `root` (its worktrees under
+/// `.piarc/worktrees/` excluded). Either path may be in Windows' verbatim form (`\\?\C:\…`,
+/// from `canonicalize`) and the other not, so both are compared without it (W3).
+fn works_in(cwd: &Path, root: &Path) -> bool {
+    let cwd = piarc_git::strip_verbatim(cwd.to_path_buf());
+    let root = piarc_git::strip_verbatim(root.to_path_buf());
+    cwd.starts_with(&root) && !cwd.starts_with(root.join(".piarc").join("worktrees"))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::works_in;
+
+    #[test]
+    fn a_session_works_in_the_root_but_not_in_its_worktrees() {
+        let root = Path::new("/ws");
+        assert!(works_in(Path::new("/ws/src"), root));
+        assert!(works_in(root, root));
+        assert!(!works_in(Path::new("/ws/.piarc/worktrees/a"), root));
+        assert!(!works_in(Path::new("/other"), root));
+    }
+
+    /// The repository root from git is canonical (`\\?\C:\…`) while the session's cwd is
+    /// not: a running turn there must still block writes (Windows CI, git-trust).
+    #[cfg(windows)]
+    #[test]
+    fn verbatim_and_plain_windows_paths_match() {
+        assert!(works_in(Path::new(r"C:\ws\src"), Path::new(r"\\?\C:\ws")));
+        assert!(works_in(Path::new(r"\\?\C:\ws\src"), Path::new(r"C:\ws")));
+        assert!(!works_in(
+            Path::new(r"C:\ws\.piarc\worktrees\a"),
+            Path::new(r"\\?\C:\ws")
+        ));
     }
 }
