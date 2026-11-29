@@ -443,6 +443,32 @@ mod tests {
         assert_eq!(ports_of(&real, &root), [53803]);
     }
 
+    /// Start times are read for the sockets' processes and their ancestors only (not pid 0, not
+    /// processes without a socket below them), each once even on a parent cycle.
+    #[test]
+    fn parent_links_name_the_sockets_and_their_ancestors() {
+        let table = Table {
+            sockets: vec![
+                Socket {
+                    port: 8080,
+                    pid: 30,
+                    group: None,
+                },
+                Socket {
+                    port: 9229,
+                    pid: 40,
+                    group: None,
+                },
+            ],
+            parents: HashMap::from([(30, 20), (20, 10), (10, 0), (40, 41), (41, 40), (50, 51)]),
+            started: HashMap::new(),
+        };
+        assert_eq!(
+            on_parent_links(&table),
+            BTreeSet::from([10, 20, 30, 40, 41])
+        );
+    }
+
     /// The start times the Windows table reads order a child after its parent.
     #[cfg(windows)]
     #[test]
