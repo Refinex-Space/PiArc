@@ -34,7 +34,7 @@ Core 层的集成测试在 `crates/piarc-core/tests/exec_commands.rs`（cwd、�
 
 ## 监听端口（`listeners.rs`，ADR-0092）
 
-- `listening(&[Tree])` 给出每棵树监听的 TCP 端口：macOS 运行 `/usr/sbin/lsof -nP -w -iTCP -sTCP:LISTEN -FpgRn`（`LSOF_TIMEOUT` 5 s 后杀掉）列出本用户的监听套接字，按 pid、进程组（`ProcessTreeSpawner` 的子进程自成进程组）、`members`（终端设备上的进程）归属；Windows 由 `tcp_table.rs` 的 `GetExtendedTcpTable`（IPv4 与 IPv6 各一次，crate 的第三处 unsafe）加 `job::process_table` 的父进程链。解析是纯函数（`parse_lsof`、`parse_tcp_table`），两个平台的格式都有单测。
+- `listening(&[Tree])` 给出每棵树监听的 TCP 端口：macOS 运行 `/usr/sbin/lsof -nP -w -iTCP -sTCP:LISTEN -FpgRn`（`LSOF_TIMEOUT` 5 s 后杀掉）列出本用户的监听套接字，按 pid、进程组（`ProcessTreeSpawner` 的子进程自成进程组）、`members`（终端设备上的进程）归属；Windows 由 `tcp_table.rs` 的 `GetExtendedTcpTable`（IPv4 与 IPv6 各一次，crate 的第三处 unsafe）加 `job::process_table` 的父进程链；父进程退出后子进程仍记着它的 pid，pid 又会被复用，所以链上的进程另取启动时间（`job::started_at`），比子进程晚启动的"父进程"不算（`a_reused_pid_is_not_a_parent`）。解析是纯函数（`parse_lsof`、`parse_tcp_table`），两个平台的格式都有单测。
 - 任务的 pid 由 `CommandRunner::run_reporting` 的 `started` 交出；终端的树是 `TerminalTree::listen_tree`。
 
 ## cwd 跟踪（`cwd.rs`）
