@@ -527,7 +527,7 @@ export function registerSessionHandlers(
       target,
     );
   });
-  registerHandler(IPC_CHANNELS.sessionCreate, (_event, [workspace, selected, tree]) => {
+  registerHandler(IPC_CHANNELS.sessionCreate, async (_event, [workspace, selected, tree]) => {
     const dir = absolutePath(workspace);
     faults.check(IPC_CHANNELS.sessionCreate);
     let model: { provider: string; id: string } | undefined;
@@ -537,10 +537,15 @@ export function registerSessionHandlers(
       }
       model = { provider: token(selected.provider, 'provider'), id: text(selected.id, 'model') };
     }
-    if (tree != null) {
-      return core.createWorktreeSession(dir, { ...worktreeOptions(tree), ...(model && { model }) });
-    }
-    return core.createSession(dir, model === undefined ? null : { model });
+    const created =
+      tree != null
+        ? await core.createWorktreeSession(dir, {
+            ...worktreeOptions(tree),
+            ...(model && { model }),
+          })
+        : await core.createSession(dir, model === undefined ? null : { model });
+    await faults.hold(IPC_CHANNELS.sessionCreate);
+    return created;
   });
   const drafts = new DraftSessions(core);
   registerHandler(IPC_CHANNELS.sessionCreateDraft, (event, [workspace]) =>
