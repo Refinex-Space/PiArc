@@ -40,6 +40,57 @@ async function maxDistanceWhileGrowing(
   }, ms);
 }
 
+/**
+ * Starts recording what the follow logic sees on the scroller (keys, wheel, scroll events with
+ * the position and mode, and the first 40 animation frames) for `traced`'s failure message:
+ * CI's macOS fails the release cases while local runs, even with the CPU throttled, pass.
+ */
+async function traceScroll(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const scroller = document.querySelector<HTMLElement>('[data-testid="transcript-scroller"]');
+    if (scroller === null) throw new Error('no scroller');
+    const trace: string[] = [];
+    Reflect.set(globalThis, '__scrollTrace', trace);
+    const start = performance.now();
+    const at = (): string => (performance.now() - start).toFixed(1);
+    const mode = (): string =>
+      document.querySelector('[data-testid="transcript"]')?.getAttribute('data-following') ?? '?';
+    for (const type of ['keydown', 'wheel', 'scroll']) {
+      scroller.addEventListener(
+        type,
+        (event) => {
+          const key = event instanceof KeyboardEvent ? ` ${event.key}` : '';
+          trace.push(
+            `${at()} ${type}${key} top=${String(Math.round(scroller.scrollTop))} following=${mode()}`,
+          );
+        },
+        { capture: true, passive: true },
+      );
+    }
+    let frames = 0;
+    const frame = (): void => {
+      frames += 1;
+      trace.push(`${at()} frame following=${mode()}`);
+      if (frames < 40) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/** Runs `check`; a failure carries the trace `traceScroll` recorded. */
+async function traced(page: Page, check: () => Promise<void>): Promise<void> {
+  try {
+    await check();
+  } catch (error) {
+    const trace = await page.evaluate((): unknown => Reflect.get(globalThis, '__scrollTrace'));
+    const lines = Array.isArray(trace) ? trace.map(String).join('\n') : 'no trace';
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)}\nscroll trace:\n${lines}`,
+      { cause: error },
+    );
+  }
+}
+
 /** Marks user input (a wheel event that does not scroll) and sets the scroll position. */
 async function userScrollTo(page: Page, distanceFromBottom: number): Promise<void> {
   await page.evaluate((distance) => {
@@ -121,8 +172,11 @@ test('the wheel releases and resumes following', async ({ page }, testInfo) => {
     throw new Error('no transcript box');
   }
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await traceScroll(page);
   await page.mouse.wheel(0, -600);
-  await expect(page.getByTestId('transcript')).toHaveAttribute('data-following', 'false');
+  await traced(page, () =>
+    expect(page.getByTestId('transcript')).toHaveAttribute('data-following', 'false'),
+  );
   const released = await scrollState(page);
   expect(released.following).toBe(false);
   await expect(page.getByTestId('back-to-bottom')).toBeVisible();
@@ -148,8 +202,11 @@ test('the keyboard releases following and "Back to bottom" restores it', async (
   await page.evaluate(() => {
     document.querySelector<HTMLElement>('[data-testid="transcript-scroller"]')?.focus();
   });
+  await traceScroll(page);
   await page.keyboard.press('PageUp');
-  await expect(page.getByTestId('transcript')).toHaveAttribute('data-following', 'false');
+  await traced(page, () =>
+    expect(page.getByTestId('transcript')).toHaveAttribute('data-following', 'false'),
+  );
   expect((await scrollState(page)).following).toBe(false);
   await page.getByTestId('back-to-bottom').click();
   const state = await scrollState(page);
