@@ -130,9 +130,11 @@ test('the first prompt preserves mentions and attachments through trust and uses
   await expect(page.getByTestId('trust-dialog')).toBeVisible();
   expect((await requests(mock, 't19-input')).length).toBe(0);
   await page.getByTestId('trust-accept').click();
+  // The session starts on the Agent Host the trust decision restarts (as in t18-trust).
   await expect(page.getByTestId('user-message').getByTestId('mention-chip')).toHaveAttribute(
     'data-path',
     'src/main.ts',
+    { timeout: 30_000 },
   );
   await expect(page.getByTestId('user-row').getByTestId('attachment-chip')).toContainText(
     'pixel.png',
