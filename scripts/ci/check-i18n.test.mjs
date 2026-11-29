@@ -80,7 +80,8 @@ describe('check-i18n', () => {
     ]);
   });
 
-  it('passes on the repository', async () => {
+  // It scans every catalog and renderer file: more than Vitest's default 5 s on a Windows runner.
+  it('passes on the repository', { timeout: 60_000 }, async () => {
     expect(await i18nProblems()).toEqual([]);
   });
 });

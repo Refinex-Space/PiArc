@@ -103,7 +103,10 @@ async function userOpens(page: Page, address: string): Promise<void> {
   await input.click();
   await input.fill(address);
   await input.press('Enter');
-  await expect(page.getByTestId('browser-tab').first()).toHaveText(/Agent fixture/);
+  // The first page of a new partition can take more than 5 s to load on a Windows runner.
+  await expect(page.getByTestId('browser-tab').first()).toHaveText(/Agent fixture/, {
+    timeout: 20_000,
+  });
 }
 
 test('a script drives its task space: snapshot, fill, click, screenshot', async ({
