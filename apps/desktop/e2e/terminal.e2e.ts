@@ -21,6 +21,9 @@ import {
 
 test('output appears in frames pulled per animation frame', async ({ app, page }, testInfo) => {
   const id = await openTerminal(app, page, { cols: 60, rows: 12, ...PLAIN_SHELL });
+  // The first frame shows the prompt before anything is typed: on a slow runner the first pull
+  // can come after the command's result, which would then all be in that one frame.
+  await waitForScreen(page, (text) => text.split('\n').some((line) => line.trim() === '$'));
   // The shell computes the number, so the line is its output, not the echoed input.
   await page.keyboard.type(
     WINDOWS ? 'for /L %i in (42,1,42) do @echo hello-%i' : 'echo hello-$((6*7))',
