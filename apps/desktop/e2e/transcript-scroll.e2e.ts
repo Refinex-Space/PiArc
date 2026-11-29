@@ -126,9 +126,34 @@ async function waitForFollowAfterInput(page: Page): Promise<void> {
   });
 }
 
+/**
+ * Waits until the list's height holds for 10 frames: the history's rows measured and their
+ * Markdown rendered. Until then the virtual list moves scrollTop itself to keep its anchor (a
+ * first measurement above the fold), which cancels a key's smooth scroll and looks like a user
+ * scroll to the follow logic: on CI's macOS PageUp arrived during that work, 300 ms before
+ * its first frame, and never scrolled.
+ */
+async function layoutSettled(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const scroller = document.querySelector<HTMLElement>('[data-testid="transcript-scroller"]');
+    if (scroller === null) throw new Error('no scroller');
+    const deadline = performance.now() + 15_000;
+    let last = -1;
+    let still = 0;
+    while (still < 10) {
+      if (performance.now() > deadline) throw new Error('the transcript kept changing height');
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const height = scroller.scrollHeight;
+      still = height === last ? still + 1 : 0;
+      last = height;
+    }
+  });
+}
+
 test.beforeEach(async ({ page }) => {
   await openLab(page);
   await loadHistory(page, 200);
+  await layoutSettled(page);
 });
 
 test('keeps the bottom in view while a reply streams', async ({ app, page }, testInfo) => {
