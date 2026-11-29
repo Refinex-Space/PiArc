@@ -113,7 +113,7 @@ T48 的 fork 场景用 `same_system_as`、`same_tools_as` 核对原始请求字�
 
 ## 易错点
 
-- 假 npm registry（`src/npm_registry.rs`）与 CONNECT 代理（`src/connect_proxy.rs`）：证书在 `fixtures/tls/`（`registry.npmjs.test`、`localhost`、`127.0.0.1`，CA 私钥已丢弃）。要证明经过了代理，registry 用 `registry.npmjs.test`（只有代理的路由表能把它映射到回环）；`network::NO_PROXY` 含 `127.0.0.1`，用回环地址时 npm 绕过代理。给 npm 的 `--prefix` 一律传真实路径（macOS 的 `/var` 链接会写坏锁文件），并加 `--save-exact`，否则装另一个包时会把 `^` 范围的包顺带升级。同步等子进程的测试用多线程运行时，否则 mock 与等待在同一线程上死锁。
+- 假 npm registry（`src/npm_registry.rs`）与 CONNECT 代理（`src/connect_proxy.rs`）：证书在 `fixtures/tls/`（`registry.npmjs.test`、`localhost`、`127.0.0.1`，CA 私钥已丢弃）。要证明经过了代理，registry 用 `registry.npmjs.test`（只有代理的路由表能把它映射到回环）；`network::NO_PROXY` 含 `127.0.0.1`，用回环地址时 npm 绕过代理。给 npm 的 `--prefix` 一律传真实路径（macOS 的 `/var` 链接会写坏锁文件；Windows 上去掉 `canonicalize` 的 `\\?\` 前缀，否则 npm 报 `Maximum call stack size exceeded`），并加 `--save-exact`，否则装另一个包时会把 `^` 范围的包顺带升级。同步等子进程的测试用多线程运行时，否则 mock 与等待在同一线程上死锁。Windows 的 curl 用 Schannel，会查测试 CA 给不出的吊销状态，要加 `--ssl-no-revoke`。
 
 - Windows：不要把 `canonicalize` 的结果（`\\?\C:\…` 形式）交给 Node 运行脚本，Node 会 `lstat 'C:'` 失败；仓库根用 `CARGO_MANIFEST_DIR` 的上两级。Core 报告的路径不带 `\\?\`，比较时用 harness 的 `canonical()`（L2 运行器里是 `l2::fixtures::canonical`）。
 - Windows 的临时目录在用户主目录之下：从工作区向上找 skills、命令与子 agent 定义会读到本机真实的 `~/.claude/skills`。这时 L2 的临时根放到 `%PUBLIC%`（`runner.rs` 的 `scenario_base`），L4 的工作区同理（`apps/desktop/e2e/sessions.ts` 的 `workspaceBase`）；夹具仓库设 `core.autocrlf=false`（Git for Windows 的系统配置默认为 true，worktree 会检出 CRLF）。
