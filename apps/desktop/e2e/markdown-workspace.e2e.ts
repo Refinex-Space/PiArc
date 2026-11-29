@@ -109,7 +109,8 @@ test('Markdown reading, live editing, source and split view share one draft, his
   await field.click();
   await field.press(mod + '+z');
   await expect(field).not.toContainText('Draft across modes');
-  await field.press(mod + '+Shift+z');
+  // CodeMirror's history keys: redo is Shift+Cmd+Z on macOS and Ctrl+Y on Windows.
+  await field.press(process.platform === 'darwin' ? 'Meta+Shift+z' : 'Control+y');
   await expect(field).toContainText('Draft across modes');
   await page.getByTestId('md-mode-split').check();
   await expect(reader).toContainText('Draft across modes');
