@@ -47,13 +47,14 @@ fn run_git(dir: &Path, root: &Path, args: &[&str]) {
 }
 
 /// A repository in the workspace: one commit, then a staged change, a staged `.env` and an
-/// untracked file. The home's global config gives git an identity.
+/// untracked file. The home's global config gives git an identity and keeps checkouts LF (Git
+/// for Windows' system config turns `autocrlf` on).
 fn repository(env: &Env) {
     let home = env.root.join("home");
     std::fs::create_dir_all(&home).expect("home");
     std::fs::write(
         home.join(".gitconfig"),
-        "[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n",
+        "[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n",
     )
     .expect("gitconfig");
     run_git(&env.ws, &env.root, &["init", "-q", "-b", "main"]);
