@@ -447,6 +447,13 @@ async fn automatic_decision_latency() {
     assert_eq!(steps.len(), 2, "{steps:?}");
     // Architecture chapter 11, ADR-0040: NTFS metadata calls cost several times more.
     let budget = Duration::from_millis(if cfg!(windows) { 10 } else { 2 });
+    // Hosted CI runners are not the reference machines (docs/engineering/performance.md):
+    // there the figures are printed and the budget is judged on the reference machine and
+    // local runs only (maintainer's decision, 2026-11-28).
+    if std::env::var_os("CI").is_some() {
+        println!("CI: automatic permission budget {budget:?} not judged (p95 {p95:?})");
+        return;
+    }
     assert!(
         p95 <= budget,
         "automatic permission budget {budget:?} exceeded: {p95:?}"
