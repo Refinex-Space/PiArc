@@ -317,9 +317,14 @@ export function Shell() {
     });
   }, []);
 
+  // The latest folder the user opened: an earlier open that finishes later (its Agent Host
+  // took long to start) must not take the page back from it.
+  const latestOpen = useRef(0);
   /** Opens `path` as a workspace and shows its home view; resolves Core's spelling of it. */
   const openPath = useCallback(
     async (path: string): Promise<string> => {
+      latestOpen.current += 1;
+      const mine = latestOpen.current;
       const opened: unknown = JSON.parse(await window.piarc.openWorkspace(path));
       const canonical =
         typeof opened === 'object' &&
@@ -327,6 +332,7 @@ export function Shell() {
         typeof (opened as { path?: unknown }).path === 'string'
           ? (opened as { path: string }).path
           : path;
+      if (mine !== latestOpen.current) return canonical;
       // Core lists the folder before opening finishes and the home view shows it then: keep a
       // home view the user may be typing in (no remount), and switch any other view to home.
       setView((current) =>
