@@ -576,11 +576,17 @@ impl Hub {
             // Its background tasks stop before their output is cleared (T32).
             self.ctx.tool_io.tasks().session_removed(&id, false).await;
         }
+        let mut stored = None;
         if let Some(session) = self.live(&id) {
             session.op(Op::Prefs(change.clone())).await?;
             if !archiving {
                 return Ok(());
             }
+            // Stored before the session closes: a client that sees it closed sees it archived
+            // too. A window still showing it would otherwise reopen it, and reopening recreates
+            // the directory removed below.
+            stored = Some(self.store_prefs(&id, &change).await?);
+            self.ctx.snapshots.send(snapshot::SnapshotMsg::Reload);
             // The actor stores the change with its next index sync; a closed session has none.
             let removed = lock(&self.routes).sessions.remove(&id);
             if let Some(session) = removed {
@@ -590,13 +596,11 @@ impl Hub {
                 hold.released().await;
             }
         }
-        let key = id.clone();
         let archived = change.archived;
-        let stored = self
-            .ctx
-            .storage
-            .run(move |store| store.set_session_prefs(&key, &change))
-            .await??;
+        let stored = match stored {
+            Some(stored) => stored,
+            None => self.store_prefs(&id, &change).await?,
+        };
         if let Some(archived) = archived {
             self.archived_worktree(&id, archived).await?;
         }
@@ -613,6 +617,16 @@ impl Hub {
         } else {
             Err(session_not_found(&id))
         }
+    }
+
+    /// Writes `change` to the index row of session `id`; whether there was a row.
+    async fn store_prefs(&self, id: &str, change: &SessionPrefsChange) -> Result<bool> {
+        let (key, change) = (id.to_owned(), change.clone());
+        self.ctx
+            .storage
+            .run(move |store| store.set_session_prefs(&key, &change))
+            .await?
+            .map_err(Into::into)
     }
 
     /// Deletes session `id` (architecture section 9.3): closes it when open, so its Agent Host
