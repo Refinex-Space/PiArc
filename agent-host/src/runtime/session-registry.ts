@@ -126,6 +126,8 @@ export class SessionRegistry {
   readonly #sessions = new Map<string, HostedSession>();
   /** Opens in progress by session id: a second resume of the same id waits for the first. */
   readonly #opening = new Map<string, Promise<SessionOpened>>();
+  /** Sessions closed by `#reopen` and not open again yet: settles when they are (or failed). */
+  readonly #reopening = new Map<string, Promise<unknown>>();
   /** Subagent runs (T31): child sessions under these sessions, and their limits. */
   readonly subagents: SubagentRunner;
 
@@ -156,7 +158,7 @@ export class SessionRegistry {
   readonly #panels = new WeakMap<HostedSession, SideChats>();
 
   async askSideChat(sessionId: string, panelId: string, text: string) {
-    const parent = this.#get(sessionId);
+    const parent = await this.#settled(sessionId);
     let panels = this.#panels.get(parent);
     if (!panels) {
       panels = new SideChats();
@@ -191,7 +193,7 @@ export class SessionRegistry {
     ref: ModelRef,
     requested?: string,
   ): Promise<SessionModelSelection> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     this.#checkIdle(sessionId, hosted);
     hosted.changingModel = true;
     try {
@@ -319,7 +321,7 @@ export class SessionRegistry {
     input: UserInput,
     hookContext?: string,
   ): Promise<PromptAccepted> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     const known = hosted.prompts.get(requestId);
     if (known !== undefined) {
       return { turnId: known };
@@ -327,16 +329,19 @@ export class SessionRegistry {
     return this.#onceFor(hosted, requestId, async () => {
       const expanded = await this.#expandPrompt(sessionId, input);
       const prepared = withHookContext(
-        await this.#prepare(sessionId, expanded.input),
+        await this.#prepare(sessionId, hosted, expanded.input),
         joinContext(expanded.context, hookContext),
       );
-      const again = hosted.prompts.get(requestId);
+      // The session may have reopened meanwhile (`resources/reload`): the turn starts on the
+      // session that is open now.
+      const current = await this.#settled(sessionId);
+      const again = hosted.prompts.get(requestId) ?? current.prompts.get(requestId);
       if (again !== undefined) {
         return { turnId: again };
       }
-      this.#checkIdle(sessionId, hosted);
-      const turnId = this.#startTurn(sessionId, hosted, { kind: 'prompt', prepared });
-      hosted.prompts.set(requestId, turnId);
+      this.#checkIdle(sessionId, current);
+      const turnId = this.#startTurn(sessionId, current, { kind: 'prompt', prepared });
+      current.prompts.set(requestId, turnId);
       return { turnId };
     });
   }
@@ -360,7 +365,7 @@ export class SessionRegistry {
    * everything after it summarized. The session reopens on the new branch.
    */
   async rewind(sessionId: string, turnId: string, mode: RewindMode): Promise<SessionRewound> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     this.#checkIdle(sessionId, hosted);
     const manager = hosted.runtime.session.sessionManager;
     let text: string | undefined;
@@ -377,7 +382,7 @@ export class SessionRegistry {
 
   /** Continues the conversation on the branch whose last entry is `entryId` (T28). */
   async switchBranch(sessionId: string, entryId: string): Promise<SessionRewound> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     this.#checkIdle(sessionId, hosted);
     switchTo(hosted.runtime.session.sessionManager, entryId);
     return this.#reopen(sessionId, hosted);
@@ -454,7 +459,7 @@ export class SessionRegistry {
     kind: 'steer' | 'followUp',
     hookContext?: string,
   ): Promise<InputAccepted> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     const known = hosted.inputs.get(requestId);
     if (known !== undefined) {
       return known;
@@ -462,50 +467,52 @@ export class SessionRegistry {
     return this.#onceFor(hosted, requestId, async () => {
       const expanded = await this.#expandPrompt(sessionId, input);
       const prepared = withHookContext(
-        await this.#prepare(sessionId, expanded.input),
+        await this.#prepare(sessionId, hosted, expanded.input),
         joinContext(expanded.context, hookContext),
       );
-      const again = hosted.inputs.get(requestId);
+      // As in `prompt`: the input goes to the session that is open now.
+      const current = await this.#settled(sessionId);
+      const again = hosted.inputs.get(requestId) ?? current.inputs.get(requestId);
       if (again !== undefined) {
         return again;
       }
-      if (hosted.changingModel) throw new AhpError('sessionBusy', 'The model is changing');
-      this.#checkImageInput(sessionId, input);
+      if (current.changingModel) throw new AhpError('sessionBusy', 'The model is changing');
+      this.#checkImageInput(current, input);
       const text = composedText(prepared);
       let answer: InputAccepted;
-      if (hosted.projector.activeTurnId === undefined) {
+      if (current.projector.activeTurnId === undefined) {
         answer = {
           disposition: 'started',
-          turnId: this.#startTurn(sessionId, hosted, { kind: 'prompt', prepared }),
+          turnId: this.#startTurn(sessionId, current, { kind: 'prompt', prepared }),
         };
       } else if (kind === 'steer' && !prepared.input.command?.fork) {
         this.#options.onPiEvent?.(sessionId, { control: 'steer', text });
-        answer = { disposition: 'queued', itemId: await hosted.queue.steer(prepared) };
-        hosted.hooks?.addContext(prepared.hookContext);
+        answer = { disposition: 'queued', itemId: await current.queue.steer(prepared) };
+        current.hooks?.addContext(prepared.hookContext);
       } else {
         this.#options.onPiEvent?.(sessionId, { control: 'followUp', text });
-        answer = { disposition: 'queued', itemId: hosted.queue.followUp(prepared) };
+        answer = { disposition: 'queued', itemId: current.queue.followUp(prepared) };
       }
-      hosted.inputs.set(requestId, answer);
+      current.inputs.set(requestId, answer);
       return answer;
     });
   }
 
   async editQueue(sessionId: string, itemId: string, text: string): Promise<QueueState> {
-    return { items: [...(await this.#get(sessionId).queue.edit(itemId, text))] };
+    return { items: [...(await (await this.#settled(sessionId)).queue.edit(itemId, text))] };
   }
 
   async deleteQueued(sessionId: string, itemId: string): Promise<QueueState> {
-    return { items: [...(await this.#get(sessionId).queue.delete(itemId))] };
+    return { items: [...(await (await this.#settled(sessionId)).queue.delete(itemId))] };
   }
 
   async reorderQueue(sessionId: string, itemIds: readonly string[]): Promise<QueueState> {
-    return { items: [...(await this.#get(sessionId).queue.reorder(itemIds))] };
+    return { items: [...(await (await this.#settled(sessionId)).queue.reorder(itemIds))] };
   }
 
   /** Interrupts the running turn, waits until the session is idle and returns the queue. */
   async abort(sessionId: string): Promise<SessionStopped> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     const turnId = hosted.projector.activeTurnId;
     this.#options.onPiEvent?.(sessionId, { control: 'markAborting' });
     hosted.projector.markAborting();
@@ -521,7 +528,7 @@ export class SessionRegistry {
 
   /** Aborts, shuts the session down (extensions get `session_shutdown`) and forgets it. */
   async close(sessionId: string): Promise<SessionStopped> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     const turnId = hosted.projector.activeTurnId;
     hosted.closed = true;
     this.#panels.get(hosted)?.dispose();
@@ -604,8 +611,12 @@ export class SessionRegistry {
   }
 
   /** Reads an input's attachments through Core (images by blob, PDFs by `fs/pdf`). */
-  async #prepare(sessionId: string, input: UserInput): Promise<PreparedInput> {
-    this.#checkImageInput(sessionId, input);
+  async #prepare(
+    sessionId: string,
+    hosted: HostedSession,
+    input: UserInput,
+  ): Promise<PreparedInput> {
+    this.#checkImageInput(hosted, input);
     const { tools } = this.#options;
     return prepareAttachments(
       tools.kind === 'core' ? tools.ioFor(sessionId) : undefined,
@@ -614,8 +625,8 @@ export class SessionRegistry {
     );
   }
 
-  #checkImageInput(sessionId: string, input: UserInput): void {
-    checkImageInput(this.workspace, this.#get(sessionId).runtime.session.model, input);
+  #checkImageInput(hosted: HostedSession, input: UserInput): void {
+    checkImageInput(this.workspace, hosted.runtime.session.model, input);
   }
 
   #checkIdle(sessionId: string, hosted: HostedSession): void {
@@ -658,15 +669,30 @@ export class SessionRegistry {
     this.#panels.get(hosted)?.dispose();
     hosted.hooks?.mute();
     hosted.memory.cancel();
+    // Requests that arrive until it is open again wait for it (`#settled`) instead of finding
+    // no session: a `resources/reload` reopens idle sessions while Core may send a prompt.
+    const reopened = Promise.withResolvers<undefined>();
+    this.#reopening.set(sessionId, reopened.promise);
     this.#sessions.delete(sessionId);
     try {
-      await hosted.runtime.dispose();
+      try {
+        await hosted.runtime.dispose();
+      } finally {
+        hosted.unsubscribe();
+      }
+      return await this.#once(sessionId, () =>
+        this.#open(cwd, SessionManager.open(file), undefined, 'branch'),
+      );
     } finally {
-      hosted.unsubscribe();
+      if (this.#reopening.get(sessionId) === reopened.promise) this.#reopening.delete(sessionId);
+      reopened.resolve(undefined);
     }
-    return this.#once(sessionId, () =>
-      this.#open(cwd, SessionManager.open(file), undefined, 'branch'),
-    );
+  }
+
+  /** Session `sessionId` once a reopen in progress has finished. */
+  async #settled(sessionId: string): Promise<HostedSession> {
+    await this.#reopening.get(sessionId);
+    return this.#get(sessionId);
   }
 
   /** Record before notifying Core or publishing the row. */
@@ -729,7 +755,7 @@ export class SessionRegistry {
    */
   async reviewCall(params: PolicyReviewParams): Promise<PolicyReviewResult> {
     const child = this.subagents.reviewOf(params.sessionId);
-    const main = this.#get(child?.rootId ?? params.sessionId);
+    const main = await this.#settled(child?.rootId ?? params.sessionId);
     const own = child ?? {
       session: main.runtime.session,
       harness: main.harness,
@@ -761,7 +787,7 @@ export class SessionRegistry {
     sessionId: string,
     params: CommitMessageParams,
   ): Promise<CommitMessageAnswer> {
-    const auxiliary = this.#get(sessionId).harness.auxiliary;
+    const auxiliary = (await this.#settled(sessionId)).harness.auxiliary;
     if (auxiliary === undefined) {
       throw new AhpError(
         'invalidParams',
@@ -776,7 +802,7 @@ export class SessionRegistry {
 
   /** `session/title` (ADR-0106): a title for session `sessionId` from its first message. */
   async sessionTitle(sessionId: string, params: SessionTitleParams): Promise<SessionTitleAnswer> {
-    const auxiliary = this.#get(sessionId).harness.auxiliary;
+    const auxiliary = (await this.#settled(sessionId)).harness.auxiliary;
     if (auxiliary === undefined) {
       throw new AhpError(
         'invalidParams',
@@ -789,7 +815,7 @@ export class SessionRegistry {
   /** `session/gitAssist` (ADR-0087): a PR description or a review from session `sessionId`'s
    * channel. */
   async gitAssist(sessionId: string, params: GitAssistParams): Promise<GitAssistAnswer> {
-    const auxiliary = this.#get(sessionId).harness.auxiliary;
+    const auxiliary = (await this.#settled(sessionId)).harness.auxiliary;
     if (auxiliary === undefined) {
       throw new AhpError(
         'invalidParams',
@@ -804,7 +830,7 @@ export class SessionRegistry {
 
   /** `hooks/prompt` (T38): one judgement for a `prompt` hook of main session `sessionId`. */
   async judgeHook(sessionId: string, request: JudgeRequest): Promise<HooksPromptResult> {
-    const hosted = this.#get(sessionId);
+    const hosted = await this.#settled(sessionId);
     const auxiliary = hosted.harness.auxiliary;
     const { tools, workspace } = this.#options;
     if (auxiliary === undefined || tools.kind !== 'core') {
@@ -1161,7 +1187,7 @@ export class SessionRegistry {
           }
         } else {
           let { prepared } = next.job;
-          this.#checkImageInput(sessionId, prepared.input);
+          this.#checkImageInput(hosted, prepared.input);
           // An interrupt while an external memory import awaits approval ends this turn
           // before Pi owns it. The abort handler publishes the interrupted outcome.
           if (
