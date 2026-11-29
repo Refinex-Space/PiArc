@@ -107,6 +107,8 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         PIARC_TEST_GH: path.join(os.tmpdir(), 'piarc-l4-no-gh'),
         ...appEnv,
         PIARC_TEST_MEMORY_KEYCHAIN: '1',
+        // Core's log of a failed case (kept below) records the session layer's steps.
+        PIARC_TEST_DEBUG_LOG: '1',
       },
     });
     const log = createLog(app);

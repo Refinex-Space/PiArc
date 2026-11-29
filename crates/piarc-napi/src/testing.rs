@@ -148,7 +148,8 @@ impl CoreRuntime {
     /// never reaches the machine's `gh` and the user's GitHub account). The Chrome import
     /// (ADR-0090) reads `PIARC_TEST_CHROME_ROOT` (a fixture Chrome folder) and always uses the
     /// fixed test key, never the keychain or DPAPI. Session titles (ADR-0106) are off unless
-    /// `PIARC_TEST_SESSION_TITLES` is `1`.
+    /// `PIARC_TEST_SESSION_TITLES` is `1`. `PIARC_TEST_DEBUG_LOG=1` adds Core's debug events to
+    /// its log file.
     #[napi(factory, catch_unwind)]
     pub fn create_for_tests(
         env: Env,
@@ -157,6 +158,11 @@ impl CoreRuntime {
         on_events: crate::sink::EventListener,
     ) -> napi::Result<Self> {
         boundary::call(&env, "CoreRuntime.createForTests", move || {
+            // L4 keeps Core's log of a failed case: with debug events it shows each step of the
+            // session layer and the Agent Host restarts.
+            if std::env::var("PIARC_TEST_DEBUG_LOG").as_deref() == Ok("1") {
+                piarc_core::record_debug_log();
+            }
             let mut config = test_speech(crate::runtime::config_of(options)?);
             config.home = config
                 .dirs
