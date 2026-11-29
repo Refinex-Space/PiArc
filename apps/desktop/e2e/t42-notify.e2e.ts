@@ -67,11 +67,12 @@ test('approval notifications answer through the ledger', async ({ app, page, wor
       timeout: 30_000,
     })
     .toBe(true);
-  await page
+  const pathCard = page
     .locator('[data-approval-card=command]')
-    .getByRole('button', { name: 'Decline', exact: true })
-    .first()
-    .click();
+    .filter({ hasText: 'printenv PATH' });
+  await pathCard.getByRole('button', { name: 'Decline', exact: true }).first().click();
+  // Core took the card's answer (the card is gone) before the notification's comes in.
+  await expect(pathCard).toHaveCount(0);
   await app.evaluate(() => globalThis.__piarcTestHooks?.notificationAction(0));
   await expect(
     page.getByText('That request was already answered or is no longer current.'),
