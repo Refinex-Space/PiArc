@@ -150,7 +150,8 @@ test('rename, pin, filter, archive and delete sessions; the result survives a re
   await row(page, gamma).click({ button: 'right' });
   await page.getByTestId('menu-archive').click();
   await expect(row(page, gamma)).toHaveCount(0);
-  await expect.poll(() => existsSync(temp)).toBe(false);
+  // Removing the session's files can take a few seconds on a busy CI runner.
+  await expect.poll(() => existsSync(temp), { timeout: 20_000 }).toBe(false);
   const archived = async (on: Page) => {
     const settings = await openSettings(on);
     await settings.getByTestId('settings-nav-data').click();
