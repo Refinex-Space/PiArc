@@ -2,7 +2,7 @@
 //
 //   node scripts/perf/run.mjs --lane pr|nightly|long [--only <metric,…>] [--runs <n>]
 //                             [--absolute] [--machine <class>] [--update-baseline "<reason>"]
-//                             [--from-report <report.json>]
+//                             [--from-report <report.json> …]
 //
 // Each probe (an existing benchmark or a script in scripts/perf/) runs `runs` times and every
 // metric's value is the median of the runs. Two judgements (gate.mjs): `--absolute` compares
@@ -12,6 +12,8 @@
 // (the reason goes into the file; commit it with the reason in the message). `--from-report`
 // judges a report another machine wrote instead of measuring (a CI runner's Nightly artifact:
 // with `--machine github-arm64 --update-baseline …` it records that runner class's baseline).
+// Given several times (reports of the same platform), each metric takes the worse of the
+// reports' medians: a baseline from several CI runs that one lucky run does not set.
 //
 // Needs the development-flavor package (`npm run package:desktop -- --flavor development`);
 // the size probe also needs the release build's installer (`-- --flavor release --make`).
@@ -442,6 +444,42 @@ async function fromReport(file, lane, only) {
   };
 }
 
+/**
+ * Several reports of one platform as one: each metric's value is the worse of the reports'
+ * medians (the higher for a lower-is-better metric), the errors are all of theirs.
+ * @param {string[]} files
+ * @param {Lane} lane
+ * @param {string[] | undefined} only
+ */
+async function fromReports(files, lane, only) {
+  const reports = await Promise.all(files.map((file) => fromReport(file, lane, only)));
+  const [first, ...rest] = reports;
+  if (first === undefined) throw new Error('--from-report needs a file');
+  for (const other of rest) {
+    if (other.host.platform !== first.host.platform) {
+      throw new Error(`reports of ${first.host.platform} and ${other.host.platform} do not mix`);
+    }
+  }
+  if (rest.length === 0) return first;
+  /** @type {Record<string, number[]>} */
+  const values = {};
+  for (const metric of first.wanted) {
+    const medians = reports
+      .map((r) => r.values[metric.id] ?? [])
+      .filter((runs) => runs.length > 0)
+      .map((runs) => quantile(runs, 0.5));
+    if (medians.length === reports.length) {
+      values[metric.id] = [metric.better === 'lower' ? Math.max(...medians) : Math.min(...medians)];
+    }
+  }
+  return {
+    ...first,
+    values,
+    errors: [...new Set(reports.flatMap((r) => r.errors))],
+    measuredAt: reports.map((r) => r.measuredAt).join(', '),
+  };
+}
+
 /** This machine, as a report describes it. */
 function thisHost() {
   return {
@@ -462,7 +500,7 @@ async function main() {
       absolute: { type: 'boolean', default: false },
       machine: { type: 'string' },
       'update-baseline': { type: 'string' },
-      'from-report': { type: 'string' },
+      'from-report': { type: 'string', multiple: true },
     },
   });
   const lane = /** @type {Lane} */ (
@@ -481,7 +519,7 @@ async function main() {
           form: args.form === 'dev' ? 'dev' : 'packaged',
           out,
         })
-      : await fromReport(args['from-report'], lane, only);
+      : await fromReports(args['from-report'], lane, only);
   const host = 'host' in measured ? measured.host : thisHost();
   // `win32-x64` → `win32`
   const platform = host.platform.split('-')[0] ?? process.platform;

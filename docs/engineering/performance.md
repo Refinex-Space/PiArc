@@ -53,6 +53,8 @@ CI 的两个 runner 类别（`github-arm64`、`github-x64`）在 R5 时还没有
 node scripts/perf/run.mjs --lane nightly --absolute --machine m1-max-32g --update-baseline "T44: first local baseline"
 # 用 CI 的报告（Nightly 作业上传的 perf-nightly-<os> 工件）记录该 runner 类别的基线
 node scripts/perf/run.mjs --lane nightly --from-report <下载的 report.json> --machine github-arm64 --update-baseline "<原因>"
+# 托管 runner 波动约 15%：用几轮 CI 的报告一起记录，每项取各报告中位数里较差的值
+node scripts/perf/run.mjs --lane pr --from-report <报告1> --from-report <报告2> --from-report <报告3> --machine github-x64 --update-baseline "<原因>"
 # PR 冒烟同理：CI desktop 作业上传的 perf-pr-<os> 工件
 node scripts/perf/run.mjs --lane pr --from-report <下载的 report.json> --machine github-arm64 --update-baseline "<原因>"
 git add scripts/perf/baselines && git commit -m "perf: update the <machine> baseline (<原因>)"
@@ -70,7 +72,7 @@ git add scripts/perf/baselines && git commit -m "perf: update the <machine> base
 
 | 流水线 | 在哪里运行 | 内容 | 命令 |
 |---|---|---|---|
-| PR 冒烟 | `ci.yml` 的 desktop 作业（macOS 与 Windows，打包开发构建之后） | 标 `pr` 的 10 项，较短的负载，每个探针运行 3 次取中位数；只做回归判定 | `node scripts/perf/run.mjs --lane pr --runs 3` |
+| PR 冒烟 | `ci.yml` 的 `desktop-release` 作业（macOS 与 Windows，打包开发构建之后） | 标 `pr` 的 10 项，较短的负载，每个探针运行 5 次取中位数（托管 runner 波动约 15%，2026-11-28 由 3 次改为 5 次）；只做回归判定 | `node scripts/perf/run.mjs --lane pr --runs 5` |
 | Nightly | `perf-nightly.yml`（每天北京时间 03:00，macOS 与 Windows） | 除长跑外的全部指标；另打发布安装包测体积；之后运行缩短版长跑（1 小时） | `node scripts/perf/run.mjs --lane nightly`，`PIARC_LONG_RUN_HOURS=1 node scripts/perf/run.mjs --lane long` |
 | 长跑 | 本机或自托管 runner | 8 小时长会话的内存增长 | `node scripts/perf/run.mjs --lane long --absolute` |
 

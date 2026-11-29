@@ -3,18 +3,18 @@
   "lane": "pr",
   "platform": "win32-x64",
   "cpu": "INTEL(R) XEON(R) PLATINUM 8573C",
-  "updated": "2026-11-28T18:42:10.994Z",
-  "reason": "First PR baseline of the GitHub Windows x64 runner (CI run 46172845946)",
+  "updated": "2026-11-28T18:42:10.994Z, 2026-11-28T21:06:09.229Z, 2026-11-28T22:09:46.132Z",
+  "reason": "PR baseline of the GitHub Windows x64 runner: the worse median of CI runs 46172845946, 46185352245 and 46190866308 (one run varied by 16%)",
   "values": {
-    "cold-start": 658,
-    "workspace-ready": 580,
+    "cold-start": 674,
+    "workspace-ready": 581.1,
     "main-loop-p99": -9.351168000000001,
-    "stream-frame-p99": 17.882,
+    "stream-frame-p99": 18.018,
     "stream-long-tasks": 0,
-    "switch-cached": 66.89999999990687,
-    "switch-cold": 154.29999999981374,
+    "switch-cached": 68.89999999990687,
+    "switch-cold": 158.70000000018626,
     "core-to-renderer-p95": 0.12099999999918509,
-    "ahp-round-trip-p95": 1.144,
-    "policy-decision-p95": 2.0902
+    "ahp-round-trip-p95": 1.339,
+    "policy-decision-p95": 2.4423
   }
 }

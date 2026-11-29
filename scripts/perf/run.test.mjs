@@ -150,3 +150,37 @@ it('can judge an older complete measurement that originally had no baseline', as
     await rm(out, { recursive: true, force: true });
   }
 });
+
+it('takes the worse median of several reports, for a baseline one lucky run does not set', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'piarc several runs '));
+  try {
+    const reports = [
+      [450, 470, 460],
+      [520, 500, 510],
+    ].map((runs, i) => ({ file: path.join(out, `report-${String(i)}.json`), runs }));
+    for (const { file, runs } of reports) {
+      await writeFile(
+        file,
+        JSON.stringify({ platform: 'darwin-arm64', lane: 'pr', runs: { 'cold-start': runs } }),
+      );
+    }
+    const { spawnSync } = await import('node:child_process');
+    const result = spawnSync(
+      process.execPath,
+      [
+        'scripts/perf/run.mjs',
+        '--lane',
+        'pr',
+        '--absolute',
+        '--only',
+        'cold-start',
+        ...reports.flatMap(({ file }) => ['--from-report', file]),
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/cold-start\s+510 ms/u);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+});

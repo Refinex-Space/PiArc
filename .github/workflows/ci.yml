@@ -211,7 +211,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: npm run package:desktop -- --flavor development
 
-      # T44: the PR subset of chapter 11, three-run medians, judged against this runner class's
+      # T44: the PR subset of chapter 11, five-run medians (hosted runners are noisy), judged against this runner class's
       # baseline in scripts/perf/baselines/ (hosted runners are not the reference machines, so
       # the absolute budgets are not checked here). A runner class without a baseline fails:
       # record one from this job's perf-pr-<os> artifact with --from-report and
@@ -219,7 +219,7 @@ jobs:
       # performance failure does not skip the release checks above (R5).
       - name: Performance smoke
         if: ${{ !cancelled() && steps.development.outcome == 'success' }}
-        run: node scripts/perf/run.mjs --lane pr --runs 3
+        run: node scripts/perf/run.mjs --lane pr --runs 5
 
       - name: Upload the performance report
         if: always()

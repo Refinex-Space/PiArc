@@ -1,0 +1,20 @@
+{
+  "machine": "github-arm64",
+  "lane": "pr",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M1 (Virtual)",
+  "updated": "2026-11-28T20:56:57.175Z, 2026-11-28T22:01:12.601Z",
+  "reason": "First PR baseline of the GitHub macOS arm64 runner: the worse median of CI runs 46185352245 and 46190866308",
+  "values": {
+    "cold-start": 1488,
+    "workspace-ready": 805.9,
+    "main-loop-p99": 10.190847,
+    "stream-frame-p99": 37.351,
+    "stream-long-tasks": 3,
+    "switch-cached": 62.799999999813735,
+    "switch-cold": 206,
+    "core-to-renderer-p95": 0.21745800000007875,
+    "ahp-round-trip-p95": 0.329,
+    "policy-decision-p95": 1.653417
+  }
+}

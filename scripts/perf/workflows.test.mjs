@@ -36,7 +36,7 @@ describe('performance pipelines', () => {
   it('runs the PR smoke on both platforms', async () => {
     const desktop = await job('ci.yml', 'desktop-release');
     expect(desktop.os).toEqual(['macos-latest', 'windows-latest']);
-    expect(desktop.runs).toContain('node scripts/perf/run.mjs --lane pr --runs 3');
+    expect(desktop.runs).toContain('node scripts/perf/run.mjs --lane pr --runs 5');
   });
 
   it('runs the full measurement and the one-hour long run nightly on both platforms', async () => {
