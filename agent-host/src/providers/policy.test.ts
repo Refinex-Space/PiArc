@@ -37,7 +37,9 @@ beforeEach(async () => {
 afterEach(async () => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
-  await rm(dir, { recursive: true, force: true });
+  // Pi's model runtime (no close) may still write its cache into the directory: rm retries
+  // ENOTEMPTY instead of failing the test that just passed.
+  await rm(dir, { recursive: true, force: true, maxRetries: 5 });
 });
 
 describe('the workspace model runtime', () => {
