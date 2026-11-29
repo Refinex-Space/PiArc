@@ -116,12 +116,18 @@ pub fn search(
         match status {
             sys::GHOSTTY_SEARCH_STATUS_COMPLETE => break,
             sys::GHOSTTY_SEARCH_STATUS_FEED_REQUIRED => {
-                let _guard = lock(terminal);
-                // SAFETY: feed reads the terminal for a bounded amount of work; locked.
-                check("ghostty_search_feed", unsafe {
-                    sys::ghostty_search_feed(search.raw.as_ptr())
-                })?;
+                {
+                    let _guard = lock(terminal);
+                    // SAFETY: feed reads the terminal for a bounded amount of work; locked.
+                    check("ghostty_search_feed", unsafe {
+                        sys::ghostty_search_feed(search.raw.as_ptr())
+                    })?;
+                }
                 stats.feeds += 1;
+                // The mutex is not fair: without giving up the CPU here, the IO thread it woke
+                // may not run before this loop locks again, and on a busy machine output waits
+                // for the whole search.
+                std::thread::yield_now();
             }
             _ => {}
         }
