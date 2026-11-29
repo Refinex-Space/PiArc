@@ -204,7 +204,7 @@ test('page scripts cannot pick; Esc ends picking; picks go to the input as one g
 
 test('a card opens its source in Files at the line', async ({ app, page, workspaces }) => {
   test.setTimeout(120_000);
-  const { ws } = await openSession(
+  const { id, ws } = await openSession(
     app,
     page,
     workspaces,
@@ -219,7 +219,10 @@ test('a card opens its source in Files at the line', async ({ app, page, workspa
   const server = await serve(fixture.files(ws));
   try {
     await openPage(page, server.origin, /React/u);
+    // As in the cases above: the page is on the panel and picking is on before the click.
+    await expect.poll(async () => (await observe(app, id)).tabs[0]?.host).toBe('panel');
     await page.getByTestId('browser-pick-toggle').click();
+    await expect(page.getByTestId('browser-pick-toggle')).toHaveAttribute('aria-pressed', 'true');
     await clickInPage(app, server.origin, '#target');
     await page.getByTestId('browser-pick-source').click();
     await expect(page.getByTestId('tile-files')).toBeVisible();
