@@ -677,6 +677,34 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
         ]),
     },
     Field {
+        name: "terminal",
+        shape: Shape::Object(&[
+            Field {
+                name: "clipboardWrite",
+                shape: Shape::Bool,
+            },
+            Field {
+                name: "defaultProfile",
+                shape: Shape::OneOf(&[
+                    "system",
+                    "login",
+                    "zsh",
+                    "bash",
+                    "fish",
+                    "cmd",
+                    "gitBash",
+                    "powershell",
+                    "pwsh",
+                    "wsl",
+                ]),
+            },
+            Field {
+                name: "cursorStyle",
+                shape: Shape::OneOf(&["auto", "block", "bar", "underline"]),
+            },
+        ]),
+    },
+    Field {
         name: "appearance",
         shape: Shape::Object(&[
             Field {

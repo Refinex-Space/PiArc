@@ -43,6 +43,8 @@ pub struct SessionTerminalOptions {
     pub restore: Option<String>,
     /// Optional project-relative starting folder selected in Files.
     pub directory: Option<String>,
+    /// Optional installed profile id selected for this tab.
+    pub profile: Option<String>,
 }
 
 /// A mouse event in pixels of the terminal's surface.
@@ -273,6 +275,7 @@ impl CoreRuntime {
                 ),
                 restore: options.restore,
                 directory: options.directory,
+                profile: options.profile,
             };
             self.core
                 .open_session_terminal(session_id, request, move |result| {

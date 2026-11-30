@@ -59,6 +59,22 @@ impl CoreRuntime {
         self.client_settings_job(on_done, crate::client_settings::read)
     }
 
+    /// Lists installed user terminal profiles, with the system default first.
+    ///
+    /// # Errors
+    /// As [`user_settings`](Self::user_settings).
+    pub fn terminal_profiles(
+        &self,
+        on_done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.client_settings_job(on_done, |dir| {
+            let settings = crate::client_settings::read(dir)?;
+            Ok(serde_json::json!(crate::terminal::profiles::installed(
+                &settings
+            )))
+        })
+    }
+
     /// Writes one client preference (`pointer` under [`crate::client_settings::CLIENT_KEYS`];
     /// `None` removes it) and answers with the file's new content.
     ///

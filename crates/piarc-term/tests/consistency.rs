@@ -290,3 +290,25 @@ fn the_scrolling_case_sends_only_new_rows() {
     // Two more lines: two new rows.
     assert_eq!(frames[2]["rowsWithCells"], json!([2, 3]));
 }
+
+#[test]
+fn configured_cursor_is_restored_after_a_program_override() {
+    use piarc_protocol::term_frame::CursorStyle;
+    let mut term = Terminal::new(12, 4, 10).unwrap();
+    let mut frames = FrameEncoder::new().unwrap();
+    let mut style_of = |term: &mut Terminal| {
+        frames.render_state().begin_update(term).unwrap();
+        let style = frames.render_state().cursor().unwrap().style;
+        frames.render_state().end_update().unwrap();
+        style
+    };
+    for style in [CursorStyle::Bar, CursorStyle::Underline, CursorStyle::Block] {
+        term.set_default_cursor_style(style).unwrap();
+        term.write(b"\x1b[0 q");
+        assert_eq!(style_of(&mut term), style);
+        term.write(b"\x1b[2 q");
+        assert_eq!(style_of(&mut term), CursorStyle::Block);
+        term.write(b"\x1b[0 q");
+        assert_eq!(style_of(&mut term), style);
+    }
+}

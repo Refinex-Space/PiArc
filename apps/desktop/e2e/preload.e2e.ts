@@ -165,6 +165,7 @@ const PIARC_API_SNAPSHOT = [
   'terminalLinkAt',
   'terminalMouse',
   'terminalPaste',
+  'terminalProfiles',
   'terminalResize',
   'terminalScreenText',
   'terminalScroll',

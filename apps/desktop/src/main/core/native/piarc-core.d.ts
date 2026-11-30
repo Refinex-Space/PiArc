@@ -554,6 +554,8 @@ export declare class CoreRuntime {
   revokeProjectTrust(path: string): Promise<string>;
   /** The user's settings file (`<data>/settings.json`) as JSON; `{}` when it does not exist. */
   userSettings(): Promise<string>;
+  /** Installed interactive terminal profiles as JSON; the system shell is first. */
+  terminalProfiles(): Promise<string>;
   /**
    * Records the system's proxy as the main process resolved it (`null`: direct). With the
    * proxy choice at `auto`, the workspaces' Agent Hosts restart with it once idle (ADR-0082).
@@ -828,6 +830,8 @@ export interface SessionTerminalOptions {
   restore?: string;
   /** Optional project-relative starting folder selected in Files. */
   directory?: string;
+  /** Optional installed profile id selected for this tab. */
+  profile?: string;
 }
 
 /** A terminal's default colors as `0xRRGGBB` numbers (T34); absent keeps the built-in one. */

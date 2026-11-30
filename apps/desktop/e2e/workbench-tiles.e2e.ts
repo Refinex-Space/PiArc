@@ -209,6 +209,8 @@ test('the terminal tab close control works inside a draggable tile header', asyn
   await expect(tabs).toHaveCount(1);
   const first = await tabs.first().getAttribute('data-task');
   await page.getByTestId('terminal-new').click();
+  const available = await page.evaluate(() => window.piarc.terminalProfiles());
+  if (available.length > 1) await page.locator('[role="menuitem"][aria-current="true"]').click();
   await expect(tabs).toHaveCount(2);
   await page.getByTestId('tool-changes').click();
   await expect(page.getByTestId('tile-changes')).toBeVisible();

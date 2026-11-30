@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.91（2026-11-30） |
+| 版本 | 2.92（2026-11-30） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -269,6 +269,7 @@ PiArc/
 | [0112](../adr/0112-ci-tiers-and-change-scope.md) | CI 分层：PR 与 `main` 按变更范围（文档、前端、全量）跑 verify 与 L4 冒烟集，L4 全量、发布构建检查、四目标 Core 与安装包移到 Nightly，发布在要发布的提交上自带关键检查 | 12.1 节、13.3 节 |
 | [0113](../adr/0113-default-conversation-view.md) | 对话视图的用户默认值与会话单独选择 | 8.2 节 |
 | [0114](../adr/0114-streaming-reveal-and-scrollbar.md) | 流式显示的有界追赶时间、正文末行淡入与滚动条位置 | 8.4 节 |
+| [0115](../adr/0115-user-terminal-profiles-and-cursor.md) | 用户终端的默认类型、手动选择与光标风格 | 6.11 节 |
 | [0043](../adr/0043-reminders-compaction-usage.md) | 运行时提示统一走 system reminder 通道；压缩用 PiArc 自写的分节摘要、按阈值公式配置 Pi 触发、连续 3 次失败或无效即熔断、压缩后按上限重注入；上下文用量按类别估算并以服务商报告为准 | 动态信息不改写 system prompt，长会话压缩及时且不丢关键状态，用户看得到上下文被什么占用 |
 | [0044](../adr/0044-checkpoints-rewind-changes.md) | 检查点按会话加回合 id 建索引，写前快照存内容寻址对象库；代码恢复按时间计算、冲突逐个选择、逐文件结果可撤销；对话回退在 Agent Host 移动 leaf 并以追加条目持久化，分支变化后同一 id 重建会话；Changes 面板基于最早快照并在路径锁内核对版本后丢弃 | 回退结果与对话分支经过的路径无关；回退位置跨重启保留；不在过期的 diff 上改文件 |
 | [0045](../adr/0045-webfetch-sign-in-model-settings.md) | WebFetch 由 Core 抓取（`piarc-web`：rustls + 系统信任库、SSRF 纯函数、连接钉住已检查的地址、同站重定向）并绑定已获准的调用；辅助模型通道在 Agent Host；登录在设置 Host 上运行、交互经 `core/login`；每模型设置与辅助模型存用户级设置并随握手下发；本地端点的模型为低可靠性、用保守 Tool Profile | 网络访问与文件、命令一样由 Core 授权审计；规则主机与连接主机不会不一致；凭据只在保险箱 |
@@ -937,10 +938,10 @@ T36 落地（ADR-0053）：
   - 输入：键盘按终端模式编码（legacy 与 Kitty 键盘协议）、鼠标按跟踪模式与格式（含 SGR）编码、粘贴按 bracketed paste 与 Kitty 粘贴事件包装并对可能自行执行的文本返回 `unsafe`（用户确认后带 `allowUnsafe` 重发）、焦点按 1004 模式上报。
   - 保存与恢复：会话终端在应用退出时保存到 `sessions/<主会话 id>/terminals/<任务 id>.snap`（snapshot、VT 重放、纯文本三份，各带哈希；文件头记 libghostty-vt 版本与 snapshot 格式号），下次以该任务 id 续开时依次尝试三者；用户或模型关闭终端时删除。
   - shell integration：zsh（`ZDOTDIR`）、bash 与 Git Bash（`--rcfile`）、PowerShell（profile 之后点源）的脚本为 PiArc 自写，装在数据目录的 `shell-integration/`，不改用户的启动文件；发出 OSC 133 A/B/C/D（C 带百分号编码的命令行）与 OSC 7。终端以会话的 shell 目录（含 worktree）和 T17 的命令环境启动，另加 `TERM=xterm-256color`、`COLORTERM=truecolor` 与脚本位置；环境里没有 locale 时补 UTF-8 locale（macOS `en_US.UTF-8`，Windows `C.UTF-8`），否则 bash 的行编辑器在 C locale 下把键入的中文当成 Meta 键。沙箱会话的终端套同一个沙箱包装。
-  - 会话终端与 agent：用户的终端（`openSessionTerminal`，登录 shell）与模型的终端（`exec/run` 带 `terminal`）都是 `terminal` 类任务（来源 `user`/`agent`、是否共享在 `background_tasks.metadata`，不改 schema）。屏幕文件 `tasks/<任务 id>.log` 第一行是终端与标题，第二行是最近一条命令及其结束方式，之后是 formatter 的全部文本；变化后至多每 500 ms 重写，通知与读取前立即重写。模型的命令结束时先挂起提醒，再把退出码写到仍在运行的任务上（终端保留）。用户的终端未共享时不列出、读不到、没有屏幕文件，KillShell 停不了它。
+  - 会话终端与 agent：用户的终端（`openSessionTerminal`，使用用户设置的默认类型或本次选择；未设置时使用系统 shell，ADR-0115）与模型的终端（`exec/run` 带 `terminal`）都是 `terminal` 类任务（来源 `user`/`agent`、是否共享在 `background_tasks.metadata`，不改 schema）。屏幕文件 `tasks/<任务 id>.log` 第一行是终端与标题，第二行是最近一条命令及其结束方式，之后是 formatter 的全部文本；变化后至多每 500 ms 重写，通知与读取前立即重写。模型的命令结束时先挂起提醒，再把退出码写到仍在运行的任务上（终端保留）。用户的终端未共享时不列出、读不到、没有屏幕文件，KillShell 停不了它。
   - 进程树：macOS 上 `TerminalTree` 在挂断前按终端设备列出全部进程（作业各在自己的进程组），挂断后向它们的进程组发 `SIGHUP`、`SIGCONT`，宽限 2 秒后 `SIGKILL`；Windows 上 shell 启动后立即加入 `KILL_ON_JOB_CLOSE` 的 Job Object。关闭终端与有序关闭都等进程树结束（含忽略挂断的进程）才返回。
 - **T34 落地（ADR-0051）**：
-  - 路线：S7 结论的正式路线，fork 的 `CanvasRenderer` 由帧协议驱动（`apps/desktop/src/renderer/terminal/`），不启用 xterm.js 退路。渲染器按设备像素度量与绘制（小数缩放比下格子落在整像素），按行 id 复用、只重画脏行与相邻行，宽字符与 emoji 在两格内居中，Powerline 分隔符画成形状；光标样式来自帧，闪烁只在获得焦点且未开启减少动效时计时，失焦显示空心块。字体是设计令牌的系统等宽字体，默认前景、背景、光标取组件令牌 `terminal.*` 并交给 Core 作为终端的默认颜色（程序的 OSC 10/11/12 查询得到同一组值），ANSI 调色板是终端自己的。
+  - 路线：S7 结论的正式路线，fork 的 `CanvasRenderer` 由帧协议驱动（`apps/desktop/src/renderer/terminal/`），不启用 xterm.js 退路。渲染器按设备像素度量与绘制（小数缩放比下格子落在整像素），按行 id 复用、只重画脏行与相邻行，宽字符与 emoji 在两格内居中，Powerline 分隔符画成形状；光标样式来自帧；新用户终端的 VT 默认光标可在设置中选择，程序可用 DECSCUSR 临时指定形状或复位（ADR-0115）。闪烁只在获得焦点且未开启减少动效时计时，失焦显示空心块。字体是设计令牌的系统等宽字体，默认前景、背景、光标取组件令牌 `terminal.*` 并交给 Core 作为终端的默认颜色（程序的 OSC 10/11/12 查询得到同一组值），ANSI 调色板是终端自己的。
   - 拉帧：只在 rAF 回调中拉；连续 8 个空帧后带 `park` 拉取，仍为空就停止拉取与 rAF，Core 在下一段输出时于 `term/<id>` 发一次 `output` 事件唤醒；输入后连续拉取直到回显（至多 50 ms）。面板关闭、标签不可见、页面隐藏、窗口最小化或隐藏（主进程的 `visibility` 应用事件）时不拉帧。
   - 会话终端归会话：面板只经 `openSessionTerminal` 打开终端，任何窗口都可查看与输入，重载后从 `core/tasks` 找回并以一次 RESET 帧恢复，shell 不受影响；关闭标签经任务停止结束 shell 及其全部进程。agent 的终端任务也列为标签（标 Agent），后台任务卡可"在终端面板中打开"。
   - 选区、滚动、链接在 Core：piarc-term 暴露 libghostty-vt 的选区手势（拖选、双击选词、三击选行、Shift 扩展；点击次数取渲染进程的 `MouseEvent.detail`）、选区文本（formatter 合并折行、去行尾空格）、视口滚动与 OSC 8 链接；指针事件与按键走同一个写线程，程序跟踪鼠标时交给鼠标编码器，否则（或按住 Shift 的左键）作为选区；滚轮在主屏滚动 scrollback、在备用屏且开启 1007 时发方向键；键入回到底部并清除选区。普通 URL 由渲染进程在帧的行文本中识别。
@@ -1965,6 +1966,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.92 | 2026-11-30 | 按 ADR-0115 增补用户终端的 shell 选择与 VT 默认光标。 |
 | 2.80 | 2026-11-27 | 第 4 章决策表：计划审阅回到对话，计划卡改为决策栏，计划面板渲染 Markdown 并保持原文偏移锚点，窗口从会话快照接管错过的运行态（ADR-0103，修订 ADR-0042 第 2、3 条）。 |
 | 2.78 | 2026-11-27 | 第 8.2 节：设置改为工作台里的一个视图，按组导航，搜索结果在主区（ADR-0101）。 |
 | 2.77 | 2026-11-27 | 第 8.2 节：两层输入卡片与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏（ADR-0100）。 |

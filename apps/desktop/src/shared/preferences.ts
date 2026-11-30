@@ -6,6 +6,24 @@
 import { ACCENTS, DEFAULT_ACCENT, type Accent } from './design-tokens.js';
 import { isCommandId, parseKey } from './keybindings.js';
 
+export const TERMINAL_PROFILE_IDS = [
+  'login',
+  'zsh',
+  'bash',
+  'fish',
+  'cmd',
+  'gitBash',
+  'powershell',
+  'pwsh',
+  'wsl',
+] as const;
+export type TerminalProfileId = (typeof TERMINAL_PROFILE_IDS)[number];
+export function isTerminalProfileId(value: unknown): value is TerminalProfileId {
+  return TERMINAL_PROFILE_IDS.some((id) => id === value);
+}
+export const TERMINAL_CURSORS = ['auto', 'block', 'bar', 'underline'] as const;
+type TerminalCursor = (typeof TERMINAL_CURSORS)[number];
+
 export const LANGUAGES = ['system', 'en', 'zh-CN'] as const;
 export type LanguagePreference = (typeof LANGUAGES)[number];
 
@@ -35,6 +53,10 @@ export function isAccentColor(value: unknown): value is string {
 }
 
 export interface Preferences {
+  readonly terminal: {
+    readonly defaultProfile: TerminalProfileId | 'system';
+    readonly cursorStyle: TerminalCursor;
+  };
   readonly language: LanguagePreference;
   readonly appearance: {
     readonly theme: ThemePreference;
@@ -293,6 +315,7 @@ export const AUTO_MODE_ENTRY_CHARS = 500;
 export const AUTO_MODE_LIST_ENTRIES = 100;
 
 export const DEFAULT_PREFERENCES: Preferences = {
+  terminal: { defaultProfile: 'system', cursorStyle: 'auto' },
   language: 'system',
   appearance: {
     theme: 'system',
@@ -394,9 +417,16 @@ export function preferencesFrom(settings: unknown): Preferences {
       }
     }
   }
+  const terminal = isRecord(file.terminal) ? file.terminal : {};
   const defaults = DEFAULT_PREFERENCES.appearance;
   return {
     language: oneOf(LANGUAGES, file.language, DEFAULT_PREFERENCES.language),
+    terminal: {
+      defaultProfile: isTerminalProfileId(terminal.defaultProfile)
+        ? terminal.defaultProfile
+        : 'system',
+      cursorStyle: oneOf(TERMINAL_CURSORS, terminal.cursorStyle, 'auto'),
+    },
     appearance: {
       theme: oneOf(THEMES, appearance.theme, defaults.theme),
       contrast: oneOf(CONTRASTS, appearance.contrast, defaults.contrast),
@@ -556,6 +586,8 @@ function onboardingCompleted(file: Record<string, unknown>): boolean {
 
 /** One change the renderer asks for: a JSON Pointer in the settings file and its value. */
 export type PreferenceChange =
+  | { readonly key: 'terminal.defaultProfile'; readonly value: TerminalProfileId | 'system' }
+  | { readonly key: 'terminal.cursorStyle'; readonly value: TerminalCursor }
   | { readonly key: 'language'; readonly value: LanguagePreference }
   | { readonly key: 'appearance.theme'; readonly value: ThemePreference }
   | { readonly key: 'appearance.contrast'; readonly value: ContrastPreference }
@@ -632,6 +664,14 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
   }
   const { key, value } = change;
   switch (key) {
+    case 'terminal.defaultProfile':
+      return value === 'system' || isTerminalProfileId(value)
+        ? { pointer: '/terminal/defaultProfile', value }
+        : undefined;
+    case 'terminal.cursorStyle':
+      return oneOf(TERMINAL_CURSORS, value, 'auto') === value
+        ? { pointer: '/terminal/cursorStyle', value }
+        : undefined;
     case 'language':
       return oneOf(LANGUAGES, value, 'system') === value
         ? { pointer: '/language', value }

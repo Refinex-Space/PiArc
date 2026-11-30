@@ -24,6 +24,7 @@ import {
   terminalLinkOf,
   terminalMatchesOf,
   terminalOpenedOf,
+  terminalProfilesOf,
 } from '../shared/terminal-results.js';
 
 /** `value` checked by `check`, or a TypeError naming `what`. */
@@ -259,9 +260,13 @@ const api: PiarcApi = {
     listeners.delete(route);
     await ipcRenderer.invoke(IPC_CHANNELS.eventsUnsubscribe, route);
   },
-  openSessionTerminal: (sessionId, size, directory) =>
+  terminalProfiles: () =>
     ipcRenderer
-      .invoke(IPC_CHANNELS.terminalOpenSession, sessionId, size, directory)
+      .invoke(IPC_CHANNELS.terminalProfiles)
+      .then((value: unknown) => expectShape(value, terminalProfilesOf, 'terminal profiles')),
+  openSessionTerminal: (sessionId, size, directory, profile) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.terminalOpenSession, sessionId, size, directory, profile)
       .then((value: unknown) => expectShape(value, terminalOpenedOf, 'an opened terminal')),
   shareTerminal: (id, shared) =>
     ipcRenderer.invoke(IPC_CHANNELS.terminalShare, id, shared).then(expectBoolean),

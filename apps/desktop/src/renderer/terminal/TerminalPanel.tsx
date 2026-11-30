@@ -8,7 +8,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { BackgroundTask } from '@piarc/protocol';
-import type { TerminalMatchInfo } from '../../shared/ipc.js';
+import type { TerminalProfileId } from '../../shared/preferences.js';
+import type { TerminalProfile, TerminalMatchInfo } from '../../shared/ipc.js';
 import { Button } from '../app/Button.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
@@ -22,10 +23,10 @@ import {
   SearchIcon,
   TerminalIcon,
 } from '../shell/icons.js';
-import { MenuButton } from '../shell/Menu.js';
+import { MenuButton, MenuPopup, useMenu } from '../shell/Menu.js';
 import { ToolHeaderContent } from '../shell/ToolHeaderSlot.js';
 import { TerminalTabs, type TerminalTab as Tab } from './TerminalTabs.js';
-import { useT } from '../app/app-context.js';
+import { useApp, useT } from '../app/app-context.js';
 import { attachSnippet } from '../composer/snippets.js';
 import { Dialog } from '../shell/Dialog.js';
 import { useTasks } from '../store/hooks.js';
@@ -97,7 +98,9 @@ function titleOr(title: string | undefined, fallback: string): string {
 }
 
 export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
-  const t = useT();
+  const { t, preferences } = useApp();
+  const profilesMenu = useMenu();
+  const [profiles, setProfiles] = useState<readonly TerminalProfile[]>([]);
   const tasks = useTasks();
   const [opened, setOpened] = useState<readonly Tab[]>([]);
   const fromTasks = useMemo(() => tabsOf(tasks, sessionId), [tasks, sessionId]);
@@ -142,32 +145,64 @@ export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
     names[tab.taskId] ??
     titleOr(titles[tab.terminalId], t('terminal.defaultName', { n: index + 1 }));
 
-  const openTerminal = useCallback(() => {
-    setOpening(true);
+  const openTerminal = useCallback(
+    (profile?: TerminalProfileId) => {
+      setOpening(true);
+      setError(undefined);
+      window.piarc
+        .openSessionTerminal(
+          sessionId,
+          { cols: 80, rows: 24, cellWidth: 8, cellHeight: 16 },
+          undefined,
+          profile,
+        )
+        .then((terminal) => {
+          setOpened((list) => [
+            ...list,
+            {
+              taskId: terminal.taskId,
+              terminalId: terminal.terminalId,
+              agent: false,
+              shared: false,
+              startedAt: Date.now(),
+            },
+          ]);
+          setActiveTerminal(sessionId, terminal.taskId);
+          setFocusNonce((n) => n + 1);
+        })
+        .catch((reason: unknown) => {
+          setError(t('terminal.openFailed', { reason: message(reason) }));
+        })
+        .finally(() => {
+          setOpening(false);
+        });
+    },
+    [sessionId, t],
+  );
+
+  const selectTerminal = async (anchor: HTMLButtonElement) => {
     setError(undefined);
-    window.piarc
-      .openSessionTerminal(sessionId, { cols: 80, rows: 24, cellWidth: 8, cellHeight: 16 })
-      .then((terminal) => {
-        setOpened((list) => [
-          ...list,
-          {
-            taskId: terminal.taskId,
-            terminalId: terminal.terminalId,
-            agent: false,
-            shared: false,
-            startedAt: Date.now(),
-          },
-        ]);
-        setActiveTerminal(sessionId, terminal.taskId);
-        setFocusNonce((n) => n + 1);
-      })
-      .catch((reason: unknown) => {
-        setError(t('terminal.openFailed', { reason: message(reason) }));
-      })
-      .finally(() => {
+    setOpening(true);
+    try {
+      const choices = await window.piarc.terminalProfiles();
+      if (!anchor.isConnected) {
         setOpening(false);
-      });
-  }, [sessionId, t]);
+        return;
+      }
+      if (choices.length === 0) throw new Error(t('terminal.noProfiles'));
+      if (choices.length === 1) {
+        openTerminal(choices[0]?.id);
+        return;
+      }
+      setProfiles(choices);
+      profilesMenu.openBelowEnd(anchor);
+    } catch (reason: unknown) {
+      setError(t('terminal.openFailed', { reason: message(reason) }));
+    }
+    setOpening(false);
+  };
+  const defaultId =
+    profiles.find((p) => p.id === preferences.terminal.defaultProfile)?.id ?? profiles[0]?.id;
 
   // Ctrl+` on a session without a terminal opens one; any request moves the focus in.
   useEffect(() => {
@@ -294,11 +329,31 @@ export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
             className="terminal-add"
             label={t('terminal.new')}
             disabled={opening}
-            onClick={openTerminal}
+            aria-haspopup={profiles.length > 1 ? 'menu' : undefined}
+            aria-expanded={profilesMenu.open !== null}
+            onClick={(event) => {
+              void selectTerminal(event.currentTarget);
+            }}
             data-testid="terminal-new"
           >
             <PlusIcon />
           </IconButton>
+          {profilesMenu.open && (
+            <MenuPopup
+              at={profilesMenu.open}
+              onClose={profilesMenu.close}
+              label={t('terminal.new')}
+              items={profiles.map((p) => ({
+                id: p.id,
+                label: p.label,
+                selected: p.id === defaultId,
+                testId: 'terminal-profile-' + p.id,
+                run: () => {
+                  openTerminal(p.id);
+                },
+              }))}
+            />
+          )}
           {active && (
             <div className="terminal-actions">
               {active.agent ? (
@@ -378,7 +433,13 @@ export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
         <div className="terminal-empty">
           <TerminalIcon />
           <p>{t('terminal.empty')}</p>
-          <Button size="small" onClick={openTerminal} loading={opening}>
+          <Button
+            size="small"
+            onClick={() => {
+              openTerminal();
+            }}
+            loading={opening}
+          >
             {t('terminal.new')}
           </Button>
         </div>

@@ -17,6 +17,7 @@ const NO_PARAMETERS = new Set([
   'chooseFolder',
   'providerSettings',
   'composerInfo',
+  'terminalProfiles',
   'webSearchSettings',
   'managedSettings',
   'resendSnapshots',

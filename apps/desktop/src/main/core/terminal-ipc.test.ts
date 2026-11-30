@@ -52,6 +52,7 @@ function setup(frame: () => Promise<Uint8Array> = () => Promise.resolve(new Uint
   let clock = 1000;
   let next = 1;
   const core: TerminalCore = {
+    terminalProfiles: () => Promise.resolve('[]'),
     openSessionTerminal: (sessionId) => {
       const id = next++;
       sessions.set(id, sessionId);

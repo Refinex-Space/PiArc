@@ -24,6 +24,8 @@ pub struct UserTerminal {
     pub restore: Option<String>,
     /// Project-relative directory selected in Files for a new user terminal.
     pub directory: Option<String>,
+    /// Optional one-time choice of an installed user shell.
+    pub profile: Option<String>,
 }
 
 impl ToolIo {
@@ -81,19 +83,26 @@ impl ToolIo {
         } else {
             session.scope.root().to_path_buf()
         };
-        let shell = piarc_term::default_shell();
-        let title = shell
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or(&shell)
-            .trim_end_matches(".exe")
-            .to_owned();
+        let dir = self.config.data_dir.clone();
+        let managed = self.managed().snapshot();
+        let (profile, cursor_style) = tokio::task::spawn_blocking(move || {
+            crate::terminal::profiles::resolve(
+                &dir,
+                &managed.managed.value,
+                request.profile.as_deref(),
+            )
+        })
+        .await
+        .map_err(|e| ErrorObject::new(ErrorKind::InternalError, e.to_string(), false))??;
+        let shell = piarc_fs::display(&profile.program);
+        let title = profile.label;
         let spec = self
             .terminal_spec(session_id, &session, cwd, wrap, TerminalOrigin::User)
             .await;
         self.terminals()?
             .open(BoundSpec {
                 shell: Some(shell),
+                cursor_style,
                 login: true,
                 title,
                 command: None,
@@ -204,6 +213,7 @@ impl ToolIo {
                 )
             }),
             shell: None,
+            cursor_style: None,
             login: false,
             origin,
             title: String::new(),

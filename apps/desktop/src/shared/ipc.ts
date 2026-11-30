@@ -22,7 +22,7 @@ import type {
 } from './browser.js';
 import type { CommandId } from './keybindings.js';
 import type { Locale } from './i18n/index.js';
-import type { PreferenceChange, Preferences } from './preferences.js';
+import type { PreferenceChange, Preferences, TerminalProfileId } from './preferences.js';
 
 export type { ApprovalAnswer, PermissionMode } from '@piarc/protocol';
 
@@ -35,6 +35,7 @@ export const IPC_CHANNELS = {
   eventsConnect: 'piarc:events.connect',
   eventsSubscribe: 'piarc:events.subscribe',
   eventsUnsubscribe: 'piarc:events.unsubscribe',
+  terminalProfiles: 'piarc:terminal.profiles',
   terminalOpenSession: 'piarc:terminal.openSession',
   terminalShare: 'piarc:terminal.share',
   terminalClose: 'piarc:terminal.close',
@@ -696,6 +697,12 @@ export function isTerminalThemeColors(value: unknown): value is TerminalThemeCol
   return color(v.foreground) && color(v.background) && color(v.cursor);
 }
 
+/** An installed interactive shell; only Core knows its executable. */
+export interface TerminalProfile {
+  readonly id: TerminalProfileId;
+  readonly label: string;
+}
+
 /** A session terminal the panel opened (`openSessionTerminal`). */
 export interface TerminalOpened {
   readonly terminalId: number;
@@ -780,6 +787,8 @@ export interface PiarcApi {
   subscribeEvents(route: string, listener: EventListener): Promise<void>;
   /** Stops the batches of `route`. Resolves once the main process stopped routing them. */
   unsubscribeEvents(route: string): Promise<void>;
+  /** Installed user shell profiles, with the system choice first. */
+  terminalProfiles(): Promise<readonly TerminalProfile[]>;
   /**
    * Opens a terminal in session `sessionId` (T33, T34): the user's shell in the session's
    * directory and command environment, a background task of kind `terminal`. Its events
@@ -791,6 +800,7 @@ export interface PiarcApi {
     sessionId: string,
     size: TerminalSize,
     directory?: string,
+    profile?: TerminalProfileId,
   ): Promise<TerminalOpened>;
   /** Shares a user's terminal with the agent or stops sharing it (ADR-0050). */
   shareTerminal(id: number, shared: boolean): Promise<boolean>;

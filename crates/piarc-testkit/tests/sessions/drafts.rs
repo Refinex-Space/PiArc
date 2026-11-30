@@ -80,6 +80,7 @@ async fn discarding_a_draft_removes_it_and_stops_its_terminal() {
         size: (80, 24, 8, 16),
         restore: None,
         directory: None,
+        profile: None,
     };
     core.open_session_terminal(id.clone(), request, done)
         .expect("queued");

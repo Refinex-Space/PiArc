@@ -61,6 +61,12 @@ export const A11Y_STATES = [
     area: 'state',
     note: 'settings search results in the page area with a keyboard-selected option',
   },
+  {
+    id: 'settings:terminal',
+    area: 'settings',
+    page: 'terminal',
+    note: 'Default terminal and cursor style',
+  },
   { id: 'settings:general', area: 'settings', page: 'general', note: 'General' },
   {
     id: 'settings:markdown',
