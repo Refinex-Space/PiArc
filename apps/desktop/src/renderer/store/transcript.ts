@@ -795,6 +795,7 @@ export class SessionTranscript {
     // An adopted turn (`syncStatus`) learns its id from the first event that names one.
     if (this.adopted && this.turn.turnId === undefined && turnId !== '') {
       this.turn = { ...this.turn, turnId };
+      batch.list = true;
       batch.state = true;
     }
     switch (method) {
@@ -1073,11 +1074,38 @@ export class SessionTranscript {
       next.push(id);
       members = [];
     };
+    let exchange: string | undefined;
+    const suggestions: string[] = [];
+    const finishExchange = (last: boolean): void => {
+      flush();
+      // After a reload Core can report a running session before its turn id is known.
+      const active =
+        this.turn.running &&
+        (this.turn.turnId === undefined ? last : this.turn.turnId === exchange);
+      if (!active) next.push(...suggestions);
+      suggestions.length = 0;
+    };
     // A run of tool calls and the thinking between them, within one turn, is one group: text, a
     // message, a card of its own or a new turn ends it.
     for (const id of this.order) {
       const row = this.rows.get(id);
-      if (row?.kind === 'item' && (isGrouped(row.item) || row.item.type === 'reasoning')) {
+      if (!row || row.kind === 'group' || row.kind === 'working') continue;
+      const starts =
+        row.kind === 'optimistic' || (row.kind === 'item' && row.item.type === 'userMessage');
+      const turnId: string | undefined = row.turnId ?? (starts ? id : exchange);
+      if (turnId !== exchange) {
+        finishExchange(false);
+        exchange = turnId;
+      }
+      if (
+        row.kind === 'item' &&
+        row.item.type === 'dynamicToolCall' &&
+        row.item.tool === 'SuggestNextSteps'
+      ) {
+        suggestions.push(id);
+        continue;
+      }
+      if (row.kind === 'item' && (isGrouped(row.item) || row.item.type === 'reasoning')) {
         if (groupTurn !== row.turnId) flush();
         groupTurn = row.turnId;
         members.push(id);
@@ -1086,7 +1114,7 @@ export class SessionTranscript {
         next.push(id);
       }
     }
-    flush();
+    finishExchange(true);
     next.push(...this.approvalIds);
     if (this.turn.running) {
       next.push(WORKING_ROW);

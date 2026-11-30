@@ -78,6 +78,58 @@ describe('SessionTranscript rows', () => {
     text('m1', 'Done.'),
   ];
 
+  const suggestion: Item = {
+    type: 'dynamicToolCall',
+    tool: 'SuggestNextSteps',
+    itemId: 'next',
+    status: 'completed',
+    arguments: { suggestions: [{ title: 'Test', prompt: 'Run the tests' }] },
+  };
+
+  it('defers suggestions until the turn ends, after its final answer', () => {
+    const transcript = new SessionTranscript();
+    const events = liveTurn('t1', [
+      user('u', 'Fix it'),
+      suggestion,
+      thought('thinking'),
+      text('answer', 'Done'),
+    ]);
+    transcript.apply(events.slice(0, -1));
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', WORKING_ROW]);
+    transcript.apply(events.slice(-1));
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', 'next']);
+    transcript.apply([note('turn/started', { turnId: 't2' })]);
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', 'next', WORKING_ROW]);
+  });
+
+  it('keeps suggestions at their own turn end when loading legacy history in pages', () => {
+    const transcript = new SessionTranscript();
+    const entries = [
+      user('u1', 'Fix'),
+      suggestion,
+      text('answer', 'Done'),
+      user('u2', 'Thanks'),
+    ].map((item) => ({ entryId: item.itemId, item }));
+    transcript.load(entries.slice(2), 2);
+    transcript.prepend(entries.slice(0, 2), 0);
+    expect(transcript.rowIds()).toEqual(['u1', 'answer', 'next', 'u2']);
+  });
+
+  it('withholds the last turn suggestions when a reload adopts a running session', () => {
+    const transcript = new SessionTranscript();
+    transcript.syncStatus('running');
+    transcript.load(
+      [suggestion, text('answer', 'Done')].map((item) => ({
+        entryId: item.itemId,
+        turnId: 't1',
+        item,
+      })),
+    );
+    expect(transcript.rowIds()).toEqual(['answer', WORKING_ROW]);
+    transcript.syncStatus('idle');
+    expect(transcript.rowIds()).toEqual(['answer', 'next']);
+  });
+
   it('folds a run of tool calls, commands included, into one group', () => {
     const transcript = new SessionTranscript();
     transcript.apply(liveTurn('t1', items));
