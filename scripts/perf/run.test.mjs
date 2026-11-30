@@ -113,7 +113,9 @@ it('does not turn a partially failed imported run into a passing report', async 
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
 
 it('can judge an older complete measurement that originally had no baseline', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'piarc unjudged run '));
@@ -149,7 +151,9 @@ it('can judge an older complete measurement that originally had no baseline', as
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
 
 it('takes the worse median of several reports, for a baseline one lucky run does not set', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'piarc several runs '));
@@ -183,7 +187,9 @@ it('takes the worse median of several reports, for a baseline one lucky run does
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
 
 it('records without judging under --record-only, but still fails a broken measurement', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'piarc record only '));
@@ -221,4 +227,6 @@ it('records without judging under --record-only, but still fails a broken measur
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
