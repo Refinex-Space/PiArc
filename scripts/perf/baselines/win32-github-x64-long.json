@@ -1,0 +1,13 @@
+{
+  "machine": "github-x64",
+  "lane": "long",
+  "platform": "win32-x64",
+  "cpu": "AMD EPYC 7763 64-Core Processor                ",
+  "updated": "2026-11-30T20:34:22.647Z",
+  "reason": "Initial hosted long-run reference on PiArc v1.0.0, performance workflow 46482311989 (Windows x64); application sources unchanged.",
+  "values": {
+    "long-run-growth-main": 13.974249697187222,
+    "long-run-growth-renderer": -1.8646525272279662,
+    "long-run-growth-agent-host": 129.0287556754623
+  }
+}

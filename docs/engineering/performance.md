@@ -307,3 +307,13 @@ node scripts/perf/run.mjs --lane long --absolute --machine <机器类别>
 性能探针在每个平台从同一份 `scripts/speech/corpus.json` 现场合成 30 条中英短句，以及其中定义的静音、噪声和长音频。生成工具在 `scripts/perf/voice-fixture/package-lock.json` 单独锁定，在本机运行探针前执行 `npm ci --ignore-scripts --prefix scripts/perf/voice-fixture`。测试工具与生成音频都不进入桌面安装包。质量评测继续使用原来的命名系统音色和 CER、WER、MER 门槛。
 
 Windows 从被测进程读取累计 CPU 时间和私有工作集。macOS 读取进程 CPU 时间和物理内存占用。托管机各自使用同一平台、机器类别和测量方法的历史发布版作对照。
+
+1.1.0 发版前首次记录了两种托管机的 Nightly 和一小时长会话基线。选取规则为每个平台、每条流水线取第一个测量完整的历史参考报告。参考分支从 `v1.0.0` 派生，使用同一套语音性能语料。两种平台各有 38 个短时指标和 3 个长会话指标。
+
+| 参考报告 | 使用的测量 | 说明 |
+|---|---|---|
+| [原版应用测量](https://github.com/Refinex-Space/PiArc/actions/runs/46482311989) | 两个平台的 long | 应用代码与 1.0.0 一致，两个一小时报告完整。原版浏览器在一万节点页面上超过 IPC 上限，短时报告有缺项。 |
+| [浏览器修正后的测量](https://github.com/Refinex-Space/PiArc/actions/runs/46484320792) | Windows nightly | 历史参考中回移了浏览器元素引用的紧凑 JSON 编码，保留原 IPC 上限。Windows 的 38 项均有结果。macOS 的空闲探针触发 CSP，报告有缺项。 |
+| [空闲探针修正后的测量](https://github.com/Refinex-Space/PiArc/actions/runs/46529164221) | macOS nightly | 在同一历史应用上修正了等待终端首帧的测量方法。38 项均有结果。 |
+
+登记基线采用 `run.mjs --from-report --update-baseline`。首次测量缺少比较对象时，参考作业会报告尚无判定；登记前逐一核对所用报告的机器类别、指标数与 `measurementErrors`。发布候选独立执行完整的两条流水线并按既定阈值判定。
