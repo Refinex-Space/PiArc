@@ -16,6 +16,7 @@
 //
 // The command fails on an entry without a reason and on an entry that applies to this run
 // (version in range, platform listed, scenario ran) but matches no difference.
+import { isDeepStrictEqual } from 'node:util';
 import { parse } from 'yaml';
 
 import { isRecord } from '../lib/repo.mjs';
@@ -23,7 +24,7 @@ import { compilePattern } from './diff.mjs';
 
 /**
  * @typedef {{ scenario: string, path: string, claude_code: string, reason: string,
- *   follow_up?: string, platforms?: string[], index: number }} Entry
+ *   follow_up?: string, platforms?: string[], piarc_only?: Record<string, unknown>, index: number }} Entry
  * @typedef {{ scenario: string, reason: string }} Exclusion
  * @typedef {{ entries: Entry[], excluded: Exclusion[] }} Allowlist
  */
@@ -130,7 +131,15 @@ export function parseAllowlist(text) {
     problems.push(`l3-allowlist.yaml: unknown field \`${key}\``);
   }
   const differences = Array.isArray(doc.differences) ? doc.differences : [];
-  const fields = new Set(['scenario', 'path', 'claude_code', 'reason', 'follow_up', 'platforms']);
+  const fields = new Set([
+    'scenario',
+    'path',
+    'claude_code',
+    'reason',
+    'follow_up',
+    'platforms',
+    'piarc_only',
+  ]);
   for (const [index, raw] of differences.entries()) {
     const where = `differences[${String(index)}]`;
     if (!isRecord(raw)) {
@@ -150,12 +159,16 @@ export function parseAllowlist(text) {
     ) {
       problems.push(`${where}: platforms must list macos and/or windows`);
     }
+    if (raw.piarc_only !== undefined && !isRecord(raw.piarc_only)) {
+      problems.push(`${where}: piarc_only must describe a declaration`);
+    }
     const entry = {
       scenario: text('scenario'),
       path: text('path'),
       claude_code: text('claude_code'),
       reason: text('reason'),
       index,
+      ...(isRecord(raw.piarc_only) ? { piarc_only: raw.piarc_only } : {}),
       ...(text('follow_up') === '' ? {} : { follow_up: text('follow_up') }),
       ...(listed ? { platforms: platforms.filter((p) => typeof p === 'string') } : {}),
     };
@@ -228,7 +241,12 @@ export function applyAllowlist(
     /** @type {import('./diff.mjs').Difference[]} */
     const unexplained = [];
     for (const difference of list) {
-      const entry = entries.find((e) => compilePattern(e.path).test(difference.path));
+      const entry = entries.find(
+        (e) =>
+          compilePattern(e.path).test(difference.path) &&
+          (e.piarc_only === undefined ||
+            (difference.claude === undefined && isDeepStrictEqual(e.piarc_only, difference.piarc))),
+      );
       if (entry === undefined) {
         unexplained.push(difference);
       } else {
