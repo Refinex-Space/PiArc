@@ -37,6 +37,8 @@ import type { PendingAttachment } from '../composer/attachments.js';
 
 /** An attachment as the user message shows it: a stored attachment or one being sent. */
 export interface AttachmentChip {
+  readonly file?: Blob;
+  readonly imageKey?: string;
   readonly kind: 'image' | 'pdf';
   readonly name: string;
   readonly mimeType: string;
@@ -269,6 +271,13 @@ export function chipOf(value: unknown): AttachmentChip[] {
     return [];
   }
   const size = isRecord(value.blob) ? numberOr(value.blob.size) : numberOr(value.size);
+  const extension = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+  }[value.mimeType];
+  const digest = isRecord(value.blob) ? value.blob.sha256 : undefined;
   const pageCount = numberOr(value.pageCount);
   return [
     {
@@ -276,6 +285,9 @@ export function chipOf(value: unknown): AttachmentChip[] {
       name: value.name,
       mimeType: value.mimeType,
       size: size ?? 0,
+      ...(value.kind === 'image' && extension && typeof digest === 'string'
+        ? { imageKey: digest + '.' + extension }
+        : {}),
       ...(pageCount === undefined ? {} : { pageCount }),
     },
   ];

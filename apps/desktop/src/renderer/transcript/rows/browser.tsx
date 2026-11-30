@@ -2,12 +2,13 @@
 // opened, the script, the hosts the browser kept its pages from, what it printed and the
 // screenshots it took (ADR-0093). The screenshots are the session's blobs, shown through
 // short-lived preview URLs the main process grants to this page; a click enlarges one.
-import { useContext, useEffect, useState } from 'react';
+import { useContext } from 'react';
 
 import type { BrowserItemImage, Item } from '@piarc/protocol';
 
 import { useT } from '../../app/app-context.js';
 import { MediaTrigger } from '../../files/markdown/MediaTrigger.js';
+import { useSessionImage } from '../use-session-image.js';
 import { revealBidi } from '../reveal.js';
 import { TranscriptContext, useExpanded } from '../services.js';
 import { CommandText, StepRow, type StepState } from './parts.js';
@@ -25,37 +26,7 @@ function Shot({
   readonly image: BrowserItemImage;
   readonly label: string;
 }) {
-  const [url, setUrl] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let live = true;
-    let granted = '';
-    setUrl(undefined);
-    setFailed(false);
-    window.piarc.sessionImage(sessionId, image.blob).then(
-      (next) => {
-        if (live) {
-          granted = next;
-          setUrl(next);
-        } else {
-          void window.piarc.sessionImage(sessionId, image.blob, next).catch(() => {
-            // Already released with the page's other previews.
-          });
-        }
-      },
-      () => {
-        if (live) setFailed(true);
-      },
-    );
-    return () => {
-      live = false;
-      if (granted !== '') {
-        void window.piarc.sessionImage(sessionId, image.blob, granted).catch(() => {
-          // Already released with the page's other previews.
-        });
-      }
-    };
-  }, [sessionId, image.blob]);
+  const { url, failed, setFailed } = useSessionImage(sessionId, image.blob);
   if (failed) return null;
   return (
     <span

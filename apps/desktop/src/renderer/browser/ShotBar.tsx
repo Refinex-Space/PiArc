@@ -20,6 +20,7 @@ export const SHOT_LABELS: Readonly<Record<ShotKind, MessageId>> = {
 export function ShotBar({
   image,
   kind,
+  copied,
   onCopy,
   onSave,
   onAdd,
@@ -27,6 +28,7 @@ export function ShotBar({
 }: {
   readonly image: BrowserImage;
   readonly kind: ShotKind;
+  readonly copied: boolean;
   readonly onCopy: () => void;
   readonly onSave: () => void;
   readonly onAdd: () => void;
@@ -55,8 +57,13 @@ export function ShotBar({
           size: `${format.number(image.width)} × ${format.number(image.height)}`,
         })}
       </span>
-      <Button size="small" data-testid="browser-shot-copy" onClick={onCopy}>
-        {t('browser.shot.copy')}
+      <Button
+        size="small"
+        data-testid="browser-shot-copy"
+        aria-label={t('browser.shot.copy')}
+        onClick={onCopy}
+      >
+        <span role="status">{t(copied ? 'transcript.copied' : 'browser.shot.copy')}</span>
       </Button>
       <Button size="small" data-testid="browser-shot-save" onClick={onSave}>
         {t('browser.shot.save')}

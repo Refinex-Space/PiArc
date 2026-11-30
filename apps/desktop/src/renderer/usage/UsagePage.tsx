@@ -340,7 +340,7 @@ function UsageOverview({ report }: { readonly report: UsageReport }) {
         <div>
           <dt>{t('usage.costColumn')}</dt>
           <dd>
-            <Cost cost={report.cost} partial={report.partial} testId="usage-total-cost" />
+            <Cost cost={report.cost} partial={report.partial} testId="usage-total-cost" bare />
           </dd>
         </div>
       </dl>

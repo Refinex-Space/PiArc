@@ -74,6 +74,9 @@ test('visible, full page, region and element screenshots; copy, save and add', a
     // Copy puts an image on the clipboard.
     await withSavedClipboard(app, async () => {
       await page.getByTestId('browser-shot-copy').click();
+      await expect(page.getByTestId('browser-shot').getByRole('status')).toHaveText(
+        /copied|已复制/i,
+      );
       await expect
         .poll(() =>
           app.evaluate(async ({ clipboard }) =>
@@ -149,6 +152,7 @@ test('visible, full page, region and element screenshots; copy, save and add', a
     const scale = visible.width / canvas.width;
     await withSavedClipboard(app, async () => {
       await regionCard.getByTestId('browser-shot-copy').click();
+      await expect(regionCard.getByRole('status')).toHaveText(/copied|已复制/i);
       // The PNG on the clipboard: its size from the header.
       const size = () =>
         app.evaluate(async ({ clipboard }) => {

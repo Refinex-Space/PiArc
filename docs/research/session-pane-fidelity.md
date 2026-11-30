@@ -39,7 +39,7 @@
 | 外壳 | `src/source-composer.css`、`generated/code-composer-v4/chat-composer-shell.mjs` | 单行高 44，内距 8，圆角 14，亮 #fff 暗 #303030；1 px 细线环加 0 4 20 3.5% 阴影，聚焦 7.5%；200 ms 过渡 | 46 高、圆角 15、阴影 5.5% | 复刻 | 两档密度测量 | 已对齐：`gallery/composer/` 的 working、conversation 与 menu-mode |
 | 编辑区 | `chat-composer-layout.mjs`、`source-composer-editor.css` | 15/21，最高 min(384, 40svh) 后内部滚动，占位色 #878787 | 15/24，自动增高 | 复刻行高与最高值 | 多行、长文截图 | 已对齐：`gallery/composer/` 的 working、conversation 与 menu-mode |
 | 占位文字 | `src/composer-placeholder.mjs` | 空闲 "Type / for commands"；运行中 "⏎ to send, ⌘⏎ to queue for later" | 一句长占位；运行中提示在框下另起一行 | 改造：空闲短占位，运行中把 steer 与排队写进占位，删除框下提示行 | 截图、读屏名称 | 已对齐：`gallery/composer/` 的 working、conversation 与 menu-mode |
-| 附件 | `composer-attachment-tiles.mjs` | 120×120 方块，圆角 12，细线环，右上 20 圆形移除按钮悬停才显示 | 文字胶囊 "IMG/PDF" | 改造：PiArc 发送前没有缩略图数据，做成 120×44 的文件卡（图标、名称、大小），移除按钮同参考 | 截图 | 已对齐（改造）：文件卡（图标、名称、大小），截断长名；`gallery/input/` |
+| 附件 | `composer-attachment-tiles.mjs` | 120×120 方块，圆角 12，细线环，右上 20 圆形移除按钮悬停才显示 | 文字胶囊 "IMG/PDF" | 附件保留名称、大小和移除按钮；图片显示可放大的缩略图，PDF 显示文件图标 | 截图 | 输入框从待发文件取图；已发送消息从会话附件加载，重开会话后可查看 |
 | 提及 | `source-composer-editor.jsx` | 编辑器内是强调色文字，悬停淡底光晕，无胶囊底色 | 胶囊底色 | 复刻 | 截图 | 已对齐：`gallery/input/` |
 | `/` 面板 | `src/source-slash-menu.{jsx,css}` | 宽 240–512，最高 384，行高 28，左右 10，圆角 14，面板内距 6；匹配字加粗；描述在行尾 | 分组列表，行高 24 | 复刻尺寸；分组标题保留（PiArc 的命令来源有意义） | 键盘、筛选截图 | 已对齐：`gallery/composer/picker-*`、`menu-add-*` |
 | `@` 面板 | `src/source-mention-dropdown.{jsx,css}` | 宽 420（有描述 560），行内距 (28−20)/2×8，16 图标 | 35rem 宽列表 | 复刻 | 截图 | 已对齐：`gallery/composer/picker-*`、`menu-add-*` |

@@ -161,7 +161,10 @@ function UserBubble({
   /** The branch switcher, shown at all times. */
   readonly branches?: ReactNode;
 }) {
-  const { openFile } = useTranscriptView().actions;
+  const {
+    actions: { openFile },
+    fileLinks,
+  } = useTranscriptView();
   const t = useT();
   const list = useListActions();
   // A long message folds to a fixed height with a fade; the reader opens it in place.
@@ -196,7 +199,7 @@ function UserBubble({
       data-row-id={id}
       data-state={state}
     >
-      <AttachmentChips attachments={input.attachments} />
+      <AttachmentChips sessionId={fileLinks?.sessionId} attachments={input.attachments} />
       <div className="row-user-bubble" data-testid="user-message" data-state={state}>
         <div ref={body} className="row-user-text" data-folded={folded}>
           <MentionText text={input.text} mentions={input.mentions} onOpen={openFile} />

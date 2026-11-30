@@ -63,7 +63,7 @@ import { placeBeside, scaleRect, type Placement } from './inline-place.js';
 
 /** What the region card does with the selected region. */
 export type RegionAction = 'copy' | 'save' | 'add';
-interface Box {
+export interface Box {
   x: number;
   y: number;
   width: number;
@@ -287,6 +287,7 @@ export function AnnotateSurface({
   mode,
   onAdd,
   onRegion,
+  copiedRegion,
   onClose,
 }: {
   readonly image: BrowserImage;
@@ -294,6 +295,7 @@ export function AnnotateSurface({
   readonly mode: 'annotate' | 'region';
   readonly onAdd: (image: BrowserImage, items: BrowserContextItem[]) => void;
   /** The selected region (image pixels) and what to do with it. */
+  readonly copiedRegion?: Box | undefined;
   readonly onRegion: (rect: Box, action: RegionAction, comment: string) => void;
   readonly onClose: () => void;
 }) {
@@ -840,12 +842,15 @@ export function AnnotateSurface({
               </Button>
               <Button
                 size="small"
+                aria-label={t('browser.shot.copy')}
                 data-testid="browser-shot-copy"
                 onClick={() => {
                   onRegion(region.rect, 'copy', note.trim());
                 }}
               >
-                {t('browser.shot.copy')}
+                <span role="status">
+                  {t(copiedRegion === region.rect ? 'transcript.copied' : 'browser.shot.copy')}
+                </span>
               </Button>
               <Button
                 size="small"

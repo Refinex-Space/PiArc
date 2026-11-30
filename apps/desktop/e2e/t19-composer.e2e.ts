@@ -257,7 +257,7 @@ test('images and PDFs by drop and paste reach the model; refused files say why',
   mock,
   workspaces,
 }, testInfo) => {
-  await openSession(app, page, workspaces, 'attach 附件', 't19-input', 'Hello');
+  const { id } = await openSession(app, page, workspaces, 'attach 附件', 't19-input', 'Hello');
   await idle(page);
   const png = await fixture('pixel.png');
   const pdf = await fixture('report.pdf');
@@ -265,6 +265,10 @@ test('images and PDFs by drop and paste reach the model; refused files say why',
   await page.getByTestId('composer-input').click();
   await giveFiles(page, 'paste', [{ name: 'report.pdf', type: 'application/pdf', base64: pdf }]);
   await expect(page.getByTestId('pending-attachment')).toHaveCount(2);
+  await expect(page.getByTestId('pending-attachment').locator('img')).toHaveJSProperty(
+    'naturalWidth',
+    1,
+  );
   // Not accepted: another type, and an image over Core's limit.
   const big = Buffer.alloc(6 * 1024 * 1024, 1).toString('base64');
   await giveFiles(page, 'drop', [
@@ -282,6 +286,7 @@ test('images and PDFs by drop and paste reach the model; refused files say why',
   const chips = page.getByTestId('user-row').nth(1).getByTestId('attachment-chip');
   await expect(chips).toHaveCount(2);
   await expect(chips.nth(0)).toHaveAttribute('data-kind', 'image');
+  await expect(chips.nth(0).locator('img')).toHaveJSProperty('naturalWidth', 1);
   await expect(chips.nth(1)).toContainText('PDF report.pdf, 12 pages');
   const sent = await requests(mock, 't19-input');
   const blocks = lastUserBlocks(sent.at(-1)?.body ?? {});
@@ -297,6 +302,9 @@ test('images and PDFs by drop and paste reach the model; refused files say why',
   expect(text).toContain('<attachment name="report.pdf" type="application/pdf" pages="12"');
   expect(text).toContain('Report page 12');
   await screenshots(page, testInfo, 'attachments-sent');
+  await page.reload();
+  await page.locator(`[data-testid="session-row"][data-session-id="${id}"]`).click();
+  await expect(chips.nth(0).locator('img')).toHaveJSProperty('naturalWidth', 1);
 });
 
 test('running: Enter steers, Mod+Enter queues (edit, delete), Esc stops', async ({

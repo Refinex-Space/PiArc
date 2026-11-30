@@ -14,6 +14,14 @@ describe('session images (ADR-0093)', () => {
     expect(imageType(new Uint8Array())).toBeUndefined();
   });
 
+  it('recognises GIF and WebP attachments by signature', () => {
+    const bytes = (text: string) => new TextEncoder().encode(text);
+    expect(imageType(bytes('GIF87a'))).toBe('image/gif');
+    expect(imageType(bytes('GIF89a'))).toBe('image/gif');
+    expect(imageType(bytes('RIFF0000WEBP'))).toBe('image/webp');
+    expect(imageType(bytes('RIFF0000WAVE'))).toBeUndefined();
+  });
+
   it('accepts only SHA-256 blob names', () => {
     expect(isBlobName('a'.repeat(64))).toBe(true);
     expect(isBlobName('A'.repeat(64))).toBe(false);

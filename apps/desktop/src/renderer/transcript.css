@@ -2997,3 +2997,13 @@
 .tool-call-link {
   margin-inline-start: var(--piarc-space-1);
 }
+
+.attachment-preview img {
+  width: calc(2 * var(--piarc-workbench-composer-height));
+  height: var(--piarc-workbench-composer-height);
+  object-fit: contain;
+  border-radius: var(--piarc-session-radius);
+}
+.attachment-preview .md-media-expand {
+  display: none;
+}

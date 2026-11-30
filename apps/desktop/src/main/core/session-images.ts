@@ -1,9 +1,9 @@
 // Screenshots of tool results in the transcript (ADR-0093): Core keeps each image a tool
 // returned (the `Browser` tool's) in the session's blobs, named by its SHA-256; a workbench
 // page asks for a short-lived URL of one and shows it like any other preview image. Grants
-// belong to the asking page and end with it; only PNG and JPEG bytes are served, recognised by
+// belong to the asking page and end with it; raster images from blobs and stored attachments are recognised by
 // their content, under the same sandboxed headers as the Markdown image previews.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { open } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -21,7 +21,7 @@ const POOL_COUNT = 128;
 
 interface Shot {
   readonly owner: WebContents;
-  readonly mime: 'image/png' | 'image/jpeg';
+  readonly mime: string;
   readonly bytes: Buffer;
 }
 
@@ -29,12 +29,15 @@ const shots = new Map<string, Shot>();
 const watched = new WeakSet<WebContents>();
 
 /** The image type of `bytes` by its signature, or undefined. */
-export function imageType(bytes: Uint8Array): 'image/png' | 'image/jpeg' | undefined {
+export function imageType(bytes: Uint8Array): string | undefined {
   const png = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
   if (bytes.length >= png.length && png.every((b, i) => bytes[i] === b)) return 'image/png';
   if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
     return 'image/jpeg';
   }
+  const ascii = (start: number, end: number) => String.fromCharCode(...bytes.subarray(start, end));
+  if (['GIF87a', 'GIF89a'].includes(ascii(0, 6))) return 'image/gif';
+  if (ascii(0, 4) === 'RIFF' && ascii(8, 12) === 'WEBP') return 'image/webp';
   return undefined;
 }
 
@@ -98,7 +101,13 @@ export function sessionImageResponse(req: Request): Response | undefined {
  */
 export function registerSessionImageHandlers(register: RegisterHandler, dataDir: string): void {
   register(IPC_CHANNELS.sessionImage, async ({ sender, senderFrame }, [id, blob, release]) => {
-    if (senderFrame !== sender.mainFrame || !isSessionId(id) || !isBlobName(blob)) {
+    const attachment =
+      typeof blob === 'string' && /^[a-f0-9]{64}\.(?:png|jpg|gif|webp)$/u.test(blob);
+    if (
+      senderFrame !== sender.mainFrame ||
+      !isSessionId(id) ||
+      (!attachment && !isBlobName(blob))
+    ) {
       throw new TypeError('Invalid session image');
     }
     if (release !== undefined) {
@@ -106,9 +115,15 @@ export function registerSessionImageHandlers(register: RegisterHandler, dataDir:
       if (shots.get(release)?.owner === sender) shots.delete(release);
       return '';
     }
-    const bytes = await readBlob(path.join(dataDir, 'sessions', id, 'blobs', blob));
+    const bytes = await readBlob(
+      path.join(dataDir, 'sessions', id, attachment ? 'attachments' : 'blobs', blob),
+    );
+    if (attachment && createHash('sha256').update(bytes).digest('hex') !== blob.slice(0, 64)) {
+      throw new Error('Invalid attachment digest');
+    }
     const mime = imageType(bytes);
-    if (mime === undefined) throw new Error('Not an image');
+    if (!mime || (!attachment && mime !== 'image/png' && mime !== 'image/jpeg'))
+      throw new Error('Not an image');
     watch(sender);
     let held = bytes.byteLength;
     let count = 0;

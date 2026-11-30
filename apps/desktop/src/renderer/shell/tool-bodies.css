@@ -311,11 +311,14 @@
   min-height: 100%;
 }
 
-.bg-card-actions {
-  display: flex;
+.bg-card-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: flex-end;
   gap: var(--piarc-space-1);
+}
+.bg-card-heading .bg-task-error {
+  grid-column: 1 / -1;
 }
 .bg-tasks-card .bg-card-all {
   justify-self: start;

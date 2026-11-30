@@ -1,3 +1,4 @@
+import { AttachmentImage } from './AttachmentImage.js';
 // The composer (architecture sections 8.2 and 8.5): ProseMirror multi-line input with `@` mention
 // chips found by Core's fuzzy file search, the `/` command palette of Core's commands, image and
 // PDF attachments by drop or paste, the idle/running key semantics of intents.ts, and the input
@@ -28,7 +29,6 @@ import {
   FileCodeCornerIcon,
   FileGlyph,
   GearIcon,
-  ImageGlyph,
   LayoutFreeformIcon,
   PaperclipIcon,
   PlusIcon,
@@ -1063,9 +1063,13 @@ export function Composer({
                 data-testid="pending-attachment"
                 data-kind={attachment.kind}
               >
-                <span className="attachment-chip-icon" aria-hidden="true">
-                  {attachment.kind === 'pdf' ? <FileGlyph size={20} /> : <ImageGlyph size={20} />}
-                </span>
+                {attachment.kind === 'image' ? (
+                  <AttachmentImage attachment={attachment} />
+                ) : (
+                  <span className="attachment-chip-icon" aria-hidden="true">
+                    <FileGlyph size={20} />
+                  </span>
+                )}
                 <span className="attachment-chip-text">
                   <span className="attachment-chip-name">{attachment.name}</span>
                   <span className="attachment-chip-size">{formatSize(attachment.size)}</span>

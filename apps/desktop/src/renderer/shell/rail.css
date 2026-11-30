@@ -331,7 +331,8 @@
 }
 /* Background tasks are rows in their card, not cards of their own. */
 :root[data-app] .workbench-rail .bg-task {
-  padding: var(--piarc-space-2) 0;
+  padding: var(--piarc-space-1) 0;
+  border: 0;
   border-radius: 0;
   background: transparent;
 }

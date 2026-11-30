@@ -50,7 +50,12 @@ export function Cost({
   }
   const text = formatCost(cost, locale);
   return (
-    <span className="usage-cost" data-testid={testId} data-cost={String(cost)}>
+    <span
+      className="usage-cost"
+      data-testid={testId}
+      data-cost={String(cost)}
+      title={bare && partial ? t('usage.costPartial', { cost: text }) : undefined}
+    >
       {bare ? text : t(partial ? 'usage.costPartial' : 'usage.cost', { cost: text })}
     </span>
   );
