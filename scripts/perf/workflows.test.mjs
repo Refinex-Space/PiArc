@@ -1,5 +1,6 @@
-// T44-A02: the PR pipeline runs the performance smoke on macOS and Windows, and the Nightly
-// workflow runs the full measurement and the shortened long run on both; the files parse.
+// T44-A02: the PR-lane performance smoke runs on macOS and Windows (in the Nightly workflow
+// since ADR-0112), and Performance Nightly runs the full measurement and the shortened long run
+// on both; the files parse.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -33,8 +34,8 @@ async function job(file, job) {
 }
 
 describe('performance pipelines', () => {
-  it('runs the PR smoke on both platforms', async () => {
-    const desktop = await job('ci.yml', 'desktop-release');
+  it('runs the PR-lane smoke nightly on both platforms', async () => {
+    const desktop = await job('nightly.yml', 'desktop-release');
     expect(desktop.os).toEqual(['macos-latest', 'windows-latest']);
     const smoke = desktop.runs.find((run) => run.startsWith('node scripts/perf/run.mjs --lane pr'));
     expect(smoke).toBe(
@@ -54,7 +55,7 @@ describe('performance pipelines', () => {
 it('keeps release checks scheduled when an independent desktop test fails', async () => {
   // The release checks run in their own job, beside the L4 shards; within it the performance
   // smoke runs last and a failed development package does not skip the release checks.
-  const { steps } = await job('ci.yml', 'desktop-release');
+  const { steps } = await job('nightly.yml', 'desktop-release');
   const development = steps.find((step) => step.name === 'Package the development flavor');
   const release = steps.find((step) => step.name === 'Package the release flavor');
   expect(release?.id).toBe('release');
@@ -63,7 +64,7 @@ it('keeps release checks scheduled when an independent desktop test fails', asyn
   expect(steps.find((step) => step.name === 'Performance smoke')?.if).toBe(
     "${{ !cancelled() && steps.development.outcome == 'success' }}",
   );
-  const l4 = await job('ci.yml', 'desktop-l4');
+  const l4 = await job('nightly.yml', 'desktop-l4');
   expect(
     l4.runs.some((run) => run.includes('check:fuses') || run.includes('--flavor release')),
   ).toBe(false);

@@ -1,7 +1,22 @@
+# CI for pull requests and main (docs/engineering/testing.md section 2.1, ADR-0112). It answers
+# one question fast: does this change keep the build, the checks and the core flows working?
+#
+#   changes         which checks the change needs (scripts/ci/changes.mjs): docs, frontend, full;
+#   verify run      `npm run verify` on both platforms, without the Rust and L2 steps for a
+#                   frontend-only change, not at all for prose;
+#   desktop smoke   the L4 smoke set (security boundary and core flows, dev form) on both platforms;
+#   verify / desktop L4 (<os>)
+#                   the required checks: they always report, success when the work they cover
+#                   passed or was not needed, so a skipped job never leaves a PR waiting.
+#
+# Packages, the four Core targets, the release-flavor checks, the whole L4 suite and the
+# performance smoke run in the Nightly workflow (nightly.yml) and before a release.
 name: CI
 
 on:
+  # Pull requests run on their own event; branches without a PR run on demand.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -10,22 +25,50 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # A newer commit of the same pull request replaces the run; main keeps every run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  verify:
-    name: verify (${{ matrix.os }})
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The pull request's merge commit and its first parent (the base branch's tip).
+          fetch-depth: 2
+
+      - name: Set up Node from .nvmrc
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+
+      # main and manual runs check everything; a pull request checks what it changes.
+      - name: Classify the change
+        id: scope
+        env:
+          BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
+        run: node scripts/ci/changes.mjs --base "$BASE"
+
+  verify-run:
+    name: verify run (${{ matrix.os }})
+    needs: changes
+    if: ${{ needs.changes.outputs.scope != 'docs' }}
     strategy:
       fail-fast: false
       matrix:
         # macos-latest is arm64; windows-latest is x64.
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # Windows needs about 45 minutes for the 16 steps on a cold cache (building Core and the
-    # Rust tests take most of it); the hour was too close.
-    timeout-minutes: 90
+    # About 25 minutes on Windows with a warm cache (Core and the Rust tests take most of it).
+    timeout-minutes: 60
     env:
       CARGO_TERM_COLOR: always
+      SCOPE: ${{ needs.changes.outputs.scope }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -54,16 +97,17 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .tools/cache/ghostty-vt
-          key: ghostty-vt-${{ github.job }}-${{ matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
+          key: ghostty-vt-verify-${{ matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
 
+      # cargo-deny for step 11, ripgrep and fd for the Agent Host comparison tests (Vitest).
       - name: Install pinned tools (cargo-deny, cargo-audit, ripgrep, fd, bindgen-cli)
         run: node scripts/dev/install-tools.mjs
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
 
-      - name: Verify
-        run: npm run verify
+      - name: Verify (${{ env.SCOPE }})
+        run: npm run verify -- --scope ${{ env.SCOPE }}
 
       - name: Upload the L2 report
         if: always()
@@ -73,20 +117,21 @@ jobs:
           path: target/l2/results.json
           if-no-files-found: ignore
 
-  desktop-l4:
-    # L4 needs a packaged Electron app (docs/engineering/testing.md, L4). The suite (both forms,
-    # about 700 tests on one worker) does not fit one job's hour, so each platform runs it in
-    # four shards; `desktop` below reports them under the required check names.
-    name: desktop L4 (${{ matrix.os }}, ${{ matrix.shard }}/4)
+  desktop-smoke:
+    # The L4 smoke set (PIARC_L4_SET=smoke in apps/desktop/playwright.config.ts) in the dev form:
+    # the production bundle on Electron from node_modules, with the development Core module.
+    name: desktop smoke (${{ matrix.os }})
+    needs: changes
+    if: ${{ needs.changes.outputs.scope != 'docs' }}
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
-        shard: [1, 2, 3, 4]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       PIARC_EVIDENCE_TASK: ci
+      PIARC_L4_SET: smoke
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -119,7 +164,8 @@ jobs:
       - name: Download the Electron binary (skipped by --ignore-scripts)
         run: node node_modules/electron/install.js
 
-      # package:desktop builds the Core module of the flavor before packaging.
+      # package:desktop builds the Core module of the flavor before packaging; the dev form runs
+      # the .vite/ bundle it writes.
       - name: Package the development flavor
         run: npm run package:desktop -- --flavor development
 
@@ -137,374 +183,53 @@ jobs:
           Add-Type -AssemblyName System.Windows.Forms
           [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 
-      - name: L4 smoke and security tests (dev form and packaged app), shard ${{ matrix.shard }}/4
-        run: npm run test:e2e -w @piarc/desktop -- --shard=${{ matrix.shard }}/4
+      - name: L4 smoke (dev form)
+        run: npm run test:e2e -w @piarc/desktop -- --project dev
 
       - name: Upload L4 evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: l4-evidence-${{ matrix.os }}-${{ matrix.shard }}
+          name: l4-smoke-evidence-${{ matrix.os }}
           path: tmp/evidence/ci
           if-no-files-found: ignore
 
-  desktop-release:
-    # The release package's security checks and the performance smoke, beside the L4 shards.
-    name: desktop release checks (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: desktop-${{ matrix.os }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-desktop-${{ matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Download the Electron binary (skipped by --ignore-scripts)
-        run: node node_modules/electron/install.js
-
-      - name: Package the release flavor
-        id: release
-        run: npm run package:desktop -- --flavor release
-
-      - name: Check the fuses of the release package
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        run: npm run check:fuses
-
-      - name: Probe the release package (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, remote debugging)
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        run: node scripts/ci/check-release-runtime.mjs
-
-      - name: Check the release layout (no test hooks, no test pages)
-        if: ${{ !cancelled() && steps.release.outcome == 'success' }}
-        run: node scripts/ci/check-app-layout.mjs --flavor release
-
-      # The performance probes measure the development package (scripts/perf/run.mjs).
-      - name: Package the development flavor
-        id: development
-        if: ${{ !cancelled() }}
-        run: npm run package:desktop -- --flavor development
-
-      # T44: the PR subset of chapter 11, five-run medians (hosted runners are noisy), judged against this runner class's
-      # baseline in scripts/perf/baselines/ (hosted runners are not the reference machines, so
-      # the absolute budgets are not checked here). A runner class without a baseline fails:
-      # record one from this job's perf-pr-<os> artifact with --from-report and
-      # --update-baseline (docs/engineering/performance.md section 2.1). The macOS runner only
-      # records (--record-only): its run-to-run spread is wider than the 10% gate; a failed
-      # probe still fails. Last, so that a performance failure does not skip the release checks
-      # above (R5).
-      - name: Performance smoke
-        if: ${{ !cancelled() && steps.development.outcome == 'success' }}
-        run: node scripts/perf/run.mjs --lane pr --runs 5 ${{ runner.os == 'macOS' && '--record-only' || '' }}
-
-      - name: Upload the performance report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: perf-pr-${{ matrix.os }}
-          path: tmp/perf/pr/report.json
-          if-no-files-found: ignore
-
-  desktop:
-    # The required checks "desktop L4 (<os>)": every L4 shard and the release checks passed.
-    # A matrix job's result covers all its legs, so each check reflects both platforms.
-    name: desktop L4 (${{ matrix.os }})
-    needs: [desktop-l4, desktop-release]
+  # The required checks keep their names (the main ruleset lists them). Each covers both
+  # platforms' legs of its job: a matrix job's result is the result of all its legs.
+  verify:
+    name: verify (${{ matrix.os }})
+    needs: [changes, verify-run]
     if: ${{ always() }}
     strategy:
       matrix:
         os: [macos-latest, windows-latest]
     runs-on: ubuntu-latest
     steps:
-      - name: Every shard and the release checks passed
+      - name: The change was classified and verify passed or was not needed
         env:
-          L4: ${{ needs.desktop-l4.result }}
-          RELEASE: ${{ needs.desktop-release.result }}
+          CHANGES: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          RESULT: ${{ needs.verify-run.result }}
         run: |
-          echo "L4 shards: $L4, release checks: $RELEASE"
-          test "$L4" = success && test "$RELEASE" = success
+          echo "changes: $CHANGES, scope: $SCOPE, verify: $RESULT"
+          test "$CHANGES" = success
+          test "$RESULT" = success || { test "$SCOPE" = docs && test "$RESULT" = skipped; }
 
-  core-build:
-    # The four prebuilt Core modules (ADR-0014). Both macOS targets build on Apple silicon,
-    # both Windows targets on x64 with MSVC (docs/research/electron-stack.md section 4).
-    # Each links libghostty-vt: the static library on macOS, the import library of the
-    # official DLL on Windows, which is uploaded next to the module (ADR-0017, S7 report).
-    name: core build (${{ matrix.target }})
+  desktop:
+    name: desktop L4 (${{ matrix.os }})
+    needs: [changes, desktop-smoke]
+    if: ${{ always() }}
     strategy:
-      fail-fast: false
       matrix:
-        include:
-          - { target: aarch64-apple-darwin, os: macos-latest }
-          - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: x86_64-pc-windows-msvc, os: windows-latest }
-          - { target: aarch64-pc-windows-msvc, os: windows-latest }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    env:
-      CARGO_TERM_COLOR: always
+        os: [macos-latest, windows-latest]
+    runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain and the ${{ matrix.target }} target
+      - name: The change was classified and the L4 smoke passed or was not needed
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          SCOPE: ${{ needs.changes.outputs.scope }}
+          RESULT: ${{ needs.desktop-smoke.result }}
         run: |
-          rustup toolchain install
-          rustup target add ${{ matrix.target }}
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: ${{ matrix.target }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-${{ github.job }}-${{ matrix.target || matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Build both flavors for ${{ matrix.target }}
-        run: node scripts/dev/build-core.mjs --flavor all --target ${{ matrix.target }}
-
-      - name: Upload the modules
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: core-${{ matrix.target }}
-          # Windows modules import ghostty-vt.dll from their own directory (ADR-0017).
-          path: |
-            target/piarc-core/*/*.node
-            target/piarc-core/*/*.dll
-          if-no-files-found: error
-
-  core-load:
-    # Loads each prebuilt module on a runner of its own architecture, in Node and in Electron,
-    # and runs the event channel once (scripts/ci/load-core.mjs).
-    name: core load (${{ matrix.target }})
-    needs: core-build
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { target: aarch64-apple-darwin, os: macos-latest, module: piarc-core.darwin-arm64.node }
-          - { target: x86_64-apple-darwin, os: macos-15-intel, module: piarc-core.darwin-x64.node }
-          - {
-              target: x86_64-pc-windows-msvc,
-              os: windows-latest,
-              module: piarc-core.win32-x64-msvc.node,
-            }
-          - {
-              target: aarch64-pc-windows-msvc,
-              os: windows-11-arm,
-              module: piarc-core.win32-arm64-msvc.node,
-            }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Download the Electron binary for this runner
-        run: node node_modules/electron/install.js
-
-      - name: Download the modules
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: core-${{ matrix.target }}
-          path: core-modules
-
-      - name: Load and run the development and release builds
-        run: >-
-          node scripts/ci/load-core.mjs
-          --module core-modules/development/${{ matrix.module }}
-          --module core-modules/release/${{ matrix.module }}
-
-  package-macos:
-    # S6 (T12): release DMG and ZIP of both architectures, signed in layers (node keeps the
-    # Node.js Foundation signature), with the fuse and layout/signature checks.
-    name: package macOS (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: arm64, target: aarch64-apple-darwin }
-          - { arch: x64, target: x86_64-apple-darwin }
-    runs-on: macos-latest
-    timeout-minutes: 45
-    env:
-      CARGO_TERM_COLOR: always
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain and the ${{ matrix.target }} target
-        run: |
-          rustup toolchain install
-          rustup target add ${{ matrix.target }}
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: package-${{ matrix.target }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-${{ github.job }}-${{ matrix.target }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      - name: Cache the bundled node, rg and fd (fetch-binaries.mjs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/binaries
-          key: binaries-${{ github.job }}-${{ matrix.arch }}-${{ hashFiles('third-party/binaries.lock.json') }}
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Test App Intents workspace and draft URLs
-        run: |
-          xcrun swiftc apps/desktop/native/app-intents/LaunchURL.swift apps/desktop/native/app-intents/tests/Routes.swift -o "$RUNNER_TEMP/piarc-shortcut-routes"
-          "$RUNNER_TEMP/piarc-shortcut-routes"
-
-      - name: Package and make the release flavor (DMG and ZIP)
-        run: npm run package:desktop -- --flavor release --arch ${{ matrix.arch }} --make
-
-      - name: Check the fuses
-        run: npm run check:fuses -- --arch ${{ matrix.arch }}
-
-      - name: Check the layout and the signing layers
-        run: node scripts/ci/check-app-layout.mjs --flavor release --arch ${{ matrix.arch }}
-
-      - name: Upload the DMG and ZIP
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: piarc-macos-${{ matrix.arch }}
-          path: |
-            apps/desktop/out/release/make/dmg/${{ matrix.arch }}/*.dmg
-            apps/desktop/out/release/make/zip/darwin/${{ matrix.arch }}/*.zip
-          if-no-files-found: error
-
-  package-windows:
-    # S6 (T12): Velopack installers (per-user, unsigned, ADR-0018 rule 3) for both
-    # architectures, two adjacent versions in one release feed so W0 can check updates. The
-    # development flavor carries the test entry W0 uses for its mock conversation. Both
-    # architectures build on x64 (the arm64 Core module is cross-compiled with MSVC).
-    name: package Windows (${{ matrix.arch }})
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { arch: x64, target: x86_64-pc-windows-msvc }
-          - { arch: arm64, target: aarch64-pc-windows-msvc }
-    runs-on: windows-latest
-    timeout-minutes: 45
-    env:
-      CARGO_TERM_COLOR: always
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain and the ${{ matrix.target }} target
-        run: |
-          rustup toolchain install
-          rustup target add ${{ matrix.target }}
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: package-${{ matrix.target }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-${{ github.job }}-${{ matrix.target }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      - name: Cache the bundled node, rg, fd and vpk (fetch-binaries.mjs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/binaries
-          key: binaries-${{ github.job }}-${{ matrix.arch }}-${{ hashFiles('third-party/binaries.lock.json') }}
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Package the development flavor
-        run: npm run package:desktop -- --flavor development --arch ${{ matrix.arch }}
-
-      - name: Check the fuses
-        run: npm run check:fuses -- --flavor development --arch ${{ matrix.arch }}
-
-      - name: Check the layout
-        run: node scripts/ci/check-app-layout.mjs --flavor development --arch ${{ matrix.arch }}
-
-      # vpk is a .NET tool: the runner's .NET SDK installs the locked nupkg into .tools/vpk/.
-      - name: Build Velopack installers 0.0.1 and 0.0.2
-        run: >-
-          node scripts/release/pack-windows.mjs
-          --arch ${{ matrix.arch }} --flavor development --versions 0.0.1,0.0.2
-
-      - name: Upload the Velopack release feed
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: piarc-windows-${{ matrix.arch }}-velopack
-          path: apps/desktop/out/development/velopack/win32-${{ matrix.arch }}
-          if-no-files-found: error
+          echo "changes: $CHANGES, scope: $SCOPE, L4 smoke: $RESULT"
+          test "$CHANGES" = success
+          test "$RESULT" = success || { test "$SCOPE" = docs && test "$RESULT" = skipped; }

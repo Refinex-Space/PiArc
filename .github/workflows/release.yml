@@ -110,6 +110,16 @@ jobs:
       - name: Check the layout and the signing layers
         run: node scripts/ci/check-app-layout.mjs --flavor release --arch ${{ matrix.arch }}
 
+      # T45-A12 on the package this release ships (the CI pull request checks no longer build
+      # it, ADR-0112), on the architecture the runner runs natively.
+      - name: Download the Electron binary (the probes' unfused control)
+        if: matrix.arch == 'arm64'
+        run: node node_modules/electron/install.js
+
+      - name: Probe the release package (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, remote debugging)
+        if: matrix.arch == 'arm64'
+        run: node scripts/ci/check-release-runtime.mjs --arch ${{ matrix.arch }}
+
       - name: Upload the DMG and ZIP
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -171,6 +181,16 @@ jobs:
 
       - name: Check the layout
         run: node scripts/ci/check-app-layout.mjs --flavor release --arch ${{ matrix.arch }}
+
+      # T45-A12 on the package this release ships (the CI pull request checks no longer build
+      # it, ADR-0112), on the architecture the runner runs natively.
+      - name: Download the Electron binary (the probes' unfused control)
+        if: matrix.arch == 'x64'
+        run: node node_modules/electron/install.js
+
+      - name: Probe the release package (ELECTRON_RUN_AS_NODE, NODE_OPTIONS, --inspect, remote debugging)
+        if: matrix.arch == 'x64'
+        run: node scripts/ci/check-release-runtime.mjs --arch ${{ matrix.arch }}
 
       # vpk is a .NET tool: the runner's .NET SDK installs the locked nupkg into .tools/vpk/.
       - name: Build the Velopack installer and update package
