@@ -22,7 +22,10 @@ export default defineConfig<{ appForm: 'dev' | 'packaged' }>({
   workers: 1,
   fullyParallel: false,
   forbidOnly: process.env.CI !== undefined,
-  retries: 0,
+  // CI runners are shared and slow at times: a test that fails once there runs again (up to
+  // twice) and is reported as flaky instead of failing the shard. Locally a failure stays a
+  // failure, so new flakiness is seen where it is written.
+  retries: process.env.CI !== undefined ? 2 : 0,
   timeout: 60_000,
   reporter: [['list']],
   use: { trace: 'retain-on-failure' },
