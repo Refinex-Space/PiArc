@@ -18,6 +18,7 @@ import {
 import {
   CONTRASTS,
   DENSITY_PREFERENCES,
+  TRANSCRIPT_DETAILS,
   LANGUAGES,
   MOTIONS,
   THEMES,
@@ -386,6 +387,18 @@ function AppearancePage() {
           labelOf={(o) => `settings.density.${o}`}
           onChange={(value) => {
             save({ key: 'appearance.density', value });
+          }}
+        />
+        <Choice
+          label="settings.conversationView"
+          name="conversationView"
+          pointer="/appearance/conversationView"
+          hint="settings.conversationView.hint"
+          options={TRANSCRIPT_DETAILS}
+          value={appearance.conversationView}
+          labelOf={(view) => `transcript.view.${view}`}
+          onChange={(value) => {
+            save({ key: 'appearance.conversationView', value });
           }}
         />
       </SettingsSection>

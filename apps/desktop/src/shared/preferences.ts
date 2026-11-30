@@ -18,6 +18,9 @@ export type ContrastPreference = (typeof CONTRASTS)[number];
 export const DENSITY_PREFERENCES = ['comfortable', 'compact'] as const;
 export type DensityPreference = (typeof DENSITY_PREFERENCES)[number];
 
+export const TRANSCRIPT_DETAILS = ['normal', 'thinking', 'detailed'] as const;
+export type TranscriptDetail = (typeof TRANSCRIPT_DETAILS)[number];
+
 export const MOTIONS = ['system', 'on', 'off'] as const;
 /** `on`: reduce motion; `off`: full motion; `system`: follow `prefers-reduced-motion`. */
 export type ReduceMotionPreference = (typeof MOTIONS)[number];
@@ -37,6 +40,7 @@ export interface Preferences {
     readonly theme: ThemePreference;
     readonly contrast: ContrastPreference;
     readonly density: DensityPreference;
+    readonly conversationView: TranscriptDetail;
     readonly reduceMotion: ReduceMotionPreference;
     readonly accent: AccentPreference;
     /** `#rrggbb`; `''` until a custom color was chosen. */
@@ -294,6 +298,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     theme: 'system',
     contrast: 'system',
     density: 'comfortable',
+    conversationView: 'normal',
     reduceMotion: 'system',
     accent: DEFAULT_ACCENT,
     accentColor: '',
@@ -395,6 +400,11 @@ export function preferencesFrom(settings: unknown): Preferences {
     appearance: {
       theme: oneOf(THEMES, appearance.theme, defaults.theme),
       contrast: oneOf(CONTRASTS, appearance.contrast, defaults.contrast),
+      conversationView: oneOf(
+        TRANSCRIPT_DETAILS,
+        appearance.conversationView,
+        defaults.conversationView,
+      ),
       density: oneOf(DENSITY_PREFERENCES, appearance.density, defaults.density),
       reduceMotion: oneOf(MOTIONS, appearance.reduceMotion, defaults.reduceMotion),
       accent: oneOf(ACCENT_PREFERENCES, appearance.accent, defaults.accent),
@@ -549,6 +559,7 @@ export type PreferenceChange =
   | { readonly key: 'language'; readonly value: LanguagePreference }
   | { readonly key: 'appearance.theme'; readonly value: ThemePreference }
   | { readonly key: 'appearance.contrast'; readonly value: ContrastPreference }
+  | { readonly key: 'appearance.conversationView'; readonly value: TranscriptDetail }
   | { readonly key: 'appearance.density'; readonly value: DensityPreference }
   | { readonly key: 'appearance.reduceMotion'; readonly value: ReduceMotionPreference }
   | { readonly key: 'appearance.accent'; readonly value: AccentPreference }
@@ -632,6 +643,11 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
     case 'appearance.contrast':
       return oneOf(CONTRASTS, value, 'system') === value
         ? { pointer: '/appearance/contrast', value }
+        : undefined;
+    case 'appearance.conversationView':
+      return oneOf(TRANSCRIPT_DETAILS, value, DEFAULT_PREFERENCES.appearance.conversationView) ===
+        value
+        ? { pointer: '/appearance/conversationView', value }
         : undefined;
     case 'appearance.density':
       return oneOf(DENSITY_PREFERENCES, value, 'comfortable') === value

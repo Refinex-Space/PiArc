@@ -688,6 +688,10 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
                 shape: Shape::OneOf(&["system", "standard", "high"]),
             },
             Field {
+                name: "conversationView",
+                shape: Shape::OneOf(&["normal", "thinking", "detailed"]),
+            },
+            Field {
                 name: "density",
                 shape: Shape::OneOf(&["comfortable", "compact"]),
             },

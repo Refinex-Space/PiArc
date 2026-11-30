@@ -1214,6 +1214,9 @@ export const en = {
   'settings.search.empty': 'No matching settings',
   'settings.close': 'Close settings',
   'settings.contrast.hint': 'Increase the contrast of text and controls.',
+  'settings.conversationView': 'Default conversation view',
+  'settings.conversationView.hint':
+    'Use the conversation title menu to choose a different view for one session.',
   'settings.density.hint': 'Adjust the size and spacing of controls.',
   'settings.back.key': 'esc',
   'settings.back': 'Back',

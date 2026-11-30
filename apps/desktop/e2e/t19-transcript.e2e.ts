@@ -3,7 +3,15 @@
 // current tool, the timer, the token count, the automatic retry (n / max) and the compaction.
 import { expect, test } from './sessions.js';
 import { readClipboard, withSavedClipboard } from './transcript.js';
-import { idle, openSession, openToolGroups, screenshots, seedCompaction, send } from './t19.js';
+import {
+  idle,
+  prefer,
+  openSession,
+  openToolGroups,
+  screenshots,
+  seedCompaction,
+  send,
+} from './t19.js';
 
 const FILES = {
   'src/main.ts': '// TODO: greet\nexport const greet = (name: string) => `Hi ${name}`;\n',
@@ -19,6 +27,7 @@ test('the P0 rows of a real turn, and the working row through its phases', async
   workspaces,
 }, testInfo) => {
   test.setTimeout(120_000);
+  await prefer(page, { key: 'appearance.conversationView', value: 'thinking' });
   await openSession(
     app,
     page,

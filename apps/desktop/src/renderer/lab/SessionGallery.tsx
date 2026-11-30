@@ -17,6 +17,7 @@ import {
   createTranscriptServices,
   type TranscriptView,
 } from '../transcript/services.js';
+import { DetailContext } from '../transcript/detail.js';
 import { Transcript } from '../transcript/Transcript.js';
 import { gallerySection } from './fixtures/gallery.js';
 import { TooltipLayer } from '../app/Tooltip.js';
@@ -225,7 +226,9 @@ export function SessionGallery() {
           <section className="conversation" data-testid="conversation">
             <TranscriptContext.Provider value={view}>
               <div className="conversation-body">
-                <Transcript />
+                <DetailContext.Provider value="thinking">
+                  <Transcript />
+                </DetailContext.Provider>
               </div>
             </TranscriptContext.Provider>
             <div className="conversation-composer">

@@ -29,6 +29,7 @@ describe('preferences', () => {
       theme: 'dark',
       contrast: 'system',
       density: 'compact',
+      conversationView: 'normal',
       reduceMotion: 'system',
       accent: 'graphite',
       accentColor: '',

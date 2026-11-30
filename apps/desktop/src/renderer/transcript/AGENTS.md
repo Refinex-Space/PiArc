@@ -34,7 +34,7 @@
 
 ## 三档视图（T29）
 
-- `detail.ts`：普通（隐藏 `reasoning` 行与 `reminder` 行）、思考（隐藏 `reminder` 行，默认档，保持 T19 起的显示）、详细（全部显示）。过滤在 `useShownRowIds`，store 里 `reminder` 条目照常归约（T27 的 `HIDDEN_ITEMS` 已去掉）。详细档里 `useExpanded` 的默认值为展开、键加 `detailed:` 前缀，所以详细档的展开选择不影响其他档。选择按会话存在渲染进程内存（`chooseDetail`），不持久化。新增行类型时在 `shownIn` 决定它属于哪一档。
+- `detail.ts`：普通（初始默认档，隐藏 `reasoning` 行与 `reminder` 行）、思考（隐藏 `reminder` 行）、详细（全部显示）。过滤在 `useShownRowIds`，store 里 `reminder` 条目照常归约（T27 的 `HIDDEN_ITEMS` 已去掉）。详细档里 `useExpanded` 的默认值为展开、键加 `detailed:` 前缀，所以详细档的展开选择不影响其他档。全局默认档随用户偏好 `appearance.conversationView` 即时生效，标题菜单的单独选择按会话存在渲染进程内存（`chooseDetail`），不持久化。新增行类型时在 `shownIn` 决定它属于哪一档。
 
 ## 节奏与滚动
 

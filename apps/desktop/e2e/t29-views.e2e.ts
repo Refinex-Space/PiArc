@@ -8,7 +8,8 @@ import path from 'node:path';
 
 import type { Page } from '@playwright/test';
 
-import { expect, test } from './sessions.js';
+import { expect, relaunch, row, test } from './sessions.js';
+import { closeSettings, openSettings } from './settings-panel.js';
 import { idle, openSession } from './t19.js';
 
 const EVIDENCE = path.join(
@@ -37,17 +38,40 @@ async function choose(page: Page, detail: 'normal' | 'thinking' | 'detailed'): P
   await page.keyboard.press('Escape');
 }
 
-test('normal, thinking and detailed views of one turn', async ({ page, app, workspaces }) => {
-  await openSession(app, page, workspaces, 'views', 't29-views', 'What do the notes say?', {
-    'sub/CLAUDE.md': 'Notes directory rule: dates are written as weekdays.',
-    'sub/notes.txt': 'Release on Friday.\n',
-  });
+test('normal, thinking and detailed views of one turn', async ({
+  page,
+  app,
+  workspaces,
+  userDataDir,
+  appForm,
+}) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    'views',
+    't29-views',
+    'What do the notes say?',
+    {
+      'sub/CLAUDE.md': 'Notes directory rule: dates are written as weekdays.',
+      'sub/notes.txt': 'Release on Friday.\n',
+    },
+  );
   await idle(page);
   await expect(
     page.getByTestId('agent-message').getByText('The notes say the release is on Friday.'),
   ).toBeVisible();
 
-  // The default is the thinking view: thinking collapsed, tools summarized, no reminders.
+  // A session follows Appearance until the user chooses its own view.
+  await page.getByTestId('session-view-options').click();
+  await expect(page.getByTestId('detail-normal')).toBeChecked();
+  await page.keyboard.press('Escape');
+  await openSettings(page);
+  await page.getByTestId('settings-nav-appearance').click();
+  await expect(page.getByTestId('conversationView-normal')).toBeChecked();
+  await page.getByTestId('setting-conversationView').getByText('Thinking', { exact: true }).click();
+  await expect(page.getByTestId('conversationView-thinking')).toBeChecked();
+  await closeSettings(page);
   await page.getByTestId('session-view-options').click();
   await expect(page.getByTestId('detail-thinking')).toBeChecked();
   await page.keyboard.press('Escape');
@@ -83,4 +107,15 @@ test('normal, thinking and detailed views of one turn', async ({ page, app, work
   await expect(page.getByTestId('tool-group-toggle')).toHaveAttribute('aria-expanded', 'false');
   await page.getByTestId('tool-group-toggle').click();
   await expect(page.getByTestId('thinking-block')).toHaveAttribute('data-expanded', 'false');
+
+  await choose(page, 'normal');
+  await app.close();
+  const next = await relaunch(appForm, userDataDir);
+  try {
+    await row(next.page, id).getByTestId('session-title').click();
+    await next.page.getByTestId('session-view-options').click();
+    await expect(next.page.getByTestId('detail-thinking')).toBeChecked();
+  } finally {
+    await next.app.close();
+  }
 });

@@ -1183,6 +1183,8 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'settings.search.empty': '没有匹配的设置项',
   'settings.close': '关闭设置',
   'settings.contrast.hint': '提高文字和控件的对比度',
+  'settings.conversationView': '默认对话视图',
+  'settings.conversationView.hint': '可在会话标题菜单中单独调整当前会话。',
   'settings.density.hint': '调整控件的尺寸和间距',
   'settings.back.key': 'esc',
   'settings.back': '返回会话',

@@ -227,6 +227,7 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await page.getByTestId('tile-close-files').click();
   await checkState(page, 'row:userMessage');
   await checkState(page, 'row:agentMessage');
+  await prefer(page, { key: 'appearance.conversationView', value: 'thinking' });
   await checkState(page, 'row:reasoning');
   await checkState(page, 'row:group');
 

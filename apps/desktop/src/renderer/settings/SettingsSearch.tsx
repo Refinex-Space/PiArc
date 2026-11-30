@@ -28,6 +28,7 @@ export const SEARCH_FIELDS: Record<
     ['settings.theme.title', 'setting-theme', 'settings.theme'],
     ['settings.accent', 'setting-accent'],
     ['settings.contrast', 'setting-contrast'],
+    ['settings.conversationView', 'setting-conversationView'],
     ['settings.density', 'setting-density'],
     ['settings.reduceMotion', 'setting-reduceMotion'],
   ],
