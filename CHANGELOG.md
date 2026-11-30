@@ -6,6 +6,20 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-01
+
+### Added
+
+- Manage project environments and their credentials in Settings. Select a session environment from the composer and reference its available resources with `@`.
+- Configure terminal profiles and browser upstream proxies.
+- Choose the default conversation view and expand completed work in session history.
+
+### Changed
+
+- The `+`, `@` and `/` panels now match the input width. Browse actions, environments and skills in one list. Long names wrap and descriptions use the remaining space.
+- Streaming conversations keep their place more consistently while you scroll.
+- **Downgrade compatibility:** Saving your first environment credential upgrades the local vault to v2. After that, PiArc 1.0.0 cannot read any credentials in that vault, including existing provider and MCP logins. Users who do not save environment credentials keep the v1 vault.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added
@@ -22,5 +36,6 @@ Each version's entries are also the release notes shown in the app. How to write
 - English and Simplified Chinese, light and dark themes, keyboard-first and screen-reader friendly.
 - A first-run guide that connects a model in a minute.
 
-[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Refinex-Space/PiArc/releases/tag/v1.0.0
