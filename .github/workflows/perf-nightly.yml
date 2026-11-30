@@ -77,6 +77,9 @@ jobs:
           npm run package:desktop -- --flavor release --arch x64
           node scripts/release/pack-windows.mjs --arch x64 --flavor release --versions 0.0.1
 
+      - name: Install the pinned test-only speech synthesizer
+        run: npm ci --ignore-scripts --prefix scripts/perf/voice-fixture
+
       - name: Full measurement
         run: node scripts/perf/run.mjs --lane nightly
 
