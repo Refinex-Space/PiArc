@@ -129,6 +129,7 @@ export async function requestCounts(baseUrl) {
 export async function launchApp(form, userData, options = {}) {
   const { command, args } = await appCommand(form, [
     `--user-data-dir=${userData}`,
+    ...(process.platform === 'darwin' ? ['--use-mock-keychain'] : []),
     ...(options.args ?? []),
   ]);
   const app = await electron.launch({

@@ -198,9 +198,7 @@ async function occlusionTime(page) {
     requestAnimationFrame(check);
   })`);
   await page.keyboard.press('Escape');
-  await page.waitForFunction(
-    '!document.querySelector(\'[data-testid="browser-occlusion"]\')?.offsetWidth',
-  );
+  await page.getByTestId('browser-occlusion').waitFor({ state: 'hidden' });
   return typeof ms === 'number' ? ms : Number.NaN;
 }
 
@@ -247,6 +245,7 @@ export async function measure(options) {
   await seedModels(userData, mock.baseUrl);
   const server = await fixtureServer();
   const { app, page } = await launchApp(options.form, userData);
+  page.setDefaultTimeout(30_000);
   try {
     await app.evaluate(({ BrowserWindow }) => {
       BrowserWindow.getAllWindows()[0]?.setContentSize(1440, 900);
