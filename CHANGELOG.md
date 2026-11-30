@@ -20,6 +20,10 @@ Each version's entries are also the release notes shown in the app. How to write
 - Streaming conversations keep their place more consistently while you scroll.
 - **Downgrade compatibility:** Saving your first environment credential upgrades the local vault to v2. After that, PiArc 1.0.0 cannot read any credentials in that vault, including existing provider and MCP logins. Users who do not save environment credentials keep the v1 vault.
 
+### Fixed
+
+- The built-in browser can take full-page snapshots of large lists of links while preserving references for subsequent actions.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added
