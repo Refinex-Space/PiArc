@@ -64,8 +64,9 @@ jobs:
         # macos-latest is arm64; windows-latest is x64.
         os: [macos-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    # About 25 minutes on Windows with a warm cache (Core and the Rust tests take most of it).
-    timeout-minutes: 60
+    # About 25 minutes on Windows with a warm cache (Core and the Rust tests take most of it);
+    # a cold cache (a new job name, a toolchain or lockfile change) needs over an hour.
+    timeout-minutes: 90
     env:
       CARGO_TERM_COLOR: always
       SCOPE: ${{ needs.changes.outputs.scope }}

@@ -32,6 +32,35 @@ function run(command, args) {
   });
 }
 
+/**
+ * Runs `action` again while it fails with "Resource busy". On macOS runners `hdiutil create`
+ * fails that way now and then while the system (Spotlight, XProtect) still holds a file it has
+ * just seen in the staging folder; the same command succeeds a few seconds later. Any other
+ * failure, and the last busy one, is thrown.
+ * @template T
+ * @param {() => Promise<T>} action
+ * @param {{ tries?: number, delayMs?: number, wait?: (ms: number) => Promise<void> }} [options]
+ * @returns {Promise<T>}
+ */
+export async function retryWhileBusy(action, options = {}) {
+  const tries = options.tries ?? 5;
+  const delayMs = options.delayMs ?? 3000;
+  const wait =
+    options.wait ?? ((/** @type {number} */ ms) => new Promise((done) => setTimeout(done, ms)));
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      return await action();
+    } catch (error) {
+      const busy = error instanceof Error && error.message.includes('Resource busy');
+      if (!busy || attempt >= tries) throw error;
+      console.warn(
+        `hdiutil: resource busy, trying again (${String(attempt)}/${String(tries - 1)})`,
+      );
+      await wait(delayMs * attempt);
+    }
+  }
+}
+
 /** @extends {MakerBase<Record<string, never>>} */
 export class MakerHdiutilDmg extends MakerBase {
   name = 'dmg-hdiutil';
@@ -67,19 +96,21 @@ export class MakerHdiutilDmg extends MakerBase {
       await symlink('/Applications', path.join(staging, 'Applications'));
       await rm(dmg, { force: true });
       // ULFO (LZFSE) needs macOS 10.11+, below Electron 45's minimum (macOS 13).
-      await run('hdiutil', [
-        'create',
-        '-volname',
-        appName,
-        '-srcfolder',
-        staging,
-        '-fs',
-        'HFS+',
-        '-format',
-        'ULFO',
-        '-ov',
-        dmg,
-      ]);
+      await retryWhileBusy(() =>
+        run('hdiutil', [
+          'create',
+          '-volname',
+          appName,
+          '-srcfolder',
+          staging,
+          '-fs',
+          'HFS+',
+          '-format',
+          'ULFO',
+          '-ov',
+          dmg,
+        ]),
+      );
     } finally {
       await rm(staging, { recursive: true, force: true });
     }
