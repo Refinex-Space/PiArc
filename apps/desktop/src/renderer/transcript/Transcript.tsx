@@ -10,7 +10,7 @@ import { useShownRowIds } from './services.js';
 import { TranscriptList } from './TranscriptList.js';
 import { ArrowDownGlyph } from '../shell/icons.js';
 import { isApprovalRow } from '../store/transcript.js';
-import { pinToBottom, useFollowView, useScrollFollow } from './use-scroll-follow.js';
+import { markUserInput, pinToBottom, useFollowView, useScrollFollow } from './use-scroll-follow.js';
 
 export function Transcript({
   onFollow,
@@ -38,7 +38,8 @@ export function Transcript({
   const view = useFollowView(follow);
   // Moving to a found message is like the user scrolling: it stops following the end.
   useEffect(() => {
-    if (focus !== undefined) follow.userInput(performance.now());
+    if (focus === undefined) return;
+    return markUserInput(follow);
   }, [focus, follow]);
   useEffect(() => {
     onFollow?.(follow, scroller);

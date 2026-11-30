@@ -169,8 +169,8 @@ test('comments on diff lines go to the agent together, queued while it works', a
     timeout: 20_000,
   });
   const allow = page
-    .locator('[data-approval-card=command] button')
-    .filter({ hasText: /^Allow once$/u });
+    .locator('[data-approval-card=command]')
+    .getByRole('button', { name: 'Allow once', exact: true });
   await expect(allow).toBeVisible({ timeout: 20_000 });
   await write(page, made, 'new', 1, 'Name it differently.');
   await page.keyboard.press(`${MOD}+Enter`);

@@ -984,6 +984,21 @@
             }
           }
         },
+        "wait_requests": {
+          "description": "Waits until an endpoint's mock has received this many requests in all (30 s at most): the next action needs a request to have reached the mock, such as stopping a background subagent only once it asked its model.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["count"],
+          "properties": {
+            "provider": {
+              "$ref": "#/$defs/label"
+            },
+            "count": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
         "advance_clock": {
           "description": "Moves the task manager's clock forward by this many seconds (T32): foreground timeouts move commands to the background, Monitor timeouts and wakes happen, without real waiting.",
           "type": "object",

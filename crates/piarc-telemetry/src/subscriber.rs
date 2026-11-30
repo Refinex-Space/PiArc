@@ -9,6 +9,7 @@
 
 use std::io::{self, Write};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 use tracing::Level;
@@ -27,6 +28,19 @@ pub const CORE_PREFIX: &str = "core";
 
 /// File prefix of the Agent Host log.
 pub const AGENT_HOST_PREFIX: &str = "agent-host";
+
+/// Targets whose debug events [`record_debug`] adds to Core's file: the session layer and the
+/// Agent Host supervisor.
+const DEBUG_TARGETS: &[&str] = &["piarc_core", "piarc_host"];
+
+static DEBUG: AtomicBool = AtomicBool::new(false);
+
+/// For development builds' tests only (`PIARC_TEST_DEBUG_LOG`): Core's file also takes the
+/// debug events of [`DEBUG_TARGETS`]. Takes effect when [`install`] sets the subscriber, so it
+/// is called before the first Core starts.
+pub fn record_debug() {
+    DEBUG.store(true, Ordering::Release);
+}
 
 /// Whether [`install`] routes the global subscriber to the files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,13 +97,20 @@ pub fn install_with(logs_dir: &Path, calendar: Arc<dyn Calendar>) -> io::Result<
     static INSTALLED: OnceLock<Installed> = OnceLock::new();
     Ok(*INSTALLED.get_or_init(|| {
         let is_host = |meta: &tracing::Metadata<'_>| meta.target().starts_with(AGENT_HOST_TARGET);
+        let debug = DEBUG.load(Ordering::Acquire);
+        let core_level = if debug { Level::DEBUG } else { Level::INFO };
+        let core_event = move |meta: &tracing::Metadata<'_>| {
+            !is_host(meta)
+                && (*meta.level() <= Level::INFO
+                    || DEBUG_TARGETS.iter().any(|t| meta.target().starts_with(t)))
+        };
         let subscriber = tracing_subscriber::registry()
             .with(
                 tracing_subscriber::fmt::layer()
                     .with_ansi(false)
                     .with_writer(Route(Stream::Core))
-                    .with_filter(LevelFilter::from_level(Level::INFO))
-                    .with_filter(FilterFn::new(move |meta| !is_host(meta))),
+                    .with_filter(LevelFilter::from_level(core_level))
+                    .with_filter(FilterFn::new(core_event)),
             )
             .with(
                 tracing_subscriber::fmt::layer()

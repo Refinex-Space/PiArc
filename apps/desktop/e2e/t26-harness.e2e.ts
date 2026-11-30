@@ -16,6 +16,8 @@ async function shoot(page: Page, info: TestInfo, name: string): Promise<void> {
 
 /** Selects `quote` inside the plan panel's text, as a mouse selection would. */
 async function selectInPlan(page: Page, quote: string): Promise<void> {
+  // The plan's Markdown renders in a worker: the text may come after the panel opens.
+  await expect(page.getByTestId('plan-text')).toContainText(quote);
   await page.getByTestId('plan-text').evaluate((container, text) => {
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {

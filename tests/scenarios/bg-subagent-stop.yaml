@@ -44,6 +44,9 @@ actions:
           title: Scout ahead,
           toolCallId: agent-1,
         }
+  # Stop only once the subagent asked its model: on a slow runner the task shows as running
+  # before its request reaches the mock.
+  - wait_requests: { provider: bg, count: 1 }
   - stop_task: { kind: subagent }
   - wait: { method: core/tasks, params: { kind: subagent, status: killed } }
   - wait:

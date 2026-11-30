@@ -156,7 +156,8 @@ describe('Core sessions over NAPI (T14)', () => {
     expect(built.status).toBe(0);
     mock = await startMock();
     root = mkdtempSync(path.join(tmpdir(), 'piarc napi sessions 中文 '));
-  }, 300_000);
+    // Bundling the Agent Host and compiling the mock: more than 5 minutes on a cold Windows runner.
+  }, 900_000);
 
   afterAll(async () => {
     mock.child.stdin.end();

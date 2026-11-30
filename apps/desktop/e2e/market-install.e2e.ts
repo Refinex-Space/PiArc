@@ -103,7 +103,11 @@ test('installs off, turns on through the native confirmation and uninstalls in t
   await row.getByTestId('package-row-open').click();
   await settings.getByTestId('package-uninstall-start').click();
   await settings.getByTestId('package-uninstall').click();
-  await expect(row).toHaveCount(0, { timeout: 30_000 });
+  // The list has no rows while the package's page is open: wait for the page to close once the
+  // package is gone (it then goes back to the list and rewrites the address), then for the list.
+  await expect(settings.getByTestId('package-detail')).toHaveCount(0, { timeout: 30_000 });
+  await expect(settings.getByTestId('plugins-section')).toBeVisible();
+  await expect(row).toHaveCount(0);
 
   // M-22: the permissions page's audit lists the package rows.
   await page.evaluate(() => {

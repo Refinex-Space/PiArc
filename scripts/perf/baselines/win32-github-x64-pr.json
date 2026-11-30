@@ -1,0 +1,20 @@
+{
+  "machine": "github-x64",
+  "lane": "pr",
+  "platform": "win32-x64",
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C; AMD EPYC 9V74 and 9V45 for policy-decision-p95",
+  "updated": "2026-11-28T18:42:10.994Z, 2026-11-28T21:06:09.229Z, 2026-11-28T22:09:46.132Z; policy-decision-p95: 2026-11-29T08:06:35.884Z to 2026-11-29T13:04:42.482Z",
+  "reason": "PR baseline of the GitHub Windows x64 runner: the worse median of CI runs 46172845946, 46185352245 and 46190866308 (one run varied by 16%); policy-decision-p95 since: the worse median of CI runs 46237375742, 46244541548, 46251015563, 46257203314 and 46262814165 (1.41-4.08 ms with no change to Core between the last two; the runners were AMD EPYC 9V74 and 9V45, the first baseline's an Intel Xeon 8573C)",
+  "values": {
+    "cold-start": 674,
+    "workspace-ready": 581.1,
+    "main-loop-p99": -9.351168000000001,
+    "stream-frame-p99": 18.018,
+    "stream-long-tasks": 0,
+    "switch-cached": 68.89999999990687,
+    "switch-cold": 158.70000000018626,
+    "core-to-renderer-p95": 0.12099999999918509,
+    "ahp-round-trip-p95": 1.339,
+    "policy-decision-p95": 4.0846
+  }
+}

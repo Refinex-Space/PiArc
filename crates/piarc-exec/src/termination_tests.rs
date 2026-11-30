@@ -77,9 +77,21 @@ fn pid_file(name: &str) -> PathBuf {
     std::env::temp_dir().join(format!("piarc-exec-t17-{name}-{}", std::process::id()))
 }
 
+/// Created by the test once it has seen both descendants running: a tail that ends the shell
+/// waits for it, or the tree could be gone before the test looks.
+fn go_file(name: &str) -> PathBuf {
+    let mut file = pid_file(name).into_os_string();
+    file.push(".go");
+    file.into()
+}
+
+/// A tail that waits for [`go_file`] (`$PIDS.go`) before it goes on.
+const AFTER_GO: &str = "while [ ! -e \"$PIDS.go\" ]; do sleep 0.05; done; ";
+
 fn tree_spec(name: &str, tail: &str) -> CommandSpec {
     let file = pid_file(name);
     let _ = std::fs::remove_file(&file);
+    let _ = std::fs::remove_file(go_file(name));
     let mut spec = spec(&tree_command(tail));
     let shown = file.to_string_lossy().replace('\\', "/");
     spec.env.push(("PIDS".into(), shown.into()));
@@ -150,12 +162,14 @@ async fn run_tree(
     let pids = pids_rx.await.expect("the command printed its pids");
     assert_eq!(pids.len(), 2, "{pids:?}");
     assert!(pids.iter().all(|&pid| alive(pid)), "{pids:?}");
+    std::fs::write(go_file(name), b"").expect("write the go file");
     if cancel_after_pids {
         cancel.cancel();
     }
     let exit = run.await.expect("joins").expect("runs");
     let out = reader.await.expect("reader");
     let _ = std::fs::remove_file(pid_file(name));
+    let _ = std::fs::remove_file(go_file(name));
     (exit, out, pids)
 }
 
@@ -179,8 +193,9 @@ async fn a_cancellation_ends_child_and_grandchild() {
 
 #[tokio::test]
 async fn background_processes_end_with_the_command() {
-    // The shell exits at once; what it left running goes with it.
-    let (exit, _, pids) = run_tree("leftover", "exit 0", None, false).await;
+    // The shell exits as soon as the test has seen the tree; what it left running goes with it.
+    let tail = format!("{AFTER_GO}exit 0");
+    let (exit, _, pids) = run_tree("leftover", &tail, None, false).await;
     assert_eq!(exit.status.code, Some(0));
     wait_gone(&pids).await;
 }

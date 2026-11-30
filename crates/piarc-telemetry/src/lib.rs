@@ -34,4 +34,5 @@ pub use redact::{Kind, Redacted, redact, redact_home, remember_secret, remember_
 pub use rotation::{Calendar, DailyLog, Day, RETENTION_DAYS, SystemCalendar};
 pub use subscriber::{
     AGENT_HOST_PREFIX, AGENT_HOST_TARGET, CORE_PREFIX, Installed, detach, install, install_with,
+    record_debug,
 };

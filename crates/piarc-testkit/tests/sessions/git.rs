@@ -47,13 +47,14 @@ fn run_git(dir: &Path, root: &Path, args: &[&str]) {
 }
 
 /// A repository in the workspace: one commit, then a staged change, a staged `.env` and an
-/// untracked file. The home's global config gives git an identity.
+/// untracked file. The home's global config gives git an identity and keeps checkouts LF (Git
+/// for Windows' system config turns `autocrlf` on).
 fn repository(env: &Env) {
     let home = env.root.join("home");
     std::fs::create_dir_all(&home).expect("home");
     std::fs::write(
         home.join(".gitconfig"),
-        "[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n",
+        "[user]\n\tname = Fixture\n\temail = fixture@example.invalid\n[commit]\n\tgpgsign = false\n[core]\n\tautocrlf = false\n",
     )
     .expect("gitconfig");
     run_git(&env.ws, &env.root, &["init", "-q", "-b", "main"]);
@@ -68,6 +69,19 @@ fn repository(env: &Env) {
     std::fs::write(env.ws.join(".env"), "API_TOKEN=do-not-send-this-value\n").expect("env");
     run_git(&env.ws, &env.root, &["add", "login.ts", ".env"]);
     std::fs::write(env.ws.join("notes 笔记.md"), "draft\n").expect("untracked");
+}
+
+/// Core's settings with the commands' `HOME` at the test's home, so git reads the identity
+/// `repository` writes there: not the runner's (Windows runners have none, and git cannot make
+/// one up there) and not the developer's own configuration.
+fn config(env: &Env) -> piarc_core::CoreConfig {
+    let mut config = env.config(&[]);
+    let Some(piarc_core::tool_io::CommandEnv::Fixed(vars)) = &mut config.command_env else {
+        panic!("a fixed command environment")
+    };
+    vars.retain(|(key, _)| !key.to_string_lossy().eq_ignore_ascii_case("HOME"));
+    vars.push(("HOME".into(), env.root.join("home").into_os_string()));
+    config
 }
 
 async fn open(core: &CoreRuntime, env: &Env) -> String {
@@ -103,7 +117,7 @@ async fn trust(core: &CoreRuntime, ws: &Path) {
 async fn status_reads_and_writes_wait_for_trust_and_idle_sessions() {
     let env = Env::new("git-trust").await;
     repository(&env);
-    let (core, events) = env.start(env.config(&[]));
+    let (core, events) = env.start(config(&env));
     let id = open(&core, &env).await;
 
     let status = git(&core, &id, json!({ "op": "status" })).await;
@@ -166,7 +180,7 @@ async fn status_reads_and_writes_wait_for_trust_and_idle_sessions() {
 async fn commit_messages_follow_the_language_and_leave_secrets_out() {
     let env = Env::new("git-message").await;
     repository(&env);
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
     let request = json!({
         "op": "commitMessage",
@@ -245,7 +259,7 @@ async fn protected_pushes_stay_plain_git_paths_are_refused_and_undo_is_whole() {
         json!({ "git": { "alwaysForcePush": true } }).to_string(),
     )
     .expect("settings");
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
     trust(&core, &env.ws).await;
 
@@ -414,7 +428,7 @@ async fn history_operations_guard_stale_state_and_protected_branches() {
     run_git(&env.ws, &env.root, &["fetch", "-q", "origin"]);
     let first = rev(&env.ws, &env.root, "HEAD~1");
     let head = rev(&env.ws, &env.root, "HEAD");
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
 
     let log = git(
@@ -468,7 +482,7 @@ async fn conflicted(name: &str) -> (Env, CoreRuntime, String) {
     run_git(&env.ws, &env.root, &["switch", "-q", "main"]);
     std::fs::write(env.ws.join("login.ts"), "export const a = 'main';\n").expect("main");
     run_git(&env.ws, &env.root, &["commit", "-qam", "main: a"]);
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
     trust(&core, &env.ws).await;
     (env, core, id)
@@ -605,7 +619,7 @@ async fn pull_request_descriptions_cover_the_branch_against_its_base() {
         &env.root,
         &["commit", "-qm", "feat: validate login"],
     );
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
     let request = json!({
         "op": "prDescription",
@@ -663,7 +677,7 @@ async fn reviews_keep_only_findings_on_lines_the_diff_has() {
         "export const a = 2;\nexport const b = 3; // [[piarc-scenario:git-review]]\n",
     )
     .expect("edit");
-    let (core, _events) = env.start(env.config(&[]));
+    let (core, _events) = env.start(config(&env));
     let id = open(&core, &env).await;
     let request =
         json!({ "op": "review", "scope": { "kind": "uncommitted" }, "language": "zh-CN" });
@@ -774,7 +788,7 @@ fn github_fixture(
         ],
     );
     let (dir, log) = fake_gh(env);
-    let mut config = env.config(&[]);
+    let mut config = config(env);
     let Some(piarc_core::tool_io::CommandEnv::Fixed(vars)) = &mut config.command_env else {
         panic!("a fixed command environment")
     };
@@ -915,7 +929,7 @@ async fn a_missing_gh_is_reported_only_for_a_github_remote() {
         .expect("sh");
     let program = String::from_utf8_lossy(&found.stdout).trim().to_owned();
     std::os::unix::fs::symlink(&program, bin.join("git")).expect("link");
-    let mut config = env.config(&[]);
+    let mut config = config(&env);
     let Some(piarc_core::tool_io::CommandEnv::Fixed(vars)) = &mut config.command_env else {
         panic!("a fixed command environment")
     };

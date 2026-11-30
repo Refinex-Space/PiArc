@@ -53,6 +53,16 @@ fn packages() -> Vec<NpmPackage> {
     .expect("fixtures")
 }
 
+/// The real spelling of an existing `path`: links resolved (macOS `/var`), without the verbatim
+/// `\\?\` prefix `canonicalize` adds on Windows, which npm cannot work under.
+fn real_path(path: &Path) -> PathBuf {
+    let real = path.canonicalize().expect("real path");
+    match real.to_str().and_then(|text| text.strip_prefix(r"\\?\")) {
+        Some(plain) if cfg!(windows) => PathBuf::from(plain),
+        _ => real,
+    }
+}
+
 fn node() -> PathBuf {
     let path = std::env::var_os("PATH").unwrap_or_default();
     std::env::split_paths(&path)
@@ -104,7 +114,7 @@ async fn npm_installs_from_the_mock_through_the_proxy_only() {
     )
     .expect("stub");
     // npm writes broken lock paths through a symbolic link (macOS `/var`): the real path.
-    let prefix = prefix.canonicalize().expect("real path");
+    let prefix = real_path(&prefix);
     let node = node();
     let run = |spec: &str| {
         std::process::Command::new(&node)
@@ -217,12 +227,22 @@ async fn search_filters_orders_and_caps_like_the_registry() {
     let ca = dir.0.join("ca.pem");
     std::fs::write(&ca, TEST_CA_PEM).expect("ca");
     let get = |path: &str| -> serde_json::Value {
-        let out = std::process::Command::new("curl")
-            .args(["-sS", "--cacert"])
-            .arg(&ca)
+        let mut curl = std::process::Command::new("curl");
+        curl.args(["-sS", "--cacert"]).arg(&ca);
+        // Schannel (curl on Windows) also asks for the revocation status, which a test CA
+        // without a CRL cannot give; trust still comes from `--cacert` alone.
+        if cfg!(windows) {
+            curl.arg("--ssl-no-revoke");
+        }
+        let out = curl
             .arg(format!("{}{path}", npm.base()))
             .output()
             .expect("curl");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         serde_json::from_slice(&out.stdout).expect("json")
     };
     let names = |v: &serde_json::Value| -> Vec<String> {

@@ -20,6 +20,10 @@ name = "piarc-mock-npm"
 path = "src/bin/mock_npm.rs"
 
 [[bin]]
+name = "piarc-mock-releases"
+path = "src/bin/mock_releases.rs"
+
+[[bin]]
 name = "piarc-mock-proxy"
 path = "src/bin/mock_proxy.rs"
 
@@ -53,6 +57,8 @@ tokio-rustls.workspace = true
 
 [dev-dependencies]
 hyper = { workspace = true, features = ["client"] }
+tokio = { workspace = true, features = ["test-util", "macros", "rt"] }
+tokio-util.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
 

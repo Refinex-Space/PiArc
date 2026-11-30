@@ -113,7 +113,9 @@ it('does not turn a partially failed imported run into a passing report', async 
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
 
 it('can judge an older complete measurement that originally had no baseline', async () => {
   const out = await mkdtemp(path.join(os.tmpdir(), 'piarc unjudged run '));
@@ -149,4 +151,82 @@ it('can judge an older complete measurement that originally had no baseline', as
   } finally {
     await rm(out, { recursive: true, force: true });
   }
-});
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
+
+it('takes the worse median of several reports, for a baseline one lucky run does not set', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'piarc several runs '));
+  try {
+    const reports = [
+      [450, 470, 460],
+      [520, 500, 510],
+    ].map((runs, i) => ({ file: path.join(out, `report-${String(i)}.json`), runs }));
+    for (const { file, runs } of reports) {
+      await writeFile(
+        file,
+        JSON.stringify({ platform: 'darwin-arm64', lane: 'pr', runs: { 'cold-start': runs } }),
+      );
+    }
+    const { spawnSync } = await import('node:child_process');
+    const result = spawnSync(
+      process.execPath,
+      [
+        'scripts/perf/run.mjs',
+        '--lane',
+        'pr',
+        '--absolute',
+        '--only',
+        'cold-start',
+        ...reports.flatMap(({ file }) => ['--from-report', file]),
+      ],
+      { encoding: 'utf8' },
+    );
+    expect(result.status).toBe(0);
+    expect(result.stdout).toMatch(/cold-start\s+510 ms/u);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);
+
+it('records without judging under --record-only, but still fails a broken measurement', async () => {
+  const out = await mkdtemp(path.join(os.tmpdir(), 'piarc record only '));
+  try {
+    const slow = path.join(out, 'slow.json');
+    await writeFile(
+      slow,
+      JSON.stringify({ platform: 'darwin-arm64', lane: 'pr', runs: { 'cold-start': [5000] } }),
+    );
+    const broken = path.join(out, 'broken.json');
+    await writeFile(
+      broken,
+      JSON.stringify({
+        platform: 'darwin-arm64',
+        lane: 'pr',
+        runs: { 'cold-start': [450] },
+        errors: ['transcript: load generator stopped before the target rate'],
+      }),
+    );
+    const { spawnSync } = await import('node:child_process');
+    const run = (/** @type {string[]} */ extra) =>
+      spawnSync(
+        process.execPath,
+        ['scripts/perf/run.mjs', '--lane', 'pr', '--absolute', '--only', 'cold-start', ...extra],
+        { encoding: 'utf8' },
+      );
+    expect(run(['--from-report', slow]).status).toBe(1);
+    const recorded = run(['--record-only', '--from-report', slow]);
+    expect(recorded.status).toBe(0);
+    expect(recorded.stdout + recorded.stderr).toContain('over budget');
+    const failed = run(['--record-only', '--from-report', broken]);
+    expect(failed.status).toBe(1);
+    expect(failed.stdout + failed.stderr).toContain('load generator stopped');
+    expect(run(['--record-only', '--update-baseline', 'x', '--from-report', slow]).status).toBe(1);
+  } finally {
+    await rm(out, { recursive: true, force: true });
+  }
+  // Starts run.mjs as a process (about 0.6 s each, several times that under a full parallel
+  // Vitest run): the default 5 s per test is too close.
+}, 30_000);

@@ -543,6 +543,9 @@ impl Driver<'_> {
                 .await
                 .map(drop)
             }
+            Action::WaitRequests { provider, count } => {
+                self.wait_requests(provider.as_deref(), *count).await
+            }
             Action::AdvanceClock { seconds } => {
                 self.env.clock.advance(Duration::from_secs_f64(*seconds));
                 Ok(())
@@ -791,6 +794,25 @@ impl Driver<'_> {
             "the session operation",
         )
         .await
+    }
+
+    /// `wait_requests`: until the endpoint's mock has received `count` requests (30 s at most;
+    /// the mock's records are not events, so they are read every 20 ms).
+    async fn wait_requests(&self, provider: Option<&str>, count: usize) -> Result<(), String> {
+        let provider = self.spec.provider_label(provider)?;
+        let deadline = std::time::Instant::now() + Duration::from_secs(30);
+        loop {
+            let got = self.env.records().get(&provider).map_or(0, Vec::len);
+            if got >= count {
+                return Ok(());
+            }
+            if std::time::Instant::now() >= deadline {
+                return Err(format!(
+                    "{provider} received {got} of {count} requests within 30 s"
+                ));
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
     }
 
     /// `stop_task`: the newest running task of the session (and kind) in the last snapshot.

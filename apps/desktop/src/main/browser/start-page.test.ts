@@ -130,8 +130,15 @@ describe('a single HTML file from outside the workspace', () => {
     await writeFile(path.join(root, 'site 页面', 'index.html'), '<title>Outside</title>');
     await writeFile(path.join(root, 'site 页面', 'img', 'a.png'), 'png');
     await writeFile(path.join(root, 'secret.txt'), 'secret');
-    await writeFile(path.join(outside, 'leak.txt'), 'leak');
-    await symlink(path.join(outside, 'leak.txt'), path.join(root, 'site 页面', 'link.txt'));
+    await mkdir(path.join(outside, 'elsewhere'));
+    await writeFile(path.join(outside, 'elsewhere', 'leak.txt'), 'leak');
+    // A link to a directory elsewhere. Windows makes it a junction, which needs no privilege (a
+    // file symlink needs Developer Mode or an elevated shell); macOS makes a symbolic link.
+    await symlink(
+      path.join(outside, 'elsewhere'),
+      path.join(root, 'site 页面', 'link'),
+      'junction',
+    );
   });
   afterAll(async () => {
     await rm(root, { recursive: true, force: true });
@@ -156,7 +163,7 @@ describe('a single HTML file from outside the workspace', () => {
     );
     expect(await containedFile(site, 'img/a.png')).toBe(path.join(site, 'img', 'a.png'));
     // A link to a file elsewhere stays outside.
-    expect(await containedFile(site, 'link.txt')).toBeUndefined();
+    expect(await containedFile(site, 'link/leak.txt')).toBeUndefined();
     const page = await grants.serve(parsed.hostname, parsed.pathname, 'GET');
     expect(page?.status).toBe(200);
     expect(page?.headers.get('content-type')).toBe('text/html; charset=utf-8');
@@ -164,7 +171,7 @@ describe('a single HTML file from outside the workspace', () => {
     expect((await grants.serve(parsed.hostname, '/img/a.png', 'GET'))?.status).toBe(200);
     expect((await grants.serve(parsed.hostname, '/../secret.txt', 'GET'))?.status).toBe(403);
     expect((await grants.serve(parsed.hostname, '/%2e%2e/secret.txt', 'GET'))?.status).toBe(403);
-    expect((await grants.serve(parsed.hostname, '/link.txt', 'GET'))?.status).toBe(404);
+    expect((await grants.serve(parsed.hostname, '/link/leak.txt', 'GET'))?.status).toBe(404);
     expect((await grants.serve(parsed.hostname, '/.env', 'GET'))?.status).toBe(403);
     expect(await grants.serve('0123456789abcdef', '/index.html', 'GET')).toBeUndefined();
     // Closing the tab ends the grant.

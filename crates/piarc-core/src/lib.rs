@@ -108,6 +108,7 @@ pub mod tasks;
 pub mod terminal;
 pub mod tool_io;
 pub mod trust;
+pub mod updates;
 pub mod usage;
 pub mod workspace_settings;
 pub mod worktrees;
@@ -121,6 +122,13 @@ pub use piarc_term::SessionStats as TerminalStats;
 pub use piarc_term::vt::KeyAction;
 pub use piarc_term::vt::MouseAction;
 pub use route::RouteKey;
+
+/// For development builds' tests only: Core's log also records the session layer's and the
+/// Agent Host supervisor's debug events (see `piarc_telemetry::record_debug`). Call it before
+/// the first `CoreRuntime` starts.
+pub fn record_debug_log() {
+    piarc_telemetry::record_debug();
+}
 pub use runtime::{
     CoreConfig, CoreRuntime, MAX_COALESCE_INTERVAL, MAX_ECHO_BYTES, MIN_COALESCE_INTERVAL,
     RuntimeState, SecretStoreSetup,

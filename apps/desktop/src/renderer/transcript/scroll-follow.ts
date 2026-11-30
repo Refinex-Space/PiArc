@@ -33,6 +33,8 @@ export class ScrollFollow {
   private view: FollowView = { following: true, showButton: false };
   private lastScrollTop: number | null = null;
   private lastUserInputAt = Number.NEGATIVE_INFINITY;
+  /** Input arrived and the frames that would deliver its scroll have not all run yet. */
+  private awaitingScroll = false;
   private pointerHeld = false;
   private readonly listeners = new Set<() => void>();
 
@@ -55,6 +57,16 @@ export class ScrollFollow {
    */
   userInput(now: number): void {
     this.lastUserInputAt = now;
+    this.awaitingScroll = true;
+  }
+
+  /**
+   * The frames after the last input ran (the view calls this `inputFrames` animation frames later): a
+   * scroll it caused has arrived by then. Until then the input counts however late those frames
+   * run, so a busy renderer does not turn the user's scroll into a layout shift.
+   */
+  inputSettled(): void {
+    this.awaitingScroll = false;
   }
 
   /** A pointer went down on the scrollbar, or a pointer went up anywhere. Only a release of
@@ -74,7 +86,12 @@ export class ScrollFollow {
     const delta = this.lastScrollTop === null ? 0 : metrics.scrollTop - this.lastScrollTop;
     this.lastScrollTop = metrics.scrollTop;
     let following = this.view.following;
-    if (this.isUserActive(now)) {
+    const user = this.isUserActive(now);
+    this.awaitingScroll = false;
+    if (user) {
+      // A smooth scroll arrives as a series of scroll events: the window runs from the latest,
+      // so the rest of the series stays the user's however slowly its frames run.
+      this.lastUserInputAt = now;
       if (delta < 0 && distance > this.thresholds.releasePx) {
         following = false;
       } else if (delta >= 0 && distance <= this.thresholds.resumePx) {
@@ -108,11 +125,16 @@ export class ScrollFollow {
   /** "Back to bottom": follow again; the view scrolls to the bottom. */
   jumpToBottom(): void {
     this.lastUserInputAt = Number.NEGATIVE_INFINITY;
+    this.awaitingScroll = false;
     this.update({ following: true, showButton: false });
   }
 
   private isUserActive(now: number): boolean {
-    return this.pointerHeld || now - this.lastUserInputAt <= this.thresholds.userInputWindowMs;
+    return (
+      this.pointerHeld ||
+      this.awaitingScroll ||
+      now - this.lastUserInputAt <= this.thresholds.userInputWindowMs
+    );
   }
 
   private update(next: FollowView): void {

@@ -2,6 +2,7 @@
 // keeps moving (walks, hops, blinks: its frames switch), stands still in the middle under
 // "reduce motion", and the line under it names the project and opens the project menu.
 // Screenshots go to tmp/evidence/<task>/ with PIARC_EVIDENCE_TASK set.
+import { IPC_CHANNELS } from '../src/shared/ipc.js';
 import { expect, makeWorkspace, openFolder, test } from './sessions.js';
 import { prefer } from './t19.js';
 
@@ -53,4 +54,22 @@ test('the mascot moves, holds still when motion is reduced, and the line picks t
 
   await prefer(page, { key: 'language', value: 'en' });
   await expect(line).toHaveText(/What’s next in\s*other project\s*\?/u);
+});
+
+test('a folder opened later keeps the page when an earlier one finishes opening last', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const first = await makeWorkspace(workspaces, 'slow first');
+  const second = await makeWorkspace(workspaces, 'chosen second');
+  // The first folder's open answers only after the second one was chosen (an Agent Host that
+  // takes long to start); the page stays on the folder the user chose last.
+  await app.evaluate((_electron, channel) => {
+    globalThis.__piarcTestHooks?.holdNext(channel, 3_000);
+  }, IPC_CHANNELS.workspaceOpen);
+  await openFolder(page, app, first);
+  await openFolder(page, app, second);
+  await page.waitForTimeout(4_000);
+  await expect(page.getByTestId('home-workspace')).toHaveAttribute('value', second);
 });

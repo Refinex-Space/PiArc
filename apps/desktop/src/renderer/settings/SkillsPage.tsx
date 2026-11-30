@@ -97,6 +97,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const SKILLS_ADDRESS = /^#\/settings\/skills(?:\?|$)/u;
+
+/** Keeps the address on the view shown. Once it has moved to another page, it is left alone: an
+ * operation that ends after a link elsewhere (an uninstall closing the package's page) must not
+ * pull it back, or the page it now names loses its query. */
+function follow(route: Route): void {
+  if (SKILLS_ADDRESS.test(window.location.hash)) {
+    window.history.replaceState(null, '', hashOf(route));
+  }
+}
+
 export function SkillsPage() {
   const { t } = useApp();
   const selectId = useId();
@@ -127,14 +138,14 @@ export function SkillsPage() {
 
   const go = useCallback((next: Route) => {
     setRoute(next);
-    window.history.replaceState(null, '', hashOf(next));
+    follow(next);
     document.querySelector('.settings-page')?.scrollTo({ top: 0 });
   }, []);
 
   useEffect(() => {
     // A link to this page (`hashchange`) chooses the view; the page keeps the address current.
     const onHash = () => {
-      if (!/^#\/settings\/skills(?:\?|$)/u.test(window.location.hash)) return;
+      if (!SKILLS_ADDRESS.test(window.location.hash)) return;
       setRoute(routeOf(window.location.hash));
     };
     window.addEventListener('hashchange', onHash);
@@ -228,11 +239,7 @@ export function SkillsPage() {
           headActions={picker}
           {...(route.pkg === undefined ? {} : { initialPackage: route.pkg })}
           onPackage={(name) => {
-            window.history.replaceState(
-              null,
-              '',
-              hashOf(name === null ? { view: 'market' } : { view: 'market', pkg: name }),
-            );
+            follow(name === null ? { view: 'market' } : { view: 'market', pkg: name });
           }}
           onLeave={() => {
             toList('plugins');

@@ -577,6 +577,15 @@ pub enum Action {
     SignOut {},
     /// Signs in to an HTTP MCP fixture server of the workspace (T36).
     McpSignIn(McpSignInAction),
+    /// Waits until an endpoint has received this many requests: the next action needs a request
+    /// to have reached the mock (a background subagent stopped only once it asked its model).
+    WaitRequests {
+        /// The endpoint (optional with one endpoint).
+        #[serde(default)]
+        provider: Option<String>,
+        /// How many requests in all.
+        count: usize,
+    },
     /// Moves the task manager's clock forward (T32): foreground timeouts, Monitor timeouts and
     /// wakes happen without real waiting.
     AdvanceClock {
@@ -668,6 +677,7 @@ impl Action {
             Self::SignIn(_) => "sign_in",
             Self::SignOut {} => "sign_out",
             Self::McpSignIn(_) => "mcp_sign_in",
+            Self::WaitRequests { .. } => "wait_requests",
             Self::AdvanceClock { .. } => "advance_clock",
             Self::StopTask { .. } => "stop_task",
             Self::OpenTerminal { .. } => "open_terminal",
@@ -726,6 +736,7 @@ impl Action {
             | Self::SignIn(_)
             | Self::McpSignIn(_)
             | Self::AdvanceClock { .. }
+            | Self::WaitRequests { .. }
             | Self::SignOut {} => None,
         }
     }

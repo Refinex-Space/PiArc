@@ -445,8 +445,19 @@ async fn automatic_decision_latency() {
         .map(|r| serde_json::from_str::<Value>(&r.detail).expect("detail")["step"].to_string())
         .collect();
     assert_eq!(steps.len(), 2, "{steps:?}");
-    // Architecture chapter 11, ADR-0040: NTFS metadata calls cost several times more.
+    judge_automatic_budget(p95);
+}
+
+/// Architecture chapter 11, ADR-0040: 2 ms (NTFS metadata calls cost several times more, so
+/// 10 ms on Windows). Hosted CI runners are not the reference machines
+/// (docs/engineering/performance.md): there the figure is printed and the budget is judged on
+/// the reference machine and local runs only (maintainer's decision, 2026-11-28).
+fn judge_automatic_budget(p95: Duration) {
     let budget = Duration::from_millis(if cfg!(windows) { 10 } else { 2 });
+    if std::env::var_os("CI").is_some() {
+        println!("CI: automatic permission budget {budget:?} not judged (p95 {p95:?})");
+        return;
+    }
     assert!(
         p95 <= budget,
         "automatic permission budget {budget:?} exceeded: {p95:?}"

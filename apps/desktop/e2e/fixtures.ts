@@ -1,7 +1,8 @@
 // Playwright fixtures for L4 tests: every test gets a freshly launched app with its own
 // user-data directory (system temp dir, path with a space and Chinese characters), its first
 // window, and the app's stdout/stderr. The log is saved next to the test's other evidence.
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -106,12 +107,21 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
         PIARC_TEST_GH: path.join(os.tmpdir(), 'piarc-l4-no-gh'),
         ...appEnv,
         PIARC_TEST_MEMORY_KEYCHAIN: '1',
+        // Core's log of a failed case (kept below) records the session layer's steps.
+        PIARC_TEST_DEBUG_LOG: '1',
       },
     });
     const log = createLog(app);
     await use({ app, log });
     await app.close();
     await writeFile(testInfo.outputPath('app.log'), log.text(), 'utf8');
+    // A failure keeps Core's own log (redacted when written): the Agent Host's starts, restarts
+    // and the session layer's steps are there, not in the app's output. A Core that never wrote
+    // one leaves no directory.
+    const logs = path.join(userDataDir, 'logs');
+    if (testInfo.status !== testInfo.expectedStatus && existsSync(logs)) {
+      await cp(logs, testInfo.outputPath('core-logs'), { recursive: true });
+    }
   },
   app: async ({ running }, use) => {
     await use(running.app);

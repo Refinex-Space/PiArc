@@ -52,6 +52,15 @@ function electronBinary(): string {
   return binary;
 }
 
+/**
+ * Chromium keeps its cookie encryption key in the login keychain on macOS. Every rebuilt package
+ * has a new ad-hoc signature, so its first persistent partition waits for the keychain password:
+ * a SecurityAgent prompt that also holds the foreground, and every later `focusMain` times out.
+ * The dev form runs the Electron binary, whose signature stays the same.
+ */
+const KEYCHAIN_ARGS: readonly string[] =
+  process.platform === 'darwin' ? ['--use-mock-keychain'] : [];
+
 /** The command that starts `form` with `args`; used for Playwright and for plain spawns. */
 export function appCommand(
   form: AppForm,
@@ -74,5 +83,5 @@ export function appCommand(
   if (!existsSync(executable)) {
     throw new Error(`Packaged app not found at ${executable}. ${PACKAGE_HINT}`);
   }
-  return { command: executable, args: [...args] };
+  return { command: executable, args: [...KEYCHAIN_ARGS, ...args] };
 }

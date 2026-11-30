@@ -7,6 +7,11 @@
 // that result when everything committed since touches only docs/: it then runs only the
 // step those files can affect (Prettier on them). Any other change, a dirty tree or a missing
 // record runs every step.
+//
+// `npm run verify -- --scope frontend` (CI, for a change that scripts/ci/changes.mjs confines to
+// the desktop app's sources, its L4 specs and the design tokens) leaves out the steps such a
+// change cannot affect: the Rust checks, protocol and contract drift, the crate rules and L2.
+// The threat map then checks the map without the L2 report. It records no full pass.
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -64,7 +69,15 @@ export const STEPS = [
   // Before ESLint: type-aware lint reads workspace packages (`@piarc/protocol`) from their
   // built declarations, which are stale or missing until the build refreshes them.
   { name: 'tsc --build', command: nodeBin('typescript', ['--build'], 'tsc') },
-  { name: 'ESLint', command: nodeBin('eslint', ['.']) },
+  // Type-aware lint of the whole repository outgrows Node's default heap on CI runners (7 GB
+  // macOS runners ran out of memory at the default limit).
+  {
+    name: 'ESLint',
+    command: () => ({
+      cmd: process.execPath,
+      args: ['--max-old-space-size=6144', resolveBin('eslint'), '.'],
+    }),
+  },
   // Builds the Core module the Vitest integration tests load, and checks its .d.ts snapshot.
   { name: 'Core module + API snapshot', command: nodeScript('scripts/ci/check-core-types.mjs') },
   { name: 'Vitest', command: nodeBin('vitest', ['run']) },
@@ -129,6 +142,39 @@ function printSummary(results) {
   console.log(line);
 }
 
+/** Steps a change confined to the frontend (scripts/ci/changes.mjs) cannot affect. */
+const NOT_FRONTEND = new Set([
+  'cargo fmt --check',
+  'cargo clippy',
+  'cargo test',
+  'protocol drift',
+  'contract samples',
+  'cargo-deny',
+  'crate dependency rules',
+  'L2 scenarios + capabilities',
+]);
+
+/**
+ * The steps for `--scope <scope>`: every step for `full`.
+ * @param {string} scope
+ * @returns {Step[]}
+ */
+export function scopeSteps(scope) {
+  if (scope === 'full') return STEPS;
+  if (scope !== 'frontend') throw new Error(`unknown scope ${scope}: use frontend or full`);
+  return STEPS.filter((step) => !NOT_FRONTEND.has(step.name)).map((step) =>
+    step.name === 'threat map'
+      ? { name: 'threat map (without L2)', command: nodeScript('scripts/ci/check-threats.mjs') }
+      : step,
+  );
+}
+
+/** The value of `--scope`, or undefined. */
+function scopeArg() {
+  const at = process.argv.indexOf('--scope');
+  return at === -1 ? undefined : (process.argv[at + 1] ?? '');
+}
+
 const LAST_PASS = path.join(repoRoot, 'target', 'verify', 'last-pass.json');
 
 /**
@@ -185,7 +231,11 @@ async function baselineSteps() {
 }
 
 async function main() {
-  const steps = (process.argv.includes('--baseline') ? await baselineSteps() : undefined) ?? STEPS;
+  const scope = scopeArg();
+  const steps =
+    scope !== undefined
+      ? scopeSteps(scope)
+      : ((process.argv.includes('--baseline') ? await baselineSteps() : undefined) ?? STEPS);
   const full = steps === STEPS;
   /** @type {{ name: string, ok: boolean, ms: number }[]} */
   const results = [];

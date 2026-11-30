@@ -16,9 +16,11 @@ impl Fixture {
             self.write(&format!("packs/{file}/package/{path}"), text);
         }
         let out = self.root.join("packs").join(format!("{file}.tgz"));
+        // Relative to the working directory: Windows' tar.exe cannot open a path argument with
+        // characters outside the ANSI code page, and the fixture root has Chinese in it.
         let status = std::process::Command::new("tar")
             .args(["-czf"])
-            .arg(&out)
+            .arg(format!("../{file}.tgz"))
             .arg("package")
             .current_dir(&dir)
             .status()
@@ -96,6 +98,10 @@ async fn concurrent_npm_installs_each_get_their_own_prefix_and_package() {
     let b = f.pi_tarball("b", "pi-beta", "1.0.0");
     let (first, second) = tokio::join!(f.install_npm(&a), f.install_npm(&b));
     let (first, second) = (first.expect("alpha"), second.expect("beta"));
+    // Both canonical: on Windows `canonicalize` gives `\\?\C:\…`, which a plain path does
+    // not start with.
+    let first = first.canonicalize().expect("alpha's directory");
+    let second = second.canonicalize().expect("beta's directory");
     let pkgs = f
         .root
         .join("data")

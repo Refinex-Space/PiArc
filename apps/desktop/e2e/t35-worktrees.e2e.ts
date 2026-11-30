@@ -148,7 +148,8 @@ test('starts a session in its own worktree and asks before archiving its changes
   await expect(row(page, id)).toBeVisible();
   await stubMessageBox(app, 1);
   await sessionMenu(page, id, 'Archive');
-  await expect.poll(() => existsSync(tree)).toBe(false);
+  // `git worktree remove` can take a few seconds on a busy CI runner.
+  await expect.poll(() => existsSync(tree), { timeout: 20_000 }).toBe(false);
   expect(git(ws, 'branch', '--list', 'piarc/*')).toContain('piarc/feature-l4');
 });
 

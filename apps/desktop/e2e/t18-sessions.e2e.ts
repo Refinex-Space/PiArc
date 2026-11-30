@@ -74,8 +74,9 @@ test('the new message shows at once; a failed create rolls it back into the inpu
   // the message sits where the conversation will show it, under it the working line, and the
   // input shows its placeholder instead of the same text again.
   await watchOptimistic(page);
+  // Held long enough for the checks below on a slow CI runner (2 s ran out before the last).
   await app.evaluate((_electron, channel) => {
-    globalThis.__piarcTestHooks?.holdNext(channel, 2000);
+    globalThis.__piarcTestHooks?.holdNext(channel, 6000);
   }, IPC_CHANNELS.sessionCreate);
   await page.getByTestId('home-start').click();
   const pending = page.getByTestId('optimistic-message');
@@ -150,7 +151,8 @@ test('rename, pin, filter, archive and delete sessions; the result survives a re
   await row(page, gamma).click({ button: 'right' });
   await page.getByTestId('menu-archive').click();
   await expect(row(page, gamma)).toHaveCount(0);
-  await expect.poll(() => existsSync(temp)).toBe(false);
+  // Removing the session's files can take a few seconds on a busy CI runner.
+  await expect.poll(() => existsSync(temp), { timeout: 20_000 }).toBe(false);
   const archived = async (on: Page) => {
     const settings = await openSettings(on);
     await settings.getByTestId('settings-nav-data').click();

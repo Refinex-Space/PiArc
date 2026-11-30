@@ -4,6 +4,7 @@
 // that is not at the bottom.
 import { useEffect, useSyncExternalStore } from 'react';
 
+import { SCROLL_FOLLOW } from './constants.js';
 import type { FollowView, ScrollFollow, ScrollMetrics } from './scroll-follow.js';
 
 /** Keys that scroll a focused scroll container. */
@@ -23,6 +24,26 @@ export function pinToBottom(scroller: HTMLElement, follow: ScrollFollow): void {
   follow.pinned(metricsOf(scroller));
 }
 
+/**
+ * Tells `follow` about user input and, `SCROLL_FOLLOW.inputFrames` animation frames later, that
+ * the scroll it caused has arrived.
+ * Returns a function that ends the wait at once (a newer input or the view going away).
+ */
+export function markUserInput(follow: ScrollFollow): () => void {
+  follow.userInput(performance.now());
+  let left = SCROLL_FOLLOW.inputFrames;
+  const tick = (): void => {
+    left -= 1;
+    if (left > 0) frame = requestAnimationFrame(tick);
+    else follow.inputSettled();
+  };
+  let frame = requestAnimationFrame(tick);
+  return () => {
+    cancelAnimationFrame(frame);
+    follow.inputSettled();
+  };
+}
+
 /** `content` is the element whose size changes with the rows (the list's sizer). */
 export function useScrollFollow(
   follow: ScrollFollow,
@@ -34,17 +55,22 @@ export function useScrollFollow(
       return;
     }
     const now = (): number => performance.now();
+    let cancelSettle = (): void => undefined;
+    const input = (): void => {
+      cancelSettle();
+      cancelSettle = markUserInput(follow);
+    };
     const onScroll = (): void => {
       if (follow.scrolled(metricsOf(scroller), now())) {
         pinToBottom(scroller, follow);
       }
     };
     const onUserInput = (): void => {
-      follow.userInput(now());
+      input();
     };
     const onKey = (event: KeyboardEvent): void => {
       if (SCROLL_KEYS.has(event.key)) {
-        follow.userInput(now());
+        input();
       }
     };
     const onPointerDown = (event: PointerEvent): void => {
@@ -74,6 +100,7 @@ export function useScrollFollow(
     scroller.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointerup', onPointerUp);
     return () => {
+      cancelSettle();
       observer.disconnect();
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onUserInput);

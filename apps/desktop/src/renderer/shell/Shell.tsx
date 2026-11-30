@@ -8,6 +8,7 @@ import type { AppCommand, LaunchTarget } from '../../shared/ipc.js';
 import { parseComposerInfo, type ComposerInfo } from '../composer/attachments.js';
 import { isImeComposing } from '../composer/ime-guard.js';
 import { useApp } from '../app/app-context.js';
+import { followUpdates } from '../updates/update-store.js';
 import { preloadSettings, SettingsLayer } from '../settings/SettingsLayer.js';
 import { useOnboarding } from '../onboarding/use-onboarding.js';
 import { AppStore } from '../store/app-store.js';
@@ -135,6 +136,8 @@ export function Shell() {
       }
     };
   }, [store, transcriptServices]);
+  // ADR-0111: the update status for the sidebar notice and the About page.
+  useEffect(() => followUpdates(), []);
   const watched = useRef(new Set<string>());
   const watchSession = useCallback(
     (id: string) => {
@@ -314,9 +317,14 @@ export function Shell() {
     });
   }, []);
 
+  // The latest folder the user opened: an earlier open that finishes later (its Agent Host
+  // took long to start) must not take the page back from it.
+  const latestOpen = useRef(0);
   /** Opens `path` as a workspace and shows its home view; resolves Core's spelling of it. */
   const openPath = useCallback(
     async (path: string): Promise<string> => {
+      latestOpen.current += 1;
+      const mine = latestOpen.current;
       const opened: unknown = JSON.parse(await window.piarc.openWorkspace(path));
       const canonical =
         typeof opened === 'object' &&
@@ -324,6 +332,7 @@ export function Shell() {
         typeof (opened as { path?: unknown }).path === 'string'
           ? (opened as { path: string }).path
           : path;
+      if (mine !== latestOpen.current) return canonical;
       // Core lists the folder before opening finishes and the home view shows it then: keep a
       // home view the user may be typing in (no remount), and switch any other view to home.
       setView((current) =>

@@ -31,6 +31,15 @@ import { packagedAppPath, productName } from './check-fuses.mjs';
 export const PROBES = ['run-as-node', 'node-options', 'inspect', 'remote-debugging-port'];
 
 const MARKER = 'PIARC-T45-RUNTIME-PROBE';
+
+/**
+ * The `NODE_OPTIONS` value that preloads `file`. Node reads backslashes in a quoted value as
+ * escapes, which would turn a Windows path into another one: they and quotes are escaped.
+ * @param {string} file
+ */
+export function requireOption(file) {
+  return `--require ${JSON.stringify(file)}`;
+}
 const BOOT_LIMIT_MS = 60_000;
 
 /**
@@ -155,7 +164,7 @@ export async function probeApp(probe, exe, work) {
       args: ['-e', `process.stdout.write(${JSON.stringify(MARKER)})`, dataArg],
       env: { ELECTRON_RUN_AS_NODE: '1' },
     },
-    'node-options': { args: [dataArg], env: { NODE_OPTIONS: `--require "${preload}"` } },
+    'node-options': { args: [dataArg], env: { NODE_OPTIONS: requireOption(preload) } },
     inspect: { args: ['--inspect=0', dataArg], env: {} },
   };
   if (probe === 'remote-debugging-port') {
@@ -225,7 +234,7 @@ export async function control(probe, work) {
     },
     'node-options': {
       args: ['-e', script],
-      env: { ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: `--require "${preload}"` },
+      env: { ELECTRON_RUN_AS_NODE: '1', NODE_OPTIONS: requireOption(preload) },
     },
     inspect: { args: ['--inspect=0', '-e', script], env: { ELECTRON_RUN_AS_NODE: '1' } },
   };

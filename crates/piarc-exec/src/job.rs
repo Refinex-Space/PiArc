@@ -225,6 +225,35 @@ pub(crate) fn process_table() -> io::Result<Vec<ProcessEntry>> {
     Ok(table)
 }
 
+/// When process `pid` started (100 ns units since 1601); `None` when it cannot be opened
+/// (it exited, or it belongs to another user or to the system).
+pub(crate) fn started_at(pid: u32) -> Option<u64> {
+    use windows_sys::Win32::Foundation::FILETIME;
+    use windows_sys::Win32::System::Threading::{
+        GetProcessTimes, PROCESS_QUERY_LIMITED_INFORMATION,
+    };
+    // SAFETY: OpenProcess takes no pointers; a null result is checked below.
+    let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
+    if process.is_null() {
+        return None;
+    }
+    let process = OwnedHandle(process);
+    let mut times = [FILETIME::default(); 4];
+    let [created, exited, kernel, user] = &mut times;
+    // SAFETY: the handle is valid with PROCESS_QUERY_LIMITED_INFORMATION, and each pointer is
+    // to a distinct, writable FILETIME that outlives the call.
+    let ok = unsafe {
+        GetProcessTimes(
+            process.0,
+            &raw mut *created,
+            &raw mut *exited,
+            &raw mut *kernel,
+            &raw mut *user,
+        )
+    } != 0;
+    ok.then(|| (u64::from(created.dwHighDateTime) << 32) | u64::from(created.dwLowDateTime))
+}
+
 /// Detaches the test process from its console, so children start the way they do from a GUI
 /// process such as PiArc (which has no console).
 #[cfg(test)]

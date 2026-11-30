@@ -76,7 +76,8 @@ test('Ctrl+` opens cmd in the session directory; closing a tab ends what it star
   const { ws, terminal } = await openCmd(app, page, workspaces);
   await expect(page.getByTestId('terminal-input')).toBeFocused();
   await run(page, 'cd');
-  await waitForPanel(page, (text) => lines(text).includes(ws), 'the session directory');
+  // A narrow panel wraps the long temporary path over two lines.
+  await waitForPanel(page, (text) => lines(text).join('').includes(ws), 'the session directory');
   // A process the shell started outside itself: closing the tab must end it too (Job Object).
   await run(
     page,
@@ -372,23 +373,25 @@ test('a hidden panel and a minimized window pull no frames; shown again they cat
   test.setTimeout(120_000);
   await openCmd(app, page, workspaces);
   await run(page, ps("$n = 0; while ($true) { $n++; 'tick-' + $n; Start-Sleep -Milliseconds 50 }"));
-  await waitForPanel(page, (text) => /tick-\d+/.test(text), 'the ticks');
-  const lastTick = async () => {
-    const ticks = [...(await panelScreen(page)).matchAll(/tick-(\d+)/g)].map((m) => Number(m[1]));
-    return Math.max(0, ...ticks);
-  };
+  const tickOf = (text: string) =>
+    Math.max(0, ...[...text.matchAll(/tick-(\d+)/g)].map((m) => Number(m[1])));
+  const lastTick = async () => tickOf(await panelScreen(page));
+  // The first Start-Sleep loads its module, which takes seconds on a cold machine under an
+  // antivirus scan (the loop printed tick-1 and stood still): wait until the loop runs.
+  await waitForPanel(page, (text) => tickOf(text) >= 3, 'the ticks', PS_WAIT);
   const pullsWhileAway = async () => {
     await page.waitForTimeout(300);
     const start = await frameRequests(app);
     await page.waitForTimeout(1000);
     return (await frameRequests(app)) - start;
   };
+  // The hidden panel has no view to read: the count it showed when it went.
+  const seen = await lastTick();
   await page.keyboard.press('Control+Backquote');
   await expect(page.getByTestId('terminal-panel')).toHaveCount(0);
   expect(await pullsWhileAway()).toBe(0);
-  const seen = await lastTick();
   await page.keyboard.press('Control+Backquote');
-  await expect.poll(lastTick).toBeGreaterThan(seen + 10);
+  await waitForPanel(page, (text) => tickOf(text) > seen + 10, 'the ticks shown again', 10_000);
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()
       .find((w) => !w.isDestroyed())
@@ -408,7 +411,7 @@ test('a hidden panel and a minimized window pull no frames; shown again they cat
       .find((w) => !w.isDestroyed())
       ?.restore();
   });
-  await expect.poll(lastTick, { timeout: 10_000 }).toBeGreaterThan(minimized + 10);
+  await waitForPanel(page, (text) => tickOf(text) > minimized + 10, 'the ticks restored', 10_000);
   await page.getByTestId('terminal-canvas').click();
   await page.keyboard.press('Control+C');
   // Stopped: cmd's prompt comes back and the count stays.

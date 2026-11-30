@@ -1,5 +1,38 @@
+import type { Page } from '@playwright/test';
+
 import { expect, test } from './sessions.js';
 import { idle, openSession, prefer } from './t19.js';
+
+/**
+ * Whether the rail's width runs a transition before `limitMs` passes. Sampling the width per
+ * frame missed it on a busy runner that drew no frame inside the transition (CI run
+ * 46337697924); the browser starts the transition whether or not a frame shows it.
+ */
+function railTransition(page: Page, limitMs = 3_000): Promise<boolean> {
+  return page.evaluate(
+    (limit) =>
+      new Promise<boolean>((resolve) => {
+        const done = (ran: boolean) => {
+          clearTimeout(timer);
+          document.removeEventListener('transitionrun', seen, true);
+          resolve(ran);
+        };
+        const seen = (event: TransitionEvent) => {
+          if (
+            event.propertyName === 'width' &&
+            event.target instanceof Element &&
+            event.target.matches('[data-testid=panel-area-rail]')
+          )
+            done(true);
+        };
+        const timer = setTimeout(() => {
+          done(false);
+        }, limit);
+        document.addEventListener('transitionrun', seen, true);
+      }),
+    limitMs,
+  );
+}
 
 test('the session rail remembers disclosure and pointer or keyboard ordering', async ({
   app,
@@ -62,31 +95,15 @@ test('the rail slides in and out, and a held card lifts while the others make ro
 
   // Closing eases the width to nothing, then the rail goes; opening eases it back.
   const toggle = page.getByTestId('tool-rail');
+  const closing = railTransition(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'closed');
-  const closing = await rail.evaluate(
-    (el) =>
-      new Promise<number>((resolve) => {
-        setTimeout(() => {
-          resolve(el.getBoundingClientRect().width);
-        }, 90);
-      }),
-  );
-  expect(closing).toBeGreaterThan(0);
-  expect(closing).toBeLessThan(full);
+  expect(await closing, 'width eases while closing').toBe(true);
   await expect(rail).toHaveCount(0);
+  const opening = railTransition(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'open');
-  const opening = await rail.evaluate(
-    (el) =>
-      new Promise<number>((resolve) => {
-        setTimeout(() => {
-          resolve(el.getBoundingClientRect().width);
-        }, 90);
-      }),
-  );
-  expect(opening).toBeGreaterThan(0);
-  expect(opening).toBeLessThan(full);
+  expect(await opening, 'width eases while opening').toBe(true);
   await expect.poll(() => rail.evaluate((el) => el.getBoundingClientRect().width)).toBe(full);
 
   // Hold the context card by its heading and carry it above the environment card.

@@ -113,6 +113,41 @@ async fn titles_pins_and_archives_persist_and_delete_removes_the_files() {
     deleted_sessions_stay_deleted(&env, &id, &file).await;
 }
 
+/// Archiving the shown session: a client that sees it closed must already see it archived. A
+/// window still showing it reopens a closed, unarchived session, and reopening recreated the
+/// directory the archive removes (t18-sessions on CI's macOS).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_open_session_is_archived_before_it_is_listed_closed() {
+    let env = Env::new("archive-open").await;
+    let (core, events) = env.start(env.config(&[]));
+    let id = open_session(&core, &env).await;
+    let turn = prompt(&core, &id, &prompt_text("Question one.", "chat")).await;
+    events.turn_completed(&id, &turn).await;
+    let before = events.on("core/sessions").len();
+    apply(&core, &id, prefs(None, None, Some(true)))
+        .await
+        .expect("archived");
+    listed(&events, &id, "archived", |s| s["archived"] == true).await;
+    let closed_unarchived: Vec<Value> = events
+        .on("core/sessions")
+        .into_iter()
+        .skip(before)
+        .filter_map(|snapshot| {
+            snapshot["sessions"]
+                .as_array()
+                .and_then(|s| s.iter().find(|s| s["id"] == id))
+                .cloned()
+        })
+        .filter(|s| s["open"] == false && s["archived"] != true)
+        .collect();
+    assert!(
+        closed_unarchived.is_empty(),
+        "listed closed but not archived: {closed_unarchived:?}"
+    );
+    assert!(!env.data.join("sessions").join(&id).exists());
+    shutdown(core).await;
+}
+
 /// After a restart the archive flag is still there; delete removes the file and the row, and
 /// the session stays deleted after another restart.
 async fn deleted_sessions_stay_deleted(env: &Env, id: &str, file: &str) {
