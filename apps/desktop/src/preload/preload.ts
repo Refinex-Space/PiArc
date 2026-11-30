@@ -817,9 +817,9 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.environmentCatalog, workspace)
       .then((v: unknown) => expectString(v)),
-  detachedEnvironmentOwners: () =>
+  detachedEnvironmentOwners: (...args: []) =>
     ipcRenderer
-      .invoke(IPC_CHANNELS.detachedEnvironmentOwners)
+      .invoke(IPC_CHANNELS.detachedEnvironmentOwners, ...args)
       .then((v: unknown) => expectString(v)),
   editEnvironment: (workspace, change) =>
     ipcRenderer

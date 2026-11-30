@@ -119,8 +119,10 @@ export function registerEnvironmentHandlers(
     verify(event);
     return core.environmentCatalog(workspace(target));
   });
-  register(IPC_CHANNELS.detachedEnvironmentOwners, (event) => {
+  register(IPC_CHANNELS.detachedEnvironmentOwners, (event, args) => {
     verify(event);
+    if (args.length !== 0)
+      throw new TypeError('Unexpected arguments for detached environment owners');
     return core.detachedEnvironmentOwners();
   });
   register(IPC_CHANNELS.editEnvironment, async (event, [target, raw]) => {
