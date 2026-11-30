@@ -22,6 +22,7 @@ use crate::trust::TrustService;
 pub(crate) type SessionSet = Arc<Mutex<HashSet<String>>>;
 
 pub(crate) struct WorkspaceInbound {
+    pub environment: std::sync::Weak<super::Ctx>,
     /// The workspace's root: `hooks/run` accepts working directories inside it only.
     pub workspace: std::path::PathBuf,
     pub trust: TrustService,
@@ -265,6 +266,24 @@ impl InboundHandler for WorkspaceInbound {
             // Machine-wide, and asked while a session is being created (before it is ours).
             let io = self.tool_io.clone();
             return Box::pin(async move { io.dispatch(&method, params, peer).await });
+        }
+        if method == "environment/call" {
+            let session = params
+                .get("sessionId")
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let Some(ctx) = self.environment.upgrade().filter(|_| self.ours(session)) else {
+                return Box::pin(async {
+                    Err(ErrorObject::new(
+                        ErrorKind::SessionNotFound,
+                        "No live session for this connection",
+                        false,
+                    ))
+                });
+            };
+            return Box::pin(async move {
+                super::environment_runtime::invoke(&ctx, params, peer).await
+            });
         }
         if ToolIo::handles(&method) {
             let session = params

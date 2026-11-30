@@ -28,6 +28,7 @@
 mod browser_import;
 mod diagnostics;
 mod dictation;
+mod environments;
 mod market;
 mod mcp;
 mod plugins;
@@ -747,6 +748,7 @@ fn open_state(
         model_preferences: Arc::new(std::sync::Mutex::new(crate::providers::preferences(&data))),
         logins: Arc::default(),
         provider_writer: tokio::sync::Mutex::new(()),
+        environment_writer: tokio::sync::Mutex::new(()),
         tool_io,
         config: config.sessions.clone(),
         snapshots,
@@ -816,7 +818,9 @@ fn open_storage(
 ) -> Result<Storage> {
     let managed = crate::managed::ManagedSettings::load(&config.managed)?;
     managed.spawn_poll(handle, cancel.child_token());
-    Storage::open(dirs.with_home(config.home.clone()).with_managed(managed))
+    let storage = Storage::open(dirs.with_home(config.home.clone()).with_managed(managed))?;
+    storage.with(|s| s.recover_environment_operations())??;
+    Ok(storage)
 }
 
 /// The tool I/O of Core's state: commands with the login shell's environment, policy, hooks.

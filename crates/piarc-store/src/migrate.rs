@@ -110,6 +110,21 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "session_auto_titles",
         sql: include_str!("sql/0017_session_auto_titles.sql"),
     },
+    Migration {
+        version: 18,
+        name: "environments",
+        sql: include_str!("sql/0018_environments.sql"),
+    },
+    Migration {
+        version: 19,
+        name: "environment_resources",
+        sql: include_str!("sql/0019_environment_resources.sql"),
+    },
+    Migration {
+        version: 20,
+        name: "environment_sessions",
+        sql: include_str!("sql/0020_environment_sessions.sql"),
+    },
 ];
 
 /// The highest version in `migrations`.

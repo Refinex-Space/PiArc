@@ -41,6 +41,8 @@ import { createIpcRegistrar, registerHostHandler } from './ipc/register.js';
 import { registerWorktreeHandlers } from './core/worktree-ipc.js';
 import { PROTOCOL_VERSION } from '@piarc/protocol';
 
+import { registerResourceHandlers } from './core/environment-resources-ipc.js';
+import { registerEnvironmentHandlers } from './core/environments-ipc.js';
 import { registerMarketHandlers } from './core/market-ipc.js';
 import { UpdateScheduler, registerUpdateHandlers } from './core/updates-ipc.js';
 import { aboutInfo, createInstaller } from './platform/update-installer.js';
@@ -625,6 +627,22 @@ function start(dirs: DataDirs): void {
       () => appShell.t(),
     );
     registerTerminalHandlers(registerHandler, core.runtime, terminalOwners, terminalStats);
+    registerResourceHandlers(
+      registerHandler,
+      core.runtime,
+      (sender) => appShell.mainWindows().some((w) => w.webContents === sender),
+      terminalOwners,
+      nativeConfirm,
+      () => appShell.t(),
+    );
+    registerEnvironmentHandlers(
+      registerHandler,
+      core.runtime,
+      (sender) => appShell.mainWindows().some((w) => w.webContents === sender),
+      terminalOwners,
+      nativeConfirm,
+      () => appShell.t(),
+    );
     registerGitHandlers(
       registerHandler,
       core.runtime,

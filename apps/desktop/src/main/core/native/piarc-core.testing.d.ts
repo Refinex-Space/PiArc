@@ -126,6 +126,44 @@ export declare class CoreRuntime {
    * `SpeechModels` JSON. The main process asks natively before `delete`.
    */
   speechModelAction(modelId: string, action: string): Promise<string>;
+  /** The environment catalog for one listed workspace. */
+  environmentCatalog(workspace: string): Promise<string>;
+  /** The owners available for explicit reassociation in trusted settings. */
+  detachedEnvironmentOwners(): Promise<string>;
+  /** Apply the catalog edit the main process reviewed. */
+  editEnvironment(workspace: string, input: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  environmentResources(target: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  editEnvironmentResource(target: string, edit: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  clearResourceSecret(target: string, id: string, revision: number): Promise<string>;
+  /** The native password field returns only to Rust. JavaScript receives the operation outcome. */
+  promptResourceSecret(
+    target: string,
+    id: string,
+    revision: number,
+    labels: string,
+  ): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  resolveEnvironmentResource(target: string, id: string, revision: number): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  checkEnvironmentResource(
+    target: string,
+    id: string,
+    revision: number,
+    addresses: string,
+  ): Promise<string>;
+  /** Selectable environments of a known workspace or live session. */
+  environmentChoices(
+    workspace: string,
+    session?: string | undefined | null,
+    preferred?: string | undefined | null,
+  ): Promise<string>;
+  /** Switch one idle session's binding. */
+  selectEnvironment(session: string, choice: string): Promise<string>;
+  /** Inspect or apply a native confirmation on the main-process-only Core API. */
+  environmentApproval(answer: string, confirmed: boolean): Promise<string>;
   /** One page of the market; `query_json` is a `MarketQuery`. Answers a `MarketPage`. */
   marketQuery(queryJson: string): Promise<string>;
   /** One package's details (`MarketDetail`) as `workspace` sees its installed state. */
@@ -677,6 +715,8 @@ export declare class CoreRuntime {
    * (a terminal of a session stops as its task).
    */
   closeTerminal(id: number): void;
+  /** Seeds a fixed fixture value in an isolated test vault, without a synthetic UI input API. */
+  fixtureEnvironmentPassword(target: string, id: string, revision: number): Promise<string>;
   /**
    * Like `create`, with the vault's master key in memory under a `piarc-test.` name instead
    * of the system credential store: tests that open workspaces never touch the keychain

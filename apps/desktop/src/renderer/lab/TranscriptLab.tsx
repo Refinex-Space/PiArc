@@ -388,7 +388,9 @@ export function TranscriptLab() {
         actions.push({
           kind: intent,
           text: payload.text,
-          mentions: payload.mentions.map((mention) => mention.path),
+          mentions: payload.mentions.map((mention) =>
+            mention.kind === 'resource' ? mention.id : mention.path,
+          ),
         });
         clientIds.current += 1;
         store.current.addOptimistic(String(clientIds.current), {
@@ -408,7 +410,10 @@ export function TranscriptLab() {
         actions.push({ kind: 'mentionOpened' });
       },
       mentionChosen(mention) {
-        actions.push({ kind: 'mentionChosen', path: mention.path });
+        actions.push({
+          kind: 'mentionChosen',
+          path: mention.kind === 'resource' ? mention.id : mention.path,
+        });
       },
     }),
     [actions, store],

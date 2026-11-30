@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 51,
+  "result": {
+    "status": "success",
+    "data": {
+      "resources": []
+    }
+  }
+}

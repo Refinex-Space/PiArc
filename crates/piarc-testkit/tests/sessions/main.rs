@@ -4,6 +4,7 @@
 
 mod accounts;
 mod drafts;
+mod environments;
 mod git;
 mod input;
 mod lifecycle;

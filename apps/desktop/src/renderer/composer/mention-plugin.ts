@@ -105,11 +105,13 @@ export function chooseMention(state: EditorState, mention: MentionData): Transac
   const current = mentionKey.getState(state) ?? CLOSED_MENTION;
   return state.tr
     .replaceWith(current.from, state.selection.head, [
-      composerSchema.nodes.mention.create({
-        id: mention.id,
-        label: mention.label,
-        path: mention.path,
-      }),
+      mention.kind === 'resource'
+        ? composerSchema.nodes.resourceMention.create(mention)
+        : composerSchema.nodes.mention.create({
+            id: mention.id,
+            label: mention.label,
+            path: mention.path,
+          }),
       composerSchema.text(' '),
     ])
     .setMeta(mentionKey, { type: 'close' });
@@ -124,6 +126,8 @@ export function matchCandidates(
   return candidates.filter(
     (candidate) =>
       candidate.label.toLowerCase().includes(needle) ||
-      candidate.path.toLowerCase().includes(needle),
+      (candidate.kind === 'resource' ? candidate.resourceType : candidate.path)
+        .toLowerCase()
+        .includes(needle),
   );
 }

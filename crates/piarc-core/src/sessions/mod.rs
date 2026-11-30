@@ -38,6 +38,10 @@ mod create;
 mod dev_servers;
 mod diagnostics;
 mod drafts;
+mod environment_binding;
+pub(crate) mod environment_resources;
+pub(crate) mod environment_runtime;
+pub(crate) mod environments;
 mod export;
 mod git;
 mod hooks;
@@ -172,6 +176,7 @@ pub(crate) struct Ctx {
     /// The provider sign-in in progress (T29).
     pub logins: Arc<login::Logins>,
     pub provider_writer: tokio::sync::Mutex<()>,
+    pub environment_writer: tokio::sync::Mutex<()>,
     pub tool_io: ToolIo,
     pub config: SessionsConfig,
     pub snapshots: Snapshots,
@@ -239,6 +244,10 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 }
 
 impl Hub {
+    pub(crate) fn environment_context(&self) -> &Ctx {
+        &self.ctx
+    }
+
     pub fn new(ctx: Ctx) -> Self {
         Self {
             ctx: Arc::new(ctx),

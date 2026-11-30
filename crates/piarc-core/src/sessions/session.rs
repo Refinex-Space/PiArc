@@ -55,6 +55,13 @@ const MAILBOX: usize = 1024;
 /// A client request on an open session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
+    /// Change the environment of an idle session at the exact selection revision.
+    Environment {
+        fingerprint: String,
+        owner: piarc_store::environments::EnvironmentOwner,
+        environment: Option<String>,
+        revision: i64,
+    },
     /// Starts a turn (the session must be idle).
     Prompt(UserInput),
     /// A steering message for the running turn (starts a turn when idle).
@@ -165,6 +172,7 @@ impl OpKind {
     fn of(op: &Op) -> Self {
         match op {
             Op::Prompt(_) | Op::Steer(_) | Op::FollowUp(_) | Op::Compact(_) => Self::Starting,
+            Op::Environment { .. } => Self::Exclusive,
             Op::Checkpoint(checkpoint) if checkpoint.needs_idle() => Self::Exclusive,
             Op::Model(ModelOp::Set(_, _) | ModelOp::Effort(_)) => Self::Exclusive,
             _ => Self::Other,
@@ -299,6 +307,9 @@ impl SessionHandle {
         let supervisor = self.ws.acquire().await?;
         let host_ready = started.elapsed();
         let (default_model, default_effort) = self.io.session_defaults(&self.workspace).await;
+        self.io
+            .initialize_environment_binding(self.id.clone(), self.workspace.clone())
+            .await?;
         let mut params = SessionCreateParams::new(path_text(&self.cwd)).with_model(model);
         params.session_id = Some(SessionId(self.id.clone()));
         if params.model.is_none() {
@@ -926,6 +937,35 @@ struct Request {
 impl Request {
     async fn run(&self, op: Op) -> Result<Value> {
         // Files only need Core; the conversation steps acquire the Agent Host themselves.
+        if let Op::Environment {
+            fingerprint,
+            owner,
+            environment,
+            revision,
+        } = op
+        {
+            let project = self.ws.path.clone();
+            let id = self.id.0.clone();
+            return self
+                .storage
+                .run(move |s| {
+                    let identity = crate::environment_identity::fingerprint(&project)?;
+                    if identity != fingerprint
+                        || !s.bind_environment(
+                            &id,
+                            (&path_text(&project), &identity),
+                            &owner,
+                            environment.as_deref(),
+                            revision,
+                            crate::storage::now_ms(),
+                        )?
+                    {
+                        return Err(super::environments::denied("configChanged"));
+                    }
+                    Ok(Value::Null)
+                })
+                .await?;
+        }
         if let Op::Checkpoint(op) = op {
             return self.checkpoint(op).await;
         }
@@ -1078,7 +1118,9 @@ impl Request {
             }
             Op::Queue(change) => self.queue(&supervisor, change).await,
             // Answered by the actor itself, or above.
-            Op::MarkRead | Op::Prefs(_) | Op::Checkpoint(_) => Ok(Value::Null),
+            Op::MarkRead | Op::Prefs(_) | Op::Checkpoint(_) | Op::Environment { .. } => {
+                Ok(Value::Null)
+            }
         }
     }
 

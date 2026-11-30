@@ -178,6 +178,7 @@ threats:
           - rust:crates/piarc-secrets/tests/vault.rs::any_modified_byte_fails_with_an_integrity_error
           - rust:crates/piarc-testkit/tests/sessions/provider_settings.rs::provider_settings_crud_keeps_credentials_in_the_vault
           - rust:crates/piarc-testkit/tests/sessions/login.rs::authorization_code_sign_in_reaches_the_vault_and_signs_out
+          - rust:crates/piarc-core/tests/secrets.rs::thr04_host_requests_cannot_name_an_unassigned_credential_namespace
           - rust:crates/piarc-core/src/tool_io/policy/tests/t38.rs::agent_hosts_cannot_reach_search_keys
           - cap:CAP-PROVIDER-OAUTH-001
       - arch: 不经环境变量传递

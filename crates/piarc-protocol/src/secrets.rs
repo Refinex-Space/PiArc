@@ -7,8 +7,8 @@
 //!
 //! # Reading
 //!
-//! The Agent Host fetches every credential once at startup with `secrets/getAll` and serves
-//! reads from memory. Core then pushes each change as a `secrets/changed` notification
+//! The Agent Host fetches its authorized credentials once at startup with `secrets/getAll` and serves
+//! reads from memory. Core then pushes each authorized change as a `secrets/changed` notification
 //! (Core → Agent Host) to every Agent Host that called `secrets/getAll` on that connection,
 //! the writer included. A notification whose `revision` is not above the receiver's known
 //! revision for that key is stale and ignored. `secrets/get` reads one entry.
@@ -51,7 +51,7 @@ pub struct SecretEntry {
 #[serde(rename_all = "camelCase")]
 pub struct SecretsGetAllParams {
     /// Only keys starting with one of these prefixes (for example `provider/` and `oauth/`);
-    /// every key when absent. `secrets/changed` is pushed for every key regardless.
+    /// every key available to the Host role when absent. Change pushes use the same role boundary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prefixes: Option<Vec<String>>,
 }
@@ -63,7 +63,7 @@ pub struct SecretsGetAllResult {
     /// Vault revision at which the entries were read, including deletions. Older Core omits it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
-    /// Every stored credential, ordered by key.
+    /// Credentials visible to the caller, ordered by key.
     pub entries: Vec<SecretEntry>,
 }
 

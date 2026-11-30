@@ -5,7 +5,7 @@
 // app.asar (packaging/agent-host-layout.mjs) and, on macOS, redoes the ad-hoc signatures in
 // layers (packaging/macos-sign.mjs); `make` adds the DMG and ZIP.
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { MakerZIP } from '@electron-forge/maker-zip';
@@ -82,6 +82,16 @@ async function finishPackage(outputPath: string, platform: string, arch: string)
     await embedAppIntents(repoRoot, app, arch);
   }
   const agentHost = await copyAgentHostResources({ repoRoot, resourcesDir, platform, arch });
+  const driverHash = (
+    await readFile(path.join(coreBuildDir(repoRoot, flavor), 'environment-driver.sha256'), 'utf8')
+  ).trim();
+  if (!/^[0-9a-f]{64}$/u.test(driverHash)) throw new Error('Invalid environment driver digest');
+  const driverDir = path.join(agentHost, 'environment-driver');
+  await mkdir(driverDir, { recursive: true });
+  await copyFile(
+    path.join(repoRoot, 'agent-host', 'dist', 'bundle', 'environment-driver', driverHash + '.mjs'),
+    path.join(driverDir, driverHash + '.mjs'),
+  );
   const speechBytes = await copySpeechAssets({ repoRoot, resourcesDir, platform, arch });
   console.log(
     `copied ${String(Math.round(speechBytes / 1_000_000))} MB of speech assets to ${SPEECH_DIR}/`,

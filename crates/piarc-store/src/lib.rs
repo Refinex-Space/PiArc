@@ -29,6 +29,9 @@
 mod background_tasks;
 mod browser_imports;
 mod checkpoints;
+pub mod environment_resources;
+pub mod environment_sessions;
+pub mod environments;
 mod error;
 pub mod index;
 pub mod jsonl;

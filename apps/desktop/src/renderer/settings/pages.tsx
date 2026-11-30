@@ -35,6 +35,7 @@ import { PermissionsPage } from './PermissionsPage.js';
 import { SandboxPage } from './SandboxPage.js';
 import { ProxyPage } from './ProxyPage.js';
 import { VoicePage } from './VoicePage.js';
+import { EnvironmentsPage } from './EnvironmentsPage.js';
 import { GitPage } from './GitPage.js';
 import { BrowserPage } from './BrowserPage.js';
 import { ProvidersPage } from './ProvidersPage.js';
@@ -745,6 +746,15 @@ export function registerBuiltInSettingsPages(): void {
     title: 'settings.proxy',
     order: 37,
     component: ProxyPage,
+  });
+  registerSettingsPage({
+    id: 'environments',
+    group: 'tools',
+    description: 'env.subtitle',
+    title: 'env.title',
+    scoped: true,
+    order: 41,
+    component: EnvironmentsPage,
   });
   registerSettingsPage({
     id: 'git',

@@ -267,24 +267,37 @@ export function policyGate(
     // A deny rule without a specifier removes the tool from the model's list (architecture
     // section 6.2.2). Asked before every run, so rule edits apply to the next request.
     const removed = new Set<string>();
+    let environmentRegistered = false;
     pi.on('before_agent_start', async () => {
       const active = pi.getActiveTools();
       const names = [...new Set([...active, ...removed])];
       try {
-        const denied = await bridge.requestTyped(
+        const result = await bridge.requestTyped(
           'policy/tools',
           { sessionId, tools: names.map(canonical) },
           (value) =>
             isObject(value) &&
             Array.isArray(value.denied) &&
             value.denied.every((t) => typeof t === 'string')
-              ? new Set<string>(value.denied)
+              ? {
+                  denied: new Set<string>(value.denied),
+                  environment: value.environmentAvailable === true,
+                }
               : undefined,
         );
-        const next = nextActiveTools(active, removed, denied, canonical);
-        if (next !== undefined) pi.setActiveTools(next);
+        if (result.environment && !environmentRegistered) {
+          const { environmentTool } = await import('./environments.js');
+          pi.registerTool(environmentTool(bridge, sessionId));
+          environmentRegistered = true;
+        }
+        const original = nextActiveTools(active, removed, result.denied, canonical) ?? active;
+        const next = environmentRegistered ? original.filter((t) => t !== 'Environment') : original;
+        if (result.environment && !result.denied.has('Environment')) next.push('Environment');
+        if (next.length !== active.length || next.some((v, i) => active[i] !== v))
+          pi.setActiveTools(next);
       } catch (error) {
-        // Keep the list: every call still goes through policy/evaluate.
+        if (environmentRegistered && active.includes('Environment'))
+          pi.setActiveTools(active.filter((t) => t !== 'Environment'));
         log(`policy/tools failed: ${describeError(error)}`);
       }
       return undefined;

@@ -50,7 +50,7 @@ pub(crate) struct PortWatch {
 /// The sessions' commands, terminals and development servers descend from this process as
 /// well; their ports are the sessions' (B2.6.2), so `tasks` (the running tasks' trees) are left
 /// out.
-async fn own_ports(tasks: Vec<piarc_exec::listeners::Tree>) -> Option<Vec<u16>> {
+pub(crate) async fn own_ports(tasks: Vec<piarc_exec::listeners::Tree>) -> Option<Vec<u16>> {
     let mut trees = vec![piarc_exec::listeners::Tree {
         root: std::process::id(),
         members: Vec::new(),

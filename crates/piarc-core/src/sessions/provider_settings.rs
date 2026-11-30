@@ -65,7 +65,7 @@ impl Hub {
     }
 
     pub(super) async fn settings_host(&self) -> Result<HostSupervisor> {
-        self.settings_host_with(Arc::new(self.ctx.secrets.clone()))
+        self.settings_host_with(Arc::new(self.ctx.secrets.for_model_settings()))
             .await
     }
 

@@ -74,6 +74,7 @@ apple-native-keyring-store = { version = "=1.0.2", default-features = false, fea
 getrandom   = { version = "=0.4.3", default-features = false }
 # Chrome sign-in import (ADR-0090): AES-128-CBC and PBKDF2-HMAC-SHA1 of macOS Chrome cookies.
 cbc         = { version = "=0.2.1", default-features = false, features = ["block-padding"] }
+hmac = "=0.13.0"
 pbkdf2      = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 sha1        = { version = "=0.11.0", default-features = false }
 cap-std = "=4.0.3"
@@ -98,6 +99,9 @@ libc        = { version = "=0.2.191", default-features = false }
 lopdf       = { version = "=0.46.0", default-features = false }
 notify      = { version = "=8.2.1", default-features = false, features = ["macos_fsevent"] }
 plist       = { version = "=1.10.3", default-features = false }
+objc2 = {version="=0.6.5",default-features=false,features=["std"]}
+objc2-foundation = {version="=0.3.2",default-features=false,features=["std","NSString","NSGeometry","objc2-core-foundation"]}
+objc2-app-kit = {version="=0.3.2",default-features=false,features=["std","NSApplication","NSAlert","NSButton","NSControl","NSResponder","NSSecureTextField","NSTextField","NSView","NSWindow","NSPanel","objc2-core-foundation"]}
 napi        = { version = "=3.16.2", features = ["napi6", "serde-json"] }
 napi-build  = "=2.6.0"
 napi-derive = "=3.7.1"

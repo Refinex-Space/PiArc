@@ -27,9 +27,15 @@ use crate::format;
 use crate::master_key::MasterKey;
 
 /// Key prefixes the vault accepts: provider API keys, OAuth tokens, MCP tokens, search
-/// services' API keys (T38) and the signed-in accounts not in use (ADR-0083); Core keeps the
-/// last two from the Agent Hosts.
-pub const KEY_PREFIXES: [&str; 5] = ["provider/", "oauth/", "mcp/", "websearch/", "account/"];
+/// services' API keys, inactive model accounts, and Core-owned environment credentials.
+pub const KEY_PREFIXES: [&str; 6] = [
+    "provider/",
+    "oauth/",
+    "mcp/",
+    "websearch/",
+    "account/",
+    "environment/",
+];
 /// Longest accepted credential key, in bytes.
 pub const MAX_KEY_BYTES: usize = 256;
 /// Largest accepted credential value (its JSON text), in bytes.
@@ -75,6 +81,7 @@ pub struct Vault {
     path: PathBuf,
     key: MasterKey,
     document: Document,
+    version: u16,
     steps: Arc<dyn WriteSteps>,
 }
 
@@ -114,7 +121,7 @@ impl Vault {
             (true, None) => Err(Error::MasterKeyMissing { vault: path }),
             (true, Some(key)) => {
                 let file = std::fs::read(&path).map_err(|e| Error::io("cannot read", &path, e))?;
-                let plaintext = format::open(&key, &file)?;
+                let (version, plaintext) = format::open_versioned(&key, &file)?;
                 let document = Document::from_bytes(&plaintext).map_err(|_| Error::Integrity {
                     reason: "the decrypted vault is not a valid document",
                     key_id_matches: Some(true),
@@ -123,6 +130,7 @@ impl Vault {
                     path,
                     key,
                     document,
+                    version,
                     steps,
                 };
                 Ok((vault, OpenOutcome::Opened))
@@ -141,9 +149,10 @@ impl Vault {
                     path,
                     key,
                     document: Document::default(),
+                    version: format::LEGACY_VERSION,
                     steps,
                 };
-                vault.persist()?;
+                vault.persist(vault.version)?;
                 Ok((vault, OpenOutcome::Created { new_key }))
             }
         }
@@ -207,7 +216,12 @@ impl Vault {
         };
         let previous = self.document.entries.insert(key.to_owned(), entry);
         self.document.next_revision += 1;
-        if let Err(error) = self.persist() {
+        let version = if key.starts_with("environment/") {
+            format::FORMAT_VERSION
+        } else {
+            self.version
+        };
+        if let Err(error) = self.persist(version) {
             self.document.next_revision -= 1;
             match previous {
                 Some(previous) => self.document.entries.insert(key.to_owned(), previous),
@@ -215,6 +229,7 @@ impl Vault {
             };
             return Err(error);
         }
+        self.version = version;
         Ok(revision)
     }
 
@@ -230,7 +245,7 @@ impl Vault {
         };
         let revision = self.document.next_revision;
         self.document.next_revision += 1;
-        if let Err(error) = self.persist() {
+        if let Err(error) = self.persist(self.version) {
             self.document.next_revision -= 1;
             self.document.entries.insert(key.to_owned(), previous);
             return Err(error);
@@ -238,9 +253,9 @@ impl Vault {
         Ok(Some(revision))
     }
 
-    fn persist(&self) -> Result<()> {
+    fn persist(&self, version: u16) -> Result<()> {
         let plaintext = self.document.to_bytes();
-        let file = format::seal(&self.key, &plaintext)?;
+        let file = format::seal_version(&self.key, &plaintext, version)?;
         atomic::replace_with(self.steps.as_ref(), &self.path, &file)
     }
 }
@@ -268,7 +283,7 @@ pub fn validate_key(key: &str) -> Result<()> {
         })
     };
     let Some(prefix) = KEY_PREFIXES.iter().find(|p| key.starts_with(*p)) else {
-        return invalid("it must start with provider/, oauth/, mcp/ or websearch/");
+        return invalid("unrecognized credential namespace");
     };
     if key.len() == prefix.len() {
         return invalid("the name after the prefix is empty");
@@ -379,6 +394,10 @@ mod tests {
                 vault.delete("provider/example").is_err(),
                 "{fail_at:?}: deletes fail the same way"
             );
+            let env_key = "environment/w/e/r/f";
+            assert!(matches!(vault.set(env_key, &old), Err(Error::Io { .. })));
+            assert!(vault.get(env_key).is_none());
+            assert_eq!(vault.version, format::LEGACY_VERSION);
             // Memory and disk still hold the old entry; no temporary file is left behind.
             let current: Value =
                 serde_json::from_str(vault.get("provider/example").expect("entry").value)

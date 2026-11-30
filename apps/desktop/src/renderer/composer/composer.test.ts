@@ -221,3 +221,20 @@ describe('command palette', () => {
     expect(isBlank(serializeDoc(doc))).toBe(false);
   });
 });
+
+it('serializes a resource chip with its stable id without treating it as a file mention', () => {
+  const ref = {
+    kind: 'resource' as const,
+    id: 'b8a65a4e-9ec3-41d5-9a19-c98c4499ab52',
+    label: 'orders',
+    environment: 'dev',
+    resourceType: 'mysql',
+  };
+  let editor = state();
+  editor = editor.apply(openMention(editor, 1, 1));
+  editor = editor.apply(chooseMention(editor, ref));
+  const result = serializeDoc(editor.doc);
+  expect(result.mentions).toEqual([ref]);
+  expect(result.text).toContain('@orders [resource ' + ref.id + ']');
+  expect(result.spans).toEqual([]);
+});

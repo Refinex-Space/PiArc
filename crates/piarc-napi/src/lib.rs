@@ -54,9 +54,11 @@
 mod boundary;
 pub mod browser;
 pub mod browser_import;
+mod credential_input;
 pub mod dev_servers;
 pub mod diagnostics;
 pub mod dictation;
+pub mod environments;
 pub mod market;
 pub mod mcp;
 pub mod plugins;

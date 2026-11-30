@@ -793,6 +793,38 @@ const api: PiarcApi = {
   setModelPrice: async (provider, model, price) => {
     await ipcRenderer.invoke(IPC_CHANNELS.modelPriceSet, provider, model, price);
   },
+  environmentResources: (t) =>
+    ipcRenderer.invoke(IPC_CHANNELS.environmentResources, t).then((v: unknown) => expectString(v)),
+  editEnvironmentResource: (t, edit) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.editEnvironmentResource, t, edit)
+      .then((v: unknown) => v === true),
+  environmentResourceAction: (t, id, rev, action) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.environmentResourceAction, t, id, rev, action)
+      .then((v: unknown) => expectString(v)),
+  environmentChoices: (w, s, p) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.environmentChoices, w, s, p)
+      .then((v: unknown) => expectString(v)),
+  selectEnvironment: (w, s, c) =>
+    ipcRenderer.invoke(IPC_CHANNELS.selectEnvironment, w, s, c).then((v: unknown) => v === true),
+  confirmEnvironmentOperation: (a) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.confirmEnvironmentOperation, a)
+      .then((v: unknown) => expectString(v)),
+  environmentCatalog: (workspace) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.environmentCatalog, workspace)
+      .then((v: unknown) => expectString(v)),
+  detachedEnvironmentOwners: () =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.detachedEnvironmentOwners)
+      .then((v: unknown) => expectString(v)),
+  editEnvironment: (workspace, change) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.editEnvironment, workspace, change)
+      .then((v: unknown) => v === true),
   webSearchSettings: () =>
     ipcRenderer
       .invoke(IPC_CHANNELS.webSearchSettings)

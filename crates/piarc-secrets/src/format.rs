@@ -1,9 +1,9 @@
-//! The vault file format, version 1.
+//! The vault file format (ADR-0021 and ADR-0119).
 //!
 //! ```text
 //! offset  size  field
 //!      0     8  magic "PIARCVLT"
-//!      8     2  format version, little endian (1)
+//!      8     2  format version, little endian (1 or 2)
 //!     10    16  master key id (see `MasterKey::id`)
 //!     26    12  AES-GCM nonce, random for every write
 //!     38     n  ciphertext of the plaintext document
@@ -25,8 +25,10 @@ use crate::random;
 
 /// First bytes of every vault file.
 pub const MAGIC: [u8; 8] = *b"PIARCVLT";
-/// The format version this build writes and reads.
-pub const FORMAT_VERSION: u16 = 1;
+/// The minimum reader version for a vault containing environment credentials.
+pub const FORMAT_VERSION: u16 = 2;
+/// Vaults without environment credentials keep the original format until first use.
+pub(crate) const LEGACY_VERSION: u16 = 1;
 
 const VERSION_AT: usize = MAGIC.len();
 const KEY_ID_AT: usize = VERSION_AT + 2;
@@ -47,11 +49,15 @@ fn cipher(key: &MasterKey) -> Aes256Gcm {
 ///
 /// [`Error::Random`] when no nonce can be drawn.
 pub fn seal(key: &MasterKey, plaintext: &[u8]) -> Result<Vec<u8>> {
+    seal_version(key, plaintext, LEGACY_VERSION)
+}
+
+pub(crate) fn seal_version(key: &MasterKey, plaintext: &[u8], version: u16) -> Result<Vec<u8>> {
     let mut nonce = [0u8; NONCE_LEN];
     random::fill(&mut nonce)?;
     let mut file = Vec::with_capacity(HEADER_LEN + plaintext.len() + TAG_LEN);
     file.extend_from_slice(&MAGIC);
-    file.extend_from_slice(&FORMAT_VERSION.to_le_bytes());
+    file.extend_from_slice(&version.to_le_bytes());
     file.extend_from_slice(key.id());
     file.extend_from_slice(&nonce);
     file.extend_from_slice(plaintext);
@@ -72,8 +78,12 @@ pub fn seal(key: &MasterKey, plaintext: &[u8]) -> Result<Vec<u8>> {
 /// # Errors
 ///
 /// [`Error::Integrity`] for a truncated or modified file, or one sealed under another key;
-/// [`Error::UnsupportedVersion`] for a version other than [`FORMAT_VERSION`].
+/// [`Error::UnsupportedVersion`] for an unsupported format version.
 pub fn open(key: &MasterKey, file: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
+    open_versioned(key, file).map(|(_, bytes)| bytes)
+}
+
+pub(crate) fn open_versioned(key: &MasterKey, file: &[u8]) -> Result<(u16, Zeroizing<Vec<u8>>)> {
     let integrity = |reason, key_id_matches| Error::Integrity {
         reason,
         key_id_matches,
@@ -82,7 +92,7 @@ pub fn open(key: &MasterKey, file: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
         return Err(integrity("the file is not a PiArc credential vault", None));
     }
     let version = u16::from_le_bytes([file[VERSION_AT], file[VERSION_AT + 1]]);
-    if version != FORMAT_VERSION {
+    if !matches!(version, LEGACY_VERSION | FORMAT_VERSION) {
         return Err(Error::UnsupportedVersion { version });
     }
     if file.len() < HEADER_LEN + TAG_LEN {
@@ -115,5 +125,5 @@ pub fn open(key: &MasterKey, file: &[u8]) -> Result<Zeroizing<Vec<u8>>> {
                 Some(key_id_matches),
             )
         })?;
-    Ok(plaintext)
+    Ok((version, plaintext))
 }

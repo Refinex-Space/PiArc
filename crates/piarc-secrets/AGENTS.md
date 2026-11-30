@@ -12,9 +12,9 @@
 | `PIARC_REQUIRE_KEYCHAIN=1 cargo test -p piarc-secrets --test system_store -- --nocapture` | 真实钥匙串必须可用，否则失败；打印 T08-A11 的证据行 |
 | `cargo clippy -p piarc-secrets --all-targets -- -D warnings` | lint |
 
-## 格式（版本 1，`src/format.rs`）
+## 格式（版本 1、2，`src/format.rs`）
 
-魔数 `PIARCVLT`（8）+ 版本（2，小端）+ 主密钥标识（16）+ nonce（12）+ 密文 + GCM 标签（16）。前 38 字节是附加数据。改了格式就递增 `FORMAT_VERSION`，旧版本的读取路径保留并加迁移测试；不要在版本 1 里加字段。
+魔数 `PIARCVLT`（8）+ 版本（2，小端）+ 主密钥标识（16）+ nonce（12）+ 密文 + GCM 标签（16）。前 38 字节是附加数据。改了格式就递增 `FORMAT_VERSION`，旧版本的读取路径保留并加迁移测试；不要在版本 1 里加字段。首次保存环境凭据时格式号连同新条目原子升级到 2（ADR-0119）；之后的普通写入和删除保持版本 2。
 
 ## 状态表（`src/vault.rs` 模块文档为准）
 

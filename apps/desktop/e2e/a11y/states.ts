@@ -32,6 +32,9 @@ export type A11yState =
 export const A11Y_STATES = [
   // Windows.
   { id: 'window:welcome', area: 'window', note: 'main window without a workspace' },
+  { id: 'state:composer-add', area: 'state', note: 'Grouped composer actions' },
+  { id: 'state:composer-mentions', area: 'state', note: 'File and resource suggestions' },
+  { id: 'state:composer-commands', area: 'state', note: 'Command suggestions by source' },
   { id: 'window:new-session', area: 'window', note: 'new session form of an open workspace' },
   {
     id: 'window:onboarding-welcome',
@@ -137,6 +140,12 @@ export const A11Y_STATES = [
     area: 'settings',
     page: 'memory',
     note: 'Memory: the switches and the empty list of a workspace (T47)',
+  },
+  {
+    id: 'settings:environments',
+    area: 'settings',
+    page: 'environments',
+    note: 'Workspace environment catalog',
   },
   { id: 'settings:mcp', area: 'settings', page: 'mcp', note: 'MCP servers' },
   { id: 'settings:usage', area: 'settings', page: 'usage', note: 'Usage' },
@@ -436,6 +445,24 @@ export const A11Y_STATES = [
     area: 'dialog',
     source: 'settings/ServiceChooser.tsx',
     note: 'add a model service',
+  },
+  {
+    id: 'dialog:environment-edit',
+    area: 'dialog',
+    source: 'settings/EnvironmentsPage.tsx',
+    note: 'Create or edit a workspace environment',
+  },
+  {
+    id: 'dialog:environment-resources',
+    area: 'dialog',
+    source: 'settings/EnvironmentResources.tsx',
+    note: 'Resource list for a single environment',
+  },
+  {
+    id: 'dialog:environment-resource-edit',
+    area: 'dialog',
+    source: 'settings/EnvironmentResources.tsx',
+    note: 'Create or edit resource metadata',
   },
   {
     id: 'dialog:mcp-add',

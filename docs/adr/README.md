@@ -131,5 +131,10 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0115](0115-user-terminal-profiles-and-cursor.md) | 用户终端的默认类型、手动选择与光标风格 | 已接受 |
 | [0116](0116-completed-turn-disclosure.md) | 普通视图在最终答复上方收起本回合过程 | 已接受（修订 0079 第 1、2 条） |
 | [0117](0117-webfetch-and-browser-proxies.md) | 网页抓取与内置浏览器使用用户代理，浏览器按目标执行系统分流 | 已接受 |
+| [0118](0118-environment-workspace-identity.md) | 环境凭据绑定到可核验的工作区身份 | 已接受 |
+| [0119](0119-environment-vault-version.md) | 首次保存环境凭据时升级保险箱的最低读取版本 | 已接受 |
+| [0120](0120-environment-database-worker.md) | MySQL 与 Oracle 的受控驱动进程 | 已接受 |
+| [0121](0121-environment-result-disclosure.md) | 环境业务数据进入会话前的披露边界 | 已接受 |
+| [0122](0122-composer-add-panel.md) | 输入器加号、文件与命令候选面板和输入框等宽 | 已接受 |
 | [0100](0100-two-tier-composer-and-context-tray.md) | 两层输入卡片（编辑区在上、模式与模型等在卡片内的操作行）与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏 | 已接受（修订 0073 的 composer 范围） |
 | [0079](0079-turn-work-grouping.md) | 回合过程的合并与收起：思考并入工具组、运行中展开、之后收起，思考默认折叠 | 已接受（取代 0078 第 6 条一项） |

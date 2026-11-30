@@ -47,6 +47,7 @@ mod browser_files;
 pub(super) mod dev_server;
 mod edit;
 mod elicitation;
+pub(crate) mod environment;
 mod grants;
 pub(crate) mod hooks;
 mod inputs;
@@ -377,12 +378,36 @@ impl ToolIo {
                     .is_some()
             })
             .collect();
-        to_value(&PolicyToolsResult { denied })
+        let environment_available = settings.trust().is_trusted()
+            && rules
+                .whole_tool(piarc_policy::rules::Behavior::Deny, "Environment")
+                .is_none()
+            && crate::sessions::environment_runtime::available(
+                &services.storage,
+                s.subagent
+                    .as_ref()
+                    .map_or(p.session_id.as_str(), |a| a.root_id.as_str()),
+                s.project(),
+            )
+            .await
+            .map_err(|e| e.to_error_object())?;
+        to_value(&PolicyToolsResult {
+            denied,
+            environment_available,
+        })
     }
 
     pub(crate) async fn answer_approval(
         &self,
         answer: ApprovalAnswer,
+    ) -> Result<Value, ErrorObject> {
+        self.answer_with_native_environment(answer, false).await
+    }
+
+    pub(crate) async fn answer_with_native_environment(
+        &self,
+        answer: ApprovalAnswer,
+        native: bool,
     ) -> Result<Value, ErrorObject> {
         let s = self.session(&answer.session_id)?;
         let receive = {
@@ -392,6 +417,15 @@ impl ToolIo {
                 .pending()
                 .find(|r| r.request_id == answer.request_id)
             {
+                if request.tool == environment::TOOL
+                    && answer.decision != ApprovalDecision::Deny
+                    && !(native && answer.decision == ApprovalDecision::AllowOnce)
+                {
+                    return Err(denied("Environment changes need one native confirmation."));
+                }
+                if native && request.tool != environment::TOOL {
+                    return Err(denied("The native confirmation does not match this card."));
+                }
                 if request.kind != ApprovalKind::Elicitation
                     && (answer.elicitation.is_some() || answer.confirmed_url.is_some())
                 {

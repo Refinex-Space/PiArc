@@ -125,6 +125,36 @@ fn round_trips_entries_through_the_encrypted_file() {
 }
 
 #[test]
+fn only_the_first_environment_secret_raises_the_minimum_reader_version() {
+    let dir = Dir::new("environment");
+    let config = dir.config();
+    let store = MemorySecretStore::new();
+    let version = || {
+        let file = std::fs::read(&config.path).unwrap();
+        u16::from_le_bytes(file[8..10].try_into().unwrap())
+    };
+    let (mut vault, _) = open(&config, &store).expect("created");
+    vault.set("oauth/model", &credential("original")).unwrap();
+    assert_eq!(version(), 1);
+    let key = "environment/workspace/environment/resource/field";
+    vault.set(key, &json!({"value": SECRET})).expect("upgraded");
+    assert_eq!(version(), 2);
+    drop(vault);
+    let (mut reopened, _) = open(&config, &store).expect("reopened v2");
+    assert_eq!(reopened.get("oauth/model").unwrap().revision, 1);
+    assert_eq!(reopened.get(key).unwrap().revision, 2);
+    reopened.delete(key).unwrap();
+    assert_eq!(version(), 2);
+    let mut file = std::fs::read(&config.path).unwrap();
+    file[8..10].copy_from_slice(&1u16.to_le_bytes());
+    std::fs::write(&config.path, file).unwrap();
+    assert!(matches!(
+        open(&config, &store),
+        Err(Error::Integrity { .. })
+    ));
+}
+
+#[test]
 fn every_write_uses_a_new_nonce() {
     let dir = Dir::new("nonce");
     let config = dir.config();
@@ -222,13 +252,13 @@ fn an_unknown_format_version_is_a_version_error() {
     let store = MemorySecretStore::new();
     drop(open(&config, &store).expect("created"));
     let mut file = std::fs::read(&config.path).expect("file");
-    file[8..10].copy_from_slice(&2u16.to_le_bytes());
+    file[8..10].copy_from_slice(&3u16.to_le_bytes());
     std::fs::write(&config.path, &file).expect("write");
-    let error = open(&config, &store).expect_err("version 2 is unknown");
-    assert!(matches!(error, Error::UnsupportedVersion { version: 2 }));
+    let error = open(&config, &store).expect_err("version 3 is unknown");
+    assert!(matches!(error, Error::UnsupportedVersion { version: 3 }));
     let object = error.to_error_object();
     assert_eq!(object.data.kind, ErrorKind::VaultVersion);
-    assert_eq!(object.data.details, Some(json!({ "version": 2 })));
+    assert_eq!(object.data.details, Some(json!({ "version": 3 })));
     assert!(!object.data.retryable);
 }
 

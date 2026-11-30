@@ -51,6 +51,28 @@ test.beforeAll(async () => {
   await Promise.all(markers.map((f) => rm(path.join(AXE_DIR, f), { force: true })));
 });
 
+test('the three composer pickers in light and dark themes', async ({ app, page, workspaces }) => {
+  const workspace = await makeWorkspace(workspaces, 'Composer accessibility', {
+    'notes.md': 'Local fixture.',
+  });
+  await openFolder(page, app, workspace);
+  await page.getByTestId('composer-add').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await checkState(page, 'state:composer-add');
+  await page.keyboard.press('Escape');
+  const input = page.getByTestId('home-input');
+  await input.click();
+  await input.pressSequentially('@notes');
+  await expect(page.getByTestId('mention-popup').getByRole('option').first()).toBeVisible();
+  await checkState(page, 'state:composer-mentions');
+  await input.press('Escape');
+  await input.press('ControlOrMeta+a');
+  await input.press('Backspace');
+  await input.pressSequentially('/');
+  await expect(page.getByTestId('command-popup').getByRole('option').first()).toBeVisible();
+  await checkState(page, 'state:composer-commands');
+});
+
 test('windows, the trust dialog, a first conversation, palettes, rail cards and settings pages', async ({
   app,
   page,
@@ -301,6 +323,7 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
     'skills',
     'instructions',
     'memory',
+    'environments',
     'mcp',
     'usage',
     'data',
@@ -338,6 +361,20 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await checkState(settings, 'dialog:mcp-add');
   await settings.keyboard.press('Escape');
   await expect(settings.getByTestId('mcp-add-dialog')).toHaveCount(0);
+  await settings.getByTestId('settings-nav-environments').click();
+  const envPage = settings.getByTestId('environments-settings');
+  await envPage.getByRole('button', { name: 'New environment', exact: true }).click();
+  const envEditor = settings.getByTestId('environment-editor');
+  await checkState(settings, 'dialog:environment-edit');
+  await envEditor.getByLabel('Name', { exact: true }).fill('Accessibility fixture');
+  await envEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await envPage.getByRole('button', { name: 'Resources', exact: true }).click();
+  const resources = settings.getByTestId('environment-resources-dialog');
+  await checkState(settings, 'dialog:environment-resources');
+  await resources.getByRole('button', { name: 'Add MySQL resource', exact: true }).click();
+  await checkState(settings, 'dialog:environment-resource-edit');
+  await settings.keyboard.press('Escape');
+  await resources.getByRole('button', { name: 'Close', exact: true }).click();
   // B5.1: the Chrome import dialog (the test home has no Chrome).
   await settings.getByTestId('settings-nav-browser').click();
   await settings.getByTestId('browser-import-open').click();

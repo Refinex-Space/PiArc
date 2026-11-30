@@ -2059,6 +2059,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "objc2-app-kit"
+version = "0.3.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d49e936b501e5c5bf01fda3a9452ff86dc3ea98ad5f283e1455153142d97518c"
+dependencies = [
+ "bitflags 2.13.2",
+ "objc2",
+ "objc2-core-foundation",
+ "objc2-foundation",
+]
+
+[[package]]
 name = "objc2-audio-toolbox"
 version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2295,6 +2307,7 @@ dependencies = [
  "base64",
  "encoding_rs",
  "getrandom 0.4.3",
+ "hmac",
  "http",
  "jsonschema",
  "minisign-verify",
@@ -2320,6 +2333,7 @@ dependencies = [
  "piarc-web",
  "plist",
  "rusqlite",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
@@ -2448,10 +2462,14 @@ dependencies = [
  "napi",
  "napi-build",
  "napi-derive",
+ "objc2",
+ "objc2-app-kit",
+ "objc2-foundation",
  "piarc-core",
  "piarc-protocol",
  "serde",
  "serde_json",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 

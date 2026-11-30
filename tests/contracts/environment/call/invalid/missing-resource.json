@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 51,
+  "method": "environment/call",
+  "params": {
+    "sessionId": "session-1",
+    "toolCallId": "tool-1",
+    "input": {
+      "op": "check"
+    }
+  }
+}

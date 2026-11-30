@@ -235,6 +235,8 @@ export type AhpMessage =
   | FsChangesResponse
   | FsForgetReadsRequest
   | FsForgetReadsResponse
+  | EnvironmentCallRequest
+  | EnvironmentCallResponse
   | WebFetchRequest
   | WebFetchResponse
   | BrowserRunRequest
@@ -1064,6 +1066,68 @@ export type UsageSource = 'estimate' | 'provider';
  * How a file changed outside the session.
  */
 export type ExternalChange = 'modified' | 'deleted';
+/**
+ * Operations of the current session's environment tool.
+ */
+export type EnvironmentInput =
+  | {
+      op: 'list';
+    }
+  | {
+      op: 'check';
+      resourceId: string;
+    }
+  | {
+      kind: InspectKind;
+      op: 'inspect';
+      resourceId: string;
+      table?: string | null;
+    }
+  | {
+      op: 'execute';
+      operation: DatabaseOperation;
+      resourceId: string;
+    };
+/**
+ * Metadata available through inspection.
+ */
+export type InspectKind = 'tables' | 'columns' | 'indexes' | 'routines';
+/**
+ * A prepared operation. Identifiers are validated against the resource scope by Core;
+ * only scalar values are bound as parameters.
+ */
+export type DatabaseOperation =
+  | {
+      kind: 'count';
+      table: string;
+    }
+  | {
+      fields: string[];
+      kind: 'select';
+      limit: number;
+      offset: number;
+      table: string;
+    }
+  | {
+      fields: string[];
+      kind: 'insert';
+      table: string;
+      values: unknown[];
+    }
+  | {
+      fields: string[];
+      kind: 'update';
+      matchColumn: string;
+      matchValue: unknown;
+      table: string;
+      values: unknown[];
+    }
+  | {
+      kind: 'delete';
+      matchColumn: string;
+      matchValue: unknown;
+      table: string;
+    };
 /**
  * How `content` was produced.
  */
@@ -3474,6 +3538,10 @@ export interface PolicyToolsResult {
    * Canonical names to leave out of the next model request.
    */
   denied: string[];
+  /**
+   * Core found usable resources in the current session's trusted environment.
+   */
+  environmentAvailable?: boolean;
 }
 /**
  * Request for `models/list`.
@@ -7360,7 +7428,7 @@ export interface SecretsGetAllRequest {
 export interface SecretsGetAllParams {
   /**
    * Only keys starting with one of these prefixes (for example `provider/` and `oauth/`);
-   * every key when absent. `secrets/changed` is pushed for every key regardless.
+   * every key available to the Host role when absent. Change pushes use the same role boundary.
    */
   prefixes?: string[] | null;
 }
@@ -7378,7 +7446,7 @@ export interface SecretsGetAllResponse {
  */
 export interface SecretsGetAllResult {
   /**
-   * Every stored credential, ordered by key.
+   * Credentials visible to the caller, ordered by key.
    */
   entries: SecretEntry[];
   /**
@@ -8491,6 +8559,39 @@ export interface FsForgetReadsResult {
    * Number of files whose read range was forgotten.
    */
   files: number;
+}
+/**
+ * Request for `environment/call`.
+ */
+export interface EnvironmentCallRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'environment/call';
+  params: EnvironmentCallParams;
+}
+/**
+ * Authenticated by the workspace connection and the policy grant for this exact call.
+ */
+export interface EnvironmentCallParams {
+  input: EnvironmentInput;
+  sessionId: string;
+  toolCallId: string;
+}
+/**
+ * Successful response to `environment/call`.
+ */
+export interface EnvironmentCallResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: EnvironmentCallResult;
+}
+/**
+ * The run's bounded, policy-filtered result. Business data is always untrusted.
+ */
+export interface EnvironmentCallResult {
+  data: unknown;
+  status: string;
 }
 /**
  * Request for `web/fetch`.

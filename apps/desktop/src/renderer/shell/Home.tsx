@@ -1,5 +1,7 @@
 // Before the first turn the environment card owns the workspace. The first prompt shares the
 // conversation's editor, with trust and any explicitly selected session options applied first.
+import { useSessionEnvironment } from './SessionEnvironment.js';
+import { choicesOf, type EnvironmentChoice } from '../../shared/environment-selection.js';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -47,6 +49,10 @@ function HomeForm({
   const label =
     workspaces.find((entry) => entry.path === workspace)?.displayName ??
     (workspace ? baseName(workspace) : t('home.chooseFolder'));
+  const [pendingEnvironment, setPendingEnvironment] = useState<{
+    workspace: string;
+    selection: EnvironmentChoice;
+  }>();
   const [catalogRequested, setCatalogRequested] = useState<string>();
   const ready = workspaces.some((w) => w.path === workspace && w.open);
   const { catalog, failure: catalogFailure } = useModelCatalog(
@@ -67,9 +73,22 @@ function HomeForm({
   const modelButton = useRef<HTMLButtonElement>(null);
   const [commands, setCommands] = useState<readonly PaletteCommand[]>([]);
   const commandsRequest = useRef(0);
+  const environment = useSessionEnvironment({
+    workspace,
+    disabled: busy,
+    ...(workspace && pendingEnvironment?.workspace === workspace
+      ? { pending: pendingEnvironment.selection }
+      : {}),
+    onChoose: (selection) => {
+      if (workspace) setPendingEnvironment({ workspace, selection });
+    },
+    onError: (e) => {
+      setError(reason(e));
+    },
+  });
   const mentions = useMemo(
-    () => coreMentions(workspace, ui.composer?.maxSearchResults ?? 20),
-    [workspace, ui.composer?.maxSearchResults],
+    () => coreMentions(workspace, ui.composer?.maxSearchResults ?? 20, environment.resources),
+    [workspace, ui.composer?.maxSearchResults, environment.resources],
   );
   // The shell opens a draft session for the tools in this folder; a worktree waits (ADR-0099).
   const { report: reportTools, sessionId: draftId } = ui.homeTools;
@@ -158,6 +177,28 @@ function HomeForm({
         ...(mode ? { mode } : {}),
         ...(tree.options ? { worktree: tree.options } : {}),
         clientId: crypto.randomUUID(),
+        ...(pendingEnvironment?.workspace === workspace
+          ? {
+              bindEnvironment: async (id: string) => {
+                const current = choicesOf(await window.piarc.environmentChoices(workspace, id));
+                const chosen = pendingEnvironment.selection;
+                if (
+                  current.fingerprint !== chosen.fingerprint ||
+                  current.owner?.id !== chosen.owner.id ||
+                  current.owner.revision !== chosen.owner.revision ||
+                  current.revision === undefined
+                )
+                  throw new Error(t('env.selectionChanged'));
+                return (
+                  current.selected === chosen.environment ||
+                  (await window.piarc.selectEnvironment(workspace, id, {
+                    ...chosen,
+                    revision: current.revision,
+                  }))
+                );
+              },
+            }
+          : {}),
         watch: (id) => ui.connection.watchSession(id),
         onStep: (step) => {
           if (step.kind === 'echo') {
@@ -316,6 +357,8 @@ function HomeForm({
           disabled={busy || !workspace || (tree.enabled && tree.branches === undefined)}
           limits={ui.composer?.limits}
           supportsImages={resolved?.vision}
+          environmentMenu={environment.menu}
+          onContextOpen={environment.reload}
           mentions={mentions}
           commands={commands}
           fill={draft ? { text: draft, nonce: 0 } : undefined}
@@ -332,6 +375,7 @@ function HomeForm({
           }}
           tray={
             <>
+              {environment.chip}
               <ChoiceButton
                 label={t('workbench.environment')}
                 valueLabel={localLabel}

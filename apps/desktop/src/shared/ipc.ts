@@ -131,6 +131,15 @@ export const IPC_CHANNELS = {
   commandsList: 'piarc:commands.list',
   skillsList: 'piarc:skills.list',
   outputStyleSet: 'piarc:outputStyle.set',
+  environmentResources: 'piarc:environment.resources',
+  editEnvironmentResource: 'piarc:environment.resource.edit',
+  environmentResourceAction: 'piarc:environment.resource.action',
+  environmentChoices: 'piarc:environment.choices',
+  selectEnvironment: 'piarc:environment.select',
+  confirmEnvironmentOperation: 'piarc:environment.confirmOperation',
+  environmentCatalog: 'piarc:environment.catalog',
+  editEnvironment: 'piarc:environment.edit',
+  detachedEnvironmentOwners: 'piarc:environment.detachedOwners',
   webSearchSettings: 'piarc:webSearch.settings',
   managedSettings: 'piarc:managed.settings',
   memoryView: 'piarc:memory.view',
@@ -1253,6 +1262,32 @@ export interface PiarcApi {
    * third-party backend and whether each has a key in the vault (T38). Keys never come back.
    */
   webSearchSettings(): Promise<string>;
+  environmentResources(
+    target: import('./environment-resources.js').ResourceTarget,
+  ): Promise<string>;
+  editEnvironmentResource(
+    target: import('./environment-resources.js').ResourceTarget,
+    edit: import('./environment-resources.js').ResourceEdit,
+  ): Promise<boolean>;
+  environmentResourceAction(
+    target: import('./environment-resources.js').ResourceTarget,
+    id: string,
+    revision: number,
+    action: import('./environment-resources.js').ResourceAction,
+  ): Promise<string>;
+  environmentChoices(workspace: string, session?: string, preferred?: string): Promise<string>;
+  selectEnvironment(
+    workspace: string,
+    session: string,
+    choice: import('./environment-selection.js').EnvironmentChoice,
+  ): Promise<boolean>;
+  confirmEnvironmentOperation(answer: import('@piarc/protocol').ApprovalAnswer): Promise<string>;
+  environmentCatalog(workspace: string): Promise<string>;
+  editEnvironment(
+    workspace: string,
+    change: import('./environments.js').CatalogChange,
+  ): Promise<boolean>;
+  detachedEnvironmentOwners(): Promise<string>;
   /** Chooses WebSearch's third-party backend in the user's settings; null chooses none (T38). */
   setWebSearchBackend(backend: string | null): Promise<void>;
   /** Saves a WebSearch backend's API key in the vault; null removes it (T38). */

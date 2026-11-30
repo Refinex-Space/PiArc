@@ -134,7 +134,7 @@ export function TooltipLayer() {
   }, [doc]);
   // Above the anchor (below when asked), centred; on the other side when there is no room; kept
   // inside the viewport. Beside a list: outside its right edge (its left edge when there is no
-  // room), level with the row.
+  // room), level with the row. Fall back above or below the row when both gutters are narrow.
   useLayoutEffect(() => {
     const node = bubble.current;
     if (tip === undefined || node === null) {
@@ -155,16 +155,16 @@ export function TooltipLayer() {
     const view = documentWindow(doc);
     if (tip.side === 'end' && tip.beside !== undefined) {
       const right = tip.beside.right + OFFSET;
-      const left =
-        right + width <= view.innerWidth - EDGE || tip.beside.left - OFFSET - width < EDGE
-          ? right
-          : tip.beside.left - OFFSET - width;
-      const level = anchor.top + anchor.height / 2 - height / 2;
-      setPlace({
-        left: Math.min(Math.max(EDGE, left), view.innerWidth - EDGE - width),
-        top: Math.min(Math.max(EDGE, level), view.innerHeight - EDGE - height),
-      });
-      return;
+      const left = tip.beside.left - OFFSET - width;
+      const fitsRight = right + width <= view.innerWidth - EDGE;
+      if (fitsRight || left >= EDGE) {
+        const level = anchor.top + anchor.height / 2 - height / 2;
+        setPlace({
+          left: fitsRight ? right : left,
+          top: Math.min(Math.max(EDGE, level), view.innerHeight - EDGE - height),
+        });
+        return;
+      }
     }
     const above = anchor.top - OFFSET - height;
     const below = anchor.bottom + OFFSET;
