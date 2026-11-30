@@ -111,6 +111,14 @@ impl MockReleases {
         self.state.port
     }
 
+    /// Stops the server and returns once its port is closed. Dropping only asks the accept loop to
+    /// stop: until a worker gets to it the listener still takes connections, which then fail in
+    /// the TLS handshake instead of being refused.
+    pub async fn stop(mut self) {
+        self.task.abort();
+        let _ = (&mut self.task).await;
+    }
+
     /// `https://localhost:<port>/releases`: the feed Core is pointed at.
     #[must_use]
     pub fn releases(&self) -> String {

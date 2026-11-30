@@ -368,7 +368,7 @@ async fn an_unreachable_feed_and_a_missing_release_are_reported() {
 
     // Nothing listens on the feed's port any more: a network problem.
     let releases = mock.releases();
-    drop(mock);
+    mock.stop().await;
     let offline = harness(&releases, Os::Macos, "arm64", "1.0.0");
     let status = offline.updates.check(None).await;
     assert_eq!(status.state, UpdateState::Failed);
