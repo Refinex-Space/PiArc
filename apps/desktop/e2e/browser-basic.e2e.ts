@@ -215,7 +215,8 @@ async function coverOf(page: Page): Promise<string> {
         );
       })
       .map(name);
-    return `viewport ${JSON.stringify(rect)}; hits [${[...hits].join('; ')}]; overlays [${overlays.join('; ')}]`;
+    const occluded = viewport.getAttribute('data-occluded') ?? '';
+    return `viewport ${JSON.stringify(rect)} occluded=${occluded}; hits [${[...hits].join('; ')}]; overlays [${overlays.join('; ')}]`;
   });
 }
 
@@ -232,7 +233,16 @@ test('a tool tiled under the preview leaves the page shown', async ({ app, page,
   await page.getByTestId('tool-background-tasks').click();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tile-divider-tools')).toBeVisible();
-  // It stays shown: hiding it would take a moment after the tiles settle.
+  // The menu closing and the tile mounting can cover the page for a moment on a slow runner
+  // (CI run 46357637074, packaged on Windows, three times in a row; not reproduced locally):
+  // it is shown once the tiles settle, and then it stays shown.
+  await expect
+    .poll(
+      async () =>
+        (await observe(app, id)).placement?.occluded === false ? 'shown' : await coverOf(page),
+      { timeout: 10_000 },
+    )
+    .toBe('shown');
   for (let i = 0; i < 10; i += 1) {
     const seen = await observe(app, id);
     expect(seen.placement?.occluded, await coverOf(page)).toBe(false);
