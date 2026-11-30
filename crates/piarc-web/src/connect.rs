@@ -117,7 +117,7 @@ impl Connector {
         let host = url.host_str().unwrap_or_default().to_owned();
         let port = url.port_or_known_default().unwrap_or(443);
         let tcp = match proxy {
-            Some(proxy) => self.tunnel(proxy, &host, port).await?,
+            Some(proxy) => self.tunnel(proxy, &format!("{host}:{port}")).await?,
             None => self.direct(url, &host, port).await?,
         };
         let name = match url.host() {
@@ -163,71 +163,178 @@ impl Connector {
 
     /// `CONNECT host:port` through the proxy (an address the user or system chose, so not
     /// address-checked); an `https:` proxy is reached over TLS first.
-    async fn tunnel(&self, proxy: &str, host: &str, port: u16) -> Result<Stream, DownloadError> {
-        let proxy = Url::parse(proxy).map_err(|_| DownloadError::Refused("proxy"))?;
-        let proxy_host = proxy
-            .host_str()
-            .ok_or(DownloadError::Refused("proxy"))?
-            .to_owned();
-        let proxy_port = proxy
-            .port_or_known_default()
-            .ok_or(DownloadError::Refused("proxy"))?;
-        let tcp =
-            tokio::time::timeout(STALL, TcpStream::connect((proxy_host.as_str(), proxy_port)))
-                .await
-                .map_err(|_| DownloadError::ProxyUnreachable("timed out".into()))?
-                .map_err(|e| DownloadError::ProxyUnreachable(e.to_string()))?;
-        let mut stream = if proxy.scheme() == "https" {
-            let name = rustls::pki_types::ServerName::try_from(proxy_host.clone())
-                .map_err(|_| DownloadError::Refused("proxy"))?;
-            let tls = tokio_rustls::TlsConnector::from(self.tls.clone())
-                .connect(name, tcp)
-                .await
-                .map_err(|e| DownloadError::Tls(e.to_string()))?;
-            Stream(Box::new(tls))
-        } else if proxy.scheme() == "http" {
-            Stream(Box::new(tcp))
-        } else {
-            return Err(DownloadError::Refused("proxy scheme"));
+    pub(crate) async fn tunnel(
+        &self,
+        proxy: &str,
+        authority: &str,
+    ) -> Result<Stream, DownloadError> {
+        open_tunnel(&self.tls, &self.user_agent, proxy, authority).await
+    }
+}
+
+/// Connections for the built-in browser after its partition policy admitted the target.
+pub struct ProxyTunnels {
+    tls: Arc<rustls::ClientConfig>,
+}
+
+impl ProxyTunnels {
+    /// Use the platform trust store for HTTPS upstreams.
+    pub fn new() -> Result<Self, String> {
+        Ok(Self {
+            tls: platform_tls()?,
+        })
+    }
+
+    /// Opens a tunnel to a checked IP. Neither the destination hostname nor the user's
+    /// cookies travel in the CONNECT headers.
+    pub async fn connect(
+        &self,
+        proxy: &str,
+        addr: SocketAddr,
+    ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + 'static, DownloadError> {
+        if proxy.starts_with("socks4://") || proxy.starts_with("socks5://") {
+            return socks_tunnel(proxy, addr).await;
+        }
+        open_tunnel(&self.tls, "PiArc-Browser", proxy, &addr.to_string()).await
+    }
+}
+
+/// SOCKS routes returned by Chromium. Send the already verified IP (never a remote DNS
+/// name). The system resolver supplies endpoints only, with no interactive authentication.
+async fn socks_tunnel(proxy: &str, addr: SocketAddr) -> Result<Stream, DownloadError> {
+    let proxy = Url::parse(proxy).map_err(|_| DownloadError::Refused("proxy"))?;
+    let host = proxy
+        .host_str()
+        .ok_or(DownloadError::Refused("proxy"))?
+        .trim_matches(['[', ']']);
+    let port = proxy.port().unwrap_or(1080);
+    let mut socket = TcpStream::connect((host, port))
+        .await
+        .map_err(|e| DownloadError::ProxyUnreachable(e.to_string()))?;
+    let io = |error: io::Error| DownloadError::Network(format!("SOCKS handshake: {error}"));
+    let ip = addr.ip().to_canonical();
+    if proxy.scheme() == "socks4" {
+        let IpAddr::V4(ip) = ip else {
+            return Err(DownloadError::Refused("SOCKS4 requires IPv4"));
         };
-        let authority = if host.contains(':') {
-            format!("[{host}]:{port}")
-        } else {
-            format!("{host}:{port}")
+        let mut request = vec![4, 1];
+        request.extend(addr.port().to_be_bytes());
+        request.extend(ip.octets());
+        request.push(0);
+        socket.write_all(&request).await.map_err(io)?;
+        let mut reply = [0; 8];
+        socket.read_exact(&mut reply).await.map_err(io)?;
+        if reply[..2] != [0, 90] {
+            return Err(DownloadError::Network("SOCKS4 connection refused".into()));
+        }
+    } else {
+        socket.write_all(&[5, 1, 0]).await.map_err(io)?;
+        let mut method = [0; 2];
+        socket.read_exact(&mut method).await.map_err(io)?;
+        if method != [5, 0] {
+            return Err(DownloadError::Refused(
+                "SOCKS5 requires unsupported authentication",
+            ));
+        }
+        let mut request = vec![5, 1, 0];
+        match ip {
+            IpAddr::V4(ip) => {
+                request.push(1);
+                request.extend(ip.octets());
+            }
+            IpAddr::V6(ip) => {
+                request.push(4);
+                request.extend(ip.octets());
+            }
+        }
+        request.extend(addr.port().to_be_bytes());
+        socket.write_all(&request).await.map_err(io)?;
+        let mut reply = [0; 4];
+        socket.read_exact(&mut reply).await.map_err(io)?;
+        if reply[..3] != [5, 0, 0] {
+            return Err(DownloadError::Network(format!(
+                "SOCKS5 connection refused (status {})",
+                reply[1]
+            )));
+        }
+        let length = match reply[3] {
+            1 => 4,
+            4 => 16,
+            3 => usize::from(socket.read_u8().await.map_err(io)?),
+            _ => return Err(DownloadError::Network("invalid SOCKS5 address".into())),
         };
-        let request = format!(
-            "CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nUser-Agent: {}\r\n\r\n",
-            self.user_agent
-        );
-        stream
-            .write_all(request.as_bytes())
+        socket
+            .read_exact(&mut vec![0; length + 2])
             .await
+            .map_err(io)?;
+    }
+    Ok(Stream(Box::new(socket)))
+}
+
+async fn open_tunnel(
+    tls: &Arc<rustls::ClientConfig>,
+    user_agent: &str,
+    proxy: &str,
+    authority: &str,
+) -> Result<Stream, DownloadError> {
+    let proxy = Url::parse(proxy).map_err(|_| DownloadError::Refused("proxy"))?;
+    let proxy_host = proxy
+        .host_str()
+        .ok_or(DownloadError::Refused("proxy"))?
+        .trim_matches(['[', ']'])
+        .to_owned();
+    let proxy_port = proxy
+        .port_or_known_default()
+        .ok_or(DownloadError::Refused("proxy"))?;
+    let tcp = tokio::time::timeout(STALL, TcpStream::connect((proxy_host.as_str(), proxy_port)))
+        .await
+        .map_err(|_| DownloadError::ProxyUnreachable("timed out".into()))?
+        .map_err(|e| DownloadError::ProxyUnreachable(e.to_string()))?;
+    let mut stream = if proxy.scheme() == "https" {
+        let name = rustls::pki_types::ServerName::try_from(proxy_host.clone())
+            .map_err(|_| DownloadError::Refused("proxy"))?;
+        let tls = tokio_rustls::TlsConnector::from(tls.clone())
+            .connect(name, tcp)
+            .await
+            .map_err(|e| DownloadError::Tls(e.to_string()))?;
+        Stream(Box::new(tls))
+    } else if proxy.scheme() == "http" {
+        Stream(Box::new(tcp))
+    } else {
+        return Err(DownloadError::Refused("proxy scheme"));
+    };
+    let request = format!(
+        "CONNECT {authority} HTTP/1.1\r\nHost: {authority}\r\nUser-Agent: {}\r\n\r\n",
+        user_agent
+    );
+    stream
+        .write_all(request.as_bytes())
+        .await
+        .map_err(|e| DownloadError::Network(e.to_string()))?;
+    let mut head = Vec::new();
+    let mut byte = [0_u8; 1];
+    while !head.ends_with(b"\r\n\r\n") {
+        if head.len() > 8192 {
+            return Err(DownloadError::Proxy(0));
+        }
+        let read = tokio::time::timeout(STALL, stream.read(&mut byte))
+            .await
+            .map_err(|_| DownloadError::Network("proxy timed out".into()))?
             .map_err(|e| DownloadError::Network(e.to_string()))?;
-        let mut head = Vec::new();
-        let mut byte = [0_u8; 1];
-        while !head.ends_with(b"\r\n\r\n") {
-            if head.len() > 8192 {
-                return Err(DownloadError::Proxy(0));
-            }
-            let read = tokio::time::timeout(STALL, stream.read(&mut byte))
-                .await
-                .map_err(|_| DownloadError::Network("proxy timed out".into()))?
-                .map_err(|e| DownloadError::Network(e.to_string()))?;
-            if read == 0 {
-                return Err(DownloadError::Proxy(0));
-            }
-            head.push(byte[0]);
+        if read == 0 {
+            return Err(DownloadError::Proxy(0));
         }
-        let status = String::from_utf8_lossy(&head)
-            .split_whitespace()
-            .nth(1)
-            .and_then(|s| s.parse::<u16>().ok())
-            .unwrap_or(0);
-        if status == 200 {
-            Ok(stream)
-        } else {
-            Err(DownloadError::Proxy(status))
-        }
+        head.push(byte[0]);
+    }
+    let status = String::from_utf8_lossy(&head)
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse::<u16>().ok())
+        .unwrap_or(0);
+    if status == 200 {
+        Ok(stream)
+    } else {
+        Err(DownloadError::Proxy(status))
     }
 }
 

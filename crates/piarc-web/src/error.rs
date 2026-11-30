@@ -25,6 +25,8 @@ pub enum FetchError {
     Resolve { host: String, reason: String },
     #[error("Could not connect to {host}: {reason}")]
     Connect { host: String, reason: String },
+    #[error("WebFetch could not use the configured proxy: {0}")]
+    Proxy(String),
     #[error("TLS failed for {0}")]
     Tls(String),
     #[error("HTTP error from {0}")]
@@ -66,6 +68,7 @@ impl FetchError {
             Self::Service { .. } | Self::UnreadableResponse { .. } => ErrorKind::IoError,
             Self::Resolve { .. }
             | Self::Connect { .. }
+            | Self::Proxy(_)
             | Self::Tls(_)
             | Self::Http(_)
             | Self::TooManyRedirects(_)
@@ -86,6 +89,7 @@ impl FetchError {
             Self::Blocked { .. } => "blockedAddress",
             Self::Resolve { .. } => "resolve",
             Self::Connect { .. } => "connect",
+            Self::Proxy(_) => "proxy",
             Self::Tls(_) => "tls",
             Self::Http(_) => "http",
             Self::Timeout(_) => "timeout",

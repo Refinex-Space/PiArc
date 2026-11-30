@@ -24,7 +24,9 @@ use tokio::net::TcpStream;
 use tokio_util::sync::CancellationToken;
 use url::{Host, Url};
 
+use crate::connect::{Connector, Stream, host_header, platform_tls};
 use crate::convert::{Content, convert};
+use crate::download::DownloadError;
 use crate::ssrf::{self, Allowlist};
 use crate::{FetchError, FetchLimits};
 
@@ -139,10 +141,7 @@ const PAGE_HEADERS: &[(&str, &str)] = &[(
 /// Fetches with fixed limits, allowlist, resolver and TLS configuration.
 pub struct Fetcher {
     limits: FetchLimits,
-    allow: Allowlist,
-    resolver: Arc<dyn Resolve>,
-    tls: Arc<rustls::ClientConfig>,
-    user_agent: String,
+    connector: Connector,
 }
 
 struct Response {
@@ -194,30 +193,14 @@ fn same_site(from: &Url, to: &Url) -> bool {
             || upgrade && from.port().is_none() && to.port().is_none())
 }
 
-fn host_header(url: &Url) -> String {
-    let host = url.host_str().unwrap_or_default();
-    match url.port() {
-        Some(port) => format!("{host}:{port}"),
-        None => host.to_owned(),
-    }
-}
-
 impl Fetcher {
     /// A fetcher verifying certificates with the platform's trust store.
     pub fn new(limits: FetchLimits, allow: Allowlist) -> Result<Self, FetchError> {
-        use rustls_platform_verifier::BuilderVerifierExt as _;
-        let provider = Arc::new(rustls::crypto::ring::default_provider());
-        let mut tls = rustls::ClientConfig::builder_with_provider(provider)
-            .with_safe_default_protocol_versions()
-            .and_then(|b| b.with_platform_verifier())
-            .map_err(|e| FetchError::Tls(e.to_string()))?
-            .with_no_client_auth();
-        tls.alpn_protocols = vec![b"http/1.1".to_vec()];
         Ok(Self::with_parts(
             limits,
             allow,
             Arc::new(SystemResolver),
-            Arc::new(tls),
+            platform_tls().map_err(FetchError::Tls)?,
         ))
     }
 
@@ -229,10 +212,12 @@ impl Fetcher {
     ) -> Self {
         Self {
             limits,
-            allow,
-            resolver,
-            tls,
-            user_agent: format!("PiArc-WebFetch/{}", env!("CARGO_PKG_VERSION")),
+            connector: Connector {
+                allow,
+                resolver,
+                tls,
+                user_agent: format!("PiArc-WebFetch/{}", env!("CARGO_PKG_VERSION")),
+            },
         }
     }
 
@@ -246,10 +231,21 @@ impl Fetcher {
         url: &str,
         cancel: &CancellationToken,
     ) -> Result<Outcome, FetchError> {
+        self.fetch_with_proxy(url, None, cancel).await
+    }
+
+    /// Fetches a page through the selected HTTP(S) proxy. Every hop connects to an address
+    /// approved locally, even through a tunnel. Origin TLS still verifies the URL's host.
+    pub async fn fetch_with_proxy(
+        &self,
+        url: &str,
+        proxy: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<Outcome, FetchError> {
         let timeout = self.limits.timeout;
         tokio::select! {
             () = cancel.cancelled() => Err(FetchError::Cancelled),
-            result = tokio::time::timeout(timeout, self.run(url)) => {
+            result = tokio::time::timeout(timeout, self.run(url, proxy)) => {
                 result.unwrap_or(Err(FetchError::Timeout(timeout)))
             }
         }
@@ -276,7 +272,7 @@ impl Fetcher {
                 body: &call.body,
                 max_body_bytes: call.max_body_bytes,
             };
-            let response = self.request(&url, reach, &outgoing).await?;
+            let response = self.request(&url, reach, None, &outgoing).await?;
             Ok(Reply {
                 status: response.status.as_u16(),
                 content_type: response.content_type,
@@ -292,7 +288,7 @@ impl Fetcher {
         }
     }
 
-    async fn run(&self, text: &str) -> Result<Outcome, FetchError> {
+    async fn run(&self, text: &str, proxy: Option<&str>) -> Result<Outcome, FetchError> {
         let mut current = parse_target(text)?;
         let headers: Vec<(String, String)> = PAGE_HEADERS
             .iter()
@@ -305,7 +301,7 @@ impl Fetcher {
             max_body_bytes: self.limits.max_body_bytes,
         };
         for _ in 0..=self.limits.max_redirects {
-            let response = self.request(&current, Reach::Public, &page).await?;
+            let response = self.request(&current, Reach::Public, proxy, &page).await?;
             if response.status.is_redirection()
                 && let Some(location) = &response.location
             {
@@ -350,7 +346,8 @@ impl Fetcher {
             Some(Host::Ipv4(ip)) => vec![IpAddr::V4(ip)],
             Some(Host::Ipv6(ip)) => vec![IpAddr::V6(ip)],
             Some(Host::Domain(name)) => {
-                self.resolver
+                self.connector
+                    .resolver
                     .resolve(name, port)
                     .await
                     .map_err(|e| FetchError::Resolve {
@@ -373,33 +370,57 @@ impl Fetcher {
         if reach == Reach::Configured {
             return Ok((resolved, port));
         }
-        let checked = ssrf::check(&host, &resolved, &self.allow)
+        let checked = ssrf::check(&host, &resolved, &self.connector.allow)
             .map_err(|(ip, why)| FetchError::Blocked { host, ip, why })?;
         Ok((checked, port))
     }
 
-    async fn connect(&self, url: &Url, reach: Reach) -> Result<TcpStream, FetchError> {
+    async fn connect(
+        &self,
+        url: &Url,
+        reach: Reach,
+        proxy: Option<&str>,
+    ) -> Result<Stream, FetchError> {
         let (addresses, port) = self.addresses(url, reach).await?;
+        let proxy = proxy.filter(|_| !addresses.iter().all(|ip| ip.to_canonical().is_loopback()));
         let mut last = None;
         for ip in addresses {
-            match TcpStream::connect(SocketAddr::new(ip, port)).await {
-                Ok(stream) => return Ok(stream),
-                Err(e) => last = Some(e),
+            let address = SocketAddr::new(ip, port);
+            if let Some(proxy) = proxy {
+                match self.connector.tunnel(proxy, &address.to_string()).await {
+                    Ok(stream) => return Ok(stream),
+                    // Try the next admitted IP only for a gateway failure reaching the target.
+                    Err(error @ DownloadError::Proxy(502..=504)) => {
+                        last = Some(FetchError::Proxy(error.to_string()));
+                    }
+                    Err(error) => return Err(FetchError::Proxy(error.to_string())),
+                }
+            } else {
+                match TcpStream::connect(address).await {
+                    Ok(stream) => return Ok(Stream(Box::new(stream))),
+                    Err(error) => {
+                        last = Some(FetchError::Connect {
+                            host: host_header(url),
+                            reason: error.to_string(),
+                        })
+                    }
+                }
             }
         }
-        Err(FetchError::Connect {
+        Err(last.unwrap_or_else(|| FetchError::Resolve {
             host: host_header(url),
-            reason: last.map_or_else(|| "no address".into(), |e| e.to_string()),
-        })
+            reason: "no addresses".into(),
+        }))
     }
 
     async fn request(
         &self,
         url: &Url,
         reach: Reach,
+        proxy: Option<&str>,
         out: &Outgoing<'_>,
     ) -> Result<Response, FetchError> {
-        let tcp = self.connect(url, reach).await?;
+        let tcp = self.connect(url, reach, proxy).await?;
         if url.scheme() == "https" {
             let name = match url.host() {
                 Some(Host::Ipv4(ip)) => {
@@ -413,7 +434,7 @@ impl Fetcher {
                 )
                 .map_err(|e| FetchError::InvalidUrl(e.to_string()))?,
             };
-            let tls = tokio_rustls::TlsConnector::from(self.tls.clone())
+            let tls = tokio_rustls::TlsConnector::from(self.connector.tls.clone())
                 .connect(name, tcp)
                 .await
                 .map_err(|e| FetchError::Tls(format!("{}: {e}", host_header(url))))?;
@@ -445,7 +466,7 @@ impl Fetcher {
             .method(out.method.clone())
             .uri(path)
             .header(HOST, host_header(url))
-            .header(USER_AGENT, &self.user_agent)
+            .header(USER_AGENT, &self.connector.user_agent)
             .header(ACCEPT_ENCODING, "identity")
             .header(CONNECTION, "close");
         for (name, value) in out.headers {

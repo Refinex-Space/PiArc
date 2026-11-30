@@ -3,6 +3,7 @@
 // viewport, hides it behind a still frame while a menu covers it, and keeps guests away from
 // the app's preload and the terminal's real-input rule.
 import { createServer, type Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import type { AddressInfo } from 'node:net';
 
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -325,4 +326,99 @@ test('the address bar shows a single focus ring on its field', async ({
   await page.keyboard.press('Tab');
   await expect(input).toBeFocused();
   await expect.poll(rings).toEqual({ input: 0, field: 1 });
+});
+
+test.describe('browser upstream routing', () => {
+  // Both names map to the local fixture on the direct route only.
+  test.use({
+    // eslint-disable-next-line no-empty-pattern -- Playwright requires fixture destructuring.
+    appEnv: async ({}, use) => {
+      await use({
+        PIARC_TEST_SANDBOX_HOSTS:
+          'external.test=' +
+          String((server.address() as AddressInfo).port) +
+          ',bypass.test=' +
+          String((server.address() as AddressInfo).port),
+      });
+    },
+  });
+  test('the browser follows per-site system proxy rules and switches to a manual upstream', async ({
+    app,
+    page,
+    workspaces,
+  }) => {
+    const { id } = await openSession(app, page, workspaces, 'Browser routes', 't18-chat', 'Hello');
+    await idle(page);
+    await openPreview(page);
+    // Chromium resolves the system profile in the main process, independently of the
+    // guarded guest partition. This test supplies a real fixed proxy and bypass list there.
+    const log: string[] = [];
+    const tunnels = new Set<Duplex>();
+    const proxy = createServer();
+    proxy.on('connect', (req, socket) => {
+      tunnels.add(socket);
+      socket.once('close', () => {
+        tunnels.delete(socket);
+      });
+      log.push(req.url ?? '');
+      socket.write('HTTP/1.1 200 Connection Established\r\n\r\n');
+      socket.once('data', () =>
+        socket.end(
+          'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nConnection: close\r\n\r\n<title>Proxied fixture</title>',
+        ),
+      );
+    });
+    await new Promise<void>((resolve) => proxy.listen(0, '127.0.0.1', resolve));
+    const endpoint = '127.0.0.1:' + String((proxy.address() as AddressInfo).port);
+    try {
+      await app.evaluate(
+        async ({ session }, server) =>
+          session.defaultSession.setProxy({
+            mode: 'fixed_servers',
+            proxyRules: server,
+            proxyBypassRules: 'bypass.test',
+          }),
+        endpoint,
+      );
+      await go(page, 'http://external.test/first');
+      await expect.poll(() => log.includes('203.0.113.1:80'), { timeout: 7000 }).toBe(true);
+      await expect(page.getByTestId('browser-tab')).toHaveText(['Proxied fixture']);
+      await go(page, 'http://bypass.test/second');
+      await expect(page.getByTestId('browser-tab')).toHaveText(['Second page']);
+      expect((await observe(app, id)).tabs[0]?.pageUrl).toBe('http://bypass.test/second');
+      expect(log).not.toContain('203.0.113.2:80');
+      const pac =
+        'data:application/x-ns-proxy-autoconfig;base64,' +
+        Buffer.from(
+          'function FindProxyForURL(url, host) { return host === "external.test" && !url.endsWith("/second") ? "PROXY ' +
+            endpoint +
+            '" : "DIRECT"; }',
+        ).toString('base64');
+      await app.evaluate(
+        async ({ session }, script) =>
+          session.defaultSession.setProxy({ mode: 'pac_script', pacScript: script }),
+        pac,
+      );
+      await go(page, 'http://external.test/second');
+      await expect(page.getByTestId('browser-tab')).toHaveText(['Second page']);
+      await go(page, 'http://external.test/pac-proxy');
+      await expect(page.getByTestId('browser-tab')).toHaveText(['Proxied fixture']);
+      await page.evaluate(
+        (url) => window.piarc.setPreference({ key: 'proxy', value: { mode: 'manual', url } }),
+        'http://' + endpoint,
+      );
+      await go(page, 'http://bypass.test/second');
+      await expect.poll(() => log.includes('203.0.113.2:80')).toBe(true);
+    } finally {
+      await app.evaluate(async ({ session }) =>
+        session.defaultSession.setProxy({ mode: 'system' }),
+      );
+      for (const tunnel of tunnels) tunnel.destroy();
+      await new Promise<void>((resolve) =>
+        proxy.close(() => {
+          resolve();
+        }),
+      );
+    }
+  });
 });

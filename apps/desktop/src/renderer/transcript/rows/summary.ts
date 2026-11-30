@@ -3,6 +3,7 @@
 // changes' line counts summed. Pure functions over Core's items; the row turns them into text.
 import type { Item, ItemStatus } from '@piarc/protocol';
 
+import { revealBidi } from '../reveal.js';
 import type { MessageId } from '../../../shared/i18n/index.js';
 
 export type ToolVerb =
@@ -25,6 +26,8 @@ export type ToolVerb =
 export interface ToolPart {
   readonly verb: ToolVerb;
   readonly count: number;
+  /** For WebFetch, label the number of attempts when a page was requested again. */
+  readonly repeated?: boolean;
   /** The object, when the verb has exactly one call. */
   readonly target: string | undefined;
 }
@@ -126,17 +129,49 @@ export function readPath(item: Item): string | undefined {
     : undefined;
 }
 
+/** The URL as requested. Fragments never reach the HTTP server. */
+function fetchUrl(item: Item): URL | undefined {
+  if (item.type !== 'webFetch') return undefined;
+  const url = URL.canParse(item.url) ? new URL(item.url) : undefined;
+  if (!url || (url.protocol !== 'http:' && url.protocol !== 'https:')) return undefined;
+  url.hash = '';
+  return url;
+}
+
+/** Show the search terms on a search page, or the path of an expanded ordinary fetch.
+ * Other parameters (including signed URL tokens), credentials and fragments stay out of labels. */
+export function fetchTarget(item: Extract<Item, { type: 'webFetch' }>, showPath = false): string {
+  const url = fetchUrl(item);
+  if (!url) return item.tool;
+  const path = url.pathname.replace(/\/+$/u, '');
+  const host = url.hostname.toLowerCase();
+  let term: string | null = null;
+  if (
+    /\/(?:search|results)$/iu.test(path) ||
+    ((host === 'duckduckgo.com' || host.endsWith('.duckduckgo.com')) &&
+      ['', '/html', '/lite'].includes(path))
+  ) {
+    term =
+      url.searchParams.get('q') ??
+      url.searchParams.get('query') ??
+      url.searchParams.get('search_query');
+    if (!term && (host === 'search.yahoo.com' || host.endsWith('.search.yahoo.com')))
+      term = url.searchParams.get('p');
+  } else if ((host === 'baidu.com' || host.endsWith('.baidu.com')) && path === '/s') {
+    term = url.searchParams.get('wd');
+  }
+  const query = term?.replace(/\s+/gu, ' ').trim();
+  if (query) return url.host + ' · ' + revealBidi(query);
+  return showPath ? url.host + path : url.host;
+}
+
 /** What a call acts on, as one short label. */
 export function targetOf(item: Item): string {
   switch (item.type) {
     case 'fileChange':
       return baseName(item.path);
     case 'webFetch':
-      try {
-        return new URL(item.url).host || item.url;
-      } catch {
-        return item.url;
-      }
+      return fetchTarget(item);
     case 'mcpToolCall':
       return `${item.server} · ${item.serverTool}`;
     case 'subagent':
@@ -176,7 +211,7 @@ const STATUS_RANK: Record<ItemStatus, number> = {
 };
 
 /** Verbs counted by what they act on: reading one file twice is reading one file. */
-const COUNT_TARGETS: ReadonlySet<ToolVerb> = new Set(['read', 'edit', 'fetch']);
+const COUNT_TARGETS: ReadonlySet<ToolVerb> = new Set(['read', 'edit']);
 
 /** The summary of a group's calls; thinking in the group is not a call. */
 export function summarize(items: readonly Item[]): GroupSummary {
@@ -200,6 +235,20 @@ export function summarize(items: readonly Item[]): GroupSummary {
     const calls = byVerb.get(verb);
     if (calls === undefined) {
       return [];
+    }
+    if (verb === 'fetch' && calls.length > 1) {
+      const urls = calls.map(fetchUrl);
+      const hosts = new Set(urls.map((url) => url?.host));
+      const repeated =
+        new Set(calls.map((call, index) => urls[index]?.href ?? call.itemId)).size < calls.length;
+      return [
+        {
+          verb,
+          count: calls.length,
+          target: hosts.size === 1 ? urls[0]?.host : undefined,
+          ...(repeated ? { repeated: true } : {}),
+        },
+      ];
     }
     const count = COUNT_TARGETS.has(verb)
       ? new Set(calls.map((call) => targetOf(call))).size
@@ -228,6 +277,17 @@ export const VERB_MESSAGE: Record<ToolVerb, MessageId> = {
   memoryDelete: 'transcript.tool.memoryDelete',
   other: 'transcript.tool.other',
 };
+
+/** The same wording for the visual summary and its accessible name. */
+export function partText(
+  part: ToolPart,
+  t: (id: MessageId, values: Record<string, string | number>) => string,
+  target = part.target ?? '',
+): string {
+  const message = part.repeated ? 'transcript.tool.fetchAttempts' : VERB_MESSAGE[part.verb];
+  const label = t(message, { count: part.count, target });
+  return part.verb === 'fetch' && part.count > 1 && part.target ? label + ' · ' + target : label;
+}
 
 /** The message of each status. */
 export const STATUS_MESSAGE: Record<ItemStatus, MessageId> = {

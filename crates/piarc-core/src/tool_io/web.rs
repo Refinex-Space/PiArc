@@ -95,8 +95,9 @@ impl ToolIo {
         let key = format!("web:{}", p.origin.tool_call_id);
         let token = CancellationToken::new();
         lock(&session.running).insert(key.clone(), token.clone());
+        let proxy = self.proxy.effective(&self.config.data_dir);
         let outcome = tokio::select! {
-            result = fetcher.fetch(&p.url, &token) => result,
+            result = fetcher.fetch_with_proxy(&p.url, proxy.as_deref(), &token) => result,
             () = peer.closed() => Err(piarc_web::FetchError::Cancelled),
         };
         lock(&session.running).remove(&key);

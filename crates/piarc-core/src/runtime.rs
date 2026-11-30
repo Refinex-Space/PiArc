@@ -720,7 +720,9 @@ fn open_state(
         crate::checkpoints::Checkpoints::open(storage.clone(), config.checkpoints.clone())?;
     checkpoints.spawn_sweeper(handle, config.sessions.clock.clone(), cancel.child_token());
     let tasks = crate::tasks::TaskManager::new(config.tasks.clone());
+    let proxy = Arc::new(crate::network::Proxy::starting(&data));
     let tool_io = state_tool_io(config, data.clone(), events, &storage, &trust, &snapshots)
+        .with_proxy(proxy.clone())
         .with_checkpoints(checkpoints)
         .with_tasks(tasks.clone())
         .with_terminals(terminals.clone())
@@ -752,7 +754,7 @@ fn open_state(
         files: crate::composer::file_search::FileSearch::default(),
         worktrees,
         diagnostics: crate::sessions::PreparedBundle::default(),
-        proxy: Arc::new(crate::network::Proxy::starting(&data)),
+        proxy,
         npm_lock: Arc::default(),
         market: market_of(config, &storage, events, cancel),
         updates: updates_of(config, &storage, events, cancel),

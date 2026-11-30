@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.93（2026-11-30） |
+| 版本 | 2.94（2026-11-30） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -567,7 +567,7 @@ T42 落地（ADR-0060）：`NotebookEdit` 的参数沿用 Claude Code（`noteboo
 
 T32 落地（ADR-0049）：`KillShell` 的参数是 `shell_id`，停止本会话（含其子 agent）的后台任务，裁决阶梯里与宿主工具一样是只读（默认不询问，`KillShell` 规则照常生效）；`Monitor` 的参数是 `command`、`description` 与可选的 `timeout`（秒），裁决同 Bash 的规则与分析（`Bash(…)` 规则覆盖 Monitor），但只读白名单与 Accept edits 不让它免审批；`Bash`/`PowerShell` 增加 `run_in_background`。
 
-T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fetch`，能力 `webFetch`，功能 crate `piarc-web`）。请求必须指向一个已获准的 WebFetch 调用且 URL 与其参数相同，一次批准抓取一次；解析主机后对每个地址做 SSRF 检查（回环、私有、链路本地、组播、未指定、广播、保留网段及其 IPv6、IPv4 映射、NAT64、6to4 形式），只连接已检查的地址（防 DNS 重绑定），每次同站重定向重新检查；允许列表只来自 `CoreConfig.web`。同站重定向跟随（至多 10 次），跨站重定向把目标地址交给模型。上限在 `piarc_web::FetchLimits`：响应体 10 MiB、正文 100,000 字符、总时长 60 s。HTML 经 htmd 转 Markdown，文本类型按字符集解码，二进制拒绝，不支持压缩编码与 HTTP 代理（I112）。每次抓取写 `webFetch` 审计。Agent Host 的工具（`harness/web-fetch.ts`）再经辅助模型通道（`harness/auxiliary.ts`）按调用的 `prompt` 提取，提取提示自写，跨站重定向时不调用模型。
+T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fetch`，能力 `webFetch`，功能 crate `piarc-web`）。请求必须指向一个已获准的 WebFetch 调用且 URL 与其参数相同，一次批准抓取一次；解析主机后对每个地址做 SSRF 检查（回环、私有、链路本地、组播、未指定、广播、保留网段及其 IPv6、IPv4 映射、NAT64、6to4 形式），只连接已检查的地址（防 DNS 重绑定），每次同站重定向重新检查；允许列表只来自 `CoreConfig.web`。同站重定向跟随（至多 10 次），跨站重定向把目标地址交给模型。上限在 `piarc_web::FetchLimits`：响应体 10 MiB、正文 100,000 字符、总时长 60 s。HTML 经 htmd 转 Markdown，文本类型按字符集解码，二进制拒绝，不支持压缩编码；网页抓取使用设置中的生效代理，每跳 CONNECT 到已检查的 IP（ADR-0117）。每次抓取写 `webFetch` 审计。Agent Host 的工具（`harness/web-fetch.ts`）再经辅助模型通道（`harness/auxiliary.ts`）按调用的 `prompt` 提取，提取提示自写，跨站重定向时不调用模型。
 
 T38 落地（ADR-0055）：`WebSearch` 的参数为 `query`、可选的 `allowed_domains`、`blocked_domains`，与其他工具一样经 `tool_call` 闸门（Manual 询问，`WebSearch` 规则与 PreToolUse、PermissionRequest hooks 生效）。会话打开时，模型支持原生搜索（能力表的 `nativeWebSearch`：服务商 `anthropic` 且线协议为 Anthropic Messages，或用户的每模型设置）或 Core 的 `web/searchBackend` 报告第三方后端可用，才注册该工具。执行时：原生后端经辅助模型通道向会话的模型发一次请求，`onPayload` 只加入 `web_search_20250305`（`max_uses` 1），`onProviderStreamEvent` 收集 `web_search_tool_result` 与引用（`agent-host/src/providers/web-search.ts`）；第三方后端经 Core 的 `web/search`（消费同一调用、同一查询的授权，`piarc_web::search` 的 `Backend` 适配，首个为 Brave Search，key 在保险箱 `websearch/<后端>`，Agent Host 读不到，写 `webSearch` 审计）。结果统一为标题、URL、摘要（至多 10 条，按域名过滤），工具结果列出地址并要求回答注明来源，transcript 的 `webSearch` 条目显示来源链接，点击经第 8.5 节的确认后打开。设置是用户级的 `webSearch.backend` 与每模型的 `nativeWebSearch`。
 
@@ -1966,6 +1966,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.94 | 2026-11-30 | WebFetch 与内置浏览器接入上游代理，分区继续检查实际连接地址（ADR-0117）。 |
 | 2.93 | 2026-11-30 | 按 ADR-0116 在普通档的最终答复上方收起已结束回合的过程。 |
 | 2.92 | 2026-11-30 | 按 ADR-0115 增补用户终端的 shell 选择与 VT 默认光标。 |
 | 2.80 | 2026-11-27 | 第 4 章决策表：计划审阅回到对话，计划卡改为决策栏，计划面板渲染 Markdown 并保持原文偏移锚点，窗口从会话快照接管错过的运行态（ADR-0103，修订 ADR-0042 第 2、3 条）。 |

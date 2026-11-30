@@ -1032,6 +1032,8 @@ export const en = {
   'transcript.tool.find':
     '{count, plural, one {Found files matching “{target}”} other {Ran # file searches}}',
   'transcript.tool.edit': '{count, plural, one {Edited {target}} other {Edited # files}}',
+  'transcript.tool.fetchAttempts':
+    '{count, plural, one {# fetch attempt} other {# fetch attempts}}',
   'transcript.tool.fetch': '{count, plural, one {Fetched {target}} other {Fetched # pages}}',
   'transcript.tool.browser':
     '{count, plural, one {Used the browser: {target}} other {Used the browser # times}}',
@@ -1245,7 +1247,8 @@ export const en = {
   'settings.description.permissions': 'Permission rules, auto review and the audit log',
   'settings.description.sandbox':
     'Limit where Bash commands can write and which domains they reach',
-  'settings.description.proxy': 'The proxy for model provider and sign-in requests',
+  'settings.description.proxy':
+    'Proxy for model providers, sign-in, WebFetch and the built-in browser',
   'settings.description.git': 'Branches, push and pull, commit messages',
   'settings.description.browser': 'Agent access, sites and sign-in data for the built-in browser',
   'settings.description.agents': 'The subagent types each project can use',
@@ -2232,12 +2235,13 @@ export const en = {
   'error.kind.cancelled': 'Cancelled.',
   'settings.proxy': 'Proxy',
   'proxy.mode': 'Connect through',
-  'proxy.mode.hint': 'Automatic detection reads the system proxy (SOCKS is skipped)',
+  'proxy.mode.hint':
+    'In automatic mode the browser uses system rules for each site. Model providers use the detected HTTP or HTTPS proxy.',
   'proxy.address.hint': 'http(s)://host[:port], without user name, password or path',
   'proxy.mode.auto': 'Detect automatically',
   'proxy.mode.manual': 'Set manually',
   'proxy.info':
-    "Model providers and sign-in go through this proxy; this computer's own addresses connect directly. Sessions switch to a new setting once they are idle.",
+    'Model providers, sign-in, WebFetch and the built-in browser use this proxy. Local addresses connect directly. In automatic mode the browser follows system proxy and bypass rules for each destination. New fetches and browser connections use the latest setting. Model sessions switch when idle.',
   'proxy.system': 'System proxy',
   'proxy.system.detecting': 'Detecting…',
   'proxy.system.none': 'None, connecting directly',

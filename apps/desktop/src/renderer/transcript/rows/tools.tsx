@@ -31,6 +31,8 @@ import {
   STATUS_MESSAGE,
   readPath,
   baseName,
+  fetchTarget,
+  partText,
   summarize,
   targetOf,
   VERB_MESSAGE,
@@ -60,10 +62,7 @@ const TARGET = '\u{E000}';
 /** The summary as text: "Read 3 files · Edited a.ts". */
 export function useSummaryText(): (summary: GroupSummary) => string {
   const t = useT();
-  return (summary) =>
-    summary.parts
-      .map((part) => t(VERB_MESSAGE[part.verb], { count: part.count, target: part.target ?? '' }))
-      .join(' · ');
+  return (summary) => summary.parts.map((part) => partText(part, t)).join(' · ');
 }
 
 /** One tool call's own label ("Read main.ts"), for the working row. */
@@ -75,9 +74,9 @@ export function useToolLabel(): (item: Item) => string {
 /** A part of a summary: its words in the line's ink, its object in the primary ink. */
 function PartText({ part }: { readonly part: ToolPart }) {
   const t = useT();
-  const text = t(VERB_MESSAGE[part.verb], { count: part.count, target: TARGET });
+  const text = partText(part, t, TARGET);
   if (part.target === undefined || !text.includes(TARGET)) {
-    return t(VERB_MESSAGE[part.verb], { count: part.count, target: part.target ?? '' });
+    return partText(part, t);
   }
   const [before = '', after = ''] = text.split(TARGET);
   return (
@@ -342,7 +341,15 @@ const ToolCall = memo(function ToolCall({ id }: { readonly id: string }) {
   return (
     <div className="tool-call" data-testid="tool-call" data-row-id={id} data-status={item.status}>
       <StepRow
-        verb={<PartText part={{ verb: verbOf(item), count: 1, target: targetOf(item) }} />}
+        verb={
+          <PartText
+            part={{
+              verb: verbOf(item),
+              count: 1,
+              target: item.type === 'webFetch' ? fetchTarget(item, true) : targetOf(item),
+            }}
+          />
+        }
         state={stepState(item.status)}
         outcome={outcome(item.status)}
         expanded={hasBody(item) ? open : undefined}

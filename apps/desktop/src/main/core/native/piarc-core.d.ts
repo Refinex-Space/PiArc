@@ -2,6 +2,8 @@
 
 /** PiArc Core, loaded once in the Electron main process (ADR-0014). */
 export declare class CoreRuntime {
+  /** Installs the main-process route resolver. Guest pages cannot call this export. */
+  setBrowserProxyResolver(resolve: (url: string) => Promise<string[]>): void;
   /**
    * The port on `127.0.0.1` of a browser partition's proxy, started on first use; JSON
    * `{ partition, localNames, deniedPorts }`. Answers `{ port }`.

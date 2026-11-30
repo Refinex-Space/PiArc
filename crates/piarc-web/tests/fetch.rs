@@ -375,3 +375,135 @@ async fn invalid_targets_and_cancellation() {
     );
     assert_eq!(piarc_web::rule_host("http://a@b.test/"), None);
 }
+
+mod support;
+
+#[tokio::test]
+async fn webfetch_tunnels_to_each_checked_ip_and_keeps_the_origin_tls_name() {
+    let server = support::serve(Box::new(|seen, _| {
+        Some(if seen.path == "/first" {
+            support::redirect("/page")
+        } else {
+            response(
+                "200 OK",
+                &[("content-type", "text/plain")],
+                b"from the tunnel",
+            )
+        })
+    }))
+    .await;
+    let (port, seen) = support::proxy(200, server.port).await;
+    let f = Fetcher::with_parts(
+        FetchLimits::default(),
+        Allowlist::default(),
+        Names::with(&[("models.test", &[&["1.1.1.1"], &["2606:4700:4700::1111"]])]),
+        support::tls(),
+    );
+    let proxy = format!("http://127.0.0.1:{port}");
+    let out = f
+        .fetch_with_proxy(
+            "https://models.test/first",
+            Some(&proxy),
+            &CancellationToken::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(content(out).content.text, "from the tunnel");
+    assert_eq!(
+        *seen.lock().unwrap(),
+        [
+            "CONNECT 1.1.1.1:443 HTTP/1.1",
+            "CONNECT [2606:4700:4700::1111]:443 HTTP/1.1"
+        ]
+    );
+    assert!(
+        server
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|request| request.host == "models.test")
+    );
+}
+
+#[tokio::test]
+async fn webfetch_checks_the_destination_before_using_the_proxy_and_keeps_local_fixtures_local() {
+    let (port, seen) = support::proxy(407, 0).await;
+    let proxy = format!("http://127.0.0.1:{port}");
+    let cancel = CancellationToken::new();
+    let f = fetcher(
+        Names::with(&[("site.test", &[&["1.1.1.1", "127.0.0.1"]])]),
+        &[],
+        FetchLimits::default(),
+    );
+    assert!(matches!(
+        f.fetch_with_proxy("http://site.test/", Some(&proxy), &cancel)
+            .await,
+        Err(FetchError::Blocked { .. })
+    ));
+    let origin = serve(site()).await;
+    let f = local(&["127.0.0.1"]);
+    let local_page = f
+        .fetch_with_proxy(
+            &format!("http://site.test:{origin}/page"),
+            Some(&proxy),
+            &cancel,
+        )
+        .await
+        .unwrap();
+    assert_eq!(content(local_page).status, 200);
+    assert!(seen.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn browser_socks_routes_connect_to_literal_addresses_and_leave_the_payload_intact() {
+    use piarc_web::ProxyTunnels;
+    let client = ProxyTunnels::new().unwrap();
+    for socks5 in [false, true] {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy = listener.local_addr().unwrap();
+        let peer = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            if socks5 {
+                let mut hello = [0; 3];
+                stream.read_exact(&mut hello).await.unwrap();
+                assert_eq!(hello, [5, 1, 0]);
+                stream.write_all(&[5, 0]).await.unwrap();
+                let mut target = [0; 22];
+                stream.read_exact(&mut target).await.unwrap();
+                assert_eq!(&target[..4], &[5, 1, 0, 4]);
+                assert_eq!(
+                    &target[4..20],
+                    &"2001:db8::2"
+                        .parse::<std::net::Ipv6Addr>()
+                        .unwrap()
+                        .octets()
+                );
+                assert_eq!(&target[20..], &443_u16.to_be_bytes());
+                stream
+                    .write_all(&[5, 0, 0, 3, 1, b'x', 0, 80])
+                    .await
+                    .unwrap();
+            } else {
+                let mut target = [0; 9];
+                stream.read_exact(&mut target).await.unwrap();
+                assert_eq!(target, [4, 1, 1, 187, 192, 0, 2, 1, 0]);
+                stream.write_all(&[0, 90, 0, 80, 0, 0, 0, 0]).await.unwrap();
+            }
+            stream.write_all(b"ok").await.unwrap();
+        });
+        let (url, address) = if socks5 {
+            (format!("socks5://{proxy}"), "[2001:db8::2]:443")
+        } else {
+            (format!("socks4://{proxy}"), "192.0.2.1:443")
+        };
+        let mut stream = client
+            .connect(&url, address.parse().unwrap())
+            .await
+            .unwrap();
+        let mut body = [0; 2];
+        stream.read_exact(&mut body).await.unwrap();
+        assert_eq!(&body, b"ok");
+        peer.await.unwrap();
+    }
+}

@@ -48,6 +48,7 @@ pub mod get;
 pub mod search;
 pub mod ssrf;
 
+pub use connect::ProxyTunnels;
 pub use convert::{Content, Format};
 pub use error::FetchError;
 pub use fetch::{

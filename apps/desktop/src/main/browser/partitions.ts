@@ -33,13 +33,12 @@ export class BrowserPartitions {
   readonly #hosts = new WeakSet<Session>();
   readonly #keys = new WeakMap<Session, string>();
 
-  /** The guest session of `key`, set up by `setup` the first time it is asked for. */
-  guest(key: string, storage: BrowserStorage, setup: (session: Session) => void): Session {
+  /** Registers the guest identity before any WebContentsView is created. */
+  guest(key: string, storage: BrowserStorage): Session {
     const session = sessions.fromPartition(partitionName(key, storage));
     if (!this.#guests.has(session)) {
       this.#guests.add(session);
       this.#keys.set(session, key);
-      setup(session);
     }
     return session;
   }

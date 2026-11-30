@@ -409,6 +409,24 @@ impl CoreRuntime {
         })
     }
 
+    /// Installs the desktop system-proxy resolver once, before opening any guest tab.
+    ///
+    /// # Errors
+    /// When Core is shutting down, has no data directory or a resolver is already installed.
+    pub fn set_browser_proxy_resolver(
+        &self,
+        resolver: crate::browser::RouteResolver,
+    ) -> Result<()> {
+        self.ensure_running()?;
+        if !self.services()?.sessions.install_browser_resolver(resolver) {
+            return Err(Error::InvalidArgument {
+                field: "resolver",
+                reason: "already installed".into(),
+            });
+        }
+        Ok(())
+    }
+
     /// The port of a browser partition's proxy (ADR-0088): JSON `{ partition, localNames,
     /// deniedPorts }`; answers `{ port }`.
     ///
