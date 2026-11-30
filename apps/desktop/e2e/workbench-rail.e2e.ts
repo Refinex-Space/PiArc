@@ -4,29 +4,33 @@ import { expect, test } from './sessions.js';
 import { idle, openSession, prefer } from './t19.js';
 
 /**
- * The rail's width in every frame from now until it has kept one width for `settle` frames
- * after a change, or `limitMs` passes: a slow runner can run a timer only after the whole
- * transition, but it still draws the frames between.
+ * Whether the rail's width runs a transition before `limitMs` passes. Sampling the width per
+ * frame missed it on a busy runner that drew no frame inside the transition (CI run
+ * 46337697924); the browser starts the transition whether or not a frame shows it.
  */
-function railWidths(page: Page, settle = 10, limitMs = 3_000): Promise<number[]> {
+function railTransition(page: Page, limitMs = 3_000): Promise<boolean> {
   return page.evaluate(
-    ({ settle: still, limit }) =>
-      new Promise<number[]>((resolve) => {
-        const widths: number[] = [];
-        const start = performance.now();
-        let same = 0;
-        const step = () => {
-          const rail = document.querySelector('[data-testid=panel-area-rail]');
-          const width = rail === null ? 0 : rail.getBoundingClientRect().width;
-          same = widths.length > 0 && widths.at(-1) === width ? same + 1 : 0;
-          widths.push(width);
-          const changed = new Set(widths).size > 1;
-          if ((changed && same >= still) || performance.now() - start > limit) resolve(widths);
-          else requestAnimationFrame(step);
+    (limit) =>
+      new Promise<boolean>((resolve) => {
+        const done = (ran: boolean) => {
+          clearTimeout(timer);
+          document.removeEventListener('transitionrun', seen, true);
+          resolve(ran);
         };
-        requestAnimationFrame(step);
+        const seen = (event: TransitionEvent) => {
+          if (
+            event.propertyName === 'width' &&
+            event.target instanceof Element &&
+            event.target.matches('[data-testid=panel-area-rail]')
+          )
+            done(true);
+        };
+        const timer = setTimeout(() => {
+          done(false);
+        }, limit);
+        document.addEventListener('transitionrun', seen, true);
       }),
-    { settle, limit: limitMs },
+    limitMs,
   );
 }
 
@@ -91,16 +95,15 @@ test('the rail slides in and out, and a held card lifts while the others make ro
 
   // Closing eases the width to nothing, then the rail goes; opening eases it back.
   const toggle = page.getByTestId('tool-rail');
-  const closing = railWidths(page);
+  const closing = railTransition(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'closed');
-  const between = (width: number) => width > 0 && width < full;
-  expect((await closing).filter(between), 'widths while closing').not.toHaveLength(0);
+  expect(await closing, 'width eases while closing').toBe(true);
   await expect(rail).toHaveCount(0);
-  const opening = railWidths(page);
+  const opening = railTransition(page);
   await toggle.click();
   await expect(rail).toHaveAttribute('data-state', 'open');
-  expect((await opening).filter(between), 'widths while opening').not.toHaveLength(0);
+  expect(await opening, 'width eases while opening').toBe(true);
   await expect.poll(() => rail.evaluate((el) => el.getBoundingClientRect().width)).toBe(full);
 
   // Hold the context card by its heading and carry it above the environment card.
