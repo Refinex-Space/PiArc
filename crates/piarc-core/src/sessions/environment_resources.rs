@@ -189,6 +189,21 @@ fn classify_address(a: IpAddr) -> bool {
     }
 }
 
+fn normalize_tables(config: &mut Mysql) -> Result<()> {
+    config.tables.sort_unstable();
+    config.tables.dedup();
+    if config.tables.len() > 128
+        || !config.tables.iter().all(|t| {
+            !t.is_empty()
+                && t.len() <= 64
+                && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+    {
+        return Err(denied("invalidTableScope"));
+    }
+    Ok(())
+}
+
 impl Ctx {
     pub(super) async fn resource_rows(&self, target: &Target) -> Result<Vec<Resource>> {
         let (_, stamp) = self.environment_target(target.workspace.clone()).await?;
@@ -250,17 +265,7 @@ impl Ctx {
             }
         };
         validate_resource(&fields, &config)?;
-        config.tables.sort_unstable();
-        config.tables.dedup();
-        if config.tables.len() > 128
-            || !config.tables.iter().all(|t| {
-                !t.is_empty()
-                    && t.len() <= 64
-                    && t.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
-            })
-        {
-            return Err(denied("invalidTableScope"));
-        }
+        normalize_tables(&mut config)?;
         // Settings cannot nominate pinned IPs. Retain only the ones previously confirmed for this connection.
         config.addresses.clear();
         config.ca = config.ca.as_deref().map(certificate).transpose()?;
@@ -461,7 +466,6 @@ impl Ctx {
                 current[0],
                 &json!({"kind":"check"}),
                 false,
-                self.cancel.child_token(),
             )
             .await?;
         let new_config = if result.is_ok() && cfg.addresses != current {
@@ -501,7 +505,6 @@ impl Ctx {
         ip: IpAddr,
         operation: &Value,
         write: bool,
-        cancel: tokio_util::sync::CancellationToken,
     ) -> Result<std::result::Result<Value, &'static str>> {
         let generation = r
             .secret_id
@@ -525,7 +528,10 @@ impl Ctx {
             .launch
             .as_ref()
             .ok_or_else(|| denied("UnsupportedOperation"))?;
-        Ok(crate::environment_driver::execute(launch, body, write, cancel).await)
+        Ok(
+            crate::environment_driver::execute(launch, body, write, self.cancel.child_token())
+                .await,
+        )
     }
 }
 

@@ -935,6 +935,35 @@ struct Request {
 }
 
 impl Request {
+    async fn bind_environment(
+        &self,
+        fingerprint: String,
+        owner: piarc_store::environments::EnvironmentOwner,
+        environment: Option<String>,
+        revision: i64,
+    ) -> Result<Value> {
+        let project = self.ws.path.clone();
+        let id = self.id.0.clone();
+        self.storage
+            .run(move |s| {
+                let identity = crate::environment_identity::fingerprint(&project)?;
+                if identity != fingerprint
+                    || !s.bind_environment(
+                        &id,
+                        (&path_text(&project), &identity),
+                        &owner,
+                        environment.as_deref(),
+                        revision,
+                        crate::storage::now_ms(),
+                    )?
+                {
+                    return Err(super::environments::denied("configChanged"));
+                }
+                Ok(Value::Null)
+            })
+            .await?
+    }
+
     async fn run(&self, op: Op) -> Result<Value> {
         // Files only need Core; the conversation steps acquire the Agent Host themselves.
         if let Op::Environment {
@@ -944,27 +973,9 @@ impl Request {
             revision,
         } = op
         {
-            let project = self.ws.path.clone();
-            let id = self.id.0.clone();
             return self
-                .storage
-                .run(move |s| {
-                    let identity = crate::environment_identity::fingerprint(&project)?;
-                    if identity != fingerprint
-                        || !s.bind_environment(
-                            &id,
-                            (&path_text(&project), &identity),
-                            &owner,
-                            environment.as_deref(),
-                            revision,
-                            crate::storage::now_ms(),
-                        )?
-                    {
-                        return Err(super::environments::denied("configChanged"));
-                    }
-                    Ok(Value::Null)
-                })
-                .await?;
+                .bind_environment(fingerprint, owner, environment, revision)
+                .await;
         }
         if let Op::Checkpoint(op) = op {
             return self.checkpoint(op).await;

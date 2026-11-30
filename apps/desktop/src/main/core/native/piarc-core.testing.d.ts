@@ -157,8 +157,8 @@ export declare class CoreRuntime {
   /** Selectable environments of a known workspace or live session. */
   environmentChoices(
     workspace: string,
-    session?: string | undefined | null,
-    preferred?: string | undefined | null,
+    session?: string | null,
+    preferred?: string | null,
   ): Promise<string>;
   /** Switch one idle session's binding. */
   selectEnvironment(session: string, choice: string): Promise<string>;

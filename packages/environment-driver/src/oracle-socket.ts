@@ -10,7 +10,7 @@ export function authorizeOracleTarget(target: DriverTarget) {
 }
 export function connect(port: number | string, host: string, ready: () => void) {
   const target = approved;
-  if (!target || Number(port) !== target.port || host.toLowerCase() !== target.host.toLowerCase())
+  if (Number(port) !== target?.port || host.toLowerCase() !== target.host.toLowerCase())
     throw new Fault('ScopeDenied');
   return net.connect(target.port, target.ip, ready);
 }

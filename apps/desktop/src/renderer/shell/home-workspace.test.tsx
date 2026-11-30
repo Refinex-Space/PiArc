@@ -23,7 +23,10 @@ vi.mock('../store/hooks.js', () => ({
 
 it('the shell owns the target after switching from a recent folder to a different route', () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('piarc', { onAppEvent: () => () => undefined });
+  vi.stubGlobal('piarc', {
+    environmentChoices: () => Promise.resolve(JSON.stringify({ choices: [] })),
+    onAppEvent: () => () => undefined,
+  });
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -64,6 +67,7 @@ it('the shell owns the target after switching from a recent folder to a differen
 it('the environment card names the chosen environment, not the menu', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('piarc', {
+    environmentChoices: () => Promise.resolve(JSON.stringify({ choices: [] })),
     onAppEvent: () => () => undefined,
     worktreeBranches: () =>
       Promise.resolve(JSON.stringify({ repository: true, current: 'main', branches: ['main'] })),

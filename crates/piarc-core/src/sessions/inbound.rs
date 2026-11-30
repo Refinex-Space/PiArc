@@ -213,6 +213,29 @@ impl WorkspaceInbound {
     }
 }
 
+impl WorkspaceInbound {
+    fn environment_call(
+        &self,
+        params: Map<String, Value>,
+        peer: Peer,
+    ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
+        let session = params
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        let Some(ctx) = self.environment.upgrade().filter(|_| self.ours(session)) else {
+            return Box::pin(async {
+                Err(ErrorObject::new(
+                    ErrorKind::SessionNotFound,
+                    "No live session for this connection",
+                    false,
+                ))
+            });
+        };
+        Box::pin(async move { super::environment_runtime::invoke(&ctx, params, peer).await })
+    }
+}
+
 impl InboundHandler for WorkspaceInbound {
     fn handle(
         &self,
@@ -268,22 +291,7 @@ impl InboundHandler for WorkspaceInbound {
             return Box::pin(async move { io.dispatch(&method, params, peer).await });
         }
         if method == "environment/call" {
-            let session = params
-                .get("sessionId")
-                .and_then(Value::as_str)
-                .unwrap_or_default();
-            let Some(ctx) = self.environment.upgrade().filter(|_| self.ours(session)) else {
-                return Box::pin(async {
-                    Err(ErrorObject::new(
-                        ErrorKind::SessionNotFound,
-                        "No live session for this connection",
-                        false,
-                    ))
-                });
-            };
-            return Box::pin(async move {
-                super::environment_runtime::invoke(&ctx, params, peer).await
-            });
+            return self.environment_call(params, peer);
         }
         if ToolIo::handles(&method) {
             let session = params

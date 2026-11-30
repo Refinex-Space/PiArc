@@ -527,6 +527,7 @@ test('installed Windows profiles start in the workspace; closing a WSL tab leave
   const pid = Number(/^WSL_JOB=(\d+)$/m.exec(output)?.[1]);
   const owner = page.getByTestId('terminal-tab').last();
   const task = await owner.getAttribute('data-task');
+  if (!task) throw new Error('WSL terminal has no task identifier');
   await choose('wsl');
   await page.locator(`[data-testid="terminal-tab"][data-task="${task}"]`).click();
   await page

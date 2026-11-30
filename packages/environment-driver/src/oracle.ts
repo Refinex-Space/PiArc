@@ -161,7 +161,7 @@ async function runStatement(
       return { affectedRows: result.rowsAffected ?? null, commit: 'committed' };
     }
     await connection.execute('SET TRANSACTION READ ONLY');
-    const result = await connection.execute<unknown[]>(statement.sql, statement.bind, {
+    const result = await connection.execute<unknown[] | undefined>(statement.sql, statement.bind, {
       outFormat: oracledb.OUT_FORMAT_ARRAY,
       resultSet: true,
       fetchArraySize: 1,

@@ -11,6 +11,9 @@ import type {
   RewindRequest,
 } from '@piarc/protocol';
 
+import type { ResourceTarget, ResourceEdit, ResourceAction } from './environment-resources.js';
+import type { EnvironmentChoice } from './environment-selection.js';
+import type { CatalogChange } from './environments.js';
 import type { ImageInput, ImageSettingsRequest } from './markdown-images.js';
 import type { ProjectRequest } from './project-files.js';
 import type {
@@ -1262,31 +1265,23 @@ export interface PiarcApi {
    * third-party backend and whether each has a key in the vault (T38). Keys never come back.
    */
   webSearchSettings(): Promise<string>;
-  environmentResources(
-    target: import('./environment-resources.js').ResourceTarget,
-  ): Promise<string>;
-  editEnvironmentResource(
-    target: import('./environment-resources.js').ResourceTarget,
-    edit: import('./environment-resources.js').ResourceEdit,
-  ): Promise<boolean>;
+  environmentResources(target: ResourceTarget): Promise<string>;
+  editEnvironmentResource(target: ResourceTarget, edit: ResourceEdit): Promise<boolean>;
   environmentResourceAction(
-    target: import('./environment-resources.js').ResourceTarget,
+    target: ResourceTarget,
     id: string,
     revision: number,
-    action: import('./environment-resources.js').ResourceAction,
+    action: ResourceAction,
   ): Promise<string>;
   environmentChoices(workspace: string, session?: string, preferred?: string): Promise<string>;
   selectEnvironment(
     workspace: string,
     session: string,
-    choice: import('./environment-selection.js').EnvironmentChoice,
+    choice: EnvironmentChoice,
   ): Promise<boolean>;
-  confirmEnvironmentOperation(answer: import('@piarc/protocol').ApprovalAnswer): Promise<string>;
+  confirmEnvironmentOperation(answer: ApprovalAnswer): Promise<string>;
   environmentCatalog(workspace: string): Promise<string>;
-  editEnvironment(
-    workspace: string,
-    change: import('./environments.js').CatalogChange,
-  ): Promise<boolean>;
+  editEnvironment(workspace: string, change: CatalogChange): Promise<boolean>;
   detachedEnvironmentOwners(): Promise<string>;
   /** Chooses WebSearch's third-party backend in the user's settings; null chooses none (T38). */
   setWebSearchBackend(backend: string | null): Promise<void>;

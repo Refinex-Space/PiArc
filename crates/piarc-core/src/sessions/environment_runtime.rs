@@ -231,12 +231,13 @@ async fn check_context(ctx: &super::Ctx, c: &Call<'_>, write: bool) -> Result<()
     Ok(())
 }
 
-async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Value> {
-    let cfg: Mysql =
-        serde_json::from_str(&c.resource.config).map_err(|_| denied("invalidConfiguration"))?;
-    let kind = c.op["kind"]
-        .as_str()
-        .ok_or_else(|| denied("invalidRequest"))?;
+async fn admit_operation(
+    ctx: &super::Ctx,
+    c: &Call<'_>,
+    cfg: &Mysql,
+    kind: &str,
+    mode: PermissionMode,
+) -> Result<(piarc_store::environments::Environment, bool)> {
     let write = matches!(kind, "insert" | "update" | "delete");
     if let Some(table) = c.op["table"].as_str()
         && !cfg.tables.iter().any(|t| t == table)
@@ -269,6 +270,16 @@ async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Valu
     if cfg.addresses.is_empty() || approved != cfg.addresses {
         return Err(denied("TargetConfirmationRequired"));
     }
+    Ok((env, write))
+}
+
+async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Value> {
+    let cfg: Mysql =
+        serde_json::from_str(&c.resource.config).map_err(|_| denied("invalidConfiguration"))?;
+    let kind = c.op["kind"]
+        .as_str()
+        .ok_or_else(|| denied("invalidRequest"))?;
+    let (env, write) = admit_operation(ctx, &c, &cfg, kind, mode).await?;
     let operation_id = super::new_session_id()?;
     let detail = json!({"environment":env.fields.name,"resource":c.resource.fields.alias,"database":cfg.database,"operation":c.op,
         "workspaceId":c.target.owner.id,"environmentId":env.id,"resourceId":c.resource.id,"sessionId":c.id,
@@ -390,15 +401,7 @@ async fn execute_reviewed(
     {
         return Err(denied("DuplicateOperation"));
     }
-    let job = ctx.drive_resource(
-        c.target,
-        c.resource,
-        cfg,
-        ips[0],
-        &op,
-        write,
-        ctx.cancel.child_token(),
-    );
+    let job = ctx.drive_resource(c.target, c.resource, cfg, ips[0], &op, write);
     let data = tokio::select! {biased;
         ()=c.peer.closed()=>return Err(denied(if write{"OutcomeUnknown"}else{"Cancelled"})),
         result=job=>result?.map_err(denied)?,

@@ -137,7 +137,11 @@ impl CoreRuntime {
     }
 
     /// Selectable environments of a known workspace or live session.
-    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    #[napi(
+        ts_args_type = "workspace: string, session?: string | null, preferred?: string | null",
+        ts_return_type = "Promise<string>",
+        catch_unwind
+    )]
     pub fn environment_choices<'env>(
         &self,
         env: &'env Env,
