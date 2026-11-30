@@ -12,7 +12,7 @@
 // Every download lands in .tools/cache/binaries/<binary>/ and is checked against the size and
 // SHA-256 in the lock file; a mismatch fails the run and the bad file is removed. Cached files
 // are re-checked on every use, so a corrupted cache is noticed rather than packaged.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream, existsSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -127,7 +127,18 @@ export async function downloadVerified(artefact, dir, lockFile) {
   }
   await mkdir(dir, { recursive: true });
   console.log(`downloading ${artefact.url}`);
-  const response = await fetch(artefact.url, { redirect: 'follow' });
+  const source = new URL(artefact.url);
+  let response = await fetch(artefact.url, { redirect: 'follow' });
+  if (
+    response.status === 618 &&
+    source.origin === 'https://github.com' &&
+    source.pathname.includes('/releases/download/')
+  ) {
+    // Ask the release endpoint for a fresh signed redirect. Both responses use the same lock.
+    await response.body?.cancel();
+    source.searchParams.set('piarc_retry', randomUUID());
+    response = await fetch(source, { redirect: 'follow', cache: 'no-store' });
+  }
   if (!response.ok || response.body === null) {
     throw new Error(`downloading ${artefact.url} failed: HTTP ${String(response.status)}`);
   }
