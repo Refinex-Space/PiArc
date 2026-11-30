@@ -19,6 +19,7 @@
 // are never inferred here (architecture principle 8).
 import type {
   ApprovalRequest,
+  CompletedWork,
   InputAttachment,
   InputMention,
   Item,
@@ -27,6 +28,7 @@ import type {
   TurnUsage,
 } from '@piarc/protocol';
 
+import { workSections, type WorkSection } from './completed-work.js';
 import { sameRequest } from './approvals.js';
 import { SessionContextUsage } from './context-usage.js';
 import { SessionBranches } from './branches.js';
@@ -71,10 +73,12 @@ export interface TranscriptEntry {
   readonly turnId?: string;
   /** When the entry was written (ms since the epoch), when the session file says. */
   readonly at?: number;
+  readonly work?: unknown;
   readonly item: unknown;
 }
 
 export type TranscriptRow =
+  | WorkSection
   | {
       readonly kind: 'item';
       readonly id: string;
@@ -240,6 +244,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * (T27) are rows too; only the detailed view shows them (`transcript/detail.ts`, T29). */
 function isItem(value: unknown): value is Item {
   return isRecord(value) && typeof value.itemId === 'string' && typeof value.type === 'string';
+}
+
+function completedWork(value: unknown): CompletedWork | undefined {
+  if (!isRecord(value) || !Array.isArray(value.progress) || !Array.isArray(value.answers))
+    return undefined;
+  const strings = (ids: unknown[]): ids is string[] => ids.every((id) => typeof id === 'string');
+  if (!strings(value.progress) || !strings(value.answers) || value.answers.length === 0)
+    return undefined;
+  const durationMs = value.durationMs;
+  return {
+    progress: value.progress,
+    answers: value.answers,
+    ...(typeof durationMs === 'number' && Number.isSafeInteger(durationMs) && durationMs >= 0
+      ? { durationMs }
+      : {}),
+  };
 }
 
 function numberOr(value: unknown): number | undefined {
@@ -460,8 +480,14 @@ export class SessionTranscript {
 
   private indexOf: Map<string, number> | undefined;
 
+  private readonly workByAnswer = new Map<string, CompletedWork>();
+  private sections: Map<string, WorkSection> | undefined;
+  completedSections(): ReadonlyMap<string, WorkSection> {
+    return (this.sections ??= workSections(this, this.workByAnswer));
+  }
+
   row(id: string): TranscriptRow | undefined {
-    return this.rows.get(id);
+    return this.rows.get(id) ?? this.sections?.get(id);
   }
 
   isRunning(): boolean {
@@ -567,6 +593,8 @@ export class SessionTranscript {
   load(items: readonly TranscriptEntry[], start?: number): void {
     this.loadedFrom = start;
     const batch = new Batch();
+    batch.listChanged = true;
+    this.workByAnswer.clear();
     const pending = this.order.filter((id) => this.rows.get(id)?.kind === 'optimistic');
     for (const id of this.order) {
       if (!pending.includes(id)) {
@@ -575,8 +603,10 @@ export class SessionTranscript {
       }
     }
     this.order = [];
-    for (const { turnId, item, at } of items) {
+    for (const { turnId, item, at, work } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        const record = completedWork(work);
+        if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
           kind: 'item',
           id: item.itemId,
@@ -602,8 +632,10 @@ export class SessionTranscript {
     this.loadedFrom = start;
     const batch = new Batch();
     const earlier: string[] = [];
-    for (const { turnId, item, at } of items) {
+    for (const { turnId, item, at, work } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        const record = completedWork(work);
+        if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
           kind: 'item',
           id: item.itemId,
@@ -887,6 +919,21 @@ export class SessionTranscript {
       batch.state = true;
       batch.list = true;
     }
+    if (params.status === 'completed') {
+      const work = completedWork(params.work);
+      const id = work?.answers.at(-1);
+      const row = id === undefined ? undefined : this.rows.get(id);
+      if (
+        work &&
+        row?.kind === 'item' &&
+        row.turnId === turnId &&
+        row.item.type === 'agentMessage'
+      ) {
+        this.workByAnswer.set(row.id, work);
+        batch.list = true;
+        batch.listChanged = true;
+      }
+    }
     if (params.status === 'failed') {
       const id = `error:${turnId}`;
       if (!this.rows.has(id)) {
@@ -1127,7 +1174,8 @@ export class SessionTranscript {
         this.rows.delete(id);
       }
     }
-    if (!sameList(this.display, next)) {
+    if (batch.listChanged || !sameList(this.display, next)) {
+      this.sections = undefined;
       this.display = next;
       this.indexOf = undefined;
       batch.listChanged = true;

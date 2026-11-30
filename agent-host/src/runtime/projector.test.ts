@@ -219,3 +219,52 @@ describe('Projector', () => {
     ]);
   });
 });
+
+it.each([true, false])(
+  'settles with the process and final text only when the history marker is saved (%s)',
+  (saved) => {
+    const { sink, out } = recorder();
+    const projector = new Projector(sink, undefined, { saveCompletedWork: () => saved });
+    projector.beginTurn('work');
+    const message = (content: unknown[], stopReason: string) => {
+      projector.handle(ev({ type: 'message_start', message: assistant() }));
+      for (const [index, part] of content.entries()) {
+        if (part && typeof part === 'object' && 'text' in part && typeof part.text === 'string') {
+          for (const e of textEvents(index, [part.text], part.text)) projector.handle(e);
+        }
+      }
+      projector.handle(ev({ type: 'message_end', message: assistant({ content, stopReason }) }));
+    };
+    message(
+      [
+        { type: 'text', text: 'Looking.' },
+        { type: 'toolCall', id: 'r', name: 'Read', arguments: {} },
+      ],
+      'toolUse',
+    );
+    message(
+      [
+        { type: 'text', text: 'Result.' },
+        { type: 'text', text: 'Details.' },
+      ],
+      'stop',
+    );
+    const ids = out
+      .filter((e) => e.method === 'item/completed')
+      .map((e) => (e.payload.item as { itemId: string }).itemId);
+    expect(out.some((e) => e.method === 'turn/completed')).toBe(false);
+    projector.handle(ev({ type: 'agent_settled', aborted: false }));
+    expect(out.at(-1)).toMatchObject({
+      method: 'turn/completed',
+      payload: { status: 'completed' },
+    });
+    if (!saved) {
+      expect(out.at(-1)?.payload.work).toBeUndefined();
+      return;
+    }
+    expect(out.at(-1)?.payload.work).toMatchObject({
+      progress: ids.slice(0, 1),
+      answers: ids.slice(1),
+    });
+  },
+);

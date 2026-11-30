@@ -24,6 +24,7 @@ export function parseWindow(text: string): {
             entryId: entry.entryId,
             ...(typeof entry.turnId === 'string' ? { turnId: entry.turnId } : {}),
             ...(typeof entry.at === 'number' && Number.isFinite(entry.at) ? { at: entry.at } : {}),
+            ...(entry.work === undefined ? {} : { work: entry.work }),
             item: entry.item,
           },
         ]

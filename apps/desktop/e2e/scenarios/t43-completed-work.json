@@ -1,0 +1,10 @@
+{
+  "id": "t43-completed-work",
+  "steps": [
+    {
+      "text": "I will check the release note.",
+      "tool_calls": [{ "id": "r1", "name": "Read", "input": { "path": "notes.txt" } }]
+    },
+    { "text": "The release is on Friday.", "chunk_chars": 2, "chunk_delay_ms": 140 }
+  ]
+}

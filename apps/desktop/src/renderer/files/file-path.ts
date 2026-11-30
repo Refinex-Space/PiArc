@@ -80,3 +80,11 @@ export function fileMentionPath(path: string, scope: MentionScope | undefined): 
   }
   return [...from.slice(common).map(() => '..'), ...to.slice(common)].join('/') || '.';
 }
+
+/** The file types shown as images. */
+const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|bmp|svg)$/iu;
+
+/** Whether `path` names an image file. */
+export function isImagePath(path: string): boolean {
+  return IMAGE_FILE.test(path.split(/[?#]/u, 1)[0] ?? path);
+}

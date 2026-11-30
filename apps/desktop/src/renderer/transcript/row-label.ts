@@ -185,6 +185,8 @@ export function rowLabel(
       return t('a11y.row.error', { title: t(ERROR_TITLE[row.errorKind]) });
     case 'uncertain':
       return t('transcript.uncertain');
+    case 'work':
+      return t('transcript.work.details');
     case 'working':
       return t('a11y.row.working');
     case 'approval':

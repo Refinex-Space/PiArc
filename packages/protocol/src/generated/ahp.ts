@@ -4837,6 +4837,10 @@ export interface HistoryItem {
    * The enclosing turn, or its first user entry in session files without PiArc turn IDs.
    */
   turnId?: TurnId | null;
+  /**
+   * Only on the final answer's last block, when a success marker is on this branch.
+   */
+  work?: CompletedWork | null;
 }
 /**
  * How a shell command ran: what the client shows on its card, as Core reported it.
@@ -5185,6 +5189,23 @@ export interface ReminderRef {
    * What it tells the model.
    */
   type: ReminderType;
+}
+/**
+ * Display metadata for a successful turn with process text and a final response (ADR-0116).
+ */
+export interface CompletedWork {
+  /**
+   * All answer blocks of the last normally finished model response.
+   */
+  answers: ItemId[];
+  /**
+   * Measured wall time for this turn, when available.
+   */
+  durationMs?: number | null;
+  /**
+   * Assistant text identified as commentary or an introduction to a tool call.
+   */
+  progress: ItemId[];
 }
 /**
  * Request for `policy/evaluate`.
@@ -7723,6 +7744,10 @@ export interface TurnCompletedParams {
    * Token use and cost of the turn's model responses.
    */
   usage?: TurnUsage | null;
+  /**
+   * Details eligible for folding after this turn has settled successfully.
+   */
+  work?: CompletedWork | null;
 }
 /**
  * Token use and cost of a turn: the sum over the model responses it received.

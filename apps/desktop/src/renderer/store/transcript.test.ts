@@ -442,3 +442,74 @@ describe('SessionTranscript running state from the session snapshot', () => {
     expect(transcript.needsReload()).toBe(false);
   });
 });
+
+describe('completed work disclosures', () => {
+  const items = [
+    user('u', 'Check'),
+    read('r'),
+    text('note', 'Checking'),
+    bash('b', 'failed'),
+    text('a', 'Result'),
+    text('a2', 'Details'),
+  ];
+  const work = { progress: ['note'], answers: ['a', 'a2'], durationMs: 1200 };
+  const entries = items.map((item) => ({
+    item,
+    turnId: 't',
+    entryId: item.itemId,
+    ...(item.itemId === 'a2' ? { work } : {}),
+  }));
+  const members = (tx: SessionTranscript) =>
+    [...tx.completedSections().values()].map((row) => ({
+      members: row.members,
+      failures: row.failures,
+    }));
+  const expected = [{ members: ['group:r', 'note', 'group:b'], failures: 1 }];
+
+  it('waits for a successful turn and keeps both final blocks outside', () => {
+    for (const status of ['completed', 'interrupted', 'failed']) {
+      const tx = new SessionTranscript();
+      tx.apply(liveTurn('t', items).slice(0, -1));
+      expect(members(tx)).toEqual([]);
+      tx.apply([note('turn/completed', { turnId: 't', status, work })]);
+      expect(members(tx)).toEqual(status === 'completed' ? expected : []);
+    }
+  });
+
+  it('waits for the prefix on paged history and discards receipts on a branch reload', () => {
+    const tx = new SessionTranscript();
+    tx.load(entries.slice(1), 1);
+    expect(members(tx)).toEqual([]);
+    tx.prepend(entries.slice(0, 1), 0);
+    expect(members(tx)).toEqual(expected);
+    tx.load(
+      entries.map(({ item, entryId, turnId }) => ({ item, entryId, turnId })),
+      0,
+    );
+    expect(members(tx)).toEqual([]);
+  });
+
+  it('keeps user interventions, independent text and actionable cards in order', () => {
+    const tx = new SessionTranscript();
+    tx.load(
+      [
+        user('old', 'Start'),
+        read('old-read'),
+        user('u', 'Clarification'),
+        text('note', 'Checking'),
+        bash('b'),
+        text('partial', 'First result'),
+        read('r'),
+        { ...read('card'), type: 'dynamicToolCall', tool: 'AskUserQuestion', arguments: {} },
+        read('single'),
+        text('a', 'Answer'),
+      ].map((item) => ({
+        entryId: item.itemId,
+        turnId: 't',
+        item,
+        ...(item.itemId === 'a' ? { work: { progress: ['note'], answers: ['a'] } } : {}),
+      })),
+    );
+    expect(members(tx)).toEqual([{ members: ['note', 'group:b'], failures: 0 }]);
+  });
+});

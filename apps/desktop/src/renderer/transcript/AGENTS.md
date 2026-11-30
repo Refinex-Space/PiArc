@@ -11,6 +11,7 @@
 | 图表、图片与时间（ADR-0080） | ` ```mermaid ` 由 `markdown/ChatDiagram.tsx` 经 Files 的隔离绘图文档画成图片（流式时占位；源码切换、复制、经 `saveImage` 下载 SVG/PNG、点开放大；失败时显示源码、原因与"请模型修复"，经 `TranscriptActions.prompt` 发出）。图片由 `markdown/ReplyImage.tsx` 处理：项目内的本地图片经 `projectFilePreview(..., 'media')` 内联，远程图片只显示卡片；Read 读取的图片显示在调用行下。用户消息与回合末回复的操作行显示 `rows/common.tsx` 的 `MessageTime`（历史取 `HistoryItem.at`，实时取 Core 事件时间，共用每分钟一次的时钟）。 |
 | 思考块 | 默认折叠，生成中也是（标签"正在思考…"走光，用户可展开）；有起止时间才显示时长。与工具调用相邻时并入工具组（ADR-0079）。 |
 | 工具组摘要 | 同一回合里连续的工具调用（含命令与网页搜索）与其间的思考归为一组（`store/transcript.ts` 的 `relist`），按动词、不同对象数、增删行数汇总，超过四段折成"另外 N 项"。组是运行中回合的最新内容时默认展开（`services.ts` 的 `useLiveTail`），之后默认收起，用户的选择优先（ADR-0079）。展开后显示成员：命令、文件改动、网页搜索用各自的卡片，思考按视图档位显示。Read 的文件名可在所属会话的 Files 中打开，并定位到调用的起始行。 |
+| 回合过程（ADR-0116） | 普通档在成功完成且最终正文展示完整后合并随步说明与工具摘要；展开后原行仍参与虚拟列表。只采纳当前分支的完成标记，历史缺少标记或分页不完整时保留时间线。 |
 | Bash 卡 | 读取 `commandExecution.execution` 的 cwd、语义状态、退出码和截断落盘路径。运行满 10 秒才显示计时。命令（含审批卡里的）经 `rows/parts.tsx` 的 `CommandText` 按词换行，只有比一行长的词才在词内断开，不在 `--flag`、`some-name` 的连字符处断，文字与复制内容不变。 |
 | 文件改动卡 | 读取 `fileChange.diff` 的计数、hunk 与降级信息，保留 Core 提供的路径。 |
 | 压缩提示 | 使用 `contextCompaction` 中可用的原因和 token 计数；原因 `rewind` 是"从此处摘要"留下的分支摘要（T28）。 |

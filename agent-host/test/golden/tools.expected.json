@@ -497,6 +497,15 @@
   {
     "method": "turn/completed",
     "payload": {
+      "work": {
+        "progress": [
+          "<id:2>#0"
+        ],
+        "answers": [
+          "<id:3>#0"
+        ],
+        "durationMs": 0
+      },
       "turnId": "turn-<id:1>",
       "status": "completed",
       "usage": {

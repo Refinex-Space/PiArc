@@ -227,7 +227,15 @@ function conversation(): GallerySection {
         't1',
         reply('a2', 'Streaming now re-parses only the open tail. All **12** parser tests pass.'),
       ),
-      ended('t1', 20_000),
+      note(
+        'turn/completed',
+        {
+          turnId: 't1',
+          status: 'completed',
+          work: { progress: ['a1'], answers: ['a2'], durationMs: 19_000 },
+        },
+        20_000,
+      ),
     ],
   };
 }

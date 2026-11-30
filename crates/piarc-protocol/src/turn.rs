@@ -482,6 +482,19 @@ pub struct TurnStartedParams {
     pub turn_id: TurnId,
 }
 
+/// Display metadata for a successful turn with process text and a final response (ADR-0116).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CompletedWork {
+    /// Assistant text identified as commentary or an introduction to a tool call.
+    pub progress: Vec<ItemId>,
+    /// All answer blocks of the last normally finished model response.
+    pub answers: Vec<ItemId>,
+    /// Measured wall time for this turn, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+}
+
 /// Parameters of `turn/completed`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -503,6 +516,9 @@ pub struct TurnCompletedParams {
     /// when `status` is `failed`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retryable: Option<bool>,
+    /// Details eligible for folding after this turn has settled successfully.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<CompletedWork>,
     /// Token use and cost of the turn's model responses.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub usage: Option<TurnUsage>,

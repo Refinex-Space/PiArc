@@ -2403,6 +2403,33 @@
         }
       ]
     },
+    "CompletedWork": {
+      "description": "Display metadata for a successful turn with process text and a final response (ADR-0116).",
+      "properties": {
+        "answers": {
+          "description": "All answer blocks of the last normally finished model response.",
+          "items": {
+            "$ref": "#/$defs/ItemId"
+          },
+          "type": "array"
+        },
+        "durationMs": {
+          "description": "Measured wall time for this turn, when available.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "progress": {
+          "description": "Assistant text identified as commentary or an introduction to a tool call.",
+          "items": {
+            "$ref": "#/$defs/ItemId"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["progress", "answers"],
+      "type": "object"
+    },
     "ConflictChoice": {
       "description": "The user's choice for a conflicting file.",
       "properties": {
@@ -9339,6 +9366,17 @@
             }
           ],
           "description": "The enclosing turn, or its first user entry in session files without PiArc turn IDs."
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletedWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only on the final answer's last block, when a success marker is on this branch."
         }
       },
       "required": ["entryId", "item"],
@@ -21369,6 +21407,17 @@
             }
           ],
           "description": "Token use and cost of the turn's model responses."
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletedWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Details eligible for folding after this turn has settled successfully."
         }
       },
       "required": ["sessionId", "seq", "ts", "turnId", "status"],

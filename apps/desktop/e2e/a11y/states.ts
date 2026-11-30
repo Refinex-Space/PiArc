@@ -174,6 +174,7 @@ export const A11Y_STATES = [
   },
   { id: 'row:agentMessage', area: 'row', row: 'agentMessage', note: 'a reply with Markdown' },
   { id: 'row:reasoning', area: 'row', row: 'reasoning', note: 'a finished thinking block' },
+  { id: 'row:work', area: 'row', row: 'work', note: 'a completed turn’s expandable process' },
   { id: 'row:group', area: 'row', row: 'group', note: 'a tool group (Read, Grep)' },
   { id: 'row:commandExecution', area: 'row', row: 'commandExecution', note: 'a Bash card' },
   {

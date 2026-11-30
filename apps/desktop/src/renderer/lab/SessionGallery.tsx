@@ -226,7 +226,13 @@ export function SessionGallery() {
           <section className="conversation" data-testid="conversation">
             <TranscriptContext.Provider value={view}>
               <div className="conversation-body">
-                <DetailContext.Provider value="thinking">
+                <DetailContext.Provider
+                  value={
+                    new URLSearchParams(window.location.hash.split('?')[1]).get('view') === 'normal'
+                      ? 'normal'
+                      : 'thinking'
+                  }
+                >
                   <Transcript />
                 </DetailContext.Provider>
               </div>

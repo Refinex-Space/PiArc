@@ -395,6 +395,63 @@ test('approval cards of each kind and the rows of tools and the harness', async 
   await checkState(page, 'panel:tasks');
 });
 
+test('completed work is disclosed in normal view and survives a history reload', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    'work history',
+    't43-completed-work',
+    'Check the notes.',
+    { 'notes.txt': 'The release is on Friday.' },
+  );
+  const toggle = page.getByTestId('completed-work-toggle');
+  const progress = page.getByText('I will check the release note.', { exact: true });
+  await expect(progress).toBeVisible();
+  await expect(toggle).toHaveCount(0);
+  await progress.dblclick();
+  const answer = page.getByTestId('agent-message').filter({ hasText: 'The release is on Friday.' });
+  await expect(answer).toHaveAttribute('data-parsed', 'final');
+  await idle(page);
+  await expect(toggle).toHaveCount(0);
+  expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(false);
+  await answer.locator('p').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 30_000 });
+  await expect(progress).toHaveCount(0);
+  await expect(page.getByText('The release is on Friday.', { exact: true })).toBeVisible();
+  await checkState(page, 'row:work');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(progress).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(progress).toHaveCount(0);
+  await page.reload();
+  await page.locator(`[data-testid="session-row"][data-session-id="${id}"]`).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('open-search').click();
+  await page.getByTestId('global-search-input').fill('check the release note');
+  await page.getByTestId('message-search').getByTestId('search-hit').first().click();
+  await expect(page.locator('.transcript-row[data-located]')).toContainText(
+    'I will check the release note.',
+  );
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.click();
+  await answer.getByRole('button', { name: 'Select turn' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toContain('I will check the release note.');
+  await prefer(page, { key: 'appearance.conversationView', value: 'thinking' });
+  await expect(toggle).toHaveCount(0);
+  await expect(progress).toBeVisible();
+  await prefer(page, { key: 'appearance.conversationView', value: 'detailed' });
+  await expect(toggle).toHaveCount(0);
+  await expect(progress).toBeVisible();
+});
+
 test('plan mode: the plan card, the plan panel, mode changes and the approved plan', async ({
   app,
   page,

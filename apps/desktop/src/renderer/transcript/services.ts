@@ -32,12 +32,30 @@ export class Expansion {
   private readonly open = new Map<string, boolean>();
   private readonly listeners = new Map<string, Set<() => void>>();
 
+  private revision = 0;
+  private readonly observers = new Set<() => void>();
+
+  snapshot = (): number => this.revision;
+  watch = (listener: () => void): (() => void) => {
+    this.observers.add(listener);
+    return () => {
+      this.observers.delete(listener);
+    };
+  };
+
+  choice(id: string): boolean | undefined {
+    return this.open.get(id);
+  }
+
   get(id: string, fallback: boolean): boolean {
     return this.open.get(id) ?? fallback;
   }
 
   set(id: string, expanded: boolean): void {
+    if (this.open.get(id) === expanded) return;
     this.open.set(id, expanded);
+    this.revision++;
+    for (const listener of this.observers) listener();
     for (const listener of [...(this.listeners.get(id) ?? [])]) {
       listener();
     }

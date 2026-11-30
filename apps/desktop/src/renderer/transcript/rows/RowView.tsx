@@ -5,7 +5,15 @@ import { Component, memo, useLayoutEffect, useRef, type ErrorInfo, type ReactNod
 
 import type { PermissionMode } from '@piarc/protocol';
 import { useT } from '../../app/app-context.js';
-import { useTranscriptRow, useTranscriptRows, useTranscriptServices } from '../services.js';
+import {
+  useExpanded,
+  useTranscriptRow,
+  useTranscriptRows,
+  useTranscriptServices,
+} from '../services.js';
+import { useElapsedText } from './common.js';
+import { StepRow } from './parts.js';
+import type { WorkSection } from '../../store/completed-work.js';
 import { rowLabel } from '../row-label.js';
 import { useListActions } from './list-actions.js';
 import { AgentMessageRow, OptimisticRow, ThinkingRow, UserMessageRow } from './messages.js';
@@ -66,6 +74,32 @@ export class RowBoundary extends Component<
   }
 }
 
+function WorkDisclosure({ row }: { row: WorkSection }) {
+  const t = useT();
+  const elapsed = useElapsedText();
+  const [open, setOpen] = useExpanded(row.id, false);
+  return (
+    <div className="row">
+      <StepRow
+        state="done"
+        verb={
+          row.durationMs === undefined
+            ? t('transcript.work.details')
+            : t('transcript.work.elapsed', { time: elapsed(row.durationMs) })
+        }
+        outcome={
+          row.failures > 0 ? t('transcript.work.failures', { count: row.failures }) : undefined
+        }
+        expanded={open}
+        onToggle={() => {
+          setOpen(!open);
+        }}
+        lineTestId="completed-work-toggle"
+      />
+    </div>
+  );
+}
+
 function ModeChangeRow({ mode }: { readonly mode: PermissionMode }) {
   const t = useT();
   return (
@@ -83,6 +117,8 @@ const RowContent = memo(function RowContent({ id }: { readonly id: string }) {
       return null;
     case 'optimistic':
       return <OptimisticRow row={row} />;
+    case 'work':
+      return <WorkDisclosure row={row} />;
     case 'group':
       return <ToolGroupRow id={id} members={row.members} />;
     case 'error':

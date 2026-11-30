@@ -98,3 +98,43 @@ describe('projectHistory with input records', () => {
     });
   });
 });
+
+it('recovers process and answer IDs only from a settled turn on the loaded branch', () => {
+  const text = (value: string, phase?: string) => ({
+    type: 'text',
+    text: value,
+    ...(phase ? { textSignature: JSON.stringify({ v: 1, id: 'provider-id', phase }) } : {}),
+  });
+  const response = (id: string, content: unknown[], stopReason: string) =>
+    ({
+      ...base(id),
+      type: 'message',
+      message: { role: 'assistant', api: 'openai-responses', stopReason, content },
+    }) as SessionEntry;
+  const branch: SessionEntry[] = [
+    { ...base('start'), type: 'custom', customType: INPUT_ENTRY, data: { turnId: 't' } },
+    user('u', 'Check'),
+    response(
+      'checks',
+      [
+        text('First result', 'partial_answer'),
+        text('Checking', 'commentary'),
+        { type: 'toolCall', id: 'r', name: 'Read', arguments: {} },
+      ],
+      'toolUse',
+    ),
+    response('result', [text('Final', 'final_answer'), text('Details')], 'stop'),
+  ];
+  expect(projectHistory(branch, (t) => t).every((x) => !x.work)).toBe(true);
+  branch.push({
+    ...base('end'),
+    type: 'custom',
+    customType: 'piarc.completedWork',
+    data: { turnId: 't', durationMs: 4200 },
+  });
+  expect(projectHistory(branch, (t) => t).at(-1)?.work).toEqual({
+    progress: ['checks#1'],
+    answers: ['result#0', 'result#1'],
+    durationMs: 4200,
+  });
+});
