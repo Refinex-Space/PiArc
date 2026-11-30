@@ -6,7 +6,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 
 - 贡献流程（分支、提交、PR、发布）见 `CONTRIBUTING.md`；安全问题按 `SECURITY.md` 私下报告。
 - 架构设计是基线，ADR（`docs/adr/`）记录对基线的决策。实现与基线不符时分两种处理：补充型（不改变已定内容）直接决定并同步文档；变更型写状态为"提议"的 ADR，停下受影响的部分，等维护者确认。较大的功能先在 `docs/architecture/addenda/` 写设计增补。
-- 提交前运行与改动相关的检查，合并前 `npm run verify` 全部通过。用户授权后，可以普通推送到指定的远端和分支。
+- 提交前运行与改动相关的检查，合并前 `npm run verify` 全部通过。CI 分层（PR 按变更范围验证、L4 全量与打包在 Nightly）与"测什么、放在哪一层"的规则见 `docs/engineering/testing.md` 第 2.1、5.1 节（ADR-0112）：开发中只跑与改动相关的最小检查，不为普通功能反复跑全量 L4 或发布流水线，新测试要有独立的回归价值。用户授权后，可以普通推送到指定的远端和分支。
 - 项目说明写在各目录的 `AGENTS.md`（Claude Code 与 Codex 共用）；同目录的 `CLAUDE.md` 只有一行 `@AGENTS.md`，不往里写内容。新建子目录说明时两个文件一起建。
 
 ## 命令
@@ -24,7 +24,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `node scripts/ci/check-i18n.mjs` | verify 第 15 步：中英文目录键与占位符一致、ICU 有效、只用该语言有的复数类别、引用的键存在、渲染进程与主进程没有硬编码文字与不带 locale 的格式化（规则见 `docs/engineering/accessibility.md`） |
 | `node scripts/ci/check-threats.mjs [--results target/l2/results.json --doc check\|write]` | verify 第 16 步：第 10.1 节每条威胁在 `tests/security/threats.yaml` 有条目、每个对策都被映射、测试 ID 都存在、带威胁编号的测试都已映射；`--doc write` 重新生成 `docs/security/threat-coverage.md`（规则见 `testing.md` 第 16 节） |
 | `npm run audit:deps` | 依赖安全（T45）：npm audit（全部工作区）、cargo-audit（`.tools/`）、cargo-deny 的 advisories 与 licenses、npm 发布依赖的许可证；例外只在 `tests/security/audit-exceptions.yaml`（过期即失败）；要联网，CI 的 `deps-security.yml` 在依赖改动与每天运行 |
-| `node scripts/ci/check-release-runtime.mjs` | 发布构建（先 `npm run package:desktop`）上 `ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS`、`--inspect`、`--remote-debugging-port` 不生效，每项带未写 fuse 的 Electron 上的对照（T45-A12，CI `desktop` 作业） |
+| `node scripts/ci/check-release-runtime.mjs` | 发布构建（先 `npm run package:desktop`）上 `ELECTRON_RUN_AS_NODE`、`NODE_OPTIONS`、`--inspect`、`--remote-debugging-port` 不生效，每项带未写 fuse 的 Electron 上的对照（T45-A12，Nightly 的 `desktop-release` 与 Release 工作流） |
 | `PIARC_EVIDENCE_TASK=T45 npx playwright test -c apps/desktop/playwright.config.ts t45- --project dev` | T45 L4：XSS 载荷在审批卡、Changes 与评论、设置页、hook 提示、终端 OSC 8 上不执行；每个 `window.piarc` 命令以畸形参数调用得到结构化错误；页面伪造的 allow 规则与沙箱放宽停在原生确认；诊断包的预览与导出（截图在 `tmp/evidence/T45/`）；net log 里没有外连 |
 | `cargo test -p piarc-testkit --test credential_leaks --test egress` 与 `cargo test -p piarc-core --test diagnostics` | T45：保险箱的已知密钥不进 Agent Host 与 Bash 的环境、日志与数据目录；按应用方式运行的 Agent Host 在完整 mock 会话里只连 mock 服务商；导出的诊断包没有凭据、会话内容与主目录 |
 | `PIARC_EVIDENCE_TASK=T43 npx playwright test -c apps/desktop/playwright.config.ts t43- --project dev` | T43 无障碍：状态清单全部状态的 axe（亮暗，报告在 `tmp/evidence/T43/axe/`）、审批卡焦点、只用键盘的流程与系统偏好、中英文截图与溢出检查 |
@@ -54,12 +54,13 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `node scripts/release/collect-artifacts.mjs --version <v> --from <构建工件> --out <目录>` 与 `release-notes.mjs --version <v> --notes <文件> [--body <文件>]` | Release 工作流的整理步骤：按 ADR-0111 的名字整理四个目标的产物；由两份 CHANGELOG 生成 `piarc-release-notes.json` 与 Release 正文 |
 | Actions → Release → Run workflow | 发布演练：`.github/workflows/release.yml` 在所选分支上构建四个目标、整理并用测试密钥签名，结果作为工件上传，不建 Release；推送 `v*` 标签才走正式签名（`release` 环境）并建草稿 |
 | `npm run test:e2e -w @piarc/desktop` | L4：Playwright 驱动开发形态与打包产物（先打开发构建） |
+| `PIARC_L4_SET=smoke npm run test:e2e -w @piarc/desktop -- --project dev` 与 `node scripts/ci/changes.mjs --base <rev>` | PR 的 L4 冒烟集（安全边界与核心会话流程，列表在 `playwright.config.ts` 的 `SMOKE`）；CI 的变更范围判断（`docs`、`frontend`、`full`，见 `testing.md` 第 2.1 节） |
 | `npm run check:fuses` | 发布构建产物的 fuse 与 `apps/desktop/fuses.mjs` 比对 |
 | `npm run bench:s2 -- --form packaged` | S2 基准：事件吞吐、主进程事件循环延迟、同步调用、大批次、空闲内存（先打开发构建） |
 | `npm run bench:s7 -- --form packaged` | S7 基准：终端中 `cat` 大文件（`--megabytes`、`--repeat`）与键入回显配对测量（先打开发构建）；`--headless` 只测没有页面拉帧的终端（T33-A13，结果在 `tmp/evidence/T33/bench/`） |
 | `npm run bench:t18` | T18 冷启动：打包产物以 100 个会话的数据目录冷启动 10 次，测到侧栏就绪（预算 1.0 s，先打开发构建） |
 | `npm run bench:t19` | 正式会话的流式渲染、万条滚动、缓存切换与千条冷加载基准。先打开发构建，在前台运行 |
-| `node scripts/perf/run.mjs --lane pr --runs 5 [--machine <类别>]` | T44 性能 PR 冒烟（CI `desktop-release` 作业同款，5 次取中位数）：冷启动、工作区就绪、流式帧、会话切换、事件循环、事件转发、AHP 往返、权限裁决，与同平台、同机器类别、同流水线的基线比较（回归 > 10% 失败），报告 `tmp/perf/pr/report.json`；先打开发构建，在前台运行 |
+| `node scripts/perf/run.mjs --lane pr --runs 5 [--machine <类别>]` | T44 性能 PR 档冒烟（Nightly 的 `desktop-release` 作业同款，5 次取中位数）：冷启动、工作区就绪、流式帧、会话切换、事件循环、事件转发、AHP 往返、权限裁决，与同平台、同机器类别、同流水线的基线比较（回归 > 10% 失败），报告 `tmp/perf/pr/report.json`；先打开发构建，在前台运行 |
 | `node scripts/perf/run.mjs --lane nightly --absolute --machine <类别>` | T44 第 11 章全部指标（内存、空闲 CPU、首 token、恢复、体积等，体积要先打发布安装包），`--absolute` 同时判第 11 章预算；`--only <指标,…>` 只测部分，方法与本机数据见 `docs/engineering/performance.md` |
 | `node scripts/perf/run.mjs --lane <lane> --machine <类别> --update-baseline "<原因>"` | 把这次测量记为该平台、机器类别、流水线的基线（`scripts/perf/baselines/`），提交说明写原因；`--from-report <report.json>` 改为判定或记录另一台机器（例如 CI 工件）的报告 |
 | `node scripts/perf/probe-home-tools.mjs --form packaged [--runs 5] [--settle 0]` | 新会话页首次打开工具（ADR-0099）：每次打开一个新项目、立即点"文件"，记从点击到工具分块出现、到文件树列出项目的时间（先打开发构建；第 11 章没有这一行，`run.mjs` 不判定） |
@@ -158,7 +159,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 - 测试里用 `vim -u NONE` 时加 `--cmd 'set encoding=utf-8'`：否则 vim 按 locale 选编码，`LANG` 为空的环境（CI runner、某些 IDE 或智能体的子进程）里中文显示成转义（I38）。
 - T21 服务商设置通过 Core 的设置 Host 调用 Pi 的 ModelRuntime 更新保险箱；自定义端点在用户设置中保存协议、基础地址和模型 ID，Core 生成隔离目录下的 `pi/models.json`。不要把密钥写入该文件或传入进程环境。设置变更中断时由 Core 对照保险箱恢复，见 ADR-0032。百炼 Token Plan 的内置提供商、两种协议的北京端点和套餐模型选择见 [Pi 调研](docs/research/pi-v1.4.0-baseline.md#t21-自定义提供商线协议与可用模型v152)。
 - 打包时 `postPackage` 才把内置 node 放进 `.app`，签名分层见 `apps/desktop/AGENTS.md`；不要对整个 bundle 用 `codesign --deep` 重签，会覆盖 node 的 Node.js 官方签名。
-- Windows 安装包由 CI 的 `package-windows` 作业产出（`scripts/release/pack-windows.mjs`，需要 .NET SDK）；Velopack 的 pack id 是应用标识，不能用 `PiArc`（会与数据目录 `%LOCALAPPDATA%\PiArc\` 重合）。
+- Windows 安装包由 Nightly 与 Release 工作流的 `package-windows` 作业产出（`scripts/release/pack-windows.mjs`，需要 .NET SDK）；Velopack 的 pack id 是应用标识，不能用 `PiArc`（会与数据目录 `%LOCALAPPDATA%\PiArc\` 重合）。
 - L2 场景目标（`--test scenarios`）设了 `test = false`，`cargo test --workspace` 不跑它，只有 verify 第 13 步与显式 `--test scenarios` 跑。新增或改动场景、改能力状态后重新生成 `docs/product/capabilities.md`（手改会被漂移检查拒绝）；`active` 能力没有场景时报 MISSING。
 - 升级 Pi 前后跑 golden 录制与漂移检查（见命令表）：投影、排队、中断补齐与工具批次都依赖 Pi 的事件顺序与队列语义（ADR-0026）。
 - 文件工具的不变量（先读后改、外部修改、编码与换行保持、原子替换、diff、越界与受保护路径）在 Core 的 `piarc-fs` 与 `tool_io/files.rs`，结果预算在 Agent Host 的 `harness/tool-results.ts`（ADR-0027）。Read 完成内容解析后才按调用提交快照（ADR-0034）。文件工具和预览均通过获准的目录句柄读写（ADR-0036）。替换已存在的文件只经 `piarc_fs::write`；会话目录外与受保护路径的操作只标记需要询问，由 Core 的 `tool_io::policy` 裁决，只有绑定到同一调用的 I/O 可使用审批结果（ADR-0031）。

@@ -80,7 +80,8 @@
 
 ### 5.1 发版前
 
-- [ ] `main` 上 CI 全绿：两个平台的 `verify`、`desktop L4`、`core build`、`package macOS`、`package Windows`。
+- [ ] `main` 上 CI 全绿：两个平台的 `verify` 与 `desktop L4`（冒烟集）。
+- [ ] 在要打标签的提交上手动运行 **Nightly**（`gh workflow run nightly.yml --ref <分支>`）并全部通过：L4 全量、发布构建的 fuses、运行时探测与布局、四个目标的 Core 构建与加载、安装包（ADR-0112）。Nightly 的结果不代替 Release 工作流自己的检查。
 - [ ] 本机在要发布的提交上 `npm run verify` 全部通过，工作区干净。
 - [ ] 最近一次 Perf Nightly 没有超预算或回归，L3 Nightly 通过。
 - [ ] `npm run audit:deps` 没有未登记的公告；Electron 大版本仍在官方支持期内（架构第 13.4 节）。
@@ -235,7 +236,7 @@ node scripts/release/release-manifest.mjs verify --pub scripts/release/test-keys
 
    开 PR。
 7. **GitHub：合入 PR**（合并方式选 merge commit，保留历史），确认 `main` 上的 CI 全绿。
-8. **GitHub：演练**：GitHub 只允许手动运行默认分支上已有的工作流，首次发布时 `main` 还没有 `release.yml`，所以演练放在合入之后：Actions → **Release** → **Run workflow**，分支选 `main`（或 `gh workflow run release.yml --ref main`）。完成后下载工件 `release-1.0.0`，核对 13 个文件（演练的签名是测试密钥）。有问题就开修复 PR，合入后再演练。以后的版本 `main` 上已有工作流，按第 5.2 节在合入前演练。
+8. **GitHub：演练**：GitHub 只允许手动运行默认分支上已有的工作流，首次发布时 `main` 还没有 `release.yml`，所以演练放在合入之后：Actions → **Release** → **Run workflow**，分支选 `main`（或 `gh workflow run release.yml --ref main`）。完成后下载工件 `release-1.0.0`，核对 13 个文件（演练的签名是测试密钥）。有问题就开修复 PR，合入后再演练。以后的版本 `main` 上已有工作流，按第 5.2 节在合入前演练。同一时间在 `main` 上手动运行 **Nightly**（`gh workflow run nightly.yml --ref main`），全部通过后再打标签（第 5.1 节）。
 9. **本机：打标签**
 
    ```bash

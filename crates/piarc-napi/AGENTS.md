@@ -10,7 +10,7 @@ NAPI-RS 导出层（薄）：把 `piarc_core::CoreRuntime` 暴露为主进程里
 | `npm run build:core -- --flavor all` | 两种构建都出，两个快照都更新；改了导出后运行并提交快照 |
 | `node scripts/dev/build-core.mjs --flavor all --target <triple>` | 交叉构建四个目标之一（需要 `rustup target add <triple>`） |
 | `node scripts/ci/check-core-types.mjs` | L1 快照检查（verify 第 4 步），同时留下 Vitest 集成测试要加载的开发构建 |
-| `node scripts/ci/load-core.mjs --module <file.node>` | 在 Node 与 Electron 中加载并跑一次事件通道（CI `core-load` 作业） |
+| `node scripts/ci/load-core.mjs --module <file.node>` | 在 Node 与 Electron 中加载并跑一次事件通道（Nightly 的 `core-load` 作业） |
 | `cargo clippy -p piarc-napi --all-targets --features testing -- -D warnings` | lint（也跑一遍不带 feature 的） |
 
 ## 不变量

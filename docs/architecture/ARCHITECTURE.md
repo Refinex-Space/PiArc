@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.88（2026-11-28） |
+| 版本 | 2.89（2026-11-30） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -266,6 +266,7 @@ PiArc/
 | [0109](../adr/0109-keep-awake-while-working.md) | 会话运行时防止系统休眠：偏好 `power.keepAwake`（默认开）且 `core/activity` 报告有回合进行中时，主进程持有 `prevent-app-suspension` 阻止器，回合结束、关闭开关或退出时释放；只防闲置睡眠，后台命令与终端不计入 | 补充；8.1 节 |
 | [0110](../adr/0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导，宫格按服务商家族与变体，先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 补充；8.1 节 |
 | [0111](../adr/0111-in-app-updates.md) | 应用内更新：更新源是 GitHub Releases 的最新正式版（产物命名为契约），Core 经生效代理读签名清单与更新说明、下载并校验本平台产物，主进程安装（macOS 解压到同卷并核对包标识与版本后由分离脚本替换应用包，Windows 经 Velopack 本地源）；设置“关于”页与侧栏提示，用户级 `updates.autoCheck` | 修订 ADR-0018 第 2 条；13.2–13.4 节、10.1 节 |
+| [0112](../adr/0112-ci-tiers-and-change-scope.md) | CI 分层：PR 与 `main` 按变更范围（文档、前端、全量）跑 verify 与 L4 冒烟集，L4 全量、发布构建检查、四目标 Core 与安装包移到 Nightly，发布在要发布的提交上自带关键检查 | 12.1 节、13.3 节 |
 | [0043](../adr/0043-reminders-compaction-usage.md) | 运行时提示统一走 system reminder 通道；压缩用 PiArc 自写的分节摘要、按阈值公式配置 Pi 触发、连续 3 次失败或无效即熔断、压缩后按上限重注入；上下文用量按类别估算并以服务商报告为准 | 动态信息不改写 system prompt，长会话压缩及时且不丢关键状态，用户看得到上下文被什么占用 |
 | [0044](../adr/0044-checkpoints-rewind-changes.md) | 检查点按会话加回合 id 建索引，写前快照存内容寻址对象库；代码恢复按时间计算、冲突逐个选择、逐文件结果可撤销；对话回退在 Agent Host 移动 leaf 并以追加条目持久化，分支变化后同一 id 重建会话；Changes 面板基于最早快照并在路径锁内核对版本后丢弃 | 回退结果与对话分支经过的路径无关；回退位置跨重启保留；不在过期的 diff 上改文件 |
 | [0045](../adr/0045-webfetch-sign-in-model-settings.md) | WebFetch 由 Core 抓取（`piarc-web`：rustls + 系统信任库、SSRF 纯函数、连接钉住已检查的地址、同站重定向）并绑定已获准的调用；辅助模型通道在 Agent Host；登录在设置 Host 上运行、交互经 `core/login`；每模型设置与辅助模型存用户级设置并随握手下发；本地端点的模型为低可靠性、用保守 Tool Profile | 网络访问与文件、命令一样由 Core 授权审计；规则主机与连接主机不会不一致；凭据只在保险箱 |
@@ -1694,9 +1695,9 @@ R5（R5 评审第 1.2 节）：测量框架在 CI 上不判任何值（两个 ru
 | L1 契约 | AHP schema 往返；录制的事件样本反序列化 → 再序列化一致；Pi 事件 → AHP 投影的 golden 测试；NAPI 导出声明与 preload API 快照 | 每次提交 |
 | L2 场景回放 | 无头运行 Core + 真实 Agent Host（`piarc-devcli`），模型侧接**严格校验请求的 mock provider**，按场景数据文件驱动 | 每次提交 |
 | L3 行为对齐 | 对真实 Claude Code 录制同一批场景的请求结构与事件序列，与 PiArc 做结构化 diff | 每晚 / 手动 |
-| L4 客户端 | 用 Playwright 驱动打包后的 Electron 应用跑 UI 流程；关键组件视觉快照；用录制事件流驱动渲染进程（假 Core）做回归；macOS 与 Windows 都跑 | 每次提交（快照）/ 每晚（UI 流程） |
+| L4 客户端 | 用 Playwright 驱动打包后的 Electron 应用跑 UI 流程；关键组件视觉快照；用录制事件流驱动渲染进程（假 Core）做回归；macOS 与 Windows 都跑 | 每次提交（冒烟集：安全边界与核心会话流程，ADR-0112）/ 每晚（全量，两种形态） |
 | 安全回归 | Markdown 与链接渲染的 XSS 载荷集、preload API 越权调用、外部导航拦截（第 10.3 节） | 每次提交 |
-| 性能 | 第 11 章预算，两个平台分别测量 | 每次提交（冒烟）/ 每晚（完整） |
+| 性能 | 第 11 章预算，两个平台分别测量 | 每晚（PR 档冒烟与完整测量，ADR-0112） |
 | 多服务商 | 部分 L2 场景对真实服务商运行（需密钥与预算） | 每晚，可选 |
 
 ### 12.2 严格 mock provider
@@ -1790,8 +1791,8 @@ Forge 打包 ──► 放入 .node 与 Windows 的 ghostty-vt.dll（app.asar.un
 
 | 流水线 | 内容 |
 |---|---|
-| PR | rustfmt、clippy（`-D warnings`）、ESLint 与 `tsc`；L0–L2、L4 快照、安全回归；schema 与 `.d.ts` 漂移检查；**macOS 与 Windows runner 都完整运行**；性能冒烟 |
-| Nightly | L3 对齐；两个平台的完整性能测试与长跑内存测试；Playwright UI 流程；多服务商场景（有密钥时）；四个目标的打包冒烟 |
+| PR | 按变更范围（ADR-0112）：只改文档不构建；只改前端时 ESLint、`tsc`、Core 模块与 `.d.ts` 漂移、Vitest、设计令牌、i18n、威胁映射；其余改动全量：rustfmt、clippy（`-D warnings`）、L0–L2、schema 与契约漂移。两者都跑 L4 冒烟集（安全回归与核心会话流程）；**macOS 与 Windows runner 都运行** |
+| Nightly | L3 对齐；两个平台的完整性能测试、PR 档性能冒烟与长跑内存测试；L4 全量（两种形态）；发布构建的 fuses、运行时探测与布局；四个目标的 Core 构建与本架构加载、安装包；多服务商场景（有密钥时）。发版前在要打标签的提交上手动运行一次 |
 | Release | 推送 `v*` 标签触发 `.github/workflows/release.yml`：构建、ad-hoc 签名（macOS）、安装包、发布清单与清单签名、发布说明，产出 GitHub Release 草稿，维护者核对后发布（docs/engineering/release.md）；检查产物的 fuse 状态；Defender 扫描 Windows 产物；清单签名私钥只在需要维护者审批的发布环境中使用 |
 | 依赖安全 | `cargo-deny`、`cargo-audit`、`npm audit`；订阅 Electron、Node、Chromium 的安全公告 |
 
@@ -1959,6 +1960,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.86 | 2026-11-28 | 第 4 章决策表加入 ADR-0109；8.1 节：会话运行时防止系统闲置睡眠。 |
 | 2.87 | 2026-11-28 | 第 4 章决策表加入 ADR-0110；8.1 节：首次运行的欢迎屏与连接模型。 |
 | 2.88 | 2026-11-28 | 第 4 章决策表加入 ADR-0111（修订 ADR-0018 第 2 条：应用内更新）；10.1 节"更新通道被劫持"的对策；13.2 节发布产物命名、更新说明与 Release 草稿；13.3 节 Release 流水线；13.4 节版本来源、CHANGELOG 与"关于"页；R17 改为应用内更新。设计增补 `addenda/about-and-updates.md`。 |
+| 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.80 | 2026-11-27 | 第 4 章决策表：计划审阅回到对话，计划卡改为决策栏，计划面板渲染 Markdown 并保持原文偏移锚点，窗口从会话快照接管错过的运行态（ADR-0103，修订 ADR-0042 第 2、3 条）。 |
 | 2.78 | 2026-11-27 | 第 8.2 节：设置改为工作台里的一个视图，按组导航，搜索结果在主区（ADR-0101）。 |
 | 2.77 | 2026-11-27 | 第 8.2 节：两层输入卡片与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏（ADR-0100）。 |

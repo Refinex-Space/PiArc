@@ -14,7 +14,7 @@ Apple 支持在独立的 App Intents 扩展里提供动作；扩展在后台执�
 
 Forge 的 macOS 打包流程通过 `xcodebuild` 构建 `apps/desktop/native/app-intents/PiArcShortcuts.xcodeproj`。Xcode 以对应的架构生成元数据并 ad-hoc 签名扩展。Forge 完成 Electron 的第一轮深度重签后，将扩展放入 `PiArc.app/Contents/Extensions/PiArcShortcuts.appex`，装入 Agent Host 资源，最后用已有签名流程封存外层应用。内置 Node 保留其官方签名。扩展只声明 App Sandbox entitlement。
 
-macOS CI 的 `package-macos` 作业通过同一入口构建两个架构，再运行 `check-app-layout.mjs` 与 `check-fuses.mjs`。原生路由测试核对工作区和草稿的编码、长度与本地路径限制；布局检查验证扩展身份、签名和三个可发现动作的元数据。提交 cdb81a0 的两项发布打包 CI 均通过。日志逐项确认三个动作的元数据和扩展签名，arm64 布局 28/28，x64 布局 27/27，两个架构均通过 9 项 fuse 校验。[arm64 作业](https://github.com/Refinex-Space/PiArc/actions/runs/45201604327/job/137786269610)、[x64 作业](https://github.com/Refinex-Space/PiArc/actions/runs/45201604327/job/137786269505)。
+Nightly 与 Release 工作流的 `package-macos` 作业（ADR-0112 前在 CI）通过同一入口构建两个架构，再运行 `check-app-layout.mjs` 与 `check-fuses.mjs`。原生路由测试核对工作区和草稿的编码、长度与本地路径限制；布局检查验证扩展身份、签名和三个可发现动作的元数据。提交 cdb81a0 的两项发布打包 CI 均通过。日志逐项确认三个动作的元数据和扩展签名，arm64 布局 28/28，x64 布局 27/27，两个架构均通过 9 项 fuse 校验。[arm64 作业](https://github.com/Refinex-Space/PiArc/actions/runs/45201604327/job/137786269610)、[x64 作业](https://github.com/Refinex-Space/PiArc/actions/runs/45201604327/job/137786269505)。
 
 ## 正式构建验证
 

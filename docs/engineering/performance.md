@@ -72,7 +72,7 @@ git add scripts/perf/baselines && git commit -m "perf: update the <machine> base
 
 | 流水线 | 在哪里运行 | 内容 | 命令 |
 |---|---|---|---|
-| PR 冒烟 | `ci.yml` 的 `desktop-release` 作业（macOS 与 Windows，打包开发构建之后） | 标 `pr` 的 10 项，较短的负载，每个探针运行 5 次取中位数（托管 runner 波动约 15%，2026-11-28 由 3 次改为 5 次）；Windows 只做回归判定，macOS 只记录不判定（见下） | `node scripts/perf/run.mjs --lane pr --runs 5`，macOS 加 `--record-only` |
+| PR 冒烟 | `nightly.yml` 的 `desktop-release` 作业（macOS 与 Windows，打包开发构建之后；ADR-0112 起不在每个 PR 上运行，名字沿用 PR 档） | 标 `pr` 的 10 项，较短的负载，每个探针运行 5 次取中位数（托管 runner 波动约 15%，2026-11-28 由 3 次改为 5 次）；Windows 只做回归判定，macOS 只记录不判定（见下） | `node scripts/perf/run.mjs --lane pr --runs 5`，macOS 加 `--record-only` |
 | Nightly | `perf-nightly.yml`（每天北京时间 03:00，macOS 与 Windows） | 除长跑外的全部指标；另打发布安装包测体积；之后运行缩短版长跑（1 小时） | `node scripts/perf/run.mjs --lane nightly`，`PIARC_LONG_RUN_HOURS=1 node scripts/perf/run.mjs --lane long` |
 | 长跑 | 本机或自托管 runner | 8 小时长会话的内存增长 | `node scripts/perf/run.mjs --lane long --absolute` |
 
