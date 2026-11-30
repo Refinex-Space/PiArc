@@ -372,7 +372,7 @@ export class PageLedgerStore {
   }
 
   async #write(spaceId: number, ledger: PageLedger): Promise<void> {
-    await this.#storage.save(spaceId, `${JSON.stringify(ledger, null, 2)}\n`);
+    await this.#storage.save(spaceId, JSON.stringify(ledger));
   }
 
   /** Run one read-modify-write cycle after every earlier one on the same storage and Space. */
