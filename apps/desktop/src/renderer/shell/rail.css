@@ -58,6 +58,37 @@
   display: none;
 }
 
+/* Resolve cqw on the main row, before the narrower composer query container. */
+@property --transcript-frame-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* Keep a single native feed scroller. Its padding spans the docked rail while
+   its content box stays aligned with the composer. The rail keeps its own wheel input. */
+@container session-frame (min-width: 660px) {
+  .main-row:has(> .main > .conversation):has(> .workbench-rail) {
+    --transcript-frame-width: 100cqw;
+    --transcript-scrollbar-width: 12px;
+  }
+  .main-row:has(> .main > .conversation) > .workbench-rail {
+    margin-inline-end: var(--transcript-scrollbar-width);
+  }
+  .main-row:has(> .main > .conversation) > .workbench-rail .rail-sections {
+    padding-inline-end: calc(var(--piarc-space-1) / 2);
+  }
+  .main-row:has(> .workbench-rail) > .main > .conversation .transcript-scroller {
+    box-sizing: border-box;
+    width: var(--transcript-frame-width);
+    scrollbar-gutter: stable;
+    padding-inline-end: max(
+      0px,
+      calc(var(--transcript-frame-width) - 100% - var(--transcript-scrollbar-width))
+    );
+  }
+}
+
 /* A narrow conversation: the rail slides over it from the right edge. */
 @container session-frame (max-width: 659px) {
   .main-row > .panel-area.workbench-rail {

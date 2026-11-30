@@ -4,7 +4,7 @@
 // message is still being revealed.
 import type { SessionTranscript } from '../store/transcript.js';
 import type { MarkdownClient } from './markdown/markdown-client.js';
-import { revealLength } from './pacer.js';
+import { revealLength, revealRate } from './pacer.js';
 
 /** `requestAnimationFrame` and its counterpart; tests pass a manual clock. */
 export interface FrameScheduler {
@@ -16,6 +16,8 @@ interface Revealing {
   readonly rowId: string;
   readonly transcript: SessionTranscript;
   visible: number;
+  target: number;
+  rate: number;
 }
 
 export class StreamingDriver {
@@ -40,11 +42,11 @@ export class StreamingDriver {
         if (
           row?.kind === 'item' &&
           row.item.type === 'agentMessage' &&
-          row.item.status === 'inProgress' &&
+          (row.item.status === 'inProgress' || row.endedAt !== undefined) &&
           !this.revealing.has(docKey) &&
           !this.streamed.has(docKey)
         ) {
-          this.revealing.set(docKey, { transcript, rowId: id, visible: 0 });
+          this.revealing.set(docKey, { transcript, rowId: id, visible: 0, target: 0, rate: 0 });
           this.streamed.add(docKey);
         }
       }
@@ -85,7 +87,11 @@ export class StreamingDriver {
         continue;
       }
       const { text, status } = row.item;
-      const next = revealLength(text, revealing.visible, dt);
+      if (text.length !== revealing.target) {
+        revealing.target = text.length;
+        revealing.rate = revealRate(text.length - revealing.visible);
+      }
+      const next = revealLength(text, revealing.visible, dt, revealing.rate);
       const done = status !== 'inProgress' && next === text.length;
       if (next !== revealing.visible || done) {
         this.markdown.stream(docKey, text.slice(0, next), done);

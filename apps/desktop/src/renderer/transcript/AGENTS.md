@@ -42,7 +42,7 @@
 
 | 常量 | 含义 |
 |---|---|
-| `STREAMING.revealTauMs = 50`、`minCharsPerSecond = 120`、`maxBacklogChars = 400` | 按动画帧追上已收到的文本，尾部至少每秒显示 120 字符，积压至多 400 字符。 |
+| `STREAMING`（ADR-0114）| 按积压量在 50–320 ms 内分帧追上，末行在停顿时恢复正常对比度。 |
 | `SCROLL_FOLLOW.releasePx = 2`、`resumePx = 40` | 用户向上滚到离底超过 2 px 时解除跟随，向下滚到离底 40 px 以内恢复。 |
 | `SCROLL_FOLLOW.buttonPx = 200`、`userInputWindowMs = 150` | 离底超过 200 px 显示“回到底部”，用户输入后的 150 ms 内保留视口。 |
 | `SCROLL_FOLLOW.inputFrames = 4` | 用户输入后 4 个动画帧内到达的滚动也算用户的（渲染进程繁忙时帧会晚于 150 ms）；算作用户的滚动从它到达时重新计窗口，整段平滑滚动都是用户的。 |

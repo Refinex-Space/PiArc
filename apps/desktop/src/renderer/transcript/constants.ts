@@ -30,18 +30,17 @@ export type ScrollFollowThresholds = typeof SCROLL_FOLLOW;
 
 /** Streaming rhythm: how received text is revealed frame by frame. */
 export const STREAMING = {
-  /**
-   * Time constant of the reveal: each frame shows the fraction `1 - e^(-dt/tau)` of the text
-   * received but not yet shown, so the display trails the stream by about `tau` (ms).
-   */
-  revealTauMs: 50,
-  /** Slowest reveal while text is waiting, so the tail of a message does not crawl (chars/s). */
+  /** Short deltas catch up in roughly three 60 Hz frames. */
+  shortWindowMs: 50,
+  /** Larger bursts extend their reveal window up to this deadline. */
+  burstWindowMs: 320,
+  charsPerSecond: 600,
   minCharsPerSecond: 120,
-  /** The display never trails the received text by more than this (chars). */
-  maxBacklogChars: 400,
+  /** A pause in paints must not spend the entire burst budget on one frame. */
+  maxFrameMs: 40,
+  /** Clear the prose edge when no further Markdown arrives. */
+  settleMs: 100,
 } as const;
-
-export type StreamingParameters = typeof STREAMING;
 
 /** Virtual list. */
 export const VIRTUAL_LIST = {

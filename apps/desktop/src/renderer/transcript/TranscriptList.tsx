@@ -173,11 +173,11 @@ export function TranscriptList({
     if (scroller === null) {
       return;
     }
-    const observer = new ResizeObserver(() => {
-      setWidth(scroller.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.round(entry.contentRect.width));
     });
     observer.observe(scroller);
-    setWidth(scroller.clientWidth);
+    setWidth(scroller.firstElementChild?.clientWidth ?? scroller.clientWidth);
     return () => {
       observer.disconnect();
     };

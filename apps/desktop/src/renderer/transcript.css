@@ -25,7 +25,7 @@
 /* A styled scrollbar is never an overlay scrollbar, so it stays visible and draggable on every
    platform (macOS without a mouse and Windows 11 default to hidden overlay scrollbars). */
 .transcript-scroller::-webkit-scrollbar {
-  width: 12px;
+  width: var(--transcript-scrollbar-width, 12px);
 }
 
 .transcript-scroller::-webkit-scrollbar-thumb {
@@ -675,9 +675,33 @@
   text-decoration: underline dotted;
 }
 
-/* A reply or message that arrives while the pane is open eases in; rows mounted by scrolling are
-   already complete and do not. */
-.conversation .row-agent.is-inProgress,
+/* Only the last line of growing prose softens. A quiet stream, a finished reply,
+   and non-prose blocks keep their normal ink. The overlay has no layout or input box. */
+@media (forced-colors: none) {
+  :root:not([data-reduce-motion='true']):not([data-color-mode$='HighContrast'])
+    .row-agent[data-parsed='partial']
+    > .md
+    > :is(p, ul, ol, blockquote):last-child {
+    position: relative;
+    &::after {
+      content: '';
+      position: absolute;
+      pointer-events: none;
+      inset: auto 0 0;
+      height: min(1lh, 100%);
+      background: linear-gradient(transparent, var(--piarc-workbench-canvas));
+      opacity: 0;
+      transition: opacity var(--piarc-motion-fast) linear;
+    }
+  }
+  :root:not([data-reduce-motion='true']):not([data-color-mode$='HighContrast'])
+    .row-agent[data-revealing][data-parsed='partial']
+    > .md
+    > :is(p, ul, ol, blockquote):last-child::after {
+    opacity: 0.3;
+  }
+}
+
 .conversation .row-user.is-sending {
   animation: row-arrive var(--piarc-motion-normal) var(--piarc-motion-curve-out);
 }

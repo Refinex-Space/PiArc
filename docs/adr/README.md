@@ -127,5 +127,6 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0111](0111-in-app-updates.md) | 应用内更新：GitHub Releases 的最新正式版是唯一更新源（产物命名为契约，更新说明 `piarc-release-notes.json` 列在签名清单里），Core 经生效代理检测、下载并校验，主进程安装（macOS 自行替换应用包、Windows 经 Velopack 本地源）；设置"关于"页、菜单"检查更新…"与侧栏提示 | 已接受（修订 0018 第 2 条） |
 | [0112](0112-ci-tiers-and-change-scope.md) | CI 分层：PR 与 `main` 由 `scripts/ci/changes.mjs` 按变更范围（文档、前端、全量）跑 verify 与 L4 冒烟集（安全边界与核心会话流程，开发形态），必需检查由汇总作业上报；L4 全量、发布构建检查、性能冒烟、四目标 Core 与安装包移到 Nightly；发布在要打标签的提交上跑 Nightly，Release 工作流自带运行时探测；L4 在 CI 上最多重跑两次 | 已接受（修订测试规范的运行时机） |
 | [0113](0113-default-conversation-view.md) | 在外观设置中选择默认对话视图，初始为普通；标题菜单单独设置当前会话 | 已接受（修订 0045、0079） |
+| [0114](0114-streaming-reveal-and-scrollbar.md) | 将突发输出分帧显示，会话滚动条位于停靠状态栏右侧 | 已接受（修订 0078） |
 | [0100](0100-two-tier-composer-and-context-tray.md) | 两层输入卡片（编辑区在上、模式与模型等在卡片内的操作行）与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏 | 已接受（修订 0073 的 composer 范围） |
 | [0079](0079-turn-work-grouping.md) | 回合过程的合并与收起：思考并入工具组、运行中展开、之后收起，思考默认折叠 | 已接受（取代 0078 第 6 条一项） |

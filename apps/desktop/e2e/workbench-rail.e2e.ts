@@ -39,10 +39,41 @@ test('the session rail remembers disclosure and pointer or keyboard ordering', a
   page,
   workspaces,
 }, info) => {
-  await openSession(app, page, workspaces, 'Rail order', 't27-usage', 'Measure the window');
+  await openSession(
+    app,
+    page,
+    workspaces,
+    'Rail order',
+    't27-usage',
+    'Measure the window. '.repeat(450),
+  );
   await idle(page);
   await page.getByTestId('usage-ring').click();
   const rail = page.getByTestId('panel-area-rail');
+  await page.getByTestId('user-message-more').click();
+  // On a docked rail the native transcript scrollbar is outside the cards.
+  await expect
+    .poll(() =>
+      page.getByTestId('transcript-scroller').evaluate((scroller) => {
+        const card = document.querySelector('.workbench-rail .rail-section');
+        return (
+          card !== null &&
+          scroller.getBoundingClientRect().left + scroller.clientWidth >=
+            card.getBoundingClientRect().right
+        );
+      }),
+    )
+    .toBe(true);
+  await expect(rail.locator('.rail-sections')).toHaveCSS('padding-inline-end', '2px');
+  const feed = page.getByTestId('transcript-scroller');
+  await expect.poll(() => feed.evaluate((el) => el.scrollTop)).toBeGreaterThan(150);
+  const box = await feed.boundingBox();
+  if (!box) throw new Error('Missing transcript');
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height - 4);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width - 6, box.y + box.height - 150, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.getByTestId('transcript')).toHaveAttribute('data-following', 'false');
   const sections = rail.locator('.rail-section');
   const order = () =>
     sections.evaluateAll((elements) => elements.map((el) => el.getAttribute('data-section')));
