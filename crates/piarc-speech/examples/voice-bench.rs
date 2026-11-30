@@ -159,6 +159,7 @@ fn options(id: &str, hotwords: bool) -> SessionOptions {
 }
 
 /// CPU seconds this process has used (`ps`, user + system).
+#[cfg(not(windows))]
 fn cpu_seconds() -> f64 {
     let out = Command::new("ps")
         .args(["-o", "time=", "-p", &std::process::id().to_string()])
@@ -172,6 +173,7 @@ fn cpu_seconds() -> f64 {
 }
 
 /// This process's physical footprint in MiB (`footprint`), if the tool answers.
+#[cfg(not(windows))]
 fn footprint_mib() -> Option<f64> {
     let out = Command::new("footprint")
         .arg(std::process::id().to_string())
@@ -188,6 +190,38 @@ fn footprint_mib() -> Option<f64> {
         "GB" => value * 1024.0,
         _ => return None,
     })
+}
+
+// Match the hosted Windows app-memory probe: count private resident pages, not virtual
+// commit size. Read counters for this benchmark process, never the PowerShell child.
+#[cfg(windows)]
+fn process_counter(script: &str) -> Option<u64> {
+    let out = Command::new("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env("PIARC_BENCH_PID", std::process::id().to_string())
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    String::from_utf8(out.stdout).ok()?.trim().parse().ok()
+}
+
+#[cfg(windows)]
+fn cpu_seconds() -> f64 {
+    let ticks = process_counter(
+        "(Get-Process -Id $env:PIARC_BENCH_PID -ErrorAction Stop).TotalProcessorTime.Ticks",
+    )
+    .expect("read this process's CPU time");
+    ticks as f64 / 10_000_000.0
+}
+
+#[cfg(windows)]
+fn footprint_mib() -> Option<f64> {
+    let bytes = process_counter(
+        "(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -Filter \"IDProcess=$env:PIARC_BENCH_PID\" -ErrorAction Stop).WorkingSetPrivate",
+    )?;
+    Some(bytes as f64 / 1_048_576.0)
 }
 
 /// Duration and the offset of the first 20 ms window louder than -40 dBFS, in seconds.

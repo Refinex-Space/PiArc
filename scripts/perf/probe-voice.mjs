@@ -13,7 +13,8 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { isMain, isRecord, repoRoot } from '../lib/repo.mjs';
-import { bench, prepareCorpus } from '../speech/eval.mjs';
+import { performanceSynthesizer } from './voice-fixture/synthesize.mjs';
+import { bench, prepareCorpus, WORK } from '../speech/eval.mjs';
 
 /**
  * The 95th percentile (nearest rank) of `values`.
@@ -55,7 +56,10 @@ export async function measure() {
     'speech-assets',
     `${process.platform}-${process.arch}`,
   );
-  const { files } = await prepareCorpus();
+  const { files } = await prepareCorpus(
+    await performanceSynthesizer(),
+    path.join(WORK, 'performance-corpus'),
+  );
   const first = await bench(assets, files, { hotwords: true, cold: 20 });
   const second = await bench(assets, files, { hotwords: true });
   const reports = [first, second];
