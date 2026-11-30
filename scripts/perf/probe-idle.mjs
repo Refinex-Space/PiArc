@@ -5,6 +5,7 @@
 // animation-frame callbacks and the terminal panel's frames are counted: both must stay 0.
 //
 //   node scripts/perf/probe-idle.mjs --form packaged --lane nightly --out <file.json>
+import { expect } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -109,9 +110,12 @@ export async function measure(options) {
     await page.keyboard.press('Control+Backquote');
     await page.getByTestId('terminal-panel').waitFor();
     // The shell drew its prompt; then nothing should happen.
-    await page.waitForFunction(
-      '(globalThis.__piarcTerminalPanel?.stats().framesReceived ?? 0) > 0',
-    );
+    await expect
+      .poll(
+        () => page.evaluate('(globalThis.__piarcTerminalPanel?.stats().framesReceived ?? 0) > 0'),
+        { timeout: 30_000 },
+      )
+      .toBe(true);
     await page.getByTestId('composer-input').click();
     await sleep(5000);
     const mainPid = await app.evaluate(() => process.pid);

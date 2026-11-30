@@ -83,6 +83,15 @@ jobs:
       - name: Full measurement
         run: node scripts/perf/run.mjs --lane nightly
 
+      # Keep the short measurements available while the independent hour-long probe runs.
+      - name: Upload the full measurement report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-measurements-${{ matrix.os }}
+          path: tmp/perf/nightly/report.json
+          if-no-files-found: error
+
       - name: Shortened long run (one hour)
         if: always()
         env:
