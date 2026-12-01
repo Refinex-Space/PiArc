@@ -21,3 +21,11 @@ it('requires every measurement for the correct platform and lane; zero growth is
     ),
   ).toEqual(['long-run-growth-main']);
 });
+
+it('keeps the checked-in release references complete when the metric list changes', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  execFileSync(process.execPath, [
+    fileURLToPath(new URL('./check-references.mjs', import.meta.url)),
+  ]);
+});

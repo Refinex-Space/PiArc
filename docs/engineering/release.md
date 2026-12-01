@@ -80,7 +80,7 @@
 
 ### 5.1 发版前
 
-收到发版请求先给出候选 SHA、缺失的前提、已通过和待运行的检查。先执行 `node scripts/release/version.mjs check`、`node scripts/release/check-references.mjs` 和能力清单检查，再核对 main 及候选最近的 CI、Nightly、Perf、L3 和审计记录。目标是在十分钟内说明“可进入验收”“验收中”或“阻塞”。完整基线在日常 Nightly 维护；发现缺项或已知回归时，在修复分支先复现失败项。候选收敛后进行完整验收并做四目标演练，同一 SHA 正在运行或已通过的演练直接引用其记录。测试报告按源码 SHA、工作流、平台和机器类别追溯。
+收到发版请求先给出候选 SHA、缺失的前提、已通过和待运行的检查。运行 `node scripts/release/status.mjs` 可一次列出当前提交的 CI、依赖审计、L3、性能、完整 Nightly、发布演练和正式签名工作流及其链接。这个只读查询单列缺失的运行，并区分手动演练和标签发布。先执行 `node scripts/release/version.mjs check`、`node scripts/release/check-references.mjs` 和能力清单检查，再核对 main 及候选最近的 CI、Nightly、Perf、L3 和审计记录。目标是在十分钟内说明“可进入验收”“验收中”或“阻塞”。完整基线在日常 Nightly 维护；发现缺项或已知回归时，在修复分支先复现失败项。候选收敛后进行完整验收并做四目标演练，同一 SHA 正在运行或已通过的演练直接引用其记录。测试报告按源码 SHA、工作流、平台和机器类别追溯。
 
 目标提交上的完整 Nightly、本机全量验证以及下列门禁保持有效。签名确认仍由受保护环境的维护者操作。
 
