@@ -13,8 +13,8 @@ const stages = [
   { label: 'Tagged release', file: 'release.yml', event: 'push' },
 ];
 
-/** @param {unknown} response @param {string} sha @param {string} repo */
-export function releaseStages(response, sha, repo) {
+/** @param {unknown} response @param {string} sha @param {string} repo @param {string} tag */
+export function releaseStages(response, sha, repo, tag) {
   if (!isRecord(response) || !Array.isArray(response.workflow_runs))
     throw new Error('Invalid workflow run list');
   const runs = response.workflow_runs
@@ -27,12 +27,16 @@ export function releaseStages(response, sha, repo) {
     );
   return stages.map(({ label, file, event }) => {
     const matches = runs.filter(
-      (r) => r.path === '.github/workflows/' + file && (!event || r.event === event),
+      (r) =>
+        r.path === '.github/workflows/' + file &&
+        (!event || r.event === event) &&
+        (event !== 'push' || r.head_branch === tag),
     );
     matches.sort((a, b) => Number(b.id) - Number(a.id));
     const run = matches[0];
     return {
       label,
+      id: typeof run?.id === 'number' ? run.id : undefined,
       result: run ? String(run.conclusion ?? run.status) : 'no run for this SHA',
       url: typeof run?.html_url === 'string' ? run.html_url : '',
     };
@@ -49,8 +53,13 @@ if (isMain(import.meta.url)) {
     }).trim();
   const repo = read('gh', ['repo', 'view', '--json', 'nameWithOwner', '--jq', '.nameWithOwner']);
   const sha = read('git', ['rev-parse', '--verify', 'HEAD']);
+  /** @type {unknown} */
+  const pkg = JSON.parse(read('git', ['show', 'HEAD:apps/desktop/package.json']));
+  if (!isRecord(pkg) || typeof pkg.version !== 'string')
+    throw new Error('Missing committed desktop version');
+  const tag = 'v' + pkg.version;
   const dirty = read('git', ['status', '--porcelain']);
-  console.log(repo + ' @ ' + sha);
+  console.log(repo + ' ' + tag + ' @ ' + sha);
   if (dirty) console.log('Local edits are outside the commit shown below.');
   /** @type {unknown} */
   const pages = JSON.parse(
@@ -66,6 +75,24 @@ if (isMain(import.meta.url)) {
   const runs = pages.flatMap((/** @type {unknown} */ p) =>
     isRecord(p) && Array.isArray(p.workflow_runs) ? p.workflow_runs.filter(isRecord) : [],
   );
-  for (const { label, result, url } of releaseStages({ workflow_runs: runs }, sha, repo))
+  const snapshot = releaseStages({ workflow_runs: runs }, sha, repo, tag);
+  for (const { label, result, url } of snapshot)
     console.log(label.padEnd(24) + ' ' + result.padEnd(22) + ' ' + url);
+  const signing = snapshot.find((stage) => stage.label === 'Tagged release');
+  if (signing?.id !== undefined && signing.result === 'waiting') {
+    /** @type {unknown} */
+    const deployments = JSON.parse(
+      read('gh', [
+        'api',
+        'repos/' + repo + '/actions/runs/' + String(signing.id) + '/pending_deployments',
+      ]),
+    );
+    if (!Array.isArray(deployments)) throw new Error('Invalid pending deployment list');
+    if (
+      deployments
+        .filter(isRecord)
+        .some((d) => isRecord(d.environment) && d.environment.name === 'release')
+    )
+      console.log('Maintainer approval is open: ' + signing.url);
+  }
 }

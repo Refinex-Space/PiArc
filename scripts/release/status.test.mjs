@@ -8,6 +8,7 @@ it('reports only matching repository, commit, workflow and release event, includ
     id: 1,
     path: '.github/workflows/release.yml',
     event: 'push',
+    head_branch: 'v1.1.0',
     head_sha: sha,
     head_repository: { full_name: repo },
     conclusion: 'success',
@@ -20,9 +21,10 @@ it('reports only matching repository, commit, workflow and release event, includ
     { ...published, id: 4, event: 'workflow_dispatch', conclusion: 'failure', html_url: 'failure' },
     { ...published, id: 5, head_sha: 'b'.repeat(40) },
     { ...published, id: 6, head_repository: { full_name: 'fork/PiArc' } },
+    { ...published, id: 8, head_branch: 'main' },
     { ...published, id: 7, path: '.github/workflows/other.yml' },
   ];
-  const result = releaseStages({ workflow_runs: runs }, sha, repo);
+  const result = releaseStages({ workflow_runs: runs }, sha, repo, 'v1.1.0');
   expect(result.find((s) => s.label === 'Tagged release')).toMatchObject({
     result: 'waiting',
     url: 'approval',
