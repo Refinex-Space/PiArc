@@ -43,6 +43,34 @@ export function releaseStages(response, sha, repo, tag) {
   });
 }
 
+const blocked = new Set([
+  'failure',
+  'timed_out',
+  'cancelled',
+  'action_required',
+  'startup_failure',
+]);
+
+/** @param {unknown} response */
+export function blockingJobs(response) {
+  if (!isRecord(response) || !Array.isArray(response.jobs)) throw new Error('Invalid job list');
+  return response.jobs
+    .filter(isRecord)
+    .flatMap((job) =>
+      typeof job.name === 'string' &&
+      typeof job.conclusion === 'string' &&
+      blocked.has(job.conclusion)
+        ? [
+            job.name +
+              ' (' +
+              job.conclusion +
+              ')' +
+              (typeof job.url === 'string' ? ' ' + job.url : ''),
+          ]
+        : [],
+    );
+}
+
 if (isMain(import.meta.url)) {
   /** @param {string} command @param {string[]} args */
   const read = (command, args) =>
@@ -76,8 +104,18 @@ if (isMain(import.meta.url)) {
     isRecord(p) && Array.isArray(p.workflow_runs) ? p.workflow_runs.filter(isRecord) : [],
   );
   const snapshot = releaseStages({ workflow_runs: runs }, sha, repo, tag);
-  for (const { label, result, url } of snapshot)
+  for (const { label, id, result, url } of snapshot) {
     console.log(label.padEnd(24) + ' ' + result.padEnd(22) + ' ' + url);
+    if (
+      id !== undefined &&
+      (result === 'in_progress' || result === 'queued' || blocked.has(result))
+    ) {
+      const jobs = blockingJobs(
+        JSON.parse(read('gh', ['run', 'view', String(id), '--repo', repo, '--json', 'jobs'])),
+      );
+      for (const job of jobs) console.log('  ' + job);
+    }
+  }
   const signing = snapshot.find((stage) => stage.label === 'Tagged release');
   if (signing?.id !== undefined && signing.result === 'waiting') {
     /** @type {unknown} */

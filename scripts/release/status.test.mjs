@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { releaseStages } from './status.mjs';
+import { blockingJobs, releaseStages } from './status.mjs';
 
 it('reports only matching repository, commit, workflow and release event, including a newer failure', () => {
   const repo = 'test/PiArc',
@@ -34,4 +34,17 @@ it('reports only matching repository, commit, workflow and release event, includ
     url: 'failure',
   });
   expect(result.find((s) => s.label === 'Performance')?.result).toBe('no run for this SHA');
+});
+
+it('shows an already-failed platform while its sibling is still measuring', () => {
+  expect(
+    blockingJobs({
+      jobs: [
+        { name: 'macOS short', conclusion: 'failure', url: 'failed-job' },
+        { name: 'macOS long', conclusion: '', status: 'in_progress' },
+        { name: 'Windows short', conclusion: 'success' },
+        { name: 'sign', conclusion: 'skipped' },
+      ],
+    }),
+  ).toEqual(['macOS short (failure) failed-job']);
 });
