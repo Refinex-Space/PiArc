@@ -1,0 +1,60 @@
+# Temporary release investigation. Never used as a required release check.
+name: Paired release diagnostics
+on:
+  push:
+    branches: [perf/diagnose-1.1.0]
+permissions:
+  contents: read
+jobs:
+  comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Measure both revisions on the same runner in ABBA order
+        shell: bash
+        env:
+          REFERENCE: fe5165dcab3e6e5025a5e741ea868e833af80459
+          CANDIDATE: 70f3758a9157f82428fa592b799807c939364f97
+        run: |
+          set -eu
+          mkdir -p "$RUNNER_TEMP/paired"
+          git show "$CANDIDATE:scripts/dev/fetch-binaries.mjs" > "$RUNNER_TEMP/download-locked.mjs"
+          previous=''
+          metrics='first-token-overhead,voice-idle-footprint'
+          if [ "$RUNNER_OS" = macOS ]; then
+            metrics='cold-start,first-token-overhead,stream-long-tasks,switch-cold,ahp-round-trip-p95,terminal-echo-p95,idle-cpu-hidden,voice-cold-load,voice-stop-to-final,browser-snapshot-1k,browser-snapshot-10k,browser-occlusion'
+          fi
+          for sample in reference1 candidate1 candidate2 reference2; do
+            case "$sample" in reference*) revision="$REFERENCE";; candidate*) revision="$CANDIDATE";; esac
+            if [ "$previous" != "$revision" ]; then
+              git restore scripts/dev/fetch-binaries.mjs
+              git checkout --detach "$revision"
+              cp "$RUNNER_TEMP/download-locked.mjs" scripts/dev/fetch-binaries.mjs
+              npm ci --ignore-scripts
+              npm ci --ignore-scripts --prefix scripts/perf/voice-fixture
+              npm run package:desktop -- --flavor development
+              previous="$revision"
+            fi
+            # Collect raw values for the named investigations. The full release gate runs separately.
+            node scripts/perf/run.mjs --lane nightly --only "$metrics" --runs 1 --record-only
+            mkdir "$RUNNER_TEMP/paired/$sample"
+            cp -R tmp/perf/nightly/. "$RUNNER_TEMP/paired/$sample/"
+          done
+      - name: Publish both sides of the diagnostic comparison
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: paired-${{ matrix.os }}
+          path: ${{ runner.temp }}/paired
+          if-no-files-found: error
