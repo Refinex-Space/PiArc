@@ -28,6 +28,9 @@ function failuresInGroup(
     if (item.status !== 'completed' && item.status !== 'failed') return undefined;
     if (
       item.type === 'browser' ||
+      (item.type === 'dynamicToolCall' &&
+        item.tool === 'Memory' &&
+        (item.arguments.action === 'save' || item.arguments.action === 'delete')) ||
       (item.type === 'commandExecution' && item.execution?.task) ||
       isImagePath(readPath(item) ?? '')
     )

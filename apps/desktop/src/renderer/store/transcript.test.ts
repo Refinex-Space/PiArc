@@ -466,6 +466,37 @@ describe('completed work disclosures', () => {
     }));
   const expected = [{ members: ['group:r', 'note', 'group:b'], failures: 1 }];
 
+  it.each(['save', 'delete'])(
+    'keeps a persistent Memory %s action reachable from a completed turn',
+    (action) => {
+      const tx = new SessionTranscript();
+      const memory: Item = {
+        ...read('m'),
+        type: 'dynamicToolCall',
+        tool: 'Memory',
+        arguments: { action, name: 'build' },
+      };
+      const changed = [
+        user('u', 'Remember this'),
+        text('note', 'Keeping a note'),
+        memory,
+        text('a', 'Done'),
+      ];
+      tx.apply(liveTurn('t', changed).slice(0, -1));
+      tx.apply([
+        note('turn/completed', {
+          turnId: 't',
+          status: 'completed',
+          work: { progress: ['note'], answers: ['a'] },
+        }),
+      ]);
+      expect(tx.rowIds()).toContain('group:m');
+      expect(
+        [...tx.completedSections().values()].flatMap((section) => section.members),
+      ).not.toContain('group:m');
+    },
+  );
+
   it('waits for a successful turn and keeps both final blocks outside', () => {
     for (const status of ['completed', 'interrupted', 'failed']) {
       const tx = new SessionTranscript();
