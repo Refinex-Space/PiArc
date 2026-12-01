@@ -50,6 +50,8 @@ pub enum ReminderType {
     /// Skills became available or changed during the session, or a `paths` skill matched a
     /// file (T37, capability `skills`).
     SkillsChanged,
+    /// Context chosen explicitly in the composer.
+    InputReferences,
     /// The output style changed during the session (T37, capability `skills`).
     OutputStyle,
     /// The agent changed front-end files a running development server serves: look at the

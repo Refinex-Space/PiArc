@@ -334,6 +334,7 @@ const LAB_MENTIONS: MentionSource = {
 };
 
 const LAB_COMMANDS = [
+  { name: 'doc-craft', description: 'Draft documentation', source: 'user', kind: 'skill' },
   { name: 'clear', description: '', source: 'builtIn', kind: 'builtIn' },
   { name: 'compact', description: '', source: 'builtIn', kind: 'builtIn' },
   { name: 'help', description: '', source: 'builtIn', kind: 'builtIn' },

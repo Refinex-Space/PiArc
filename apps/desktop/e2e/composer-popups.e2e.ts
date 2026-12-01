@@ -164,7 +164,15 @@ test('the + panel is a single grouped list anchored to the composer, with inline
   await trigger.click();
   await row.click();
   await expect(panel).toHaveCount(0);
-  await expect(page.getByTestId('home-input')).toContainText('skill-03');
+  const input = page.getByTestId('home-input');
+  await expect(input).toContainText('skill-03');
+  await input.click();
+  await page.keyboard.press('End');
+  await page.keyboard.insertText('前后');
+  await page.keyboard.press('ArrowLeft');
+  await trigger.click();
+  await row.click();
+  await expect(input).toHaveText('/skill-03 前/skill-03 后');
 });
 
 test('the add panel covers the location tray and gives names priority over descriptions on the global scrollbar', async ({

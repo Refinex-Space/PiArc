@@ -961,6 +961,7 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'transcript.reminder.hookContext': 'hook 上下文',
   'transcript.reminder.contextRestore': '压缩后恢复的上下文',
   'transcript.reminder.mcpChanged': 'MCP 工具变化',
+  'transcript.reminder.inputReferences': '已选引用',
   'transcript.reminder.skillsChanged': 'Skills 变化',
   'transcript.reminder.outputStyle': '输出风格变化',
   'transcript.reminder.browserVerify': '在浏览器中检查页面',

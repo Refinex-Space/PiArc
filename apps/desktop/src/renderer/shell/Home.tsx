@@ -21,6 +21,7 @@ import { reason } from './errors.js';
 import { StartDeclined, startSession } from './start-session.js';
 import { baseName, useUi } from './ui.js';
 import { NoticeBar } from './NoticeBar.js';
+import { MentionText } from '../transcript/rows/common.js';
 import { ActivityMark } from '../transcript/rows/ActivityMark.js';
 
 interface HomeProps {
@@ -67,7 +68,7 @@ function HomeForm({
   const [mode, setMode] = useState<PermissionMode>();
   const [busy, setBusy] = useState(false);
   const starting = useRef(false);
-  const [echo, setEcho] = useState<string>();
+  const [echo, setEcho] = useState<Pick<ComposerSubmission, 'text' | 'spans'>>();
   const [error, setError] = useState(failure);
   const tree = useWorktreeChoice(workspace);
   const modelButton = useRef<HTMLButtonElement>(null);
@@ -203,7 +204,7 @@ function HomeForm({
         onStep: (step) => {
           if (step.kind === 'echo') {
             flushSync(() => {
-              setEcho(step.text);
+              setEcho({ text: step.text, spans: submission.spans });
             });
             return;
           }
@@ -330,7 +331,9 @@ function HomeForm({
           <div className="home-pending">
             <div className="row row-user is-sending">
               <div className="row-user-bubble" data-testid="optimistic-message">
-                <div className="row-user-text">{echo}</div>
+                <div className="row-user-text">
+                  <MentionText text={echo.text} mentions={echo.spans} />
+                </div>
               </div>
             </div>
             <div className="row row-working" role="status" data-testid="home-starting">

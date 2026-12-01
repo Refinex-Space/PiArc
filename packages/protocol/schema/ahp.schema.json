@@ -10591,27 +10591,97 @@
       "type": "object"
     },
     "InputMention": {
-      "description": "A file the user mentioned with `@`: the span of the input's text that names it.",
-      "properties": {
-        "end": {
-          "description": "UTF-16 offset just past the mention.",
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
+      "anyOf": [
+        {
+          "additionalProperties": false,
+          "description": "A workspace file. This is also the original T19 wire format.",
+          "properties": {
+            "end": {
+              "description": "Exclusive end.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "path": {
+              "description": "Workspace-relative path.",
+              "type": "string"
+            },
+            "start": {
+              "description": "Inclusive start.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["path", "start", "end"],
+          "type": "object"
         },
-        "path": {
-          "description": "The file as the text spells it after the `@`, relative to the session's working\ndirectory.",
-          "type": "string"
+        {
+          "additionalProperties": false,
+          "description": "A catalog entry explicitly chosen in the slash palette.",
+          "properties": {
+            "command": {
+              "description": "Catalog name without the slash.",
+              "type": "string"
+            },
+            "commandKind": {
+              "description": "Command type at selection.",
+              "type": "string"
+            },
+            "end": {
+              "description": "Exclusive end.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "plugin": {
+              "description": "The package that supplied this catalog entry.",
+              "type": ["string", "null"]
+            },
+            "source": {
+              "description": "Catalog source at selection.",
+              "type": "string"
+            },
+            "start": {
+              "description": "Inclusive start.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["command", "commandKind", "source", "start", "end"],
+          "type": "object"
         },
-        "start": {
-          "description": "UTF-16 offset of the `@` in the text.",
-          "format": "uint64",
-          "minimum": 0,
-          "type": "integer"
+        {
+          "additionalProperties": false,
+          "description": "A resource from the active environment.",
+          "properties": {
+            "end": {
+              "description": "Exclusive end.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "label": {
+              "description": "Public display name.",
+              "type": "string"
+            },
+            "resource": {
+              "description": "Stable resource id.",
+              "type": "string"
+            },
+            "start": {
+              "description": "Inclusive start.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["resource", "label", "start", "end"],
+          "type": "object"
         }
-      },
-      "required": ["path", "start", "end"],
-      "type": "object"
+      ],
+      "description": "A selected element in the user's original text. Offsets count UTF-16 code units."
     },
     "InspectKind": {
       "description": "Metadata available through inspection.",
@@ -16138,6 +16208,11 @@
           "type": "string"
         },
         {
+          "const": "inputReferences",
+          "description": "Context chosen explicitly in the composer.",
+          "type": "string"
+        },
+        {
           "const": "outputStyle",
           "description": "The output style changed during the session (T37, capability `skills`).",
           "type": "string"
@@ -18162,6 +18237,10 @@
           },
           "type": "array"
         },
+        "referenceContext": {
+          "description": "Model context resolved by Core from explicitly selected inline references.",
+          "type": ["string", "null"]
+        },
         "requestId": {
           "description": "Idempotency key chosen by Core; repeating it returns the first answer.",
           "type": "string"
@@ -18289,6 +18368,10 @@
             "$ref": "#/$defs/InputMention"
           },
           "type": "array"
+        },
+        "referenceContext": {
+          "description": "Model context resolved by Core from explicitly selected inline references.",
+          "type": ["string", "null"]
         },
         "requestId": {
           "description": "Idempotency key chosen by Core; repeating it returns the turn already started.",

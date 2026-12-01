@@ -124,6 +124,7 @@ const TYPES: readonly ReminderType[] = [
   'contextRestore',
   'mcpChanged',
   'skillsChanged',
+  'inputReferences',
   'outputStyle',
   'browserVerify',
   'browserState',

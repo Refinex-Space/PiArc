@@ -1,5 +1,6 @@
 // Checks for request params and results arriving over AHP (a system boundary): values are
 // `unknown` until one of these functions has narrowed them.
+import { inputMention } from '@piarc/protocol';
 import type {
   CommitMessageParams,
   GitAssistParams,
@@ -144,20 +145,20 @@ export function parseTrust(result: unknown): { trusted: boolean } | undefined {
 export function inputFields(
   method: string,
   params: Fields,
-): { text: string; mentions: InputMention[]; attachments: InputAttachment[] } {
+): {
+  text: string;
+  mentions: InputMention[];
+  attachments: InputAttachment[];
+  referenceContext?: string;
+} {
   const text = textField(method, params);
   const mentions = listField(method, params, 'mentions', (value, index) => {
-    if (
-      isFields(value) &&
-      typeof value.path === 'string' &&
-      value.path.length > 0 &&
-      isCount(value.start) &&
-      isCount(value.end) &&
-      value.start < value.end &&
-      value.end <= text.length
-    ) {
-      return { path: value.path, start: value.start, end: value.end };
-    }
+    const mention = inputMention(value);
+    const original =
+      isFields(params.command) && typeof params.command.input === 'string'
+        ? params.command.input
+        : text;
+    if (mention && mention.end <= original.length) return mention;
     throw new AhpError(
       'invalidParams',
       `${method}: mentions[${String(index)}] is not a mention of the text`,
@@ -192,7 +193,8 @@ export function inputFields(
       details: { member: 'attachments' },
     });
   });
-  return { text, mentions, attachments };
+  const referenceContext = optionalString(method, params, 'referenceContext');
+  return { text, mentions, attachments, ...(referenceContext ? { referenceContext } : {}) };
 }
 
 function listField<T>(

@@ -215,6 +215,23 @@ export function MentionText({
     if (mention.start > at) {
       parts.push(text.slice(at, mention.start));
     }
+    if ('command' in mention || 'resource' in mention) {
+      const literal = text.slice(mention.start, mention.end);
+      const command = 'command' in mention;
+      const expected = command ? '/' + mention.command : '@' + mention.label;
+      parts.push(
+        literal === expected ? (
+          <span key={index} className={command ? 'command-chip' : 'reference-chip'}>
+            <span className="command-chip-slash">{literal[0]}</span>
+            {literal.slice(1)}
+          </span>
+        ) : (
+          literal
+        ),
+      );
+      at = mention.end;
+      continue;
+    }
     parts.push(
       onOpen ? (
         <button

@@ -18,6 +18,8 @@ export interface SnippetData {
 /** The data a command chip stores: a slash command or skill the user picked (ADR-0080). */
 export interface CommandData {
   readonly name: string;
+  readonly plugin?: string;
+  readonly source: string;
   /** `command`, `skill`, ... as Core lists it. */
   readonly kind: string;
   /** Shown as the chip's tooltip. */
@@ -79,7 +81,7 @@ export const composerSchema = new Schema({
       toDOM: (node) => [
         'span',
         {
-          class: 'mention-chip',
+          class: 'mention-chip reference-chip',
           'data-resource-mention': resourceMentionOf(node).id,
           contenteditable: 'false',
         },
@@ -108,7 +110,7 @@ export const composerSchema = new Schema({
       ],
     },
     // A picked command or skill: its name in the accent ink after a quiet slash, its description
-    // as the tooltip. Sent as `/name`; only one at the start of the message runs (Core).
+    // as the tooltip. Submission retains the selected name, source and original text range.
     command: {
       inline: true,
       group: 'inline',
@@ -116,6 +118,8 @@ export const composerSchema = new Schema({
       selectable: false,
       attrs: {
         name: { validate: 'string' },
+        plugin: { default: null, validate: 'string|null' },
+        source: { validate: 'string' },
         kind: { validate: 'string' },
         description: { validate: 'string', default: '' },
       },
@@ -171,11 +175,22 @@ export function snippetOf(node: Node): SnippetData {
 
 /** The data of a command node. */
 export function commandOf(node: Node): CommandData {
-  const { name, kind, description } = node.attrs;
-  if (typeof name !== 'string' || typeof kind !== 'string' || typeof description !== 'string') {
+  const { name, kind, description, source } = node.attrs;
+  if (
+    typeof source !== 'string' ||
+    typeof name !== 'string' ||
+    typeof kind !== 'string' ||
+    typeof description !== 'string'
+  ) {
     throw new TypeError('A command node lost its attributes');
   }
-  return { name, kind, description };
+  return {
+    name,
+    kind,
+    description,
+    source,
+    ...(typeof node.attrs.plugin === 'string' ? { plugin: node.attrs.plugin } : {}),
+  };
 }
 
 /** The data of a mention node. */

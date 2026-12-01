@@ -19,6 +19,7 @@ import { isBlank, serializeDoc } from './serialize.js';
 import {
   commandKey,
   commandPlugin,
+  canOpenCommands,
   continueCommand,
   filterCommands,
   openCommands,
@@ -189,6 +190,17 @@ describe('command palette', () => {
     expect(commandKey.getState(current)?.active).toBe(false);
   });
 
+  it('opens at paragraph and Chinese prose boundaries without interrupting paths or URLs', () => {
+    for (const prefix of ['', 'use ', '请用', '然后，']) {
+      const editor = state(prefix);
+      expect(canOpenCommands(editor, editor.selection.from)).toBe(true);
+    }
+    for (const prefix of ['src', 'https:', 'https://example.com/文档', 'C:\\目录']) {
+      const editor = state(prefix);
+      expect(canOpenCommands(editor, editor.selection.from)).toBe(false);
+    }
+  });
+
   it('opens mid-text once a name follows a slash that starts a word (ADR-0080)', () => {
     let current = EditorState.create({ schema: composerSchema, plugins: [commandPlugin()] });
     current = current.apply(current.tr.insertText('Run /'));
@@ -213,11 +225,19 @@ describe('command palette', () => {
     const doc = composerSchema.node('doc', null, [
       composerSchema.node('paragraph', null, [
         composerSchema.text('Then '),
-        composerSchema.nodes.command.create({ name: 'review', kind: 'command', description: 'd' }),
+        composerSchema.nodes.command.create({
+          name: 'review',
+          kind: 'command',
+          source: 'user',
+          description: 'd',
+        }),
         composerSchema.text(' the diff'),
       ]),
     ]);
     expect(serializeDoc(doc).text).toBe('Then /review the diff');
+    expect(serializeDoc(doc).spans).toEqual([
+      { command: 'review', commandKind: 'command', source: 'user', start: 5, end: 12 },
+    ]);
     expect(isBlank(serializeDoc(doc))).toBe(false);
   });
 });
@@ -235,6 +255,6 @@ it('serializes a resource chip with its stable id without treating it as a file 
   editor = editor.apply(chooseMention(editor, ref));
   const result = serializeDoc(editor.doc);
   expect(result.mentions).toEqual([ref]);
-  expect(result.text).toContain('@orders [resource ' + ref.id + ']');
-  expect(result.spans).toEqual([]);
+  expect(result.text).toBe('@orders ');
+  expect(result.spans).toEqual([{ resource: ref.id, label: 'orders', start: 0, end: 7 }]);
 });

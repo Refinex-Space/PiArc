@@ -11,7 +11,7 @@
 //   words beyond the last argument join it. A missing required argument fails the input.
 // - Result: the text of every message, joined by blank lines. Another content type (image,
 //   audio, a resource) fails the input with a message saying so: PiArc does not send it.
-import type { CommandInfo, PromptCommand, SkillsCatalog } from '@piarc/protocol';
+import type { CommandInfo, InputMention, PromptCommand, SkillsCatalog } from '@piarc/protocol';
 
 import { AhpError } from '../protocol/errors.js';
 import type { McpPrompt, McpPromptMessage } from './connection.js';
@@ -193,13 +193,46 @@ export function withPromptCommands(
 /** An input whose text is a typed MCP prompt command, expanded; other input as it is (a
  * command Core expanded already is left alone). */
 export async function expandInput<
-  T extends { readonly text: string; readonly command?: PromptCommand },
+  T extends {
+    readonly text: string;
+    readonly command?: PromptCommand;
+    readonly mentions?: readonly InputMention[];
+    readonly referenceContext?: string;
+  },
 >(source: PromptSource, input: T, hooks?: ExpansionHooks): Promise<{ input: T; context?: string }> {
-  if (input.command != null) return { input };
-  const expanded = await expandMcpPrompt(source, input.text, hooks);
-  if (expanded === undefined) return { input };
+  const start = input.text.length - input.text.trimStart().length;
+  const head = input.mentions?.find((m) => m.start === start && 'command' in m);
+  const typed = slash(input.text);
+  const expandHead = typed && (!head || ('command' in head && head.command === typed.name));
+  const expanded =
+    !input.command && expandHead ? await expandMcpPrompt(source, input.text, hooks) : undefined;
+  const command = input.command ?? expanded?.command;
+  const parts = input.referenceContext ? [input.referenceContext] : [];
+  const seen = new Set<string>();
+  for (const pick of input.mentions ?? []) {
+    if (!('command' in pick) || pick.commandKind !== 'mcpPrompt') continue;
+    if (pick.source !== 'mcp') throw new AhpError('invalidParams', 'Invalid MCP prompt source');
+    if (command?.kind === 'mcpPrompt' && command.name === pick.command) continue;
+    if (seen.has(pick.command)) continue;
+    seen.add(pick.command);
+    const entry = await expandMcpPrompt(source, '/' + pick.command, hooks);
+    if (!entry) throw new AhpError('invalidParams', 'Unavailable selected MCP prompt');
+    parts.push('/' + pick.command + '\n' + entry.text);
+    if (entry.context) parts.push(entry.context);
+  }
   return {
-    input: { ...input, text: expanded.text, mentions: [], command: expanded.command },
-    ...(expanded.context === undefined ? {} : { context: expanded.context }),
+    input: {
+      ...input,
+      ...(expanded
+        ? {
+            text: expanded.text,
+            command: input.mentions?.length
+              ? { ...expanded.command, input: input.text }
+              : expanded.command,
+          }
+        : {}),
+      ...(parts.length ? { referenceContext: parts.join('\n\n') } : {}),
+    },
+    ...(expanded?.context === undefined ? {} : { context: expanded.context }),
   };
 }

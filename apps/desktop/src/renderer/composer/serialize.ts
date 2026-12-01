@@ -28,11 +28,23 @@ export function serializeDoc(doc: Node): ComposerPayload {
       if (child.type.name === 'snippet') {
         text += snippetText(snippetOf(child));
       } else if (child.type.name === 'command') {
-        text += `/${commandOf(child).name}`;
+        const { name, kind, source, plugin } = commandOf(child);
+        const start = text.length;
+        text += `/${name}`;
+        spans.push({
+          command: name,
+          source,
+          ...(plugin ? { plugin } : {}),
+          commandKind: kind,
+          start,
+          end: text.length,
+        });
       } else if (child.type.name === 'resourceMention') {
         const resource = resourceMentionOf(child);
         mentions.push(resource);
-        text += '@' + resource.label + ' [resource ' + resource.id + ']';
+        const start = text.length;
+        text += '@' + resource.label;
+        spans.push({ resource: resource.id, label: resource.label, start, end: text.length });
       } else if (child.type.name === 'mention') {
         const mention = mentionOf(child);
         mentions.push(mention);

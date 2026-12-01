@@ -984,14 +984,20 @@ impl Request {
         // user typed, before the Agent Host does.
         let mut op = op;
         let mut expansion = None;
+        let mut reference_context = None;
         let hook_context = match &mut op {
             Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) => {
                 // A settings change since the last input runs its ConfigChange hooks first
                 // (T41): a blocked change must not apply to this input's decisions.
                 self.tool_io.check_config(&self.id.0).await;
+                reference_context = self
+                    .tool_io
+                    .reference_context(&self.id.0, &input.text, &input.mentions)
+                    .await
+                    .map_err(|e| Error::feature(&e))?;
                 expansion = self
                     .tool_io
-                    .expand_command(&self.id.0, &input.text)
+                    .expand_command(&self.id.0, &input.text, &input.mentions)
                     .await
                     .map_err(|e| Error::feature(&e))?;
                 let context = self.prompt_hooks(&input.text).await;
@@ -1023,7 +1029,9 @@ impl Request {
             .as_ref()
             .and_then(|c| c.fork.as_ref())
             .map(|f| f.session_id.clone());
-        let result = self.send(op, hook_context, command).await;
+        let result = self
+            .send(op, hook_context, reference_context, command)
+            .await;
         if let Some(child) = fork
             && result.as_ref().map_or(true, |v| {
                 v.get("disposition").and_then(Value::as_str) == Some("queued")
@@ -1054,6 +1062,7 @@ impl Request {
         &self,
         op: Op,
         hook_context: Option<String>,
+        reference_context: Option<String>,
         command: Option<piarc_protocol::skills::PromptCommand>,
     ) -> Result<Value> {
         let supervisor = self.host().await?;
@@ -1063,29 +1072,28 @@ impl Request {
         }
         match op {
             Op::Prompt(input) => {
-                let request_id = match input.request_id {
-                    Some(key) => key,
-                    None => new_session_id()?,
-                };
-                let params = SessionPromptParams {
-                    session_id: self.id.clone(),
-                    request_id: request_id.clone(),
-                    text: input.text,
-                    mentions: input.mentions,
-                    attachments: input.attachments,
-                    hook_context,
-                    command,
-                };
-                self.call::<SessionPrompt>(&supervisor, Some(&request_id), params)
+                self.prompt(&supervisor, input, hook_context, reference_context, command)
                     .await
             }
             Op::Steer(input) => {
-                self.input::<SessionSteer>(&supervisor, input, hook_context, command)
-                    .await
+                self.input::<SessionSteer>(
+                    &supervisor,
+                    input,
+                    hook_context,
+                    reference_context,
+                    command,
+                )
+                .await
             }
             Op::FollowUp(input) => {
-                self.input::<SessionFollowUp>(&supervisor, input, hook_context, command)
-                    .await
+                self.input::<SessionFollowUp>(
+                    &supervisor,
+                    input,
+                    hook_context,
+                    reference_context,
+                    command,
+                )
+                .await
             }
             Op::Compact(instructions) => {
                 let request_id = new_session_id()?;
@@ -1151,11 +1159,38 @@ impl Request {
             })
     }
 
+    async fn prompt(
+        &self,
+        supervisor: &HostSupervisor,
+        input: UserInput,
+        hook_context: Option<String>,
+        reference_context: Option<String>,
+        command: Option<piarc_protocol::skills::PromptCommand>,
+    ) -> Result<Value> {
+        let request_id = match input.request_id {
+            Some(key) => key,
+            None => new_session_id()?,
+        };
+        let params = SessionPromptParams {
+            session_id: self.id.clone(),
+            request_id: request_id.clone(),
+            text: input.text,
+            mentions: input.mentions,
+            attachments: input.attachments,
+            hook_context,
+            reference_context,
+            command,
+        };
+        self.call::<SessionPrompt>(supervisor, Some(&request_id), params)
+            .await
+    }
+
     async fn input<M>(
         &self,
         supervisor: &HostSupervisor,
         input: UserInput,
         hook_context: Option<String>,
+        reference_context: Option<String>,
         command: Option<piarc_protocol::skills::PromptCommand>,
     ) -> Result<Value>
     where
@@ -1172,6 +1207,7 @@ impl Request {
             mentions: input.mentions,
             attachments: input.attachments,
             hook_context,
+            reference_context,
             command,
         };
         self.call::<M>(supervisor, Some(&request_id), params).await

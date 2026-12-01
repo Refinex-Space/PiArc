@@ -316,7 +316,14 @@
 }
 /* A picked command or skill (ADR-0080): its name in the accent ink after a quiet slash, a soft
    glow under the pointer; its description is the tooltip. */
+.composer-editor .reference-chip,
+.row-user-text .reference-chip,
+.queue-text .command-chip,
+.queue-text .reference-chip,
+.row-user-text .command-chip,
 .composer-editor .command-chip {
+  background: var(--piarc-session-fill);
+  padding-inline: var(--piarc-space-1);
   margin-inline: 2px;
   border-radius: var(--piarc-radius-md);
   color: var(--piarc-text-accent);
@@ -330,7 +337,7 @@
   background: var(--piarc-session-ghost-hover);
   box-shadow: 0 0 0 2px var(--piarc-session-ghost-hover);
 }
-.composer-editor .command-chip-slash {
+.command-chip-slash {
   opacity: 0.5;
 }
 .composer-editor .snippet-chip {

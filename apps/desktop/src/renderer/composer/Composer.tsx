@@ -60,6 +60,7 @@ import {
   openCommands,
   continueCommand,
   slashBefore,
+  canOpenCommands,
   type CommandState,
   type PaletteCommand,
 } from './command-plugin.js';
@@ -146,6 +147,8 @@ function emptyState(doc?: EditorState['doc']): EditorState {
 function insertCommand(view: EditorView, command: PaletteCommand, from: number, to: number): void {
   const chip = composerSchema.nodes.command.create({
     name: command.name,
+    source: command.source,
+    plugin: command.plugin ?? null,
     kind: command.kind,
     description: command.description,
   });
@@ -476,8 +479,7 @@ export function Composer({
         return;
       }
       if (choice.kind !== 'builtIn') {
-        // A command file or skill becomes a chip sent as `/name`: at the start Core runs it with
-        // the text after it as arguments (T37); in the middle it is text for the model.
+        // Keep the catalog selection until submission, including its original position.
         insertCommand(editor, choice, open.from, editor.state.selection.from);
         return;
       }
@@ -608,11 +610,7 @@ export function Composer({
           latest.current.handlers.mentionOpened();
           return true;
         }
-        if (
-          text === '/' &&
-          editor.state.doc.textContent === '' &&
-          editor.state.doc.childCount === 1
-        ) {
+        if (text === '/' && from === to && canOpenCommands(editor.state, from)) {
           editor.dispatch(openCommands(editor.state, from, to));
           latest.current.handlers.command();
           return true;
@@ -866,10 +864,11 @@ export function Composer({
         label: c.name,
         hint: c.description,
         icon: <SkillIcon />,
-        disabled: !empty,
         run: () => {
           const view = viewRef.current;
-          if (view) insertCommand(view, c, 1, view.state.doc.content.size - 1);
+          if (!view) return;
+          const { from, to } = view.state.selection;
+          insertCommand(view, c, Math.max(1, from), Math.min(to, view.state.doc.content.size - 1));
         },
       }));
     skills.push({

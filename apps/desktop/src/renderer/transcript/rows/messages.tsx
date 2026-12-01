@@ -3,7 +3,7 @@
 // (open and not collapsible while it is generated, then folded to "thought for N seconds").
 // The user's bubble folds a long message; both rows keep their actions as icon buttons that
 // show on hover or keyboard focus (ADR-0078).
-import type { Item } from '@piarc/protocol';
+import type { InputMention, Item } from '@piarc/protocol';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { useT } from '../../app/app-context.js';
@@ -43,6 +43,25 @@ type UserMessageItem = Extract<Item, { type: 'userMessage' }>;
  */
 const FOLD_ABOVE_LINES = 12;
 
+/** Older records know which leading command ran, even if they predate selection spans. */
+function shownMentions(item: UserMessageItem): readonly InputMention[] {
+  const mentions = item.mentions ?? [];
+  if (!item.command) return mentions;
+  const start = item.text.indexOf('/');
+  const { name, kind, source } = item.command;
+  if (
+    start < 0 ||
+    item.text.slice(0, start).trim() ||
+    !item.text.startsWith('/' + name, start) ||
+    mentions.some((m) => m.start === start)
+  )
+    return mentions;
+  return [
+    { command: name, commandKind: kind, source, start, end: start + name.length + 1 },
+    ...mentions,
+  ];
+}
+
 /** A user message from Core; the first of a turn can be rewound to and branched from (T28). */
 export function UserMessageRow({
   id,
@@ -68,7 +87,7 @@ export function UserMessageRow({
       at={at}
       input={{
         text: item.text,
-        mentions: item.mentions ?? [],
+        mentions: shownMentions(item),
         attachments: (item.attachments ?? []).flatMap(chipOf),
       }}
       extra={

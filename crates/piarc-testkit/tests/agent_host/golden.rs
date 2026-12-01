@@ -217,6 +217,7 @@ async fn steer_and_follow_up(
         mentions: Vec::new(),
         attachments: Vec::new(),
         hook_context: None,
+        reference_context: None,
         command: None,
     };
     supervisor

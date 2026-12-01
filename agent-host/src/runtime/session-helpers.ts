@@ -8,7 +8,7 @@ import type { CoreIo, Shells, toolOptions } from '../tools/index.js';
 import { CONSERVATIVE_TOOLS, isCanonicalTool } from '../tools/profile.js';
 import type { Model, Api } from '@earendil-works/pi-ai';
 
-import { prepareInput, type PreparedInput, type UserInput } from './input.js';
+import { prepareReferences, prepareInput, type PreparedInput, type UserInput } from './input.js';
 import type { Workspace } from './workspace.js';
 
 /** Session ids Core may choose: Pi's own rule is stricter about nothing but length. */
@@ -114,7 +114,7 @@ export async function prepareAttachments(
   input: UserInput,
 ): Promise<PreparedInput> {
   if (input.attachments.length === 0) {
-    return { input, sections: '', images: [] };
+    return prepareReferences(input);
   }
   if (io === undefined) {
     throw new AhpError('invalidParams', 'attachments need the Core tool backend', {

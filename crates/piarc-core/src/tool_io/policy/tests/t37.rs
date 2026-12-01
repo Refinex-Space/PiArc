@@ -136,7 +136,7 @@ async fn an_untrusted_project_skill_grants_nothing_and_runs_no_hooks() {
     let read = f.evaluate("r1", "Read", json!({"path": "known"})).await;
     assert_eq!(read["allowed"], true, "no hook ran: {read}");
     let expanded =
-        f.io.expand_command(SESSION, "/show HOME")
+        f.io.expand_command(SESSION, "/show HOME", &[])
             .await
             .expect("expanded")
             .expect("a command");
@@ -156,7 +156,7 @@ async fn an_untrusted_project_skill_grants_nothing_and_runs_no_hooks() {
             .contains("blocked by the skill")
     );
     let expanded =
-        f.io.expand_command(SESSION, "/show HOME")
+        f.io.expand_command(SESSION, "/show HOME", &[])
             .await
             .expect("expanded")
             .expect("a command");
@@ -345,7 +345,7 @@ async fn fork_skill_binds_its_effects_to_one_child() {
     );
     assert!(f.io.finish_subagent(id));
     let expanded =
-        f.io.expand_command(SESSION, "/check via-command")
+        f.io.expand_command(SESSION, "/check via-command", &[])
             .await
             .unwrap()
             .unwrap();

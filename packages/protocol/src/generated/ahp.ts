@@ -403,6 +403,68 @@ export type AttachmentKind = 'image' | 'pdf';
  */
 export type QueueKind = 'steer' | 'followUp';
 /**
+ * A selected element in the user's original text. Offsets count UTF-16 code units.
+ */
+export type InputMention =
+  | {
+      /**
+       * Exclusive end.
+       */
+      end: number;
+      /**
+       * Workspace-relative path.
+       */
+      path: string;
+      /**
+       * Inclusive start.
+       */
+      start: number;
+    }
+  | {
+      /**
+       * Catalog name without the slash.
+       */
+      command: string;
+      /**
+       * Command type at selection.
+       */
+      commandKind: string;
+      /**
+       * Exclusive end.
+       */
+      end: number;
+      /**
+       * The package that supplied this catalog entry.
+       */
+      plugin?: string | null;
+      /**
+       * Catalog source at selection.
+       */
+      source: string;
+      /**
+       * Inclusive start.
+       */
+      start: number;
+    }
+  | {
+      /**
+       * Exclusive end.
+       */
+      end: number;
+      /**
+       * Public display name.
+       */
+      label: string;
+      /**
+       * Stable resource id.
+       */
+      resource: string;
+      /**
+       * Inclusive start.
+       */
+      start: number;
+    };
+/**
  * What a slash command runs.
  */
 export type CommandKind = 'builtIn' | 'command' | 'skill' | 'mcpPrompt';
@@ -974,6 +1036,7 @@ export type ReminderType =
   | 'contextRestore'
   | 'mcpChanged'
   | 'skillsChanged'
+  | 'inputReferences'
   | 'outputStyle'
   | 'browserVerify'
   | 'browserState';
@@ -3282,24 +3345,6 @@ export interface BlobRef {
   size: number;
 }
 /**
- * A file the user mentioned with `@`: the span of the input's text that names it.
- */
-export interface InputMention {
-  /**
-   * UTF-16 offset just past the mention.
-   */
-  end: number;
-  /**
-   * The file as the text spells it after the `@`, relative to the session's working
-   * directory.
-   */
-  path: string;
-  /**
-   * UTF-16 offset of the `@` in the text.
-   */
-  start: number;
-}
-/**
  * Request for `session/abort`.
  */
 export interface SessionAbortRequest {
@@ -3347,6 +3392,10 @@ export interface SessionPromptParams {
    * The files the text mentions.
    */
   mentions?: InputMention[];
+  /**
+   * Model context resolved by Core from explicitly selected inline references.
+   */
+  referenceContext?: string | null;
   /**
    * Idempotency key chosen by Core; repeating it returns the turn already started.
    */
@@ -4597,6 +4646,10 @@ export interface SessionInputParams {
    * The files the text mentions.
    */
   mentions?: InputMention[];
+  /**
+   * Model context resolved by Core from explicitly selected inline references.
+   */
+  referenceContext?: string | null;
   /**
    * Idempotency key chosen by Core; repeating it returns the first answer.
    */

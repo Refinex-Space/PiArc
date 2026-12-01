@@ -13,17 +13,47 @@ use serde::{Deserialize, Serialize};
 
 use crate::fs::BlobRef;
 
-/// A file the user mentioned with `@`: the span of the input's text that names it.
+/// A selected element in the user's original text. Offsets count UTF-16 code units.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "camelCase")]
-pub struct InputMention {
-    /// The file as the text spells it after the `@`, relative to the session's working
-    /// directory.
-    pub path: String,
-    /// UTF-16 offset of the `@` in the text.
-    pub start: u64,
-    /// UTF-16 offset just past the mention.
-    pub end: u64,
+#[serde(untagged, deny_unknown_fields)]
+pub enum InputMention {
+    /// A workspace file. This is also the original T19 wire format.
+    File {
+        /// Workspace-relative path.
+        path: String,
+        /// Inclusive start.
+        start: u64,
+        /// Exclusive end.
+        end: u64,
+    },
+    /// A catalog entry explicitly chosen in the slash palette.
+    Command {
+        /// Catalog name without the slash.
+        command: String,
+        /// Command type at selection.
+        #[serde(rename = "commandKind")]
+        command_kind: String,
+        /// Catalog source at selection.
+        source: String,
+        /// The package that supplied this catalog entry.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plugin: Option<String>,
+        /// Inclusive start.
+        start: u64,
+        /// Exclusive end.
+        end: u64,
+    },
+    /// A resource from the active environment.
+    Resource {
+        /// Stable resource id.
+        resource: String,
+        /// Public display name.
+        label: String,
+        /// Inclusive start.
+        start: u64,
+        /// Exclusive end.
+        end: u64,
+    },
 }
 
 /// What an attachment is.

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { AhpError } from '../protocol/errors.js';
 import { parsePrompts, type McpPrompt, type McpPromptMessage } from './connection.js';
 import {
+  expandInput,
   expandMcpPrompt,
   promptCommandName,
   promptCommands,
@@ -49,6 +50,47 @@ describe('MCP prompts as commands', () => {
         description: 'bare (docs.v2)',
       },
     ]);
+  });
+
+  it('resolves a selected inline prompt once and leaves neighboring prose literal', async () => {
+    const pool = source([{ role: 'user', content: { type: 'text', text: 'Fixture context' } }]);
+    const command = 'mcp__docs_v2__bare';
+    const mention = {
+      command,
+      source: 'mcp',
+      commandKind: 'mcpPrompt',
+      start: 2,
+      end: command.length + 3,
+    };
+    const text = '用 /' + command + ' /' + command;
+    const value = await expandInput(pool, {
+      text,
+      mentions: [mention, { ...mention, start: mention.end + 1, end: text.length }],
+    });
+    expect(value.input).toMatchObject({
+      text,
+      referenceContext: '/' + command + '\nFixture context',
+    });
+    expect(pool.calls).toHaveLength(1);
+  });
+
+  it('keeps prose touching a selected MCP token outside its identity', async () => {
+    const pool = source([
+      { role: 'user', content: { type: 'text', text: 'Only the chosen prompt' } },
+    ]);
+    const command = 'mcp__docs_v2__bare';
+    const text = '/' + command + 'more';
+    const result = await expandInput(pool, {
+      text,
+      mentions: [
+        { command, commandKind: 'mcpPrompt', source: 'mcp', start: 0, end: command.length + 1 },
+      ],
+    });
+    expect(result.input).toMatchObject({
+      text,
+      referenceContext: '/' + command + '\nOnly the chosen prompt',
+    });
+    expect(pool.calls).toHaveLength(1);
   });
 
   it('expands a typed command with positional arguments', async () => {

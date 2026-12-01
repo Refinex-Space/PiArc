@@ -77,6 +77,9 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
   await expect(page.getByTestId('agent-message').getByText('Component made.')).toBeVisible();
   await idle(page);
   await expect(page.getByTestId('user-message').last()).toContainText('/frontend:component Button');
+  await expect(page.getByTestId('user-message').last().locator('.command-chip')).toHaveText(
+    '/frontend:component',
+  );
   const sent = await requests(mock, 't37-chat#palette');
   expect(lastUserText(sent[1]?.body ?? {})).toContain('Create the component Button in the UI kit.');
   await shoot(page, info, 'command-sent');
@@ -89,6 +92,48 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
   await cdp.send('Input.insertText', { text: '/' });
   await expect(popup).toBeHidden();
   await shoot(page, info, 'ime-slash-no-palette');
+});
+
+test('an inline skill survives send and reload beside the same literal text', async ({
+  app,
+  page,
+  workspaces,
+  mock,
+}, info) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    '正文标签',
+    't37-chat#inline',
+    'Hello',
+    FILES,
+  );
+  await idle(page);
+  const editor = page.getByTestId('composer-input');
+  await editor.click();
+  await page.keyboard.insertText('先阅读需求。');
+  await page.keyboard.press('Shift+Enter');
+  await page.keyboard.insertText('再用');
+  await page.keyboard.type('/');
+  const popup = page.getByTestId('command-popup');
+  await expect(popup).toBeVisible();
+  await expect(popup.locator('[data-kind="builtIn"]')).toHaveCount(0);
+  await popup.locator('[data-command="greet"]').click();
+  await page.keyboard.insertText('处理。这里的 /greet 是示例。');
+  await page.keyboard.press('Enter');
+  await idle(page);
+  const bubble = page.getByTestId('user-message').last();
+  await expect(bubble.locator('.command-chip')).toHaveText('/greet');
+  await expect(bubble).toContainText('这里的 /greet 是示例。');
+  await expect(bubble).not.toContainText('Say hello.');
+  await expect(page.getByTestId('agent-message').getByText('Component made.')).toBeVisible();
+  const sent = await requests(mock, 't37-chat#inline');
+  expect(lastUserText(sent[1]?.body ?? {})).toContain('Say hello.');
+  await page.reload();
+  await page.locator(`[data-testid="session-row"][data-session-id="${id}"]`).click();
+  await expect(bubble.locator('.command-chip')).toHaveText('/greet');
+  await shoot(page, info, 'inline-skill-history');
 });
 
 test('built-in commands open their features and /output-style switches the style mid-session', async ({

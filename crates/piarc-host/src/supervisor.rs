@@ -362,6 +362,7 @@ impl HostSupervisor {
             mentions: Vec::new(),
             attachments: Vec::new(),
             hook_context: None,
+            reference_context: None,
             command: None,
         };
         let tracking = Tracking {

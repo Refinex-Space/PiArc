@@ -79,7 +79,7 @@ async fn an_input_reaches_the_model_with_its_attachments_and_shows_as_written() 
     );
 
     let text = prompt_text("Compare @src/a b.ts with the report", "input");
-    let mention = InputMention {
+    let mention = InputMention::File {
         path: "src/a b.ts".into(),
         start: 8,
         end: 19,
@@ -135,6 +135,98 @@ async fn an_input_reaches_the_model_with_its_attachments_and_shows_as_written() 
     assert_eq!(stored["item"]["mentions"], item["mentions"]);
     assert_eq!(stored["item"]["attachments"], item["attachments"]);
     verify_attachment_lifetime(&env, &core, &id, &blob).await;
+    shutdown(core).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn selected_inline_context_reaches_the_provider_apart_from_user_prose() {
+    let env = Env::new("inline-context").await;
+    let commands = env.ws.join(".piarc/commands");
+    std::fs::create_dir_all(&commands).expect("commands directory");
+    std::fs::write(commands.join("review.md"), "Use the fixture checklist.").expect("command");
+    let (core, events) = env.start(env.config(&[]));
+    let id = open_session(&core, &env).await;
+    let text = prompt_text("请用/review 检查 @orders", "input");
+    let mentions = vec![
+        InputMention::Command {
+            command: "review".into(),
+            command_kind: "command".into(),
+            plugin: None,
+            source: "projectPiarc".into(),
+            start: 2,
+            end: 9,
+        },
+        InputMention::Resource {
+            resource: "fixture-orders".into(),
+            label: "orders".into(),
+            start: 13,
+            end: 20,
+        },
+    ];
+    let mut stale = mentions.clone();
+    if let InputMention::Command { plugin, .. } = &mut stale[0] {
+        *plugin = Some("other-plugin".into());
+    }
+    assert!(
+        run(
+            &core,
+            &id,
+            Op::Prompt(input(text.clone(), stale, json!([])))
+        )
+        .await
+        .is_err()
+    );
+    let sent = input(text.clone(), mentions.clone(), json!([]));
+    let accepted = run(&core, &id, Op::Prompt(sent))
+        .await
+        .expect("input accepted");
+    let done = events
+        .turn_completed(&id, accepted["turnId"].as_str().expect("turn"))
+        .await;
+    assert_eq!(done["status"], "completed", "{done}");
+    let blocks = crate::support::user_texts(&env.requests("input")[0].body);
+    assert!(blocks.contains(&text), "{blocks:?}");
+    assert!(
+        blocks
+            .iter()
+            .any(|b| b.contains("Use the fixture checklist.")),
+        "{blocks:?}"
+    );
+    let history = window(&core, &id, None).await;
+    let item = history["items"]
+        .as_array()
+        .expect("items")
+        .iter()
+        .map(|r| &r["item"])
+        .find(|i| i["type"] == "userMessage")
+        .expect("user message");
+    assert_eq!(item["text"], text);
+    assert_eq!(item["mentions"], json!(mentions));
+    assert!(
+        blocks
+            .iter()
+            .any(|b| b.contains("[resource fixture-orders]"))
+    );
+    let (done, rx) = reply();
+    core.close_session(id.clone(), done).expect("queued close");
+    answer(rx).await.expect("closed");
+    let (done, rx) = reply();
+    core.resume_session(id.clone(), done)
+        .expect("queued resume");
+    answer(rx).await.expect("resumed");
+    let turn = crate::prompt(&core, &id, "Continue.").await;
+    assert_eq!(
+        events.turn_completed(&id, &turn).await["status"],
+        "completed"
+    );
+    let replay = crate::support::user_texts(&env.requests("input")[1].body);
+    assert_eq!(
+        replay
+            .iter()
+            .filter(|b| b.contains("Use the fixture checklist."))
+            .count(),
+        1
+    );
     shutdown(core).await;
 }
 

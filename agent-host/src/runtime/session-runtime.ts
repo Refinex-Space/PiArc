@@ -20,6 +20,7 @@ import { policyGate } from '../harness/policy.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import type { SessionHooks } from '../harness/hooks.js';
 import type { SessionMemory } from '../harness/session-memory.js';
+import { selectedInputContext } from './selected-input-context.js';
 import { interruptedContext } from '../harness/interruption.js';
 import { takeOverProjectTrust, type TrustTakeover } from '../harness/project-trust.js';
 import type { ToolBatches } from '../harness/tool-batches.js';
@@ -164,6 +165,7 @@ export async function createSessionRuntime(
           // After the budget: hooks see (and may replace) what the model would read.
           ...(hooks === undefined ? [] : [hooks.extension]),
           interruptedContext,
+          selectedInputContext,
           memory.extension,
           ...(tools.kind === 'core' ? harness.extensions() : []),
         ],

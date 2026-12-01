@@ -7,6 +7,7 @@
 // conversation as a `piarc.input` custom entry, written just before Pi persists the user
 // message; the live projection and the history read the same record to show the message as the
 // user wrote it (mention chips, attachment chips) rather than as the model received it.
+import { inputMention } from '@piarc/protocol';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -35,6 +36,8 @@ export interface UserInput {
   /** The slash command Core expanded into `text` (T37): what the user typed is
    * `command.input`. */
   readonly command?: PromptCommand;
+  /** Resolved catalog content, supplied only by the Core/Host boundary. */
+  readonly referenceContext?: string;
 }
 
 /** An input ready for Pi. */
@@ -47,6 +50,7 @@ export interface PreparedInput {
   readonly images: readonly ImageContent[];
   /** Context `UserPromptSubmit` hooks added (Core), delivered with the input. */
   readonly hookContext?: string;
+  readonly referenceContext?: string;
 }
 
 /** What reading the attachments needs. */
@@ -62,7 +66,18 @@ export function plainInput(text: string): PreparedInput {
 
 /** The text Pi gets: the user's text, then the PDFs' pages. */
 export function composedText(prepared: PreparedInput): string {
-  return prepared.input.text + prepared.sections;
+  const { input } = prepared;
+  return (pickedCommand(input)?.input ?? input.text) + prepared.sections;
+}
+
+function pickedCommand(input: UserInput): PromptCommand | undefined {
+  const { command } = input;
+  if (!command || command.fork) return undefined;
+  return input.mentions.some(
+    (m) => 'command' in m && m.command === command.name && m.start === command.input.indexOf('/'),
+  )
+    ? command
+    : undefined;
 }
 
 /** The record kept for the user message; undefined for plain text (nothing to show). */
@@ -91,15 +106,38 @@ export async function prepareInput(
       sections += pdfSection(attachment, result);
     }
   }
-  return { input, sections, images };
+  return prepareReferences(input, sections, images);
+}
+
+export function prepareReferences(
+  input: UserInput,
+  sections = '',
+  images: readonly ImageContent[] = [],
+): PreparedInput {
+  const { referenceContext, ...original } = input;
+  const selected = pickedCommand(input);
+  const parts = [
+    ...(selected ? [`/${selected.name}\n${input.text}`] : []),
+    ...(referenceContext ? [referenceContext] : []),
+    ...input.mentions.flatMap((m) =>
+      'resource' in m ? [`@${m.label} [resource ${m.resource}]`] : [],
+    ),
+  ];
+  return {
+    input: original,
+    sections,
+    images,
+    ...(parts.length ? { referenceContext: parts.join('\n\n') } : {}),
+  };
 }
 
 /** The same input with new text: mentions are dropped (their spans no longer match). */
 export function withText(prepared: PreparedInput, text: string): PreparedInput {
-  const { command, ...input } = prepared.input;
   return {
-    ...prepared,
-    input: { ...input, ...(command && !command.fork ? { command } : {}), text, mentions: [] },
+    input: { text, mentions: [], attachments: prepared.input.attachments },
+    sections: prepared.sections,
+    images: prepared.images,
+    ...(prepared.hookContext === undefined ? {} : { hookContext: prepared.hookContext }),
   };
 }
 
@@ -211,16 +249,8 @@ export function commandOf(value: unknown): PromptCommand | undefined {
 }
 
 function mentionOf(value: unknown): InputMention[] {
-  if (
-    isObject(value) &&
-    typeof value.path === 'string' &&
-    isOffset(value.start) &&
-    isOffset(value.end) &&
-    value.start <= value.end
-  ) {
-    return [{ path: value.path, start: value.start, end: value.end }];
-  }
-  return [];
+  const mention = inputMention(value);
+  return mention ? [mention] : [];
 }
 
 function attachmentOf(value: unknown): InputAttachment[] {

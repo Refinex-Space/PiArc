@@ -17,6 +17,7 @@
 //
 // Everything the rows show comes from Core's events: item states, error kinds and retry counts
 // are never inferred here (architecture principle 8).
+import { inputMention } from '@piarc/protocol';
 import type {
   ApprovalRequest,
   CompletedWork,
@@ -342,14 +343,7 @@ export interface QueuedInput {
 /** The mentions in `value` that have the protocol's shape. */
 function mentionsOf(value: unknown): InputMention[] {
   if (!Array.isArray(value)) return [];
-  return value.flatMap((m: unknown) =>
-    isRecord(m) &&
-    typeof m.path === 'string' &&
-    typeof m.start === 'number' &&
-    typeof m.end === 'number'
-      ? [{ path: m.path, start: m.start, end: m.end }]
-      : [],
-  );
+  return value.flatMap((entry: unknown) => inputMention(entry) ?? []);
 }
 
 /** An attachment Core stored, with its blob: what an input carries to Core. */

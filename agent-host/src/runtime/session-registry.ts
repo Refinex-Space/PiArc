@@ -433,7 +433,12 @@ export class SessionRegistry {
     input: UserInput,
   ): Promise<{ input: UserInput; context?: string }> {
     const pool = this.#options.mcp;
-    if (pool === undefined) return { input };
+    if (pool === undefined) {
+      if (input.mentions.some((m) => 'command' in m && m.commandKind === 'mcpPrompt')) {
+        throw new AhpError('invalidParams', 'Selected MCP prompt is unavailable');
+      }
+      return { input };
+    }
     const hooks = this.#sessions.get(sessionId)?.hooks;
     return expandInput(
       pool,
@@ -1147,6 +1152,7 @@ export class SessionRegistry {
       turnId,
       ...(from === undefined ? {} : { from: from.from }),
       ...record,
+      ...(prepared.referenceContext ? { referenceContext: prepared.referenceContext } : {}),
     });
     if (record !== undefined) hosted.projector.useInput(record);
     // The turn starts where other branches start: the client shows the switcher (T28).
@@ -1231,7 +1237,7 @@ export class SessionRegistry {
                 ...prepared,
                 sections: '',
                 images: [],
-                input: { ...prepared.input, text: command.input + '\n\n' + result, mentions: [] },
+                input: { ...prepared.input, text: command.input + '\n\n' + result },
               };
             } finally {
               delete hosted.delegation;
@@ -1239,10 +1245,10 @@ export class SessionRegistry {
           }
           hosted.delivering.push(prepared);
           hosted.hooks?.addContext(prepared.hookContext);
-          await session.prompt(
-            composedText(prepared),
-            prepared.images.length === 0 ? undefined : { images: [...prepared.images] },
-          );
+          await session.prompt(composedText(prepared), {
+            ...(prepared.images.length ? { images: [...prepared.images] } : {}),
+            ...(prepared.referenceContext ? { expandPromptTemplates: false } : {}),
+          });
         }
         hosted.projector.finishTurn(next.turnId, 'completed');
       } catch (error) {

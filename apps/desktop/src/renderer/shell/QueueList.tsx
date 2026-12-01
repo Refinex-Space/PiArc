@@ -10,7 +10,7 @@ import { useT } from '../app/app-context.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
 import type { QueuedInput } from '../store/transcript.js';
-import { AttachmentChips } from '../transcript/rows/common.js';
+import { AttachmentChips, MentionText } from '../transcript/rows/common.js';
 import { StepCaret, CloseGlyph, CheckGlyph, PencilIcon, SendIcon } from './icons.js';
 
 /** "Send now" for the queue: offered while a turn runs; `busy` while one is being sent. */
@@ -50,7 +50,7 @@ function QueueEntry({
       </span>
       {editing === undefined ? (
         <span className="queue-text" data-testid="queue-text">
-          {item.text}
+          <MentionText text={item.text} mentions={item.mentions} />
         </span>
       ) : (
         <textarea

@@ -97,13 +97,62 @@ impl UserInput {
         if self.mentions.len() > MAX_MENTIONS {
             return Err(invalid("mentions", &format!("at most {MAX_MENTIONS}")));
         }
+        let mut ranges = Vec::with_capacity(self.mentions.len());
+        let units: Vec<u16> = if self.mentions.is_empty() {
+            Vec::new()
+        } else {
+            self.text.encode_utf16().collect()
+        };
         for mention in &self.mentions {
-            if mention.path.is_empty() || mention.start >= mention.end || mention.end > length {
+            let (start, end, valid) = match mention {
+                InputMention::File { path, start, end } => (*start, *end, !path.is_empty()),
+                InputMention::Command {
+                    command,
+                    command_kind,
+                    source,
+                    start,
+                    end,
+                    ..
+                } => (
+                    *start,
+                    *end,
+                    !command.is_empty()
+                        && !command_kind.is_empty()
+                        && !source.is_empty()
+                        && matches_span(&units, *start, *end, &format!("/{command}")),
+                ),
+                InputMention::Resource {
+                    resource,
+                    label,
+                    start,
+                    end,
+                } => (
+                    *start,
+                    *end,
+                    !resource.is_empty()
+                        && !label.is_empty()
+                        && matches_span(&units, *start, *end, &format!("@{label}")),
+                ),
+            };
+            ranges.push((start, end));
+            if !valid || start >= end || end > length {
                 return Err(invalid("mentions", "a mention must be a span of the text"));
             }
         }
+        ranges.sort_unstable();
+        if ranges.windows(2).any(|pair| pair[0].1 > pair[1].0) {
+            return Err(invalid("mentions", "overlapping input spans"));
+        }
         attachments::check_refs(&self.attachments, attachments_dir)
     }
+}
+
+fn matches_span(units: &[u16], start: u64, end: u64, literal: &str) -> bool {
+    usize::try_from(start)
+        .ok()
+        .zip(usize::try_from(end).ok())
+        .and_then(|(from, to)| units.get(from..to))
+        .is_some_and(|slice| slice.iter().copied().eq(literal.encode_utf16()))
 }
 
 /// The composer's configuration for the client: attachment limits, search cap.
@@ -143,7 +192,11 @@ mod tests {
         )
         .expect("parsed");
         input.check(dir).expect("valid");
-        input.mentions[0].end = 99;
+        input.mentions[0] = InputMention::File {
+            path: "a.ts".into(),
+            start: 4,
+            end: 99,
+        };
         assert!(input.check(dir).is_err());
         input.mentions.clear();
         input.request_id = Some("bad key".into());

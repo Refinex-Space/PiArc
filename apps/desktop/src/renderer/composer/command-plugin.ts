@@ -1,7 +1,4 @@
-// The `/` command palette's state (ADR-0080): open from a `/` typed (outside an input method
-// composition) into an empty composer, or from a name character typed right after a `/` that
-// starts a word anywhere in the text; until the query ends (whitespace, the cursor leaving it,
-// the `/` deleted, a choice, or Esc). The query is what follows the `/`.
+// Tracks the slash query from the insertion point until a choice, dismissal or token boundary.
 import { Plugin, PluginKey, type EditorState, type Transaction } from 'prosemirror-state';
 
 import { fuzzyFilter } from '../../shared/fuzzy.js';
@@ -56,7 +53,7 @@ function opened(state: EditorState, from: number, index = 0, previous = ''): Com
     return CLOSED_COMMANDS;
   }
   const query = doc.textBetween(from + 1, cursor, '\n', '\uFFFC');
-  if (/[\s\uFFFC]/u.test(query) || query.length > MAX_QUERY) return CLOSED_COMMANDS;
+  if (/[\s/\\\uFFFC]/u.test(query) || query.length > MAX_QUERY) return CLOSED_COMMANDS;
   return {
     active: true,
     query,
@@ -68,6 +65,17 @@ function opened(state: EditorState, from: number, index = 0, previous = ''): Com
 
 function follow(value: CommandState, state: EditorState, tr: Transaction): CommandState {
   return opened(state, tr.mapping.map(value.from, -1), value.index, value.query);
+}
+
+/** Recognize a fresh token, including unspaced Chinese prose. Keep path components literal. */
+export function canOpenCommands(state: EditorState, pos: number): boolean {
+  const cursor = state.doc.resolve(pos);
+  const left = cursor.parent.textBetween(0, cursor.parentOffset, undefined, '\uFFFC');
+  const token = left.split(/[\s\uFFFC]/u).at(-1) ?? '';
+  return (
+    token === '' ||
+    (!/[/:\\]/u.test(token) && /[\p{Script=Han}，。！？、；：（【「『]$/u.test(token))
+  );
 }
 
 /** Where a `/` starts a word before `at`: the text run's start or a space before it. */
@@ -139,6 +147,7 @@ export interface PaletteCommand {
   readonly description: string;
   /** Where it came from (`builtIn`, `projectClaude`, `user`, ...). */
   readonly source: string;
+  readonly plugin?: string;
   /** `builtIn` runs in the client; the others are sent as `/name arguments`. */
   readonly kind: string;
   readonly argumentHint?: string | undefined;

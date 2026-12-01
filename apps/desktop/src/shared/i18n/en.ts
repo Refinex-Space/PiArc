@@ -976,6 +976,7 @@ export const en = {
   'transcript.reminder.hookContext': 'hook context',
   'transcript.reminder.contextRestore': 'context restored after compaction',
   'transcript.reminder.mcpChanged': 'MCP tools changed',
+  'transcript.reminder.inputReferences': 'Selected references',
   'transcript.reminder.skillsChanged': 'Skills changed',
   'transcript.reminder.outputStyle': 'Output style changed',
   'transcript.reminder.browserVerify': 'check the page in the browser',

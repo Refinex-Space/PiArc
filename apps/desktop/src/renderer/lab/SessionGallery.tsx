@@ -136,6 +136,7 @@ function inputDraft(): EditorDraft {
       nodes.paragraph.create(null, [
         nodes.command.create({
           name: 'review',
+          source: 'projectClaude',
           kind: 'command',
           description: 'Review the working tree against the plan',
         }),
@@ -148,6 +149,7 @@ function inputDraft(): EditorDraft {
         composerSchema.text(' with the layouts, then '),
         nodes.command.create({
           name: 'release-notes',
+          source: 'user',
           kind: 'skill',
           description: 'Draft release notes from merged changes',
         }),

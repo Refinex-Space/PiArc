@@ -20,9 +20,9 @@ use piarc_config::Settings;
 use piarc_config::skills::{self as config, Catalog, ResourceDirs, args::Arguments, is_project};
 use piarc_host::Peer;
 use piarc_protocol::skills::{
-    CommandKind, CurrentOutputStyle, ForkSkillRun, PromptCommand, ResourceSource, ResourceWarning,
-    ResourceWarningKind, SkillsCatalog, SkillsInvokeParams, SkillsInvokeResult, SkillsListParams,
-    SkillsMatchParams, SkillsMatchResult,
+    CommandInfo, CommandKind, CurrentOutputStyle, ForkSkillRun, PromptCommand, ResourceSource,
+    ResourceWarning, ResourceWarningKind, SkillsCatalog, SkillsInvokeParams, SkillsInvokeResult,
+    SkillsListParams, SkillsMatchParams, SkillsMatchResult,
 };
 use piarc_protocol::{ErrorKind, ErrorObject};
 use serde_json::{Map, Value, json};
@@ -489,6 +489,78 @@ impl ToolIo {
         Ok(SkillsMatchResult { matched })
     }
 
+    /// Resolve selected inline context against this session's current catalog. Selection
+    /// carries no executable authority. Isolated skills keep their normal invocation path.
+    pub(crate) async fn reference_context(
+        &self,
+        session_id: &str,
+        text: &str,
+        mentions: &[piarc_protocol::input::InputMention],
+    ) -> Result<Option<String>, ErrorObject> {
+        use piarc_protocol::input::InputMention;
+        let leading = config::slash_command(text).map(|(name, _)| name);
+        let picks: Vec<_> = mentions
+            .iter()
+            .filter_map(|m| match m {
+                InputMention::Command {
+                    command,
+                    command_kind,
+                    source,
+                    plugin,
+                    ..
+                } if leading != Some(command.as_str()) => {
+                    Some((command, command_kind, source, plugin))
+                }
+                _ => None,
+            })
+            .collect();
+        if picks.is_empty() {
+            return Ok(None);
+        }
+        let session = self.session(session_id)?;
+        let (catalog, _) = self
+            .resource_catalog(session.project(), session.scope.cwd())
+            .await?;
+        let commands = config::commands(&catalog);
+        let mut seen = std::collections::HashSet::new();
+        let mut parts = Vec::new();
+        for (name, kind, source, plugin) in picks {
+            let entry = commands.iter().find(|entry| entry.name == *name);
+            let Some(entry) = checked_pick(entry, name, kind, source, plugin.as_deref())? else {
+                continue;
+            };
+            if !seen.insert(name) {
+                continue;
+            }
+            let file = ExpansionFile::from_catalog(&catalog, entry).ok_or_else(|| {
+                ErrorObject::new(
+                    ErrorKind::InvalidParams,
+                    "Unavailable inline command.",
+                    false,
+                )
+            })?;
+            let body = if file.skill.is_some_and(|s| s.fork.is_some()) {
+                format!("Invoke the isolated skill {name} through the Skill tool.")
+            } else {
+                render(
+                    file.body,
+                    "",
+                    file.names,
+                    file.dir,
+                    session_id,
+                    session.project(),
+                )
+            };
+            let context = self
+                .user_prompt_expansion(session_id, expansion_fields(entry, name, "", &body))
+                .await
+                .map_err(|reason| expansion_blocked(name, &reason))?;
+            parts.push(format!("/{name}\n{body}"));
+            parts.extend(context);
+        }
+        Ok((!parts.is_empty()).then(|| parts.join("\n\n")))
+    }
+
     /// Expands `text` when it starts with a command file's or a user-invocable skill's
     /// `/name` (ADR-0054 rule 9); built-in commands and unknown names stay as typed. The
     /// command's `allowed-tools` apply to the turn the input starts or joins.
@@ -496,16 +568,14 @@ impl ToolIo {
         &self,
         session_id: &str,
         text: &str,
+        mentions: &[piarc_protocol::input::InputMention],
     ) -> Result<Option<Expansion>, ErrorObject> {
         let Some((name, arguments)) = config::slash_command(text) else {
             return Ok(None);
         };
         let s = self.session(session_id)?;
         let (catalog, settings) = self.resource_catalog(s.project(), s.scope.cwd()).await?;
-        let Some(entry) = config::commands(&catalog)
-            .into_iter()
-            .find(|c| c.name == name)
-        else {
+        let Some(entry) = leading_command(&catalog, name, text, mentions)? else {
             return Ok(None);
         };
         if entry.kind == CommandKind::BuiltIn && entry.name == "subtask" {
@@ -566,7 +636,12 @@ impl ToolIo {
                 kind: entry.kind,
                 source: entry.source,
                 arguments: arguments.to_owned(),
-                input: text.trim().to_owned(),
+                input: if mentions.is_empty() {
+                    text.trim()
+                } else {
+                    text
+                }
+                .to_owned(),
             },
             grant,
             context,
@@ -587,6 +662,72 @@ impl ToolIo {
             .map(|s| lock(&s.skill_dirs).clone())
             .unwrap_or_default()
     }
+}
+
+/// Resolve the leading invocation and verify that an explicit pick still names its owner.
+fn leading_command(
+    catalog: &Catalog,
+    name: &str,
+    text: &str,
+    mentions: &[piarc_protocol::input::InputMention],
+) -> Result<Option<CommandInfo>, ErrorObject> {
+    let entry = config::commands(catalog)
+        .into_iter()
+        .find(|c| c.name == name);
+    let offset = text[..text.len() - text.trim_start().len()]
+        .encode_utf16()
+        .count() as u64;
+    for selection in mentions {
+        if let piarc_protocol::input::InputMention::Command {
+            start,
+            command,
+            command_kind,
+            source,
+            plugin,
+            ..
+        } = selection
+            && *start == offset
+        {
+            // Text immediately after an atom can spell a different, longer command.
+            if command != name {
+                return Ok(None);
+            }
+            checked_pick(
+                entry.as_ref(),
+                name,
+                command_kind,
+                source,
+                plugin.as_deref(),
+            )?;
+            break;
+        }
+    }
+    Ok(entry)
+}
+
+/// The Host resolves MCP prompt selections against its connected pool.
+fn checked_pick<'a>(
+    entry: Option<&'a CommandInfo>,
+    name: &str,
+    kind: &str,
+    source: &str,
+    plugin: Option<&str>,
+) -> Result<Option<&'a CommandInfo>, ErrorObject> {
+    if kind == "mcpPrompt" && source == "mcp" && entry.is_none() {
+        return Ok(None);
+    }
+    entry
+        .filter(|c| {
+            json!(c.kind) == kind && json!(c.source) == source && c.plugin.as_deref() == plugin
+        })
+        .map(Some)
+        .ok_or_else(|| {
+            ErrorObject::new(
+                ErrorKind::InvalidParams,
+                format!("Selected command /{name} is no longer available from this source."),
+                false,
+            )
+        })
 }
 
 /// The body and scoped effects of a command or a skill from the selected catalog.
