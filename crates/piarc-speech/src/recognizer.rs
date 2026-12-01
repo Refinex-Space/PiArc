@@ -68,6 +68,9 @@ impl OnlineModel {
     /// [`SpeechError::LoadFailed`] when sherpa-onnx refuses the files.
     pub fn load(paths: &BaseModelPaths, threads: i32) -> Result<Self, SpeechError> {
         let mut config = OnlineRecognizerConfig::default();
+        // The pinned X-ASR encoder declares zipformer2. Specifying it avoids the extra
+        // inference session that sherpa-onnx creates to discover an unknown model type.
+        config.model_config.model_type = Some("zipformer2".to_owned());
         config.model_config.transducer.encoder = path_text(&paths.encoder);
         config.model_config.transducer.decoder = path_text(&paths.decoder);
         config.model_config.transducer.joiner = path_text(&paths.joiner);

@@ -125,6 +125,17 @@ describe('tool result budget', () => {
     expect(spills).toHaveLength(1);
   });
 
+  it('counts a newline between text blocks even with images between them', async () => {
+    const { on, spills } = budget();
+    const content = [
+      { type: 'text', text: 'a'.repeat(25_000) },
+      { type: 'image', mimeType: 'image/png', data: 'AAAA' },
+      { type: 'text', text: 'b'.repeat(25_000) },
+    ];
+    await on('tool_result')({ toolCallId: 'parts', toolName: 'Bash', content });
+    expect(spills).toEqual([{ name: 'parts', length: 50_001 }]);
+  });
+
   it('previews never cut a surrogate pair', () => {
     const text = `${'x'.repeat(999)}🙂${'y'.repeat(5000)}🙂${'z'.repeat(999)}`;
     const preview = headAndTail(text, 2000);

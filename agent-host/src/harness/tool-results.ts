@@ -55,54 +55,65 @@ export function createToolResultBudget(options: ToolResultBudgetOptions): Extens
       if (options.isExempt(event.toolName)) {
         return undefined;
       }
-      const text = textOf(event.content);
-      if (text.length <= limits.maxResultChars) {
+      if (textLength(event.content) <= limits.maxResultChars) {
         return undefined;
       }
       return { content: await preview(options.io, event.toolCallId, event.content, limits) };
     });
     pi.on('context', async (event) => {
-      let changed = false;
-      const messages = [...event.messages];
-      for (const run of resultRuns(messages)) {
-        const budgeted = await budget(run, messages, options, limits, replaced);
-        changed ||= budgeted;
+      // Most historical runs already fit. Scan them without copying the conversation,
+      // joining result blocks, or scheduling a promise for each previous response.
+      let changed: AgentMessage[] | undefined;
+      let start = 0;
+      let total = 0;
+      let hasPreview = false;
+      for (let i = 0; i <= event.messages.length; i++) {
+        const message = event.messages[i];
+        if (message?.role === 'toolResult') {
+          const previous = replaced.get(message.toolCallId);
+          hasPreview ||= previous !== undefined;
+          total += textLength(previous ?? message.content);
+          continue;
+        }
+        if (i > start && (hasPreview || total > limits.maxMessageChars)) {
+          const messages = changed ?? [...event.messages];
+          if (await budget(start, i, messages, options, limits, replaced)) changed = messages;
+        }
+        start = i + 1;
+        total = 0;
+        hasPreview = false;
       }
-      return changed ? { messages } : undefined;
+      return changed === undefined ? undefined : { messages: changed };
     });
   };
 }
 
-/** Indices of the runs of consecutive tool results (each run answers one response). */
-function resultRuns(messages: readonly AgentMessage[]): number[][] {
-  const runs: number[][] = [];
-  let run: number[] = [];
-  messages.forEach((message, index) => {
-    if (message.role === 'toolResult') {
-      run.push(index);
-      return;
-    }
-    if (run.length > 0) {
-      runs.push(run);
-      run = [];
-    }
-  });
-  if (run.length > 0) {
-    runs.push(run);
+/** UTF-16 length including the separators inserted by textOf, without joining the blocks. */
+function textLength(content: Content): number {
+  let length = 0;
+  let separator = 0;
+  for (const block of content) {
+    if (block.type !== 'text') continue;
+    length += block.text.length + separator;
+    separator = 1;
   }
-  return runs;
+  return length;
 }
 
 /** Fits one run of results into the message budget; returns whether a message changed. */
 async function budget(
-  run: readonly number[],
+  start: number,
+  end: number,
   messages: AgentMessage[],
   options: ToolResultBudgetOptions,
   limits: ToolResultLimits,
   replaced: Map<string, Content>,
 ): Promise<boolean> {
   let changed = false;
-  const results = run.map((index) => ({ index, message: messages[index] as ToolResultMessage }));
+  const results = messages.slice(start, end).map((message, offset) => ({
+    index: start + offset,
+    message: message as ToolResultMessage,
+  }));
   // Earlier decisions first, so a request repeats the text of the previous one.
   for (const { index, message } of results) {
     const previous = replaced.get(message.toolCallId);
@@ -112,8 +123,8 @@ async function budget(
     }
   }
   const size = (index: number): number =>
-    textOf((messages[index] as ToolResultMessage).content).length;
-  let total = run.reduce((sum, index) => sum + size(index), 0);
+    textLength((messages[index] as ToolResultMessage).content);
+  let total = results.reduce((sum, { index }) => sum + size(index), 0);
   if (total <= limits.maxMessageChars) {
     return changed;
   }
@@ -133,7 +144,7 @@ async function budget(
     const content = await preview(options.io, message.toolCallId, message.content, limits);
     replaced.set(message.toolCallId, content);
     messages[index] = { ...message, content };
-    total += textOf(content).length - before;
+    total += textLength(content) - before;
     changed = true;
   }
   return changed;
