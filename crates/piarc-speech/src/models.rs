@@ -373,7 +373,7 @@ impl BundledAssets {
     pub fn paths(&self) -> BaseModelPaths {
         let dir = self.root.join("models").join(BASE_MODEL_ID);
         BaseModelPaths {
-            encoder: dir.join("encoder.int8.onnx"),
+            encoder: dir.join("encoder.graph.onnx"),
             decoder: dir.join("decoder.onnx"),
             joiner: dir.join("joiner.int8.onnx"),
             tokens: dir.join("tokens.txt"),
@@ -552,7 +552,14 @@ mod tests {
     fn bundled_manifest_parses() {
         let manifest = bundled_manifest();
         assert_eq!(manifest.runtime_version, "2.0.1");
-        assert_eq!(manifest.model.len(), 6, "five model files and bpe.vocab");
+        assert_eq!(
+            manifest.model.len(),
+            7,
+            "five upstream files and two derived files"
+        );
+        for name in ["encoder.int8.onnx", "encoder.graph.onnx"] {
+            assert!(manifest.model.iter().any(|file| file.path.ends_with(name)));
+        }
         assert!(manifest.vad.path.ends_with("silero_vad.onnx"));
         if target_key() != "unsupported" && target_key() != "linux-x64" {
             assert!(!manifest.runtime.is_empty());

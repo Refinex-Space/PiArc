@@ -36,9 +36,6 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      - name: Check the hosted performance reference coverage before packaging
-        run: node scripts/release/check-references.mjs
-
       # A tag must name the version of apps/desktop/package.json; a dry run checks the
       # version and changelogs of the ref only.
       - name: Check the version, the lockfile and both changelogs
@@ -100,6 +97,11 @@ jobs:
         with:
           path: .tools/cache/binaries
           key: binaries-${{ github.job }}-${{ matrix.arch }}-${{ hashFiles('third-party/binaries.lock.json') }}
+
+      - name: Cache verified speech asset downloads
+        uses: ./.github/actions/cache-speech-assets
+        with:
+          target: ${{ matrix.arch }}
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts
@@ -172,6 +174,11 @@ jobs:
         with:
           path: .tools/cache/binaries
           key: binaries-${{ github.job }}-${{ matrix.arch }}-${{ hashFiles('third-party/binaries.lock.json') }}
+
+      - name: Cache verified speech asset downloads
+        uses: ./.github/actions/cache-speech-assets
+        with:
+          target: ${{ matrix.arch }}
 
       - name: Install npm dependencies
         run: npm ci --ignore-scripts

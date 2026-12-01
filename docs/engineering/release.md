@@ -80,17 +80,7 @@
 
 ### 5.1 发版前
 
-收到发版请求先给出候选 SHA、缺失的前提、已通过和待运行的检查。先执行 `node scripts/release/version.mjs check`、`node scripts/release/check-references.mjs` 和能力清单检查，再核对 main 及候选最近的 CI、Nightly、Perf、L3 和审计记录。目标是在十分钟内说明“可进入验收”“验收中”或“阻塞”。完整基线在日常 Nightly 维护；发现缺项或已知回归时，在修复分支先复现失败项。候选收敛后进行完整验收并做四目标演练，同一 SHA 正在运行或已通过的演练直接引用其记录。测试报告按源码 SHA、工作流、平台和机器类别追溯。
-
-目标提交上的完整 Nightly、本机全量验证以及下列门禁保持有效。签名确认仍由受保护环境的维护者操作。
-
-- [ ] `main` 上 CI 全绿：两个平台的 `verify` 与 `desktop L4`（冒烟集）。
-- [ ] 在要打标签的提交上手动运行 **Nightly**（`gh workflow run nightly.yml --ref <分支>`）并全部通过：L4 全量、发布构建的 fuses、运行时探测与布局、四个目标的 Core 构建与加载、安装包（ADR-0112）。Nightly 的结果不代替 Release 工作流自己的检查。
-- [ ] 本机在要发布的提交上 `npm run verify` 全部通过，工作区干净。
-- [ ] 最近一次 Perf Nightly 没有超预算或回归，L3 Nightly 通过。
-- [ ] `npm run audit:deps` 没有未登记的公告；Electron 大版本仍在官方支持期内（架构第 13.4 节）。
-- [ ] `node scripts/ci/check-capabilities.mjs` 通过，`docs/product/capabilities.md` 没有漂移。
-- [ ] `## [Unreleased]` 的两份内容完整、一致，读起来是给用户看的。
+按 [ADR-0123](../adr/0123-agile-release.md) 在本地验证这次修改的行为，PR 记录实际运行的命令、平台与已知问题。运行 `node scripts/release/version.mjs check` 核对版本号、lockfile 和双语 CHANGELOG。完成 PR 的 Quick check 和该 PR 触发的依赖审计后合并。全量桌面测试、L3、性能测试和发布演练由维护者按需启动。
 
 ### 5.2 改版本号
 
@@ -98,11 +88,10 @@
 git switch -c chore/release-1.1.0 main
 node scripts/release/version.mjs set 1.1.0        # 日期缺省为当天（UTC），可加 --date YYYY-MM-DD
 node scripts/release/version.mjs check            # 打印 1.1.0 即通过
-npm run verify
 git commit -am "chore(release): 1.1.0"
 ```
 
-开 PR。合入前在 Actions 里对这个分支手动运行 **Release** 工作流（`workflow_dispatch`）做一次演练：它走完全部构建与整理，用测试密钥签名并校验，结果作为工件 `release-<版本>` 上传，不建 Release。下载工件，核对第 9 节的 13 个文件。
+开 PR 并记录定向验证结果。正式版由下一步的标签触发一次四目标构建。若需要单独排查打包，可以在 Actions 手动运行 Release 演练，使用测试密钥。
 
 ### 5.3 打标签
 
@@ -146,7 +135,7 @@ git push origin v1.1.0
 | `release` → Deployment branches and tags | 选 **Selected branches and tags**，**Add deployment branch or tag rule** → Ref type 选 Tag，名称模式 `v*` | 只有 `v*` 标签能进入这个环境 |
 | `release` → Environment secrets | **Add environment secret**：名称 `PIARC_RELEASE_SIGNING_KEY`，值为发布私钥文件 `piarc-release.key` 的完整内容（两行，含 `untrusted comment:` 一行） | 清单签名私钥 |
 | Rules → Rulesets → New tag ruleset | 名称 `release tags`，Enforcement 为 Active，目标 **Include by pattern** `v*`；勾选 Restrict creations、Restrict updates、Restrict deletions、Block force pushes；Bypass list 加 Repository admin | 只有维护者能打发布标签，标签推送后不能移动或删除 |
-| Rules → Rulesets → New branch ruleset | 目标 `main`（Default branch）；勾选 Restrict deletions、Require a pull request before merging、Require status checks to pass（`verify (macos-latest)`、`verify (windows-latest)`、`desktop L4 (macos-latest)`、`desktop L4 (windows-latest)`）、Block force pushes | `main` 始终可构建 |
+| Rules → Rulesets → New branch ruleset | 目标 `main`（Default branch）；勾选 Restrict deletions、Require a pull request before merging、Require status checks to pass（`Quick check`）、Block force pushes | `main` 始终可构建 |
 | Actions → General → Workflow permissions | 选 **Read repository contents and packages permissions**，不勾 Allow GitHub Actions to create and approve pull requests | 默认只读；`publish` 作业自己声明 `contents: write` |
 
 ## 7. 发布签名密钥

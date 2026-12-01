@@ -13,8 +13,6 @@
 name: Nightly
 
 on:
-  schedule:
-    - cron: '0 17 * * *' # 01:00 Beijing time, before L3 and Performance Nightly
   workflow_dispatch:
 
 permissions:

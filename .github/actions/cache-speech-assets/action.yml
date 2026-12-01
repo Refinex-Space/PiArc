@@ -1,0 +1,13 @@
+name: Cache locked speech downloads
+description: Cache public archives whose bytes the packager checks against the speech lockfile
+inputs:
+  target:
+    description: Desktop target architecture
+    required: false
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+      with:
+        path: .tools/cache/speech
+        key: speech-assets-${{ runner.os }}-${{ inputs.target || runner.arch }}-${{ hashFiles('third-party/speech-assets.lock.json') }}

@@ -1,22 +1,6 @@
-# CI for pull requests and main (docs/engineering/testing.md section 2.1, ADR-0112). It answers
-# one question fast: does this change keep the build, the checks and the core flows working?
-#
-#   changes         which checks the change needs (scripts/ci/changes.mjs): docs, frontend, full;
-#   verify run      `npm run verify` on both platforms, without the Rust and L2 steps for a
-#                   frontend-only change, not at all for prose;
-#   desktop smoke   the L4 smoke set (security boundary and core flows, dev form) on both platforms;
-#   verify / desktop L4 (<os>)
-#                   the required checks: they always report, success when the work they cover
-#                   passed or was not needed, so a skipped job never leaves a PR waiting.
-#
-# Packages, the four Core targets, the release-flavor checks, the whole L4 suite and the
-# performance smoke run in the Nightly workflow (nightly.yml) and before a release.
+# ADR-0123. Contributors exercise changed behavior locally. CI gives one quick result.
 name: CI
-
 on:
-  # Pull requests run on their own event; branches without a PR run on demand.
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -24,213 +8,35 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  # A newer commit of the same pull request replaces the run; main keeps every run.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: quick-ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  changes:
-    name: changes
+  quick:
+    name: Quick check
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      scope: ${{ steps.scope.outputs.scope }}
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          # The pull request's merge commit and its first parent (the base branch's tip).
           fetch-depth: 2
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-
-      # main and manual runs check everything; a pull request checks what it changes.
-      - name: Classify the change
-        id: scope
+          cache: npm
+      - name: Check the patch
+        if: github.event_name == 'pull_request'
+        run: git diff --check HEAD^1 HEAD
+      - id: changes
         env:
           BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }}
         run: node scripts/ci/changes.mjs --base "$BASE"
-
-  verify-run:
-    name: verify run (${{ matrix.os }})
-    needs: changes
-    if: ${{ needs.changes.outputs.scope != 'docs' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        # macos-latest is arm64; windows-latest is x64.
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    # About 25 minutes on Windows with a warm cache (Core and the Rust tests take most of it);
-    # a cold cache (a new job name, a toolchain or lockfile change) needs over an hour.
-    timeout-minutes: 90
-    env:
-      CARGO_TERM_COLOR: always
-      SCOPE: ${{ needs.changes.outputs.scope }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-
-      - name: Cache repository-local tools
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools
-          key: tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('scripts/dev/install-tools.mjs', 'rust-toolchain.toml') }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-verify-${{ matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      # cargo-deny for step 11, ripgrep and fd for the Agent Host comparison tests (Vitest).
-      - name: Install pinned tools (cargo-deny, cargo-audit, ripgrep, fd, bindgen-cli)
-        run: node scripts/dev/install-tools.mjs
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Verify (${{ env.SCOPE }})
-        run: npm run verify -- --scope ${{ env.SCOPE }}
-
-      - name: Upload the L2 report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: l2-report-${{ matrix.os }}
-          path: target/l2/results.json
-          if-no-files-found: ignore
-
-  desktop-smoke:
-    # The L4 smoke set (PIARC_L4_SET=smoke in apps/desktop/playwright.config.ts) in the dev form:
-    # the production bundle on Electron from node_modules, with the development Core module.
-    name: desktop smoke (${{ matrix.os }})
-    needs: changes
-    if: ${{ needs.changes.outputs.scope != 'docs' }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
-    env:
-      PIARC_EVIDENCE_TASK: ci
-      PIARC_L4_SET: smoke
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Node from .nvmrc
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-
-      - name: Install Rust toolchain from rust-toolchain.toml
-        run: |
-          rustup toolchain install
-          rustup show
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          key: desktop-${{ matrix.os }}
-
-      - name: Cache the libghostty-vt artefacts (build.rs verifies them on every use)
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .tools/cache/ghostty-vt
-          key: ghostty-vt-desktop-${{ matrix.os }}-${{ hashFiles('crates/piarc-ghostty-sys/ghostty-vt.lock.json') }}
-
-      - name: Install npm dependencies
-        run: npm ci --ignore-scripts
-
-      - name: Download the Electron binary (skipped by --ignore-scripts)
-        run: node node_modules/electron/install.js
-
-      # package:desktop builds the Core module of the flavor before packaging; the dev form runs
-      # the .vite/ bundle it writes.
-      - name: Package the development flavor
-        run: npm run package:desktop -- --flavor development
-
-      # The runners' displays are 1024 × 768; L4 opens windows up to about 1600 × 900, which
-      # macOS shrinks to the screen and Windows lays out at 1024 wide.
-      - name: Use a 1920 × 1080 display (macOS)
-        if: runner.os == 'macOS'
-        run: xcrun swift scripts/ci/display-mode.swift 1920 1080
-
-      - name: Use a 1920 × 1080 display (Windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          Set-DisplayResolution -Width 1920 -Height 1080 -Force
-          Add-Type -AssemblyName System.Windows.Forms
-          [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-
-      - name: L4 smoke (dev form)
-        run: npm run test:e2e -w @piarc/desktop -- --project dev
-
-      - name: Upload L4 evidence
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: l4-smoke-evidence-${{ matrix.os }}
-          path: tmp/evidence/ci
-          if-no-files-found: ignore
-
-  # The required checks keep their names (the main ruleset lists them). Each covers both
-  # platforms' legs of its job: a matrix job's result is the result of all its legs.
-  verify:
-    name: verify (${{ matrix.os }})
-    needs: [changes, verify-run]
-    if: ${{ always() }}
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ubuntu-latest
-    steps:
-      - name: The change was classified and verify passed or was not needed
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          SCOPE: ${{ needs.changes.outputs.scope }}
-          RESULT: ${{ needs.verify-run.result }}
-        run: |
-          echo "changes: $CHANGES, scope: $SCOPE, verify: $RESULT"
-          test "$CHANGES" = success
-          test "$RESULT" = success || { test "$SCOPE" = docs && test "$RESULT" = skipped; }
-
-  desktop:
-    name: desktop L4 (${{ matrix.os }})
-    needs: [changes, desktop-smoke]
-    if: ${{ always() }}
-    strategy:
-      matrix:
-        os: [macos-latest, windows-latest]
-    runs-on: ubuntu-latest
-    steps:
-      - name: The change was classified and the L4 smoke passed or was not needed
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          SCOPE: ${{ needs.changes.outputs.scope }}
-          RESULT: ${{ needs.desktop-smoke.result }}
-        run: |
-          echo "changes: $CHANGES, scope: $SCOPE, L4 smoke: $RESULT"
-          test "$CHANGES" = success
-          test "$RESULT" = success || { test "$SCOPE" = docs && test "$RESULT" = skipped; }
+      - name: Install the locked dependencies
+        if: steps.changes.outputs.scope != 'docs'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Type check
+        if: steps.changes.outputs.scope != 'docs'
+        run: npm run typecheck
+      - name: Check CI and release contracts
+        if: steps.changes.outputs.scope != 'docs'
+        run: npx --no-install vitest run scripts/ci/ci-workflow.test.mjs scripts/release/version.test.mjs scripts/release/release-manifest.test.mjs

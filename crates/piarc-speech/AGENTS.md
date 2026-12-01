@@ -24,3 +24,5 @@
 
 - ONNX Runtime 多线程推理的浮点累加顺序不固定：边界词（如"频繁 / 平凡"）在重采样后的音频上会逐次翻转，真实模型测试不要断言这种词。
 - `fetch-speech-assets.mjs` 每次先删后建 `target/speech-assets/<目标>/`：打包与真实模型测试不要同时跑。
+
+- `encoder.graph.onnx` 在构建时从锁定的 X-ASR 编码器生成。大张量通过 ONNX `external_data` 引用同目录原始 `encoder.int8.onnx` 的字节区间；两份文件均在载入前校验大小与 SHA-256。

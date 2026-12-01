@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.98（2026-12-01） |
+| 版本 | 2.99（2026-12-01） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -267,6 +267,7 @@ PiArc/
 | [0110](../adr/0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导，宫格按服务商家族与变体，先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 补充；8.1 节 |
 | [0111](../adr/0111-in-app-updates.md) | 应用内更新：更新源是 GitHub Releases 的最新正式版（产物命名为契约），Core 经生效代理读签名清单与更新说明、下载并校验本平台产物，主进程安装（macOS 解压到同卷并核对包标识与版本后由分离脚本替换应用包，Windows 经 Velopack 本地源）；设置“关于”页与侧栏提示，用户级 `updates.autoCheck` | 修订 ADR-0018 第 2 条；13.2–13.4 节、10.1 节 |
 | [0112](../adr/0112-ci-tiers-and-change-scope.md) | CI 分层：PR 与 `main` 按变更范围（文档、前端、全量）跑 verify 与 L4 冒烟集，L4 全量、发布构建检查、四目标 Core 与安装包移到 Nightly，发布在要发布的提交上自带关键检查 | 12.1 节、13.3 节 |
+| [0123](../adr/0123-agile-release.md) | 本地定向验证、单个轻量 PR 作业、完整矩阵按需、标签一次构建并受保护签名 | 12.1、13.3 节 |
 | [0113](../adr/0113-default-conversation-view.md) | 对话视图的用户默认值与会话单独选择 | 8.2 节 |
 | [0114](../adr/0114-streaming-reveal-and-scrollbar.md) | 流式显示的有界追赶时间、正文末行淡入与滚动条位置 | 8.4 节 |
 | [0115](../adr/0115-user-terminal-profiles-and-cursor.md) | 用户终端的默认类型、手动选择与光标风格 | 6.11 节 |
@@ -1696,14 +1697,14 @@ R5（R5 评审第 1.2 节）：测量框架在 CI 上不判任何值（两个 ru
 
 | 层 | 内容 | 运行时机 |
 |---|---|---|
-| L0 单元 | Rust（权限、Bash 分析、hooks 决策、快照、diff、终端状态）、TS（投影、工具包装、Harness Kit）、渲染进程（store 归约器、Markdown 增量解析、交互规则纯函数，如热键判定、输入法守卫与滚动跟随）；TS 用 Vitest | 每次提交 |
-| L1 契约 | AHP schema 往返；录制的事件样本反序列化 → 再序列化一致；Pi 事件 → AHP 投影的 golden 测试；NAPI 导出声明与 preload API 快照 | 每次提交 |
-| L2 场景回放 | 无头运行 Core + 真实 Agent Host（`piarc-devcli`），模型侧接**严格校验请求的 mock provider**，按场景数据文件驱动 | 每次提交 |
-| L3 行为对齐 | 对真实 Claude Code 录制同一批场景的请求结构与事件序列，与 PiArc 做结构化 diff | 每晚 / 手动 |
-| L4 客户端 | 用 Playwright 驱动打包后的 Electron 应用跑 UI 流程；关键组件视觉快照；用录制事件流驱动渲染进程（假 Core）做回归；macOS 与 Windows 都跑 | 每次提交（冒烟集：安全边界与核心会话流程，ADR-0112）/ 每晚（全量，两种形态） |
-| 安全回归 | Markdown 与链接渲染的 XSS 载荷集、preload API 越权调用、外部导航拦截（第 10.3 节） | 每次提交 |
-| 性能 | 第 11 章预算，两个平台分别测量 | 每晚（PR 档冒烟与完整测量，ADR-0112） |
-| 多服务商 | 部分 L2 场景对真实服务商运行（需密钥与预算） | 每晚，可选 |
+| L0 单元 | Rust（权限、Bash 分析、hooks 决策、快照、diff、终端状态）、TS（投影、工具包装、Harness Kit）、渲染进程（store 归约器、Markdown 增量解析、交互规则纯函数，如热键判定、输入法守卫与滚动跟随）；TS 用 Vitest | 本地定向或专项诊断 |
+| L1 契约 | AHP schema 往返；录制的事件样本反序列化 → 再序列化一致；Pi 事件 → AHP 投影的 golden 测试；NAPI 导出声明与 preload API 快照 | 本地定向或专项诊断 |
+| L2 场景回放 | 无头运行 Core + 真实 Agent Host（`piarc-devcli`），模型侧接**严格校验请求的 mock provider**，按场景数据文件驱动 | 本地定向或专项诊断 |
+| L3 行为对齐 | 对真实 Claude Code 录制同一批场景的请求结构与事件序列，与 PiArc 做结构化 diff | 本地定向或专项诊断 |
+| L4 客户端 | 用 Playwright 驱动打包后的 Electron 应用跑 UI 流程；关键组件视觉快照；用录制事件流驱动渲染进程（假 Core）做回归；macOS 与 Windows 都跑 | 本地定向或专项诊断 |
+| 安全回归 | Markdown 与链接渲染的 XSS 载荷集、preload API 越权调用、外部导航拦截（第 10.3 节） | 本地定向或专项诊断 |
+| 性能 | 第 11 章预算，两个平台分别测量 | 按需测量 |
+| 多服务商 | 部分 L2 场景对真实服务商运行（需密钥与预算） | 有预算时手动运行 |
 
 ### 12.2 严格 mock provider
 
@@ -1796,8 +1797,8 @@ Forge 打包 ──► 放入 .node 与 Windows 的 ghostty-vt.dll（app.asar.un
 
 | 流水线 | 内容 |
 |---|---|
-| PR | 按变更范围（ADR-0112）：只改文档不构建；只改前端时 ESLint、`tsc`、Core 模块与 `.d.ts` 漂移、Vitest、设计令牌、i18n、威胁映射；其余改动全量：rustfmt、clippy（`-D warnings`）、L0–L2、schema 与契约漂移。两者都跑 L4 冒烟集（安全回归与核心会话流程）；**macOS 与 Windows runner 都运行** |
-| Nightly | L3 对齐；两个平台的完整性能测试、PR 档性能冒烟与长跑内存测试；L4 全量（两种形态）；发布构建的 fuses、运行时探测与布局；四个目标的 Core 构建与本架构加载、安装包；多服务商场景（有密钥时）。发版前在要打标签的提交上手动运行一次 |
+| PR | 一个 Linux Quick check；本地运行受影响行为的定向测试并记录在 PR 中。依赖变化另行审计（ADR-0123）。 |
+| 专项诊断 | 完整桌面矩阵、L3、性能测量与长跑按需手动运行。 |
 | Release | 推送 `v*` 标签触发 `.github/workflows/release.yml`：构建、ad-hoc 签名（macOS）、安装包、发布清单与清单签名、发布说明，产出 GitHub Release 草稿，维护者核对后发布（docs/engineering/release.md）；检查产物的 fuse 状态；Defender 扫描 Windows 产物；清单签名私钥只在需要维护者审批的发布环境中使用 |
 | 依赖安全 | `cargo-deny`、`cargo-audit`、`npm audit`；订阅 Electron、Node、Chromium 的安全公告 |
 
@@ -1844,7 +1845,7 @@ Windows 与 macOS 共用全部代码（ADR-0013）。本章规定双平台的节
 
 - 每个里程碑由 macOS 先达到退出标准；Windows 最迟在下一个里程碑结束前达到同样标准。例如 M2 的 Windows 验收最晚在 M3 结束时完成。
 - Beta（M5）要求两个平台同时达标。
-- 两个平台的 CI 从 M0 起都完整运行。功能验收可以滞后，代码不能坏：Windows 构建或测试失败与 macOS 一样阻断合并。
+- 按 ADR-0123 在受影响平台定向验证，正式标签在四个目标上构建。
 
 ### 15.2 平台差异
 
@@ -1968,6 +1969,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.99 | 2026-12-01 | ADR-0123 修订日常 CI、专项验收与正式标签发布的触发方式。 |
 | 2.98 | 2026-12-01 | 输入器加号改用单层分组面板，文件与命令候选和输入卡片等宽（ADR-0122）。 |
 | 2.97 | 2026-11-30 | 记录环境业务数据进入模型、hooks 和会话历史前的披露边界（ADR-0121）。 |
 | 2.96 | 2026-11-30 | 记录 MySQL 与 Oracle 驱动的独立进程边界（ADR-0120）。 |

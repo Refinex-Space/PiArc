@@ -15,14 +15,12 @@ fn hook(command: &str) -> Value {
 
 fn settings(managed: &Value, user: &Value) -> (Settings, PathBuf) {
     let root = std::env::temp_dir().join(format!(
-        "piarc-hooks-managed-{}-{}",
+        "piarc-hooks-managed-{}-{:016x}",
         std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap()
-            .as_nanos()
+        getrandom::u64().unwrap()
     ));
-    std::fs::create_dir_all(root.join("data")).unwrap();
+    std::fs::create_dir(&root).unwrap();
+    std::fs::create_dir(root.join("data")).unwrap();
     std::fs::create_dir_all(root.join("ws/.piarc")).unwrap();
     std::fs::write(root.join("data/settings.json"), user.to_string()).unwrap();
     std::fs::write(

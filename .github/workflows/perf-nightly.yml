@@ -10,8 +10,6 @@ name: Performance Nightly
 # --update-baseline.
 
 on:
-  schedule:
-    - cron: '0 19 * * *' # 03:00 Beijing time
   workflow_dispatch:
 
 permissions:

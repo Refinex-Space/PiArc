@@ -6,15 +6,15 @@
 
 | 层 | 内容 | 位置与命名 | 命令 | 运行时机 | 建立任务 |
 |---|---|---|---|---|---|
-| L0 单元（Rust） | 权限、Bash 分析、hooks 决策、快照、diff、终端状态等纯逻辑 | 同文件 `#[cfg(test)] mod tests`；跨模块的放 `crates/<crate>/tests/*.rs` | `cargo test -p <crate>`；全部：`cargo test --workspace` | 每次提交 | T01 |
-| L0 单元（TS） | 投影、工具包装、Harness Kit；渲染进程的 store 归约器、Markdown 增量解析、交互规则纯函数；仓库脚本 | 与源文件同目录：`foo.ts` ↔ `foo.test.ts`，脚本为 `foo.test.mjs` | `npm test`；单个文件：`npx vitest run <路径>` | 每次提交 | T01 |
-| L1 契约 | AHP schema 往返、录制事件样本的反序列化与再序列化、Pi 事件到 AHP 投影的 golden、NAPI 导出声明与 preload API 快照 | 样本：`tests/contracts/<契约名>/*.json`，反例在其下的 `invalid/`；Rust：`crates/piarc-protocol/tests/*.rs`；TS：`packages/protocol/src/*.test.ts`；NAPI 声明快照：`apps/desktop/src/main/core/native/*.d.ts`；见第 7 节 | `cargo test -p piarc-protocol`、`npx vitest run packages/protocol`、`node scripts/ci/check-core-types.mjs`；全部由 `npm run verify` 运行 | 每次提交 | T02、T04 |
-| L2 场景回放 | 无头运行 Core + 真实 Agent Host，模型侧接严格校验请求的 mock provider，按场景数据文件驱动 | `tests/scenarios/<场景 id>.yaml`，文件名与 `id` 一致；运行器在 `piarc-testkit`（`src/l2/`），驱动在 `piarc-devcli`；能力清单 `tests/capabilities.yaml`；见第 12、13 节 | `cargo test -p piarc-testkit --test scenarios`；全部（含能力检查）：`node scripts/ci/run-l2.mjs` | 每次提交 | T05、T15 |
-| L3 行为对齐 | 同一个严格 mock 同时服务 PiArc 与真实的 `claude -p`，录制两侧的请求结构与行为轨迹，归一化后做结构化 diff | 场景 `tests/l3/scenarios/<id>.yaml`（格式 `tests/l3/schema.json`），有意偏离与排除清单 `tests/l3-allowlist.yaml`，脚本在 `scripts/l3/`；见第 14 节 | `npm run l3`（`-- --repeat 2` 检查同侧可重复）；剥离检查的单测随 `npm test` | 每晚（`.github/workflows/l3-nightly.yml`）/ 手动 | T30 |
-| L4 客户端 | Playwright 驱动 Electron 应用（开发形态与打包产物）；关键组件视觉快照；录制事件流驱动渲染进程（假 Core） | `apps/desktop/e2e/*.e2e.ts`；见第 9 节 | 先 `npm run package:desktop -- --flavor development`，再 `npm run test:e2e -w @piarc/desktop`；冒烟集加 `PIARC_L4_SET=smoke` | 每次提交（冒烟集，CI `desktop smoke`）/ 每晚（全量，`nightly.yml`） | T03、T19 |
-| 安全回归 | 第 10.1 节每条威胁的对策（威胁映射 `tests/security/threats.yaml`，第 16 节）；XSS 载荷集在全部渲染面、preload 畸形参数与越权调用、外部导航拦截（架构第 10.3 节）；发布构建的运行时探测 | Electron 层：L4 的 `csp`、`navigation`、`external-links`、`preload`、`permissions`、`app-instance`、`t45-*` 用例；纯函数（来源校验、外链白名单、CSP、资源路径）：`apps/desktop/src/main/**/*.test.ts`；载荷集 `src/shared/xss-payloads.ts`（T09 起，T45 扩充）；打包产物：`scripts/ci/check-release-runtime.mjs`、`check-app-layout.mjs` | 映射与纯函数由 `npm run verify` 运行（第 16 步检查映射）；Electron 层在 L4 冒烟集；打包产物检查在 Nightly 与 Release 工作流 | 每次提交（映射、纯函数、L4 冒烟）/ 每晚与发布（打包产物） | T03 起，T45 |
-| 性能 | 架构第 11 章的预算，两个平台分别测量：PR 冒烟、Nightly 完整测量、长跑；绝对预算与相对基线两道判定 | 框架 `scripts/perf/`（指标表 `metrics.mjs`、门禁 `gate.mjs`、入口 `run.mjs`、探针 `probe-*.mjs`、长跑 `long-run.mjs`），已有基准在 `scripts/bench/` 与 `e2e/t19.bench.ts` 作为探针；基线 `scripts/perf/baselines/`；见第 15 节与 `performance.md` | `node scripts/perf/run.mjs --lane pr\|nightly\|long`；第 11 章覆盖检查与门禁单测随 `npm test` | 每晚（PR 档冒烟在 `nightly.yml`，完整测量在 `perf-nightly.yml`）/ 本机（8 小时长跑） | T04、T09、T10、T44 |
-| 多服务商 | 部分 L2 场景对真实服务商运行 | 与 L2 场景共用，按标记筛选 | 手动或每晚，需要密钥与预算（第 8 节） | 每晚，可选 | R2 起 |
+| L0 单元（Rust） | 权限、Bash 分析、hooks 决策、快照、diff、终端状态等纯逻辑 | 同文件 `#[cfg(test)] mod tests`；跨模块的放 `crates/<crate>/tests/*.rs` | `cargo test -p <crate>`；全部：`cargo test --workspace` | 本地定向或手动专项 | T01 |
+| L0 单元（TS） | 投影、工具包装、Harness Kit；渲染进程的 store 归约器、Markdown 增量解析、交互规则纯函数；仓库脚本 | 与源文件同目录：`foo.ts` ↔ `foo.test.ts`，脚本为 `foo.test.mjs` | `npm test`；单个文件：`npx vitest run <路径>` | 本地定向或手动专项 | T01 |
+| L1 契约 | AHP schema 往返、录制事件样本的反序列化与再序列化、Pi 事件到 AHP 投影的 golden、NAPI 导出声明与 preload API 快照 | 样本：`tests/contracts/<契约名>/*.json`，反例在其下的 `invalid/`；Rust：`crates/piarc-protocol/tests/*.rs`；TS：`packages/protocol/src/*.test.ts`；NAPI 声明快照：`apps/desktop/src/main/core/native/*.d.ts`；见第 7 节 | `cargo test -p piarc-protocol`、`npx vitest run packages/protocol`、`node scripts/ci/check-core-types.mjs`；全部由 `npm run verify` 运行 | 本地定向或手动专项 | T02、T04 |
+| L2 场景回放 | 无头运行 Core + 真实 Agent Host，模型侧接严格校验请求的 mock provider，按场景数据文件驱动 | `tests/scenarios/<场景 id>.yaml`，文件名与 `id` 一致；运行器在 `piarc-testkit`（`src/l2/`），驱动在 `piarc-devcli`；能力清单 `tests/capabilities.yaml`；见第 12、13 节 | `cargo test -p piarc-testkit --test scenarios`；全部（含能力检查）：`node scripts/ci/run-l2.mjs` | 本地定向或手动专项 | T05、T15 |
+| L3 行为对齐 | 同一个严格 mock 同时服务 PiArc 与真实的 `claude -p`，录制两侧的请求结构与行为轨迹，归一化后做结构化 diff | 场景 `tests/l3/scenarios/<id>.yaml`（格式 `tests/l3/schema.json`），有意偏离与排除清单 `tests/l3-allowlist.yaml`，脚本在 `scripts/l3/`；见第 14 节 | `npm run l3`（`-- --repeat 2` 检查同侧可重复）；剥离检查的单测随 `npm test` | 本地定向或手动专项 | T30 |
+| L4 客户端 | Playwright 驱动 Electron 应用（开发形态与打包产物）；关键组件视觉快照；录制事件流驱动渲染进程（假 Core） | `apps/desktop/e2e/*.e2e.ts`；见第 9 节 | 先 `npm run package:desktop -- --flavor development`，再 `npm run test:e2e -w @piarc/desktop`；冒烟集加 `PIARC_L4_SET=smoke` | 本地定向或手动专项 | T03、T19 |
+| 安全回归 | 第 10.1 节每条威胁的对策（威胁映射 `tests/security/threats.yaml`，第 16 节）；XSS 载荷集在全部渲染面、preload 畸形参数与越权调用、外部导航拦截（架构第 10.3 节）；发布构建的运行时探测 | Electron 层：L4 的 `csp`、`navigation`、`external-links`、`preload`、`permissions`、`app-instance`、`t45-*` 用例；纯函数（来源校验、外链白名单、CSP、资源路径）：`apps/desktop/src/main/**/*.test.ts`；载荷集 `src/shared/xss-payloads.ts`（T09 起，T45 扩充）；打包产物：`scripts/ci/check-release-runtime.mjs`、`check-app-layout.mjs` | 映射与纯函数由 `npm run verify` 运行（第 16 步检查映射）；Electron 层在 L4 冒烟集；打包产物检查在 Nightly 与 Release 工作流 | 本地定向或手动专项 | T03 起，T45 |
+| 性能 | 架构第 11 章的预算，两个平台分别测量：PR 冒烟、Nightly 完整测量、长跑；绝对预算与相对基线两道判定 | 框架 `scripts/perf/`（指标表 `metrics.mjs`、门禁 `gate.mjs`、入口 `run.mjs`、探针 `probe-*.mjs`、长跑 `long-run.mjs`），已有基准在 `scripts/bench/` 与 `e2e/t19.bench.ts` 作为探针；基线 `scripts/perf/baselines/`；见第 15 节与 `performance.md` | `node scripts/perf/run.mjs --lane pr\|nightly\|long`；第 11 章覆盖检查与门禁单测随 `npm test` | 手动（PR 档冒烟在 `nightly.yml`，完整测量在 `perf-nightly.yml`）/ 本机（8 小时长跑） | T04、T09、T10、T44 |
+| 多服务商 | 部分 L2 场景对真实服务商运行 | 与 L2 场景共用，按标记筛选 | 手动或每晚，需要密钥与预算（第 8 节） | 本地定向或手动专项 | R2 起 |
 
 ## 2. 质量门禁
 
@@ -39,22 +39,17 @@
 | 15 | i18n | `node scripts/ci/check-i18n.mjs`：两种语言键集合一致、ICU 有效且两种语言占位符一致、只用该语言有的复数类别、`t('…')` 引用的键存在、渲染进程与主进程没有硬编码的用户可见文字与不带 locale 的 `toLocaleString()`（T43，规则见 `accessibility.md`） |
 | 16 | 威胁映射 | `node scripts/ci/check-threats.mjs --results target/l2/results.json --doc check`：第 10.1 节每行都有 `THR` 条目、每个对策都被映射、每个测试 ID 在仓库里存在、待补项写明补测试的任务、以威胁编号命名的测试都已映射，`docs/security/threat-coverage.md` 与映射和第 13 步的 L2 报告一致（第 16 节，T45） |
 
-CI 与 verify 运行同一套检查，后续任务新增的检查（L1 契约、L2 场景、schema 漂移等）都接进 verify。L3 由独立的 Nightly 工作流运行（第 14 节），它的剥离检查单测（`scripts/l3/*.test.mjs`）属于第 5 步。`npm run verify -- --scope frontend` 去掉第 6–13 步，第 16 步不带 L2 报告，只给 CI 用（第 2.1 节），不记录全量通过。
+### 2.1 敏捷 CI 与专项验收（ADR-0123）
 
-### 2.1 CI 分层与变更范围（ADR-0112）
-
-| 工作流 | 触发 | 内容 |
+| 入口 | 触发 | 验证内容 |
 |---|---|---|
-| CI（`ci.yml`） | PR、推送到 `main`、手动 | `changes` 作业由 `scripts/ci/changes.mjs` 判断范围：`docs`（只有说明文字）不构建；`frontend`（只有 `apps/desktop/src/`、`apps/desktop/e2e/`、`design/`）跑 `verify --scope frontend`；其余为 `full`，跑全部 verify。非 `docs` 时两个平台都跑 L4 冒烟集（`desktop smoke`，开发形态）。必需检查 `verify (<os>)`、`desktop L4 (<os>)` 由汇总作业上报。`main` 与手动运行一律 `full`；同一 PR 的新提交取消旧运行 |
-| Nightly（`nightly.yml`） | 每晚、手动 | L4 全量（两种形态，每个平台四分片）；发布构建的 `check:fuses`、`check-release-runtime.mjs`、`check-app-layout.mjs` 与 PR 档性能冒烟；四个目标的 Core 构建（`core-build`）与在各自架构上加载（`core-load`）；macOS DMG 与 ZIP、Windows Velopack 安装包 |
-| L3 Nightly、Performance Nightly、Dependency security | 每晚 / 依赖改动 | 第 14、15 节，`npm run audit:deps` |
-| Release（`release.yml`） | `v*` 标签、手动演练 | 四个目标的发布构建、fuses、布局、本机架构上的运行时探测、Defender 扫描、清单签名（`release.md`） |
+| 本地开发 | 每次相关改动 | 定向单测、集成测试或桌面操作，记录命令和结果 |
+| CI Quick check | PR、手动 | 一个 Linux 作业；补丁检查，代码改动时运行类型检查和轻量发布契约测试 |
+| Dependency security | 依赖变化的 PR、每日、手动 | 审计锁定依赖及许可证 |
+| 完整桌面、L3、性能工作流 | 手动 | 保留原矩阵、场景与指标，供专项诊断 |
+| Release | 正式标签、明确要求的手动演练 | 一次构建四个目标，检查成品，正式标签走受保护签名与草稿 |
 
-范围判断宁宽勿窄：被检查读取的文档（架构文档、`docs/product/`、`docs/security/`）、Rust 测试读取的前端文件（终端帧样本）、`apps/desktop` 的构建与打包配置、锁文件、`scripts/`、工作流、`agent-host/`、`packages/`、`crates/`、`tests/` 都算 `full`，列不出改动也算 `full`。新增"某个检查读取某个文件"的关系时，把文件加进 `changes.mjs` 的对应列表并补用例（`changes.test.mjs`）。
-
-需要打包产物、四个目标或全量 L4 的改动（打包脚本、Electron 配置、fuses、终端或原生模块的平台行为）在 PR 上不会被完整验证：合入前在 Actions 里对 PR 分支手动运行 Nightly（`gh workflow run nightly.yml --ref <分支>`）。L4 在 CI 上失败的用例最多重跑两次，重跑通过报告为 flaky；同一用例反复 flaky 按第 5 节治理，不靠加重试。
-
-执行协议要求的检查点提交只需受影响的包或 crate 通过，例如 `cargo test -p <crate>`、`npx vitest run <路径>`；全量 verify 在开工与收尾时各跑一次。
+`npm run verify` 是本机完整诊断入口。专项测试失败应保留证据；具体改动应覆盖其直接影响的行为。
 
 ## 3. 命名
 
@@ -93,7 +88,7 @@ CI 与 verify 运行同一套检查，后续任务新增的检查（L1 契约、
 - 测可观察的行为与公开契约，不测实现细节：L4 断言最终状态与用户能感知的结果（侧栏打开后在、关闭后不在），不断言动画中间帧、像素尺寸、帧数或毫秒时序。动画与帧率属于性能契约的，放在性能探针（第 15 节）里测。
 - 不要求每次改动都加测试，也不要求每个组件都有测试文件。新测试必须有独立的回归价值：先找能扩展的已有测试，不重复验证已有的稳定契约，不为覆盖率机械生成测试。
 - 修重要缺陷时写能复现的回归测试（本节开头）；普通界面调整不新增 L4。
-- 新增 L4 用例默认只进 Nightly 的全量。要进 PR 冒烟集（`playwright.config.ts` 的 `SMOKE`），必须属于安全边界或核心会话流程，并在提交说明里写理由。新增 CI 作业或重型测试同样要写明必要性和所在层级。
+- 新增 L4 用例纳入手动完整桌面套件。要进可单独运行的冒烟集（`playwright.config.ts` 的 `SMOKE`），必须属于安全边界或核心会话流程，并在提交说明里写理由。新增 CI 作业或重型测试同样要写明必要性和所在层级。
 - 开发中只跑与改动相关的最小检查（`npx vitest run <路径>`、`cargo test -p <crate>`、相关的 L4 文件），收尾再跑 verify；不要为一个普通功能反复跑全量 verify、全量 L4 或发布流水线。
 - 与改动无关的测试失败先查根因：属于产品缺陷的单独修，属于测试本身不稳定的按上一条改写成断言稳定状态，不顺手扩大当前任务。确认已被等价验证取代、或者不再有回归价值的测试可以删除，提交说明写出依据和取代它的测试。
 

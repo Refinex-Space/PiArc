@@ -16,6 +16,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { isMain, isRecord, readJsonFile, repoRoot } from '../lib/repo.mjs';
+import { encoderGraph } from './encoder-graph.mjs';
 import { downloadVerified, extract, mismatch } from './fetch-binaries.mjs';
 
 export const SPEECH_LOCK = path.join(repoRoot, 'third-party', 'speech-assets.lock.json');
@@ -352,7 +353,9 @@ export async function stageSpeechAssets(platform, arch) {
       for (const [file, entry] of Object.entries(model.derived)) {
         const source = await readFile(path.join(root, ...entry.from.split('/')));
         const written = path.join(scratch, `${name}-${file}`);
-        await writeFile(written, sentencepieceVocab(new Uint8Array(source)));
+        if (file === 'bpe.vocab') await writeFile(written, sentencepieceVocab(source));
+        else if (file === 'encoder.graph.onnx') await writeFile(written, encoderGraph(source));
+        else throw new Error(`No speech asset generator for ${file}`);
         await place(written, path.join(out, ...entry.to.split('/')), entry, `${name} ${file}`);
       }
       for (const [member, entry] of Object.entries(model.testFiles)) {

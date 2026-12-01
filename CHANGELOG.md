@@ -25,6 +25,10 @@ Each version's entries are also the release notes shown in the app. How to write
 - The built-in browser can take full-page snapshots of large lists of links while preserving references for subsequent actions.
 - The package market shows category counts and indexing progress from the same catalog update.
 
+### Security
+
+- Fixed Windows argument handling when starting MCP servers through batch-file launchers.
+
 ## [1.0.0] - 2026-11-28
 
 ### Added
