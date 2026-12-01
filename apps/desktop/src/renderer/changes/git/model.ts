@@ -19,7 +19,7 @@ export type ScopeChoice =
     }
   | { readonly kind: 'session' };
 
-export const DEFAULT_SCOPE: ScopeChoice = { kind: 'branch' };
+export const DEFAULT_SCOPE: ScopeChoice = { kind: 'uncommitted' };
 
 /** The Git request scope of a choice; none for the session's own changes. */
 export function gitScope(choice: ScopeChoice): Scope | undefined {
@@ -53,7 +53,7 @@ export function settleScope(
   commits: readonly CommitRow[] | undefined,
 ): ScopeChoice {
   if (choice.kind !== 'commit' || commits === undefined) return choice;
-  return commits.some((c) => c.sha === choice.sha) ? choice : DEFAULT_SCOPE;
+  return commits.some((c) => c.sha === choice.sha) ? choice : { kind: 'branch' };
 }
 
 const SCOPES_KEY = 'piarc.git.scopes.v1';

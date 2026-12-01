@@ -6,6 +6,10 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
+### Changed
+
+- Git Changes defaults to uncommitted changes when the session has no saved comparison. Choose All changes to review the entire branch.
+
 ## [1.1.0] - 2026-12-01
 
 ### Added

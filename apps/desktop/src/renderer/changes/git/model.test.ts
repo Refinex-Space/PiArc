@@ -132,7 +132,13 @@ describe('remembered choices', () => {
     expect(rememberedScope('s1')).toEqual({ kind: 'uncommitted' });
     expect(scopeKey(rememberedScope('s2'))).toBe('commit:abc');
     expect(settleScope(rememberedScope('s2'), [])).toEqual({ kind: 'branch' });
-    expect(rememberedScope('unknown')).toEqual({ kind: 'branch' });
+  });
+
+  it('defaults to uncommitted changes until a session selects a comparison', () => {
+    expect(rememberedScope('fresh')).toEqual({ kind: 'uncommitted' });
+    rememberScope('fresh', { kind: 'branch', base: 'main' });
+    expect(rememberedScope('fresh')).toEqual({ kind: 'branch', base: 'main' });
+    expect(rememberedScope('another')).toEqual({ kind: 'uncommitted' });
   });
 
   it('reads display choices back and bounds the width', () => {

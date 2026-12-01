@@ -58,16 +58,32 @@ test('the Changes view shows the branch, uncommitted and one commit, with go to 
   });
   await makeRepository(ws);
   await idle(page);
+  // Stage a new file while leaving README.md modified in the working tree.
+  await git(ws, 'add', 'notes.txt');
   // The rail's card: branch and uncommitted files.
   await openGit(page, async (card) => {
     await expect(card).toContainText('feature/login');
     await expect(card).toContainText('2 uncommitted files');
   });
 
+  await expect(page.getByTestId('git-scope')).toHaveAccessibleName('Compare: Uncommitted changes');
+  await expect.poll(() => filePaths(page)).toEqual(['README.md', 'notes.txt']);
+  await page.getByTestId('git-view-commit').click();
+  await expect(page.getByTestId('git-commit-file')).toHaveCount(2);
+  for (const file of ['README.md', 'notes.txt']) {
+    await expect(page.locator(`[data-testid=git-commit-file][data-path="${file}"]`)).toBeVisible();
+  }
+  await page.getByTestId('git-view-changes').click();
+  await page.getByTestId('git-scope').click();
+  await page.getByTestId('git-scope-all').click();
+
   // All changes against main: the branch's commit and what is not committed yet.
   await expect
     .poll(() => filePaths(page))
     .toEqual(['README.md', 'notes.txt', 'src/app.ts', 'src/login.ts']);
+  await expect(page.getByTestId('git-scope')).toContainText('main');
+  await page.getByTestId('tile-close-changes').click();
+  await page.getByTestId('tool-changes').click();
   await expect(page.getByTestId('git-scope')).toContainText('main');
   const app3 = page.locator('[data-testid=git-file-section][data-path="src/app.ts"]');
   await expect(app3.getByTestId('git-diff')).toContainText("line3 = 'three'");

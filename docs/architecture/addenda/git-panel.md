@@ -43,12 +43,12 @@ PiArc 有意偏离 Claude Desktop 的：保留按 hunk 丢弃（只在"本会话
 ### 3.1 G1：改动视图
 
 **A1 范围与数据来源**
-- A1.1 Git 仓库内默认范围为"全部改动"。`#git-file[data-path]` 的集合等于 `git diff --name-only <merge-base(base, HEAD)>` 加上 `git ls-files --others --exclude-standard` 的并集（重命名按新路径）。
+- A1.1 Git 仓库内没有已保存的范围时默认显示"未提交改动"（ADR-0124）。选择"全部改动"时，`#git-file[data-path]` 的集合等于 `git diff --name-only <merge-base(base, HEAD)>` 加上 `git ls-files --others --exclude-standard` 的并集（重命名按新路径）。
 - A1.2 "未提交改动"的集合等于 `git diff --name-only HEAD` 加未跟踪文件；"单个提交"的集合等于 `git show --name-only --format= <sha>`；"本会话改动"等于现有 `sessionChanges` 的文件集合。
-- A1.3 基础分支按顺序推断：worktree 会话的创建基础分支 → `origin/HEAD` → `origin/main` → `origin/master` → 本地 `main` → 本地 `master` → 当前分支。四个夹具各断言一次范围按钮文字 `#git-scope` 为"<基础分支> → 工作区"。"比较对象"子菜单选中别的本地分支后，文件集合按新基础分支计算。
+- A1.3 基础分支按顺序推断：worktree 会话的创建基础分支 → `origin/HEAD` → `origin/main` → `origin/master` → 本地 `main` → 本地 `master` → 当前分支。四个夹具选择"全部改动"后各断言一次范围按钮文字 `#git-scope` 为"<基础分支> → 工作区"。"比较对象"子菜单选中别的本地分支后，文件集合按新基础分支计算。
 - A1.4 选中的范围按会话记住（关闭再打开面板、重载窗口后保持）；单提交范围的提交不再位于 base..HEAD 时（amend、rebase、reset）退回"全部改动"。
 - A1.5 非 Git 目录：只有"本会话改动"范围，`#git-not-repo-note` 说明"这个文件夹不是 Git 仓库，只显示本会话经 PiArc 写入的改动"；没有找到 git 程序时 `#git-missing` 说明并给出安装链接（经原生确认后打开浏览器）。
-- A1.6 空仓库（没有提交）：没有"全部改动"与提交区；"未提交改动"以空树为基线，所有文件为新增。detached HEAD：范围按钮显示"HEAD → 工作区"。
+- A1.6 空仓库（没有提交）：没有"全部改动"与提交区；"未提交改动"以空树为基线，所有文件为新增。detached HEAD：选择"全部改动"时范围按钮显示"HEAD → 工作区"。
 
 **A2 标题行**（Git 工具分块的标题行，ToolHeaderSlot）
 - A2.1 从左到右：视图切换 `#git-view`（"改动 / 提交"分段，宽度 < 380 时只显示图标）、文件列表开关 `#git-files-toggle`（`aria-pressed`）、范围按钮 `#git-scope`；右侧：跳转到文件 `#git-goto`、设置菜单 `#git-menu`，之后是分块自带的固定、弹出、最大化、关闭。
