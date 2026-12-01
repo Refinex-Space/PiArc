@@ -649,9 +649,13 @@ pub struct PolicyToolsParams {
 
 /// The tools a deny rule without a specifier removes from the model's tool list.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
 pub struct PolicyToolsResult {
     /// Canonical names to leave out of the next model request.
     pub denied: Vec<String>,
+    /// Core found usable resources in the current session's trusted environment.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub environment_available: bool,
 }
 
 crate::method::request!(

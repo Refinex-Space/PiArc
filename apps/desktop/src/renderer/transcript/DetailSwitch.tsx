@@ -3,7 +3,7 @@
 import { SegmentedControl } from '../app/SegmentedControl.js';
 
 import { useT } from '../app/app-context.js';
-import { TRANSCRIPT_DETAILS, type TranscriptDetail } from './detail.js';
+import { TRANSCRIPT_DETAILS, type TranscriptDetail } from '../../shared/preferences.js';
 
 export function DetailSwitch({
   value,

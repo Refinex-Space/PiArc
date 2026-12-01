@@ -6,7 +6,8 @@
 // PIARC_EVIDENCE_TASK=T34.
 import AxeBuilder from '@axe-core/playwright';
 
-import { expect, test } from './sessions.js';
+import { openSettings, closeSettings } from './settings-panel.js';
+import { expect, test, relaunch } from './sessions.js';
 import { idle, requests, screenshots, typeInComposer, userTexts } from './t19.js';
 import { coreText } from './terminal.js';
 import {
@@ -54,6 +55,7 @@ test('Ctrl+` opens a terminal in the session directory; tabs open, rename, switc
   expect(isAlive(pid)).toBe(true);
 
   await page.getByTestId('terminal-new').click();
+  await page.getByTestId('terminal-profile-bash').click();
   await expect(page.getByTestId('terminal-tab')).toHaveCount(2);
   await expect.poll(() => visibleTerminal(page)).not.toBe(terminal);
   await waitForPanel(page, (text) => text !== '', 'the second shell');
@@ -344,4 +346,46 @@ test('the terminal is focusable, labeled, and its screen can be read as text', a
     .include('[data-testid="terminal-panel"]')
     .analyze();
   expect(panel.violations).toEqual([]);
+});
+
+test('the saved terminal profile opens by default and a one-time choice starts a different shell', async ({
+  app,
+  page,
+  workspaces,
+  userDataDir,
+  appForm,
+}) => {
+  await openSettings(page);
+  await page.getByTestId('settings-nav-terminal').click();
+  const profile = page.getByTestId('setting-terminal-profile').locator('select');
+  await profile.selectOption('bash');
+  await page
+    .getByTestId('setting-terminal-cursor')
+    .locator('label')
+    .filter({ has: page.getByTestId('terminal-cursor-bar') })
+    .click();
+  await expect(profile).toHaveValue('bash');
+  await expect(page.getByTestId('terminal-cursor-bar')).toBeChecked();
+  await closeSettings(page);
+  await openPanel(app, page, workspaces);
+  await run(page, 'test -n "$BASH_VERSION" && printf \'default-%s\\n\' bash');
+  await waitForPanel(page, (text) => text.split('\n').includes('default-bash'), 'configured bash');
+  await page.getByTestId('terminal-new').click();
+  await expect(page.getByTestId('terminal-profile-bash')).toHaveAttribute('aria-current', 'true');
+  await page.getByTestId('terminal-profile-zsh').click();
+  await expect(page.getByTestId('terminal-tab')).toHaveCount(2);
+  await run(page, 'test -n "$ZSH_VERSION" && printf \'selected-%s\\n\' zsh');
+  await waitForPanel(page, (text) => text.split('\n').includes('selected-zsh'), 'one-time zsh');
+  await app.close();
+  const again = await relaunch(appForm, userDataDir);
+  try {
+    await openSettings(again.page);
+    await again.page.getByTestId('settings-nav-terminal').click();
+    await expect(again.page.getByTestId('setting-terminal-profile').locator('select')).toHaveValue(
+      'bash',
+    );
+    await expect(again.page.getByTestId('terminal-cursor-bar')).toBeChecked();
+  } finally {
+    await again.app.close();
+  }
 });

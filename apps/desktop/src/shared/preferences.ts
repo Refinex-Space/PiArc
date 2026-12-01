@@ -6,6 +6,24 @@
 import { ACCENTS, DEFAULT_ACCENT, type Accent } from './design-tokens.js';
 import { isCommandId, parseKey } from './keybindings.js';
 
+export const TERMINAL_PROFILE_IDS = [
+  'login',
+  'zsh',
+  'bash',
+  'fish',
+  'cmd',
+  'gitBash',
+  'powershell',
+  'pwsh',
+  'wsl',
+] as const;
+export type TerminalProfileId = (typeof TERMINAL_PROFILE_IDS)[number];
+export function isTerminalProfileId(value: unknown): value is TerminalProfileId {
+  return TERMINAL_PROFILE_IDS.some((id) => id === value);
+}
+export const TERMINAL_CURSORS = ['auto', 'block', 'bar', 'underline'] as const;
+type TerminalCursor = (typeof TERMINAL_CURSORS)[number];
+
 export const LANGUAGES = ['system', 'en', 'zh-CN'] as const;
 export type LanguagePreference = (typeof LANGUAGES)[number];
 
@@ -17,6 +35,9 @@ export type ContrastPreference = (typeof CONTRASTS)[number];
 
 export const DENSITY_PREFERENCES = ['comfortable', 'compact'] as const;
 export type DensityPreference = (typeof DENSITY_PREFERENCES)[number];
+
+export const TRANSCRIPT_DETAILS = ['normal', 'thinking', 'detailed'] as const;
+export type TranscriptDetail = (typeof TRANSCRIPT_DETAILS)[number];
 
 export const MOTIONS = ['system', 'on', 'off'] as const;
 /** `on`: reduce motion; `off`: full motion; `system`: follow `prefers-reduced-motion`. */
@@ -32,11 +53,16 @@ export function isAccentColor(value: unknown): value is string {
 }
 
 export interface Preferences {
+  readonly terminal: {
+    readonly defaultProfile: TerminalProfileId | 'system';
+    readonly cursorStyle: TerminalCursor;
+  };
   readonly language: LanguagePreference;
   readonly appearance: {
     readonly theme: ThemePreference;
     readonly contrast: ContrastPreference;
     readonly density: DensityPreference;
+    readonly conversationView: TranscriptDetail;
     readonly reduceMotion: ReduceMotionPreference;
     readonly accent: AccentPreference;
     /** `#rrggbb`; `''` until a custom color was chosen. */
@@ -289,11 +315,13 @@ export const AUTO_MODE_ENTRY_CHARS = 500;
 export const AUTO_MODE_LIST_ENTRIES = 100;
 
 export const DEFAULT_PREFERENCES: Preferences = {
+  terminal: { defaultProfile: 'system', cursorStyle: 'auto' },
   language: 'system',
   appearance: {
     theme: 'system',
     contrast: 'system',
     density: 'comfortable',
+    conversationView: 'normal',
     reduceMotion: 'system',
     accent: DEFAULT_ACCENT,
     accentColor: '',
@@ -389,12 +417,24 @@ export function preferencesFrom(settings: unknown): Preferences {
       }
     }
   }
+  const terminal = isRecord(file.terminal) ? file.terminal : {};
   const defaults = DEFAULT_PREFERENCES.appearance;
   return {
     language: oneOf(LANGUAGES, file.language, DEFAULT_PREFERENCES.language),
+    terminal: {
+      defaultProfile: isTerminalProfileId(terminal.defaultProfile)
+        ? terminal.defaultProfile
+        : 'system',
+      cursorStyle: oneOf(TERMINAL_CURSORS, terminal.cursorStyle, 'auto'),
+    },
     appearance: {
       theme: oneOf(THEMES, appearance.theme, defaults.theme),
       contrast: oneOf(CONTRASTS, appearance.contrast, defaults.contrast),
+      conversationView: oneOf(
+        TRANSCRIPT_DETAILS,
+        appearance.conversationView,
+        defaults.conversationView,
+      ),
       density: oneOf(DENSITY_PREFERENCES, appearance.density, defaults.density),
       reduceMotion: oneOf(MOTIONS, appearance.reduceMotion, defaults.reduceMotion),
       accent: oneOf(ACCENT_PREFERENCES, appearance.accent, defaults.accent),
@@ -546,9 +586,12 @@ function onboardingCompleted(file: Record<string, unknown>): boolean {
 
 /** One change the renderer asks for: a JSON Pointer in the settings file and its value. */
 export type PreferenceChange =
+  | { readonly key: 'terminal.defaultProfile'; readonly value: TerminalProfileId | 'system' }
+  | { readonly key: 'terminal.cursorStyle'; readonly value: TerminalCursor }
   | { readonly key: 'language'; readonly value: LanguagePreference }
   | { readonly key: 'appearance.theme'; readonly value: ThemePreference }
   | { readonly key: 'appearance.contrast'; readonly value: ContrastPreference }
+  | { readonly key: 'appearance.conversationView'; readonly value: TranscriptDetail }
   | { readonly key: 'appearance.density'; readonly value: DensityPreference }
   | { readonly key: 'appearance.reduceMotion'; readonly value: ReduceMotionPreference }
   | { readonly key: 'appearance.accent'; readonly value: AccentPreference }
@@ -621,6 +664,14 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
   }
   const { key, value } = change;
   switch (key) {
+    case 'terminal.defaultProfile':
+      return value === 'system' || isTerminalProfileId(value)
+        ? { pointer: '/terminal/defaultProfile', value }
+        : undefined;
+    case 'terminal.cursorStyle':
+      return oneOf(TERMINAL_CURSORS, value, 'auto') === value
+        ? { pointer: '/terminal/cursorStyle', value }
+        : undefined;
     case 'language':
       return oneOf(LANGUAGES, value, 'system') === value
         ? { pointer: '/language', value }
@@ -632,6 +683,11 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
     case 'appearance.contrast':
       return oneOf(CONTRASTS, value, 'system') === value
         ? { pointer: '/appearance/contrast', value }
+        : undefined;
+    case 'appearance.conversationView':
+      return oneOf(TRANSCRIPT_DETAILS, value, DEFAULT_PREFERENCES.appearance.conversationView) ===
+        value
+        ? { pointer: '/appearance/conversationView', value }
         : undefined;
     case 'appearance.density':
       return oneOf(DENSITY_PREFERENCES, value, 'comfortable') === value

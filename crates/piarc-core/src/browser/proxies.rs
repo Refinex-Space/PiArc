@@ -14,6 +14,7 @@ use piarc_sandbox::proxy::{
 };
 use serde::Deserialize;
 
+use super::upstream::{BrowserNetwork, RouteResolver};
 use crate::error::{Error, Result};
 
 /// The most partitions with a running proxy (one per workspace and storage mode).
@@ -43,7 +44,7 @@ struct Partition {
 
 /// The running proxies, keyed by partition.
 pub struct BrowserProxies {
-    network: Arc<dyn Network>,
+    network: Arc<BrowserNetwork>,
     proxies: tokio::sync::Mutex<HashMap<String, Partition>>,
     /// Ports PiArc's own process group listens on (the port scan, `ports.rs`): refused on
     /// loopback by every partition's proxy, its own port included (ADR-0088 rule 5).
@@ -61,7 +62,7 @@ impl BrowserProxies {
     #[must_use]
     pub fn new(network: Arc<dyn Network>) -> Self {
         Self {
-            network,
+            network: Arc::new(BrowserNetwork::new(network)),
             proxies: tokio::sync::Mutex::default(),
             own_ports: std::sync::Mutex::default(),
         }
@@ -90,7 +91,7 @@ impl BrowserProxies {
         }
         let proxy = NetworkProxy::start_browser(
             policy,
-            Arc::clone(&self.network),
+            self.network.clone(),
             Arc::new(LogRefusals),
             ProxyLimits::default(),
         )
@@ -101,6 +102,11 @@ impl BrowserProxies {
         let port = proxy.port();
         proxies.insert(request.partition.clone(), Partition { proxy, request });
         Ok(port)
+    }
+
+    /// Installs the trusted desktop resolver for all current and future partitions.
+    pub(crate) fn install_resolver(&self, resolver: RouteResolver) -> bool {
+        self.network.install(resolver)
     }
 
     /// Whether any partition has a proxy (the port scan lists PiArc's own ports only then).

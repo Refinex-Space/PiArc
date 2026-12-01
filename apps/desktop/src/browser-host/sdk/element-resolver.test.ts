@@ -8,7 +8,11 @@ import { expect, test } from 'vitest';
 
 import { fakeCdp } from '../testing.js';
 import type { CdpCall, CdpObject } from './cdp-types.js';
-import { ElementResolutionError, resolveElementObjectId } from './element-resolver.js';
+import {
+  ElementResolutionError,
+  resolveElementObjectId,
+  validateLocatorBackendNodes,
+} from './element-resolver.js';
 import { PageRefRegistry } from './page-ref-registry.js';
 import { RefMap } from './ref-map.js';
 
@@ -1210,4 +1214,47 @@ test('a stale ref still recovers when role and name identify one element', async
     strict: true,
   });
   expect(resolved.objectId).toBe('obj-99');
+});
+
+test('bulk snapshot validation reads the accessibility tree once for exact role names', async () => {
+  let reads = 0;
+  const nodes = Array.from({ length: 100 }, (_, i) => ({
+    backendDOMNodeId: i + 1,
+    role: { value: 'link' },
+    get name() {
+      reads++;
+      return { value: 'Link ' + String(i) };
+    },
+  }));
+  const cdp = new FakeCDP((method) => (method === 'Accessibility.getFullAXTree' ? { nodes } : {}));
+  const candidates = nodes.map((n, i) => ({
+    index: i,
+    backendNodeId: n.backendDOMNodeId,
+    locator: `role:link[name="Link ${String(i)}"]`,
+  }));
+  const valid = await validateLocatorBackendNodes(cdp, 'page', new Map(), candidates);
+  expect([...valid]).toEqual(candidates.map((c) => c.index));
+  expect(reads).toBeLessThanOrEqual(nodes.length);
+});
+
+test('bulk role lookup keeps ambiguous names invalid across the page and a child frame', async () => {
+  const cdp = new FakeCDP((method, params) => {
+    if (method !== 'Accessibility.getFullAXTree') return {};
+    return {
+      nodes: [
+        {
+          backendDOMNodeId: params.frameId ? 22 : 11,
+          role: { value: 'button' },
+          name: { value: 'Save changes' },
+        },
+      ],
+    };
+  });
+  const candidates = [
+    { index: 0, backendNodeId: 11, locator: 'role:button[name="Save changes"]' },
+    { index: 1, backendNodeId: 22, frameId: 'child', locator: 'role:button[name*="SAVE"]' },
+  ];
+  expect(
+    await validateLocatorBackendNodes(cdp, 'page', new Map([['child', 'page']]), candidates),
+  ).toEqual(new Set());
 });

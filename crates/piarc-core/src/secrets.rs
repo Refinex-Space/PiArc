@@ -1,14 +1,14 @@
 //! Serves the credential vault to every Agent Host (`secrets/*`, architecture section 5.4).
 //!
 //! One [`SecretsService`] per Core is shared by all Agent Hosts (one per workspace). Core is
-//! the vault's only writer; Agent Hosts keep a copy in memory:
+//! the vault's only writer; each Agent Host keeps its allowed credentials in memory:
 //!
 //! - **Opening.** The vault opens on the first request and stays open. When opening fails
 //!   (master key missing, credential store denied or locked, damaged file) the request fails
 //!   with the vault's structured error and the next request tries again: after the user
 //!   grants Keychain access, the next request succeeds.
-//! - **Change push.** A connection that called `secrets/getAll` is subscribed; every write
-//!   is pushed to every subscribed connection as `secrets/changed`, with the vault-wide
+//! - **Change push.** A connection that called `secrets/getAll` is subscribed; changes within its role
+//!   are pushed as `secrets/changed`, with the vault-wide
 //!   revision so receivers drop stale notifications.
 //! - **Locks.** `secrets/lock` takes a set of keys for one read-modify-write (an OAuth refresh)
 //!   and returns their current entries. While a key is locked, other locks and unlocked
@@ -154,41 +154,42 @@ struct Inner {
     vault: Arc<Mutex<Option<Vault>>>,
     locks: Mutex<Locks>,
     released: Notify,
-    subscribers: Mutex<Vec<Peer>>,
+    subscribers: Mutex<Vec<(Peer, HostPurpose)>>,
     changes: broadcast::Sender<SecretChange>,
 }
 
-/// Keys only Core reads (T38: search services' API keys; ADR-0083: the signed-in accounts not in
-/// use): an Agent Host can neither read, write nor lock them, `secrets/getAll` leaves them out
-/// and changes to them are not pushed.
-const CORE_ONLY_PREFIXES: &[&str] = &["websearch/", "account/"];
-
-fn core_only(key: &str) -> bool {
-    CORE_ONLY_PREFIXES.iter().any(|p| key.starts_with(p))
+/// Assigned when Core launches a Host. AHP parameters cannot select this role.
+#[derive(Clone, Copy, Debug)]
+enum HostPurpose {
+    Workspace,
+    ModelSettings,
 }
 
-/// Whether a request's `key` or `keys` names a Core-only key.
-fn names_core_only(params: &Map<String, Value>) -> bool {
-    let named = |v: &Value| v.as_str().is_some_and(core_only);
-    params.get("key").is_some_and(named)
-        || params
-            .get("keys")
-            .and_then(Value::as_array)
-            .is_some_and(|keys| keys.iter().any(named))
-}
+impl HostPurpose {
+    fn can_access(self, key: &str) -> bool {
+        key.starts_with("provider/")
+            || key.starts_with("oauth/")
+            || (matches!(self, Self::Workspace) && key.starts_with("mcp/"))
+    }
 
-fn core_only_error(method: &str) -> ErrorObject {
-    ErrorObject::new(
-        ErrorKind::PermissionDenied,
-        format!("{method}: the key is kept for Core"),
-        false,
-    )
+    fn require(self, key: &str) -> Result<(), ErrorObject> {
+        if self.can_access(key) {
+            Ok(())
+        } else {
+            Err(ErrorObject::new(
+                ErrorKind::PermissionDenied,
+                "credential namespace is unavailable to this host",
+                false,
+            ))
+        }
+    }
 }
 
 /// Answers `secrets/*` for every Agent Host. Cheap to clone.
 #[derive(Clone)]
 pub struct SecretsService {
     inner: Arc<Inner>,
+    purpose: HostPurpose,
 }
 
 impl std::fmt::Debug for SecretsService {
@@ -204,6 +205,7 @@ impl SecretsService {
     #[must_use]
     pub fn new(config: SecretsConfig, store: Arc<dyn SecretStore>) -> Self {
         Self {
+            purpose: HostPurpose::Workspace,
             inner: Arc::new(Inner {
                 config,
                 store,
@@ -214,6 +216,24 @@ impl SecretsService {
                 changes: broadcast::channel(256).0,
             }),
         }
+    }
+
+    /// Restricts the provider settings and sign-in process to model credentials.
+    pub(crate) fn for_model_settings(&self) -> Self {
+        Self {
+            inner: self.inner.clone(),
+            purpose: HostPurpose::ModelSettings,
+        }
+    }
+
+    #[cfg(feature = "testing")]
+    pub(crate) fn has_test_key(&self) -> bool {
+        self.inner
+            .config
+            .vault
+            .master_key
+            .service
+            .starts_with(piarc_secrets::TEST_SERVICE_PREFIX)
     }
 
     /// Whether `method` is one this service answers.
@@ -235,13 +255,11 @@ impl SecretsService {
         params: Map<String, Value>,
         peer: Peer,
     ) -> Result<Value, ErrorObject> {
-        if names_core_only(&params) {
-            return Err(core_only_error(method));
-        }
         match method {
             "secrets/getAll" => self.get_all(parse(method, params)?, peer).await,
             "secrets/get" => {
                 let p: SecretsGetParams = parse(method, params)?;
+                self.purpose.require(&p.key)?;
                 piarc_secrets::validate_key(&p.key).map_err(|e| e.to_error_object())?;
                 let found = self
                     .with_vault(move |v| Ok(v.get(&p.key).map(entry)))
@@ -252,14 +270,19 @@ impl SecretsService {
             }
             "secrets/set" => {
                 let p: SecretsSetParams = parse(method, params)?;
+                self.purpose.require(&p.key)?;
                 self.set(p, &peer).await
             }
             "secrets/delete" => {
                 let p: SecretsDeleteParams = parse(method, params)?;
+                self.purpose.require(&p.key)?;
                 self.delete(p, &peer).await
             }
             "secrets/lock" => {
                 let p: SecretsLockParams = parse(method, params)?;
+                for key in &p.keys {
+                    self.purpose.require(key)?;
+                }
                 self.lock(p, peer).await
             }
             "secrets/renew" => {
@@ -306,7 +329,13 @@ impl SecretsService {
         piarc_secrets::validate_key(key).map_err(|e| e.to_error_object())?;
         let key = key.to_owned();
         let found = self.with_vault(move |v| Ok(v.get(&key).map(entry))).await?;
-        Ok(found.transpose()?.map(|e| e.value))
+        let value = found.transpose()?.map(|e| e.value);
+        if let Some(map) = &value {
+            for field in map.values() {
+                piarc_telemetry::remember_secrets_in(field);
+            }
+        }
+        Ok(value)
     }
 
     /// Stores `value` under `key` for Core itself, under the same per-key lock as an Agent
@@ -316,6 +345,15 @@ impl SecretsService {
         key: &str,
         value: Option<Map<String, Value>>,
     ) -> Result<(), ErrorObject> {
+        // Register only the value supplied by this authorized writer. Unrelated AHP
+        // reads must never materialize other resources' credential fields for logging.
+        if key.starts_with("environment/")
+            && let Some(map) = &value
+        {
+            for field in map.values() {
+                piarc_telemetry::remember_secrets_in(field);
+            }
+        }
         // Core's own writes hold the lock through a peer of their own.
         let (peer, _frames) = Peer::channel(1);
         match value {
@@ -340,10 +378,11 @@ impl SecretsService {
     /// `secrets/getAll`: the entries with the requested prefixes, Core-only keys left out; the
     /// connection then hears of every change.
     async fn get_all(&self, p: SecretsGetAllParams, peer: Peer) -> Result<Value, ErrorObject> {
+        let purpose = self.purpose;
         let prefixes = p.prefixes;
         let wanted = move |key: &str| {
             let listed = |list: &Vec<String>| list.iter().any(|x| key.starts_with(x.as_str()));
-            !core_only(key) && prefixes.as_ref().is_none_or(listed)
+            purpose.can_access(key) && prefixes.as_ref().is_none_or(listed)
         };
         // Subscribe first: writes between subscription and the snapshot are harmless
         // duplicates. A subscription after the snapshot could permanently miss a write.
@@ -584,9 +623,9 @@ impl SecretsService {
 
     fn subscribe(&self, peer: Peer) {
         let mut subscribers = lock(&self.inner.subscribers);
-        subscribers.retain(|p| !p.is_closed());
-        if !subscribers.iter().any(|p| p.same_connection(&peer)) {
-            subscribers.push(peer);
+        subscribers.retain(|(p, _)| !p.is_closed());
+        if !subscribers.iter().any(|(p, _)| p.same_connection(&peer)) {
+            subscribers.push((peer, self.purpose));
         }
     }
 
@@ -598,13 +637,17 @@ impl SecretsService {
             revision,
             deleted: value.is_none(),
         });
-        if core_only(&key) {
+        if !HostPurpose::Workspace.can_access(&key) {
             return;
         }
         let subscribers: Vec<Peer> = {
             let mut subscribers = lock(&self.inner.subscribers);
-            subscribers.retain(|p| !p.is_closed());
-            subscribers.clone()
+            subscribers.retain(|(p, _)| !p.is_closed());
+            subscribers
+                .iter()
+                .filter(|(_, purpose)| purpose.can_access(&key))
+                .map(|(p, _)| p.clone())
+                .collect()
         };
         let params = SecretsChangedParams {
             key,
@@ -705,7 +748,10 @@ impl Drop for WriteGuard {
 /// `piarc_telemetry::redact`): run after each vault operation, so a value is known before any
 /// line could carry it.
 fn remember_values(vault: &Vault) {
-    for view in vault.entries() {
+    for view in vault
+        .entries()
+        .filter(|e| !e.key.starts_with("environment/"))
+    {
         if let Ok(value) = serde_json::from_str::<Value>(view.value) {
             piarc_telemetry::remember_secrets_in(&value);
         }
@@ -790,11 +836,110 @@ mod tests {
             assert!(
                 lock(&service.inner.subscribers)
                     .iter()
-                    .any(|p| p.same_connection(&peer))
+                    .any(|(p, _)| p.same_connection(&peer))
             );
         }
         assert_eq!(call.await.unwrap()["revision"], 0);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    async fn assert_settings_cannot_use_mcp(host: &SecretsService, peer: &Peer) {
+        for (method, params) in [
+            ("secrets/get", serde_json::json!({"key":"mcp/mock"})),
+            (
+                "secrets/lock",
+                serde_json::json!({"keys":["provider/test","mcp/mock"]}),
+            ),
+        ] {
+            assert_eq!(
+                host.dispatch(method, params.as_object().unwrap().clone(), peer.clone())
+                    .await
+                    .unwrap_err()
+                    .data
+                    .kind,
+                ErrorKind::PermissionDenied
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn environment_changes_stay_private_on_subscription_and_reconnect() {
+        let dir = std::env::temp_dir().join(format!("piarc-environment-{}", random_id().unwrap()));
+        std::fs::create_dir(&dir).unwrap();
+        let config = SecretsConfig::with_master_key(&dir, test_master_key_name("env"));
+        let service = SecretsService::new(config, Arc::new(MemorySecretStore::new()));
+        let private = "environment/workspace/dev/database/password";
+        let write = |text| serde_json::json!({"value": text}).as_object().cloned();
+        service
+            .store_value(private, write("synthetic-first"))
+            .await
+            .unwrap();
+        service
+            .store_value("mcp/mock", write("synthetic-mcp"))
+            .await
+            .unwrap();
+        let settings = service.for_model_settings();
+        let mut receivers = Vec::new();
+        for host in [&service, &settings] {
+            let (peer, frames) = Peer::channel(16);
+            receivers.push((frames, matches!(host.purpose, HostPurpose::Workspace)));
+            let all = host
+                .dispatch("secrets/getAll", Map::new(), peer.clone())
+                .await
+                .unwrap();
+            let keys: Vec<_> = all["entries"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|entry| entry["key"].as_str().unwrap())
+                .collect();
+            if matches!(host.purpose, HostPurpose::Workspace) {
+                assert_eq!(keys, ["mcp/mock"]);
+            } else {
+                assert!(keys.is_empty());
+                assert_settings_cannot_use_mcp(host, &peer).await;
+            }
+        }
+        service
+            .store_value(private, write("synthetic-replaced"))
+            .await
+            .unwrap();
+        let (reconnected, frames) = Peer::channel(16);
+        receivers.push((frames, true));
+        let only_private = serde_json::json!({"prefixes":["environment/"]});
+        let snapshot = service
+            .dispatch(
+                "secrets/getAll",
+                only_private.as_object().unwrap().clone(),
+                reconnected.clone(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(snapshot["entries"], serde_json::json!([]));
+        drop(reconnected);
+        service.store_value(private, None).await.unwrap();
+        service.store_value("mcp/mock", None).await.unwrap();
+        service
+            .store_value("oauth/mock", write("synthetic-model"))
+            .await
+            .unwrap();
+        drop(settings);
+        drop(service);
+        // Drain through sender closure, including separately scheduled notification tasks.
+        for (mut receiver, workspace) in receivers {
+            let mut keys = Vec::new();
+            while let Some(frame) = receiver.recv().await {
+                let notification: Value = serde_json::from_slice(&frame).unwrap();
+                keys.push(notification["params"]["key"].as_str().unwrap().to_owned());
+            }
+            keys.sort();
+            if workspace {
+                assert_eq!(keys, ["mcp/mock", "oauth/mock"]);
+            } else {
+                assert_eq!(keys, ["oauth/mock"]);
+            }
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// ADR-0083: the signed-in accounts not in use stay with Core.

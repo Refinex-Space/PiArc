@@ -6,16 +6,13 @@
 // in this window only.
 import { createContext, useContext, useSyncExternalStore } from 'react';
 
+import { DEFAULT_PREFERENCES, type TranscriptDetail } from '../../shared/preferences.js';
+import { useApp } from '../app/app-context.js';
 import type { TranscriptRow } from '../store/transcript.js';
 
-export type TranscriptDetail = 'normal' | 'thinking' | 'detailed';
-
-export const TRANSCRIPT_DETAILS: readonly TranscriptDetail[] = ['normal', 'thinking', 'detailed'];
-
-/** The view where no session chose one: the transcript as it was before T29. */
-export const DEFAULT_DETAIL: TranscriptDetail = 'thinking';
-
-export const DetailContext = createContext<TranscriptDetail>(DEFAULT_DETAIL);
+export const DetailContext = createContext<TranscriptDetail>(
+  DEFAULT_PREFERENCES.appearance.conversationView,
+);
 
 export function useDetail(): TranscriptDetail {
   return useContext(DetailContext);
@@ -44,12 +41,15 @@ function subscribe(listener: () => void): () => void {
 }
 
 export function useSessionDetail(id: string): TranscriptDetail {
-  return useSyncExternalStore(subscribe, () => detailOf(id));
+  const { preferences } = useApp();
+  return useSyncExternalStore(subscribe, () =>
+    detailOf(id, preferences.appearance.conversationView),
+  );
 }
 
 /** The view session `id` uses in this window. */
-export function detailOf(id: string): TranscriptDetail {
-  return chosen.get(id) ?? DEFAULT_DETAIL;
+export function detailOf(id: string, fallback: TranscriptDetail): TranscriptDetail {
+  return chosen.get(id) ?? fallback;
 }
 
 export function chooseDetail(id: string, detail: TranscriptDetail): void {

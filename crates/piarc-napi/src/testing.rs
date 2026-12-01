@@ -134,6 +134,20 @@ fn test_session_titles() -> bool {
     reason = "one flat list of the development build's test switches, read in one place"
 )]
 impl CoreRuntime {
+    /// Seeds a fixed fixture value in an isolated test vault, without a synthetic UI input API.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn fixture_environment_password<'env>(
+        &self,
+        env: &'env Env,
+        target: String,
+        id: String,
+        revision: i64,
+    ) -> napi::Result<napi::bindgen_prelude::Object<'env>> {
+        self.queue(env, "CoreRuntime.fixtureEnvironmentPassword", |c, done| {
+            c.fixture_environment_password(&target, id, revision, done)
+        })
+    }
+
     /// Like `create`, with the vault's master key in memory under a `piarc-test.` name instead
     /// of the system credential store: tests that open workspaces never touch the keychain
     /// (T14). L4 (T29) may also set `PIARC_TEST_WEB_ALLOWLIST` (comma-separated hosts or

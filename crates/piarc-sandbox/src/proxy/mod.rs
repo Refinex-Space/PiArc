@@ -69,6 +69,10 @@ pub const DENIED_HEADER: &str = "x-piarc-proxy-denied";
 /// server that is not up yet, which the built-in browser waits for (design addendum B1.3.1).
 pub const UPSTREAM_HEADER: &str = "x-piarc-proxy-error";
 
+/// A direct connection or a tunnel supplied by the browser's upstream proxy.
+pub trait ProxyStream: AsyncRead + AsyncWrite + Unpin + Send {}
+impl<T: AsyncRead + AsyncWrite + Unpin + Send> ProxyStream for T {}
+
 /// Name resolution and outgoing TCP connections.
 pub trait Network: Send + Sync {
     /// The addresses of `host` (a name or an IP literal) with `port`.
@@ -80,6 +84,29 @@ pub trait Network: Send + Sync {
 
     /// A TCP connection to `addr`.
     fn connect(&self, addr: SocketAddr) -> BoxFuture<'_, io::Result<TcpStream>>;
+
+    /// Opens one of the already-checked addresses. Browser partitions may route via a
+    /// system-selected upstream. The command sandbox always uses the direct implementation.
+    fn open<'a>(
+        &'a self,
+        _url: &'a str,
+        addrs: &'a [SocketAddr],
+        timeout: Duration,
+    ) -> BoxFuture<'a, io::Result<Box<dyn ProxyStream>>> {
+        Box::pin(async move {
+            let mut last = io::Error::other("no address to connect to");
+            for &addr in addrs {
+                match tokio::time::timeout(timeout, self.connect(addr)).await {
+                    Ok(Ok(stream)) => return Ok(Box::new(stream) as Box<dyn ProxyStream>),
+                    Ok(Err(error)) => last = error,
+                    Err(_) => {
+                        last = io::Error::new(io::ErrorKind::TimedOut, "connecting timed out")
+                    }
+                }
+            }
+            Err(last)
+        })
+    }
 }
 
 /// The operating system's resolver and sockets.
@@ -514,20 +541,6 @@ async fn check(shared: &Shared, host: &str, port: u16) -> Result<Vec<SocketAddr>
     Ok(addrs)
 }
 
-async fn connect(shared: &Shared, addrs: &[SocketAddr]) -> io::Result<TcpStream> {
-    let mut last = io::Error::other("no address to connect to");
-    for &addr in addrs {
-        let attempt =
-            tokio::time::timeout(shared.limits.connect_timeout, shared.network.connect(addr));
-        match attempt.await {
-            Ok(Ok(stream)) => return Ok(stream),
-            Ok(Err(error)) => last = error,
-            Err(_) => last = io::Error::new(io::ErrorKind::TimedOut, "connecting timed out"),
-        }
-    }
-    Err(last)
-}
-
 async fn tunnel(
     request: Request<Incoming>,
     shared: &Shared,
@@ -544,7 +557,12 @@ async fn tunnel(
         Ok(addrs) => addrs,
         Err(refused) => return refused.into_response(),
     };
-    let mut upstream = match connect(shared, &addrs).await {
+    let url = format!("https://{host}:{port}/");
+    let mut upstream = match shared
+        .network
+        .open(&url, &addrs, shared.limits.connect_timeout)
+        .await
+    {
         Ok(stream) => stream,
         Err(error) => return unreachable(&host, port, &error),
     };
@@ -694,7 +712,11 @@ async fn forward(request: Request<Incoming>, shared: &Shared) -> Response<ProxyB
         Ok(addrs) => addrs,
         Err(refused) => return refused.into_response(),
     };
-    let stream = match connect(shared, &addrs).await {
+    let stream = match shared
+        .network
+        .open(&uri.to_string(), &addrs, shared.limits.connect_timeout)
+        .await
+    {
         Ok(stream) => stream,
         Err(error) => return unreachable(&host, port, &error),
     };

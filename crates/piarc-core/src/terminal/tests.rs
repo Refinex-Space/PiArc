@@ -130,6 +130,7 @@ impl Fixture {
                     size: SIZE,
                     restore,
                     directory: None,
+                    profile: None,
                 },
             )
             .await

@@ -192,6 +192,7 @@ export const DISCARD_AFTER_MS = 10 * 60 * 1000;
 
 export class BrowserService {
   readonly partitions = new BrowserPartitions();
+  readonly #partitionSetup = new Map<string, Promise<void>>();
   readonly #sessions = new Map<string, Promise<SessionModel>>();
   readonly #loaded = new Map<string, SessionModel>();
   readonly #downloads = new Map<string, Download>();
@@ -392,6 +393,14 @@ export class BrowserService {
   /** Installs the handler of agent pages' downloads (B2.6.6); false leaves one to the user. */
   setAgentDownloads(take: (contents: WebContents, item: DownloadItem) => boolean): void {
     this.#agentDownload = take;
+  }
+
+  /** Close pooled connections when the user explicitly changes the proxy preference. */
+  async proxyChanged(): Promise<void> {
+    const sessions = new Set(
+      [...this.#loaded.values()].map((model) => this.partitions.guest(model.key, model.storage)),
+    );
+    await Promise.all([...sessions].map((guest) => guest.closeAllConnections()));
   }
 
   /** Installs what the tab menu's "Share with agent" does (B2.3.4). */
@@ -688,11 +697,16 @@ export class BrowserService {
     storage: BrowserStorage,
     localNames: readonly string[],
   ): Promise<void> {
-    let setUp: Promise<void> | undefined;
-    this.partitions.guest(key, storage, (created) => {
-      setUp = this.#setUpPartition(created, key, localNames);
-    });
-    if (setUp !== undefined) await setUp;
+    let ready = this.#partitionSetup.get(key);
+    if (!ready) {
+      const guest = this.partitions.guest(key, storage);
+      ready = this.#setUpPartition(guest, key, localNames).catch((error: unknown) => {
+        this.#partitionSetup.delete(key);
+        throw error;
+      });
+      this.#partitionSetup.set(key, ready);
+    }
+    await ready;
   }
 
   async #setUpPartition(session: Session, key: string, localNames: readonly string[]) {
@@ -708,7 +722,6 @@ export class BrowserService {
     const port =
       typeof answer === 'object' && answer !== null && 'port' in answer ? answer.port : undefined;
     if (typeof port !== 'number') throw new Error('Core did not start the browser proxy');
-    this.deps.files.register(session);
     await setUpGuestSession(session, port, {
       gate: (details) => this.#gate?.(details) ?? { allow: true },
       permission: (contents, origin, permission) =>
@@ -730,6 +743,7 @@ export class BrowserService {
         }
       },
     });
+    this.deps.files.register(session);
   }
 
   #run(model: SessionModel, request: BrowserRequest, sender: WebContents): unknown {
@@ -1148,7 +1162,7 @@ export class BrowserService {
 
   async #clearData(model: SessionModel): Promise<null> {
     const session = model.tabs[0]?.view?.webContents.session;
-    const target = session ?? this.partitions.guest(model.key, model.storage, () => undefined);
+    const target = session ?? this.partitions.guest(model.key, model.storage);
     await target.clearStorageData();
     await target.clearCache();
     await target.clearAuthCache();

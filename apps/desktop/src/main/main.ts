@@ -30,7 +30,7 @@ import { registerUsageHandlers } from './core/usage-ipc.js';
 import { registerDiagnosticsHandlers } from './core/diagnostics-ipc.js';
 import { registerDataHandlers } from './core/data-ipc.js';
 import { registerImageExportHandlers } from './core/image-export-ipc.js';
-import { registerProxyHandlers, SystemProxy } from './core/proxy-ipc.js';
+import { browserProxyRoutes, registerProxyHandlers, SystemProxy } from './core/proxy-ipc.js';
 import { FaultInjector, registerSessionHandlers } from './core/session-ipc.js';
 import { startupFailure } from './core/startup-error.js';
 import { installTestHooks } from './core/test-hooks.js';
@@ -41,6 +41,8 @@ import { createIpcRegistrar, registerHostHandler } from './ipc/register.js';
 import { registerWorktreeHandlers } from './core/worktree-ipc.js';
 import { PROTOCOL_VERSION } from '@piarc/protocol';
 
+import { registerResourceHandlers } from './core/environment-resources-ipc.js';
+import { registerEnvironmentHandlers } from './core/environments-ipc.js';
 import { registerMarketHandlers } from './core/market-ipc.js';
 import { UpdateScheduler, registerUpdateHandlers } from './core/updates-ipc.js';
 import { aboutInfo, createInstaller } from './platform/update-installer.js';
@@ -277,6 +279,9 @@ function startBrowser(
   const links = new LinkConfirmations();
   const devPort = devServer === undefined ? undefined : Number(new URL(devServer.origin).port);
   const denied = new Set<number>(devPort === undefined || devPort === 0 ? [] : [devPort]);
+  core.runtime.setBrowserProxyResolver((url) =>
+    browserProxyRoutes(url, preferences.get().proxy, session.defaultSession),
+  );
   const service = new BrowserService({
     core: core.runtime,
     windows: () => appShell.mainWindows(),
@@ -304,7 +309,14 @@ function startBrowser(
     },
   });
   // A changed DevTools dock (or other browser setting) applies to the open views at once.
-  preferences.onChange(() => {
+  let previousProxy = preferences.get().proxy;
+  preferences.onChange(({ proxy }) => {
+    if (previousProxy.mode !== proxy.mode || previousProxy.url !== proxy.url) {
+      void service.proxyChanged().catch((error: unknown) => {
+        console.warn('[browser] resetting proxy connections failed', error);
+      });
+    }
+    previousProxy = proxy;
     service.preferencesChanged();
   });
   const sweep = setInterval(() => {
@@ -615,6 +627,22 @@ function start(dirs: DataDirs): void {
       () => appShell.t(),
     );
     registerTerminalHandlers(registerHandler, core.runtime, terminalOwners, terminalStats);
+    registerResourceHandlers(
+      registerHandler,
+      core.runtime,
+      (sender) => appShell.mainWindows().some((w) => w.webContents === sender),
+      terminalOwners,
+      nativeConfirm,
+      () => appShell.t(),
+    );
+    registerEnvironmentHandlers(
+      registerHandler,
+      core.runtime,
+      (sender) => appShell.mainWindows().some((w) => w.webContents === sender),
+      terminalOwners,
+      nativeConfirm,
+      () => appShell.t(),
+    );
     registerGitHandlers(
       registerHandler,
       core.runtime,

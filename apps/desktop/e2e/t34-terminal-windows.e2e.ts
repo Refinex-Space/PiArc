@@ -90,6 +90,7 @@ test('Ctrl+` opens cmd in the session directory; closing a tab ends what it star
   expect(isAlive(pid)).toBe(true);
 
   await page.getByTestId('terminal-new').click();
+  await page.getByTestId('terminal-profile-cmd').click();
   await expect(page.getByTestId('terminal-tab')).toHaveCount(2);
   await expect.poll(() => visibleTerminal(page)).not.toBe(terminal);
   await waitForPanel(page, (text) => text !== '', 'the second shell');
@@ -476,4 +477,72 @@ test('the input method composes at the cursor and commits once in cmd', async ({
   const screen = await waitForPanel(page, (text) => lines(text).includes('你好'), 'the text');
   expect(screen).not.toContain('你好你好');
   await page.screenshot({ path: info.outputPath('ime-committed.png') });
+});
+
+test('installed Windows profiles start in the workspace; closing a WSL tab leaves its sibling running', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  test.setTimeout(120_000);
+  const { ws } = await openCmd(app, page, workspaces);
+  const profiles = await page.evaluate(() => window.piarc.terminalProfiles());
+  const choose = async (id: string) => {
+    const before = await visibleTerminal(page);
+    await page.getByTestId('terminal-new').click();
+    await page.getByTestId('terminal-profile-' + id).click();
+    await expect.poll(() => visibleTerminal(page)).not.toBe(before);
+    await waitForPanel(page, (text) => text.trim() !== '', 'shell prompt', PS_WAIT);
+  };
+  for (const profile of profiles.filter((p) => ['gitBash', 'pwsh', 'powershell'].includes(p.id))) {
+    await choose(profile.id);
+    const command =
+      profile.id === 'gitBash'
+        ? `printf 'cwd-%s\\n' "$(basename "$PWD")"`
+        : "'cwd-' + (Get-Item .).Name";
+    await run(page, command);
+    await waitForPanel(
+      page,
+      (text) => lines(text).includes('cwd-' + path.basename(ws)),
+      profile.label,
+      PS_WAIT,
+    );
+  }
+  if (!profiles.some((p) => p.id === 'wsl')) return;
+  await choose('wsl');
+  await run(page, `printf 'cwd-%s\\n' "$(basename "$PWD")"`);
+  await waitForPanel(
+    page,
+    (text) => lines(text).includes('cwd-' + path.basename(ws)),
+    'WSL cwd',
+    PS_WAIT,
+  );
+  await run(page, 'sleep 60 & echo WSL_JOB=$!');
+  const output = await waitForPanel(
+    page,
+    (text) => /^WSL_JOB=\d+$/m.test(text),
+    'guest child',
+    PS_WAIT,
+  );
+  const pid = Number(/^WSL_JOB=(\d+)$/m.exec(output)?.[1]);
+  const owner = page.getByTestId('terminal-tab').last();
+  const task = await owner.getAttribute('data-task');
+  if (!task) throw new Error('WSL terminal has no task identifier');
+  await choose('wsl');
+  await page.locator(`[data-testid="terminal-tab"][data-task="${task}"]`).click();
+  await page
+    .getByTestId('terminal-tab-close')
+    .nth((await page.getByTestId('terminal-tab').count()) - 2)
+    .click();
+  await page.getByTestId('terminal-tab').last().click();
+  await run(
+    page,
+    `for n in 1 2 3 4 5; do kill -0 ${String(pid)} 2>/dev/null || break; sleep 1; done; kill -0 ${String(pid)} 2>/dev/null || printf 'guest-%s\\n' closed`,
+  );
+  await waitForPanel(
+    page,
+    (text) => lines(text).includes('guest-closed'),
+    'only the selected guest terminal ended',
+    PS_WAIT,
+  );
 });

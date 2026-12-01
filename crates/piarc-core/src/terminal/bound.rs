@@ -58,6 +58,7 @@ pub(crate) struct BoundSpec {
     pub launcher: Option<(String, Vec<String>)>,
     /// The shell; the user's shell when unset.
     pub shell: Option<String>,
+    pub cursor_style: Option<piarc_protocol::term_frame::CursorStyle>,
     /// Start it as a login shell.
     pub login: bool,
     pub origin: TerminalOrigin,
@@ -304,6 +305,20 @@ impl Terminals {
             .and_then(|i| i.launch(&shell, spec.login, zdotdir));
         let (program, mut args, extra) = match launch {
             Some(launch) => (launch.program, launch.args, launch.env),
+            None if cfg!(windows)
+                && Path::new(&shell)
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("wsl.exe")) =>
+            {
+                (
+                    shell,
+                    vec![
+                        "--cd".to_owned(),
+                        piarc_fs::display(&piarc_git::strip_verbatim(spec.cwd.clone())),
+                    ],
+                    Vec::new(),
+                )
+            }
             None if spec.login && cfg!(unix) => (shell, vec!["-l".to_owned()], Vec::new()),
             None => (shell, Vec::new(), Vec::new()),
         };
@@ -330,6 +345,7 @@ impl Terminals {
             cwd: Some(piarc_git::strip_verbatim(spec.cwd.clone())),
             env,
             clear_env: true,
+            cursor_style: spec.cursor_style,
             scrollback_lines: SCROLLBACK_LINES,
             clipboard_write: clipboard_write_allowed(Some(&context.data_dir)),
             restore,

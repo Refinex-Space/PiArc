@@ -1,13 +1,41 @@
 //! Exports of the built-in browser (ADR-0088, ADR-0089). Results are JSON text.
 
-use napi::Env;
 use napi::bindgen_prelude::Object;
+use napi::bindgen_prelude::Promise;
+use napi::threadsafe_function::ThreadsafeFunction;
+use napi::{Env, Status};
 use napi_derive::napi;
+use std::io;
+use std::sync::Arc;
 
 use crate::runtime::CoreRuntime;
 
+type ResolveRoute = ThreadsafeFunction<String, Promise<Vec<String>>, String, Status, false, true>;
+
 #[napi]
 impl CoreRuntime {
+    /// Installs the main-process route resolver. Guest pages cannot call this export.
+    #[napi(catch_unwind)]
+    pub fn set_browser_proxy_resolver(
+        &self,
+        env: Env,
+        #[napi(ts_arg_type = "(url: string) => Promise<string[]>")] resolve: ResolveRoute,
+    ) -> napi::Result<()> {
+        let resolve = Arc::new(resolve);
+        crate::boundary::call(&env, "CoreRuntime.setBrowserProxyResolver", || {
+            self.core.set_browser_proxy_resolver(Arc::new(move |url| {
+                let resolve = resolve.clone();
+                Box::pin(async move {
+                    let answer = resolve
+                        .call_async_catch(url)
+                        .await
+                        .map_err(|e| io::Error::other(e.reason))?;
+                    answer.await.map_err(|e| io::Error::other(e.reason))
+                })
+            }))
+        })
+    }
+
     /// The port on `127.0.0.1` of a browser partition's proxy, started on first use; JSON
     /// `{ partition, localNames, deniedPorts }`. Answers `{ port }`.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]

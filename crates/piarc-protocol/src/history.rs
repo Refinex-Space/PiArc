@@ -69,6 +69,9 @@ pub struct HistoryItem {
     /// session file does not say. Shown next to messages (ADR-0080).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub at: Option<u64>,
+    /// Only on the final answer's last block, when a success marker is on this branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub work: Option<crate::turn::CompletedWork>,
     /// The item in its final state.
     pub item: Item,
 }

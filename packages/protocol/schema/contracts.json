@@ -999,6 +999,18 @@
     },
     {
       "kind": "request",
+      "method": "environment/call",
+      "name": "environment/call",
+      "schema": "EnvironmentCallRequest"
+    },
+    {
+      "kind": "response",
+      "method": "environment/call",
+      "name": "environment/call/result",
+      "schema": "EnvironmentCallResponse"
+    },
+    {
+      "kind": "request",
       "method": "web/fetch",
       "name": "web/fetch",
       "schema": "WebFetchRequest"

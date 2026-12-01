@@ -33,6 +33,7 @@
 
 mod bound;
 mod events;
+pub(crate) mod profiles;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

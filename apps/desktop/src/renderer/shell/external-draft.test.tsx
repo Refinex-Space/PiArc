@@ -34,6 +34,7 @@ it('presents external text for editing only after a trust decision and never sen
     unsubscribeEvents: vi.fn().mockResolvedValue(undefined),
     updateStatus: vi.fn().mockResolvedValue('{"state":"idle","current":"1.0.0"}'),
     resendSnapshots: vi.fn().mockResolvedValue(undefined),
+    environmentChoices: vi.fn().mockResolvedValue(JSON.stringify({ choices: [] })),
     composerInfo: vi.fn().mockResolvedValue('{}'),
     createSession,
     prompt,

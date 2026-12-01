@@ -24,10 +24,15 @@ export const SEARCH_FIELDS: Record<
     ['files.images.location', 'markdown-image-location'],
     ['files.images.links', 'markdown-image-link'],
   ],
+  terminal: [
+    ['terminal.settings.profile', 'setting-terminal-profile'],
+    ['terminal.settings.cursor', 'setting-terminal-cursor'],
+  ],
   appearance: [
     ['settings.theme.title', 'setting-theme', 'settings.theme'],
     ['settings.accent', 'setting-accent'],
     ['settings.contrast', 'setting-contrast'],
+    ['settings.conversationView', 'setting-conversationView'],
     ['settings.density', 'setting-density'],
     ['settings.reduceMotion', 'setting-reduceMotion'],
   ],

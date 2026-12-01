@@ -26,7 +26,7 @@ import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
 import { showPanel } from '../shell/registry.js';
 import { useUi } from '../shell/ui.js';
 import { useSession } from '../store/hooks.js';
-import { AnnotateSurface } from './AnnotateCanvas.js';
+import { AnnotateSurface, type Box } from './AnnotateCanvas.js';
 import { imageName, regionItem } from './context-items.js';
 import { attachableBlob, cropImage, dataUrlBytes, extensionOf } from './images.js';
 import {
@@ -97,6 +97,7 @@ export function useCapture({
     image: BrowserImage;
     mode: 'annotate' | 'region';
   }>();
+  const [copiedShot, setCopiedShot] = useState<{ source: BrowserImage | Box }>();
   const [shot, setShot] = useState<{ image: BrowserImage; kind: ShotKind }>();
   const [stage, setStage] = useState<PickStage>();
   const picking =
@@ -303,11 +304,21 @@ export function useCapture({
     }
   };
 
-  const copyShot = (image: BrowserImage) => {
+  useEffect(() => {
+    if (!copiedShot) return;
+    const timer = window.setTimeout(() => {
+      setCopiedShot(undefined);
+    }, 2000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [copiedShot]);
+
+  const copyShot = (image: BrowserImage, source: BrowserImage | Box = image) => {
     void window.piarc
       .browser(sessionId, { op: 'copyImage', image: image.data })
       .then(() => {
-        toast(t('browser.shot.copied'));
+        setCopiedShot({ source });
       })
       .catch(report);
   };
@@ -322,6 +333,7 @@ export function useCapture({
       <AnnotateSurface
         image={annotation.image}
         mode={annotation.mode}
+        copiedRegion={copiedShot && 'x' in copiedShot.source ? copiedShot.source : undefined}
         onClose={() => {
           setAnnotation(undefined);
         }}
@@ -329,7 +341,7 @@ export function useCapture({
           const source = annotation.image;
           void cropImage(source, rect)
             .then(async (image) => {
-              if (action === 'copy') copyShot(image);
+              if (action === 'copy') copyShot(image, rect);
               else if (action === 'save') saveShot(image);
               else {
                 setAnnotation(undefined);
@@ -394,6 +406,7 @@ export function useCapture({
       <ShotBar
         image={shot.image}
         kind={shot.kind}
+        copied={copiedShot?.source === shot.image}
         onCopy={() => {
           copyShot(shot.image);
         }}

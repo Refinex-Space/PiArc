@@ -14,6 +14,7 @@
 //   installed); without it the host target is built.
 // - Windows targets: the DLLs the module imports (`CORE_WINDOWS_DLLS`, libghostty-vt) are
 //   copied next to it from the artefact crates/piarc-ghostty-sys/build.rs verified.
+import { buildEnvironmentDriver } from './build-environment-driver.mjs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -57,6 +58,14 @@ export async function buildCore({ flavor, target, declarationsDir }) {
   }
   const outputDir = coreBuildDir(repoRoot, flavor);
   await mkdir(outputDir, { recursive: true });
+  const driver = await buildEnvironmentDriver();
+  const driverDir = path.join(repoRoot, 'agent-host', 'dist', 'bundle', 'environment-driver');
+  await mkdir(driverDir, { recursive: true });
+  await copyFile(
+    path.join(driver.directory, driver.hash + '.mjs'),
+    path.join(driverDir, driver.hash + '.mjs'),
+  );
+  await writeFile(path.join(outputDir, 'environment-driver.sha256'), driver.hash + '\n');
   const rawDeclarations = `${CORE_BINARY_STEM}.raw.d.ts`;
   const { task } = await new NapiCli().build({
     cwd: repoRoot,
@@ -74,7 +83,7 @@ export async function buildCore({ flavor, target, declarationsDir }) {
     constEnum: false,
     ...(target === undefined ? {} : { target }),
     ...(flavor === 'development' ? { features: ['testing'] } : {}),
-    cargoOptions: ['--locked'],
+    cargoOptions: ['--locked', '--config', `env.PIARC_ENV_DRIVER_SHA256="${driver.hash}"`],
   });
   const outputs = await task;
   const binary = outputs.find((output) => output.path.endsWith('.node'))?.path;

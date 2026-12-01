@@ -81,6 +81,8 @@ pub mod config_diagnostics;
 pub mod demo;
 pub mod dictation;
 pub mod dirs;
+mod environment_driver;
+mod environment_identity;
 mod error;
 pub mod events;
 pub(crate) mod git;

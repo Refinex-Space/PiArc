@@ -78,6 +78,58 @@ describe('SessionTranscript rows', () => {
     text('m1', 'Done.'),
   ];
 
+  const suggestion: Item = {
+    type: 'dynamicToolCall',
+    tool: 'SuggestNextSteps',
+    itemId: 'next',
+    status: 'completed',
+    arguments: { suggestions: [{ title: 'Test', prompt: 'Run the tests' }] },
+  };
+
+  it('defers suggestions until the turn ends, after its final answer', () => {
+    const transcript = new SessionTranscript();
+    const events = liveTurn('t1', [
+      user('u', 'Fix it'),
+      suggestion,
+      thought('thinking'),
+      text('answer', 'Done'),
+    ]);
+    transcript.apply(events.slice(0, -1));
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', WORKING_ROW]);
+    transcript.apply(events.slice(-1));
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', 'next']);
+    transcript.apply([note('turn/started', { turnId: 't2' })]);
+    expect(transcript.rowIds()).toEqual(['u', 'thinking', 'answer', 'next', WORKING_ROW]);
+  });
+
+  it('keeps suggestions at their own turn end when loading legacy history in pages', () => {
+    const transcript = new SessionTranscript();
+    const entries = [
+      user('u1', 'Fix'),
+      suggestion,
+      text('answer', 'Done'),
+      user('u2', 'Thanks'),
+    ].map((item) => ({ entryId: item.itemId, item }));
+    transcript.load(entries.slice(2), 2);
+    transcript.prepend(entries.slice(0, 2), 0);
+    expect(transcript.rowIds()).toEqual(['u1', 'answer', 'next', 'u2']);
+  });
+
+  it('withholds the last turn suggestions when a reload adopts a running session', () => {
+    const transcript = new SessionTranscript();
+    transcript.syncStatus('running');
+    transcript.load(
+      [suggestion, text('answer', 'Done')].map((item) => ({
+        entryId: item.itemId,
+        turnId: 't1',
+        item,
+      })),
+    );
+    expect(transcript.rowIds()).toEqual(['answer', WORKING_ROW]);
+    transcript.syncStatus('idle');
+    expect(transcript.rowIds()).toEqual(['answer', 'next']);
+  });
+
   it('folds a run of tool calls, commands included, into one group', () => {
     const transcript = new SessionTranscript();
     transcript.apply(liveTurn('t1', items));
@@ -388,5 +440,76 @@ describe('SessionTranscript running state from the session snapshot', () => {
     transcript.syncStatus('running');
     expect(transcript.turnInfo().running).toBe(false);
     expect(transcript.needsReload()).toBe(false);
+  });
+});
+
+describe('completed work disclosures', () => {
+  const items = [
+    user('u', 'Check'),
+    read('r'),
+    text('note', 'Checking'),
+    bash('b', 'failed'),
+    text('a', 'Result'),
+    text('a2', 'Details'),
+  ];
+  const work = { progress: ['note'], answers: ['a', 'a2'], durationMs: 1200 };
+  const entries = items.map((item) => ({
+    item,
+    turnId: 't',
+    entryId: item.itemId,
+    ...(item.itemId === 'a2' ? { work } : {}),
+  }));
+  const members = (tx: SessionTranscript) =>
+    [...tx.completedSections().values()].map((row) => ({
+      members: row.members,
+      failures: row.failures,
+    }));
+  const expected = [{ members: ['group:r', 'note', 'group:b'], failures: 1 }];
+
+  it('waits for a successful turn and keeps both final blocks outside', () => {
+    for (const status of ['completed', 'interrupted', 'failed']) {
+      const tx = new SessionTranscript();
+      tx.apply(liveTurn('t', items).slice(0, -1));
+      expect(members(tx)).toEqual([]);
+      tx.apply([note('turn/completed', { turnId: 't', status, work })]);
+      expect(members(tx)).toEqual(status === 'completed' ? expected : []);
+    }
+  });
+
+  it('waits for the prefix on paged history and discards receipts on a branch reload', () => {
+    const tx = new SessionTranscript();
+    tx.load(entries.slice(1), 1);
+    expect(members(tx)).toEqual([]);
+    tx.prepend(entries.slice(0, 1), 0);
+    expect(members(tx)).toEqual(expected);
+    tx.load(
+      entries.map(({ item, entryId, turnId }) => ({ item, entryId, turnId })),
+      0,
+    );
+    expect(members(tx)).toEqual([]);
+  });
+
+  it('keeps user interventions, independent text and actionable cards in order', () => {
+    const tx = new SessionTranscript();
+    tx.load(
+      [
+        user('old', 'Start'),
+        read('old-read'),
+        user('u', 'Clarification'),
+        text('note', 'Checking'),
+        bash('b'),
+        text('partial', 'First result'),
+        read('r'),
+        { ...read('card'), type: 'dynamicToolCall', tool: 'AskUserQuestion', arguments: {} },
+        read('single'),
+        text('a', 'Answer'),
+      ].map((item) => ({
+        entryId: item.itemId,
+        turnId: 't',
+        item,
+        ...(item.itemId === 'a' ? { work: { progress: ['note'], answers: ['a'] } } : {}),
+      })),
+    );
+    expect(members(tx)).toEqual([{ members: ['note', 'group:b'], failures: 0 }]);
   });
 });

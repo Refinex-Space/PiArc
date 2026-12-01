@@ -14,7 +14,7 @@
 4. **working 标记。** 不使用参考的火花标记和精灵图（ADR-0006，`ui-reference-notes.md` 第 9 节）。PiArc 自有标记由品牌字形 P、i 的 10 个方块组成，按笔画顺序依次点亮。思考节奏慢，执行工具快，等待审批时静止并以警告色呼吸。尺寸、悬挂位置与进出场时长取参考值。标记只用 CSS 动画，减少动效时静止。
 5. **独立实现。** 参考的数值、状态逻辑与文案结构用于确定规格。组件、样式和文案由 PiArc 编写，不复制 `app/src/generated/` 下从官方应用切出的代码。
 6. **不变量优先。** 参考与以下不变量冲突时保留 PiArc 的做法，并在差异表中写明：
-   - transcript 的虚拟列表、按行订阅与 `STREAMING`、`SCROLL_FOLLOW` 常量；
+   - transcript 的虚拟列表、按行订阅与 `STREAMING`、`SCROLL_FOLLOW` 常量（流式节奏后由 [ADR-0114](0114-streaming-reveal-and-scrollbar.md) 修订）；
    - Markdown worker、shiki JavaScript 正则引擎、CSP 与 `feed`/`article` 语义；
    - 审批的 400 ms 防误触、长参数阅读闸门、输入法守卫、首张可见卡响应；
    - allow 规则与沙箱放宽一律经原生确认；

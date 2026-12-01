@@ -26,7 +26,7 @@ WebFetch 的网络侧（架构第 6.1.4 节，ADR-0045）：SSRF 检查（`ssrf`
 
 ## 易错点
 
-- 请求带 `Accept-Encoding: identity`，服务器仍返回压缩体时报 `unsupportedEncoding`；不走 HTTP 代理（I112，T38 维持，交 T45）。
+- 请求带 `Accept-Encoding: identity`，服务器仍返回压缩体时报 `unsupportedEncoding`；WebFetch 读取生效的 HTTP(S) 代理，每一跳只向代理提交已检查的 IP（ADR-0117）。
 - htmd 跳过 `head`，所以页面标题不进正文；`<title>` 之外的内容按 turndown 风格转换。
 - `tests/fetch.rs` 的跨站重定向用同一台服务器的 `127.0.0.1` 与另一个测试主机名，不要换成 `localhost`（解析结果因机器而异）。
 - Windows 交叉 clippy（根 `AGENTS.md` 的命令）靠 C 占位编译 ring，只检查不链接。

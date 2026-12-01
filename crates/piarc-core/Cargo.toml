@@ -14,6 +14,7 @@ testing = ["piarc-speech/testing"]
 [dependencies]
 base64.workspace = true
 getrandom.workspace = true
+hmac.workspace = true
 http.workspace = true
 jsonschema.workspace = true
 minisign-verify.workspace = true
@@ -36,6 +37,7 @@ piarc-store.workspace = true
 piarc-telemetry.workspace = true
 piarc-term.workspace = true
 piarc-web.workspace = true
+rustls.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

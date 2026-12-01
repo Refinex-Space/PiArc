@@ -29,6 +29,8 @@ async function job(file, job) {
       isRecord(step) && typeof step.run === 'string' ? [step.run] : [],
     ),
     os: Array.isArray(matrix.os) ? matrix.os : [],
+    lanes: Array.isArray(matrix.lane) ? matrix.lane : [],
+    concurrency: isRecord(doc) ? doc.concurrency : undefined,
     env: steps.flatMap((step) => (isRecord(step) && isRecord(step.env) ? [step.env] : [])),
   };
 }
@@ -46,9 +48,29 @@ describe('performance pipelines', () => {
   it('runs the full measurement and the one-hour long run nightly on both platforms', async () => {
     const nightly = await job('perf-nightly.yml', 'perf');
     expect(nightly.os).toEqual(['macos-latest', 'windows-latest']);
+    expect(nightly.lanes).toEqual(['nightly', 'long']);
+    expect(nightly.steps.find((step) => step.name === 'Full measurement')?.if).toBe(
+      "matrix.lane == 'nightly'",
+    );
+    expect(nightly.steps.find((step) => step.name === 'Shortened long run (one hour)')?.if).toBe(
+      "matrix.lane == 'long'",
+    );
+    expect(nightly.concurrency).toEqual({
+      group:
+        "perf-${{ github.ref }}-${{ startsWith(github.ref, 'refs/heads/perf/reference-') && github.sha || 'current' }}",
+      'cancel-in-progress': "${{ startsWith(github.ref, 'refs/heads/chore/release-') }}",
+    });
     expect(nightly.runs).toContain('node scripts/perf/run.mjs --lane nightly');
     expect(nightly.runs).toContain('node scripts/perf/run.mjs --lane long');
     expect(nightly.env).toContainEqual({ PIARC_LONG_RUN_HOURS: '1' });
+    const reports = await job('perf-nightly.yml', 'reports');
+    expect(reports.os).toEqual(nightly.os);
+    expect(
+      reports.runs.some(
+        (command) =>
+          command.includes('nightly/report.json') && command.includes('long/report.json'),
+      ),
+    ).toBe(true);
   });
 });
 

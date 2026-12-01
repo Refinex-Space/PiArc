@@ -26,6 +26,14 @@ serde_json.workspace = true
 # The Chrome import answer is handed to V8 from a zeroizing buffer (ADR-0090).
 zeroize.workspace = true
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2.workspace = true
+objc2-foundation.workspace = true
+objc2-app-kit.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = {workspace=true,features=["Win32_Foundation","Win32_Graphics_Gdi","Win32_Security_Credentials","Win32_UI_Input_KeyboardAndMouse"]}
+
 [build-dependencies]
 napi-build.workspace = true
 

@@ -13,6 +13,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../app/app-context.js';
 import { LOCATED_MS, VIRTUAL_LIST } from './constants.js';
+import { useWorkDisclosures } from './use-work-disclosures.js';
 import { loadExchange } from './copy.js';
 import { ListActionsContext, type ListActions } from './rows/list-actions.js';
 import { RowView, useRowLabel } from './rows/RowView.js';
@@ -86,7 +87,7 @@ function RowFrame({
 }
 
 export function TranscriptList({
-  ids,
+  ids: timeline,
   following,
   onScroller,
   onContent,
@@ -112,6 +113,7 @@ export function TranscriptList({
   const { services, transcript } = useTranscriptView();
   const { heights } = services;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
+  const { ids, openFor } = useWorkDisclosures(timeline, scroller, following, focus);
   const [width, setWidth] = useState(0);
   const [selected, setSelected] = useState<readonly string[] | null>(null);
   const selectionRequest = useRef<AbortController | null>(null);
@@ -153,8 +155,9 @@ export function TranscriptList({
   });
   instance.current = virtualizer;
   const [located, setLocated] = useState<string | undefined>(undefined);
+  const focusVisible = focus !== undefined && ids.includes(focus.rowId);
   useEffect(() => {
-    if (focus === undefined) return;
+    if (focus === undefined || !focusVisible) return;
     const index = ids.indexOf(focus.rowId);
     if (index === -1) return;
     virtualizer.scrollToIndex(index, { align: 'center' });
@@ -166,18 +169,18 @@ export function TranscriptList({
       clearTimeout(timer);
     };
     // Only a new request (its nonce) scrolls; later row changes do not pull the view back.
-  }, [focus?.nonce]);
+  }, [focus?.nonce, focusVisible]);
 
   // Track the width: heights are cached per width, and a new width needs new measurements.
   useLayoutEffect(() => {
     if (scroller === null) {
       return;
     }
-    const observer = new ResizeObserver(() => {
-      setWidth(scroller.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.round(entry.contentRect.width));
     });
     observer.observe(scroller);
-    setWidth(scroller.clientWidth);
+    setWidth(scroller.firstElementChild?.clientWidth ?? scroller.clientWidth);
     return () => {
       observer.disconnect();
     };
@@ -254,12 +257,14 @@ export function TranscriptList({
         const request = new AbortController();
         selectionRequest.current = request;
         void loadExchange(transcript, rowId, loadEarlier, request.signal).then((rows) => {
-          if (!request.signal.aborted) setSelected(rows.length === 0 ? null : rows);
+          if (request.signal.aborted) return;
+          openFor(rows);
+          setSelected(rows.length === 0 ? null : rows);
         });
       },
       rowCommitted: onRowCommitted,
     }),
-    [transcript, onRowCommitted, loadEarlier],
+    [transcript, onRowCommitted, loadEarlier, openFor],
   );
 
   return (

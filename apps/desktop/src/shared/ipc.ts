@@ -11,6 +11,9 @@ import type {
   RewindRequest,
 } from '@piarc/protocol';
 
+import type { ResourceTarget, ResourceEdit, ResourceAction } from './environment-resources.js';
+import type { EnvironmentChoice } from './environment-selection.js';
+import type { CatalogChange } from './environments.js';
 import type { ImageInput, ImageSettingsRequest } from './markdown-images.js';
 import type { ProjectRequest } from './project-files.js';
 import type {
@@ -22,7 +25,7 @@ import type {
 } from './browser.js';
 import type { CommandId } from './keybindings.js';
 import type { Locale } from './i18n/index.js';
-import type { PreferenceChange, Preferences } from './preferences.js';
+import type { PreferenceChange, Preferences, TerminalProfileId } from './preferences.js';
 
 export type { ApprovalAnswer, PermissionMode } from '@piarc/protocol';
 
@@ -35,6 +38,7 @@ export const IPC_CHANNELS = {
   eventsConnect: 'piarc:events.connect',
   eventsSubscribe: 'piarc:events.subscribe',
   eventsUnsubscribe: 'piarc:events.unsubscribe',
+  terminalProfiles: 'piarc:terminal.profiles',
   terminalOpenSession: 'piarc:terminal.openSession',
   terminalShare: 'piarc:terminal.share',
   terminalClose: 'piarc:terminal.close',
@@ -130,6 +134,15 @@ export const IPC_CHANNELS = {
   commandsList: 'piarc:commands.list',
   skillsList: 'piarc:skills.list',
   outputStyleSet: 'piarc:outputStyle.set',
+  environmentResources: 'piarc:environment.resources',
+  editEnvironmentResource: 'piarc:environment.resource.edit',
+  environmentResourceAction: 'piarc:environment.resource.action',
+  environmentChoices: 'piarc:environment.choices',
+  selectEnvironment: 'piarc:environment.select',
+  confirmEnvironmentOperation: 'piarc:environment.confirmOperation',
+  environmentCatalog: 'piarc:environment.catalog',
+  editEnvironment: 'piarc:environment.edit',
+  detachedEnvironmentOwners: 'piarc:environment.detachedOwners',
   webSearchSettings: 'piarc:webSearch.settings',
   managedSettings: 'piarc:managed.settings',
   memoryView: 'piarc:memory.view',
@@ -696,6 +709,12 @@ export function isTerminalThemeColors(value: unknown): value is TerminalThemeCol
   return color(v.foreground) && color(v.background) && color(v.cursor);
 }
 
+/** An installed interactive shell; only Core knows its executable. */
+export interface TerminalProfile {
+  readonly id: TerminalProfileId;
+  readonly label: string;
+}
+
 /** A session terminal the panel opened (`openSessionTerminal`). */
 export interface TerminalOpened {
   readonly terminalId: number;
@@ -780,6 +799,8 @@ export interface PiarcApi {
   subscribeEvents(route: string, listener: EventListener): Promise<void>;
   /** Stops the batches of `route`. Resolves once the main process stopped routing them. */
   unsubscribeEvents(route: string): Promise<void>;
+  /** Installed user shell profiles, with the system choice first. */
+  terminalProfiles(): Promise<readonly TerminalProfile[]>;
   /**
    * Opens a terminal in session `sessionId` (T33, T34): the user's shell in the session's
    * directory and command environment, a background task of kind `terminal`. Its events
@@ -791,6 +812,7 @@ export interface PiarcApi {
     sessionId: string,
     size: TerminalSize,
     directory?: string,
+    profile?: TerminalProfileId,
   ): Promise<TerminalOpened>;
   /** Shares a user's terminal with the agent or stops sharing it (ADR-0050). */
   shareTerminal(id: number, shared: boolean): Promise<boolean>;
@@ -1243,6 +1265,24 @@ export interface PiarcApi {
    * third-party backend and whether each has a key in the vault (T38). Keys never come back.
    */
   webSearchSettings(): Promise<string>;
+  environmentResources(target: ResourceTarget): Promise<string>;
+  editEnvironmentResource(target: ResourceTarget, edit: ResourceEdit): Promise<boolean>;
+  environmentResourceAction(
+    target: ResourceTarget,
+    id: string,
+    revision: number,
+    action: ResourceAction,
+  ): Promise<string>;
+  environmentChoices(workspace: string, session?: string, preferred?: string): Promise<string>;
+  selectEnvironment(
+    workspace: string,
+    session: string,
+    choice: EnvironmentChoice,
+  ): Promise<boolean>;
+  confirmEnvironmentOperation(answer: ApprovalAnswer): Promise<string>;
+  environmentCatalog(workspace: string): Promise<string>;
+  editEnvironment(workspace: string, change: CatalogChange): Promise<boolean>;
+  detachedEnvironmentOwners(): Promise<string>;
   /** Chooses WebSearch's third-party backend in the user's settings; null chooses none (T38). */
   setWebSearchBackend(backend: string | null): Promise<void>;
   /** Saves a WebSearch backend's API key in the vault; null removes it (T38). */

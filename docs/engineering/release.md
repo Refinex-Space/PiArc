@@ -80,6 +80,10 @@
 
 ### 5.1 发版前
 
+收到发版请求先给出候选 SHA、缺失的前提、已通过和待运行的检查。先执行 `node scripts/release/version.mjs check`、`node scripts/release/check-references.mjs` 和能力清单检查，再核对 main 及候选最近的 CI、Nightly、Perf、L3 和审计记录。目标是在十分钟内说明“可进入验收”“验收中”或“阻塞”。完整基线在日常 Nightly 维护；发现缺项或已知回归时，在修复分支先复现失败项。候选收敛后进行完整验收并做四目标演练，同一 SHA 正在运行或已通过的演练直接引用其记录。测试报告按源码 SHA、工作流、平台和机器类别追溯。
+
+目标提交上的完整 Nightly、本机全量验证以及下列门禁保持有效。签名确认仍由受保护环境的维护者操作。
+
 - [ ] `main` 上 CI 全绿：两个平台的 `verify` 与 `desktop L4`（冒烟集）。
 - [ ] 在要打标签的提交上手动运行 **Nightly**（`gh workflow run nightly.yml --ref <分支>`）并全部通过：L4 全量、发布构建的 fuses、运行时探测与布局、四个目标的 Core 构建与加载、安装包（ADR-0112）。Nightly 的结果不代替 Release 工作流自己的检查。
 - [ ] 本机在要发布的提交上 `npm run verify` 全部通过，工作区干净。

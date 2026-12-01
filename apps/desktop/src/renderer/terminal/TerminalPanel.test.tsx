@@ -8,7 +8,13 @@ import { TerminalPanel } from './TerminalPanel.js';
 
 let tasks: readonly BackgroundTask[] = [];
 vi.mock('../store/hooks.js', () => ({ useTasks: () => tasks }));
-vi.mock('../app/app-context.js', () => ({ useT: () => (id: string) => id }));
+vi.mock('../app/app-context.js', () => ({
+  useT: () => (id: string) => id,
+  useApp: () => ({
+    t: (id: string) => id,
+    preferences: { terminal: { defaultProfile: 'system' } },
+  }),
+}));
 vi.mock('./events.js', () => ({ onTerminalEvents: () => () => undefined }));
 vi.mock('./TerminalSurface.js', () => ({ TerminalSurface: () => null }));
 
@@ -29,10 +35,12 @@ it('retires the optimistic tab when Core reports an exited shell, even before th
   };
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   vi.stubGlobal('piarc', {
+    terminalProfiles: () => Promise.resolve([{ id: 'bash', label: 'bash' }]),
     openSessionTerminal: () => Promise.resolve({ taskId: task.taskId, terminalId: 1 }),
     terminalInfo: () => Promise.resolve({ title: 'Shell' }),
   });
   const host = document.createElement('div');
+  document.body.append(host);
   const root = createRoot(host);
   const render = async () => {
     await act(async () => {
@@ -58,6 +66,7 @@ it('retires the optimistic tab when Core reports an exited shell, even before th
       root.unmount();
     });
     tasks = [];
+    host.remove();
     vi.unstubAllGlobals();
   }
 });

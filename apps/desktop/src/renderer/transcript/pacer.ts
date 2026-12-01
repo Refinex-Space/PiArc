@@ -1,10 +1,16 @@
-// Streaming rhythm (architecture section 8.4): how much of the received text to show after a
-// frame of `dtMs`. The display eases toward the received text so it reads as typing, trails it
-// by about `revealTauMs`, and never by more than `maxBacklogChars`.
-import { STREAMING, type StreamingParameters } from './constants.js';
+import { STREAMING } from './constants.js';
 
 function isHighSurrogate(code: number): boolean {
   return code >= 0xd800 && code <= 0xdbff;
+}
+
+/** Rate for a newly arrived target. Keep it until the next delta so a burst drains on time. */
+export function revealRate(backlog: number): number {
+  const windowMs = Math.min(
+    STREAMING.burstWindowMs,
+    Math.max(STREAMING.shortWindowMs, (backlog * 1000) / STREAMING.charsPerSecond),
+  );
+  return Math.max(STREAMING.minCharsPerSecond, (backlog * 1000) / windowMs);
 }
 
 /** The number of characters of `text` to show, given `visible` shown before this frame. */
@@ -12,17 +18,14 @@ export function revealLength(
   text: string,
   visible: number,
   dtMs: number,
-  parameters: StreamingParameters = STREAMING,
+  charsPerSecond = revealRate(text.length - visible),
 ): number {
   const target = text.length;
   if (visible >= target) {
     return target;
   }
-  const floor = Math.max(visible, target - parameters.maxBacklogChars);
-  const backlog = target - floor;
-  const eased = backlog * (1 - Math.exp(-Math.max(0, dtMs) / parameters.revealTauMs));
-  const minimum = (parameters.minCharsPerSecond * Math.max(0, dtMs)) / 1000;
-  let next = Math.min(target, floor + Math.max(1, Math.ceil(Math.max(eased, minimum))));
+  const elapsed = Math.min(STREAMING.maxFrameMs, Math.max(0, dtMs));
+  let next = Math.min(target, visible + Math.max(1, Math.ceil((charsPerSecond * elapsed) / 1000)));
   // Never split a surrogate pair: a lone high surrogate renders as a replacement character.
   if (next < target && isHighSurrogate(text.charCodeAt(next - 1))) {
     next += 1;

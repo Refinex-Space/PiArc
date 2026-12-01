@@ -1279,28 +1279,56 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
 .settings-scope-project[data-selected='false']:hover {
   color: var(--piarc-text-primary);
 }
-/* The native select covers the pill so the whole pill opens it; its own chrome is hidden. */
-:root[data-app] .settings-scope-select {
-  max-width: 12rem;
+/* The select owns the whole hit target. The two icons are decorations over it, so
+   each workspace picker has exactly one chevron regardless of the calling page. */
+.settings-scope-project {
+  min-width: 0;
+  padding: 0;
+}
+.settings-scope-project > svg {
+  position: absolute;
+  pointer-events: none;
+}
+.settings-scope-project > svg:first-child {
+  inset-inline-start: var(--piarc-space-3);
+}
+.settings-scope-project > svg:last-child {
+  inset-inline-end: var(--piarc-space-3);
+  width: var(--piarc-font-size-button);
+  height: var(--piarc-font-size-button);
+}
+:root[data-app] .settings-scope-project > select {
+  box-sizing: border-box;
+  height: 100%;
+  max-width: 14rem;
+  min-width: 0;
+  margin: 0;
+  padding-block: 0;
+  padding-inline-start: calc(
+    var(--piarc-space-3) + var(--piarc-session-icon) + var(--piarc-space-2)
+  );
+  padding-inline-end: calc(
+    var(--piarc-space-3) + var(--piarc-font-size-button) + var(--piarc-space-2)
+  );
   overflow: hidden;
   border: 0;
+  border-radius: inherit;
   background: transparent;
+  box-shadow: none;
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
   appearance: none;
+}
+:root[data-app] .settings-scope-project > select::picker-icon {
+  display: none;
+}
+:root[data-app] .settings-scope-project > select:focus-visible {
   outline: none;
 }
-:root[data-app]:not([data-pointer-focus])
-  .settings-scope-project:has(.settings-scope-select:focus-visible) {
+:root[data-app]:not([data-pointer-focus]) .settings-scope-project:has(> select:focus-visible) {
   outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
   outline-offset: 1px;
-}
-.settings-scope-project > svg:last-child {
-  width: 14px;
-  height: 14px;
-  margin-inline-start: calc(-1 * var(--piarc-space-1));
-  pointer-events: none;
 }
 
 /* Destructive actions in settings are quiet: danger ink without a fill, a faint danger fill

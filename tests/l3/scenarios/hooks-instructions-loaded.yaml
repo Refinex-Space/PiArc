@@ -1,0 +1,32 @@
+id: hooks-instructions-loaded
+area: hooks
+description: Read a nested file after the initial project and nested instruction hooks are installed.
+mirrors: [hooks-m4-instructions-loaded]
+workspace:
+  files:
+    CLAUDE.md: "Use tabs.\n"
+    pkg/CLAUDE.md: "The package is generated.\n"
+    pkg/a.txt: "alpha\n"
+    wait-for-instructions.mjs: |
+      import { readFile } from 'node:fs/promises';
+      import { setTimeout } from 'node:timers/promises';
+      const deadline = Date.now() + 15000;
+      for (;;) {
+        const log = await readFile('.l3/hooks.jsonl', 'utf8').catch(error => {
+          if (error.code === 'ENOENT') return '';
+          throw error;
+        });
+        const rows = log.trimEnd().split('\n').filter(Boolean).map(line => JSON.parse(line));
+        if (['start', 'nested'].every(name => rows.some(row => row.hook === name))) break;
+        if (Date.now() >= deadline) throw new Error('Missing instruction load notification');
+        await setTimeout(25);
+      }
+    .claude/settings.json: |
+      {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"node wait-for-instructions.mjs"}]}],"InstructionsLoaded":[{"matcher":"session_start","hooks":[{"type":"command","command":"node .l3/hook.mjs start"}]},{"matcher":"nested_traversal","hooks":[{"type":"command","command":"node .l3/hook.mjs nested"}]}]}}
+  plans:
+    start: { json: { decision: block, reason: ignored } }
+    nested: {}
+prompt: Read pkg/a.txt.
+steps:
+  - tool_calls: [{ id: read, name: Read, input: { file_path: pkg/a.txt } }]
+  - text: Read it.

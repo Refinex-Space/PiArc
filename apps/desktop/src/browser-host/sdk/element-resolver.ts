@@ -477,19 +477,38 @@ async function validateRoleLocatorBackendNodes(
     )
   ).filter((item) => item !== undefined);
 
+  // Thousands of exact-name locators can refer to the same tree. Index this snapshot
+  // once, retaining every match so ambiguous names and frame ownership are still checked.
+  const byRole = new Map<string, Map<string, RecoveredMatch[]>>();
+  for (const { context, tree } of available) {
+    for (const node of tree.nodes ?? []) {
+      const backendNodeId = node.backendDOMNodeId;
+      if (node.ignored || typeof backendNodeId !== 'number' || !Number.isInteger(backendNodeId))
+        continue;
+      const role = normalizeRole(extractAxString(node.role));
+      const name = extractAxString(node.name);
+      let names = byRole.get(role);
+      if (!names) {
+        names = new Map();
+        byRole.set(role, names);
+      }
+      let hits = names.get(name);
+      if (!hits) {
+        hits = [];
+        names.set(name, hits);
+      }
+      hits.push({ backendNodeId, frameId: context.frameId, sessionId: context.sessionId });
+    }
+  }
   for (const entry of entries) {
-    const rawMatches = available.flatMap(({ context, tree }) =>
-      (tree.nodes ?? []).flatMap((node) => {
-        const backendNodeId = node.backendDOMNodeId;
-        return !node.ignored &&
-          normalizeRole(extractAxString(node.role)) === entry.locator.role &&
-          roleNameMatches(extractAxString(node.name), entry.locator.name, entry.locator.nameMode) &&
-          typeof backendNodeId === 'number' &&
-          Number.isInteger(backendNodeId)
-          ? [{ backendNodeId, frameId: context.frameId, sessionId: context.sessionId }]
-          : [];
-      }),
-    );
+    const names = byRole.get(entry.locator.role);
+    if (!names) continue;
+    const rawMatches =
+      entry.locator.nameMode === 'exact'
+        ? (names.get(entry.locator.name) ?? [])
+        : [...names].flatMap(([name, hits]) =>
+            roleNameMatches(name, entry.locator.name, entry.locator.nameMode) ? hits : [],
+          );
     const framedNodeKeys = new Set(
       rawMatches
         .filter((match) => match.frameId)

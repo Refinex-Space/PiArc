@@ -227,7 +227,15 @@ function conversation(): GallerySection {
         't1',
         reply('a2', 'Streaming now re-parses only the open tail. All **12** parser tests pass.'),
       ),
-      ended('t1', 20_000),
+      note(
+        'turn/completed',
+        {
+          turnId: 't1',
+          status: 'completed',
+          work: { progress: ['a1'], answers: ['a2'], durationMs: 19_000 },
+        },
+        20_000,
+      ),
     ],
   };
 }
@@ -384,9 +392,16 @@ function tools(): GallerySection {
       ...done('t1', tool('read1', 'Read', { file_path: 'docs/guide.md' }, '# Guide')),
       ...done('t1', tool('read2', 'Read', { file_path: 'docs/api.md' }, '# API')),
       ...done('t1', tool('glob1', 'Glob', { pattern: '**/*.test.ts' }, 'a.test.ts\nb.test.ts')),
-      ...done(
-        't1',
-        tool('fetch1', 'WebFetch', { url: 'https://example.com/changelog' }, 'Changelog'),
+      ...['agent+harness', 'harness+engineering', 'agent+runtime'].flatMap((query, i) =>
+        done('t1', {
+          type: 'webFetch',
+          tool: 'WebFetch',
+          itemId: `fetch${String(i)}`,
+          status: 'completed',
+          url: `https://search.example.com/search?q=${query}`,
+          arguments: {},
+          output: 'Fixture search page.',
+        }),
       ),
       ...done('t1', reply('a1', 'The docs match. Running the tests:')),
       ...done('t1', {

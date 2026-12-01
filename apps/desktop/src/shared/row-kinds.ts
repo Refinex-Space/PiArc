@@ -8,6 +8,7 @@ export const ROW_KINDS = [
   'agentMessage',
   'reasoning',
   'group',
+  'work',
   'commandExecution',
   'fileChange',
   'error',

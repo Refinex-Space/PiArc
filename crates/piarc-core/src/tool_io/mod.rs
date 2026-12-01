@@ -256,6 +256,7 @@ pub struct ToolIo {
     checkpoints: Option<crate::checkpoints::Checkpoints>,
     /// The WebFetch fetcher (T29).
     web: Arc<web::WebState>,
+    proxy: Arc<crate::network::Proxy>,
     /// Background commands, subagents and Monitors (T32).
     tasks: crate::tasks::TaskManager,
     /// Terminals (T33); none without Core's state.
@@ -304,6 +305,7 @@ impl ToolIo {
             policy: None,
             checkpoints: None,
             web: Arc::default(),
+            proxy: Arc::default(),
             tasks: crate::tasks::TaskManager::new(crate::tasks::TasksConfig::default()),
             terminals: None,
             secrets: None,
@@ -312,6 +314,12 @@ impl ToolIo {
             dev_servers: Arc::default(),
             sandbox_health: Arc::default(),
         }
+    }
+
+    /// Shares the system proxy updates from the main process with WebFetch.
+    pub(crate) fn with_proxy(mut self, proxy: Arc<crate::network::Proxy>) -> Self {
+        self.proxy = proxy;
+        self
     }
 
     /// Reads search services' API keys from `secrets` (T38).

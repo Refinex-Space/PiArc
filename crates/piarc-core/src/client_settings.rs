@@ -96,7 +96,11 @@ pub fn write(
                 reason: format!("{pointer} requires a boolean"),
             });
         }
-    } else if !top.is_some_and(|key| CLIENT_KEYS.contains(&key)) {
+    } else if !matches!(
+        pointer,
+        "/terminal/defaultProfile" | "/terminal/cursorStyle"
+    ) && !top.is_some_and(|key| CLIENT_KEYS.contains(&key))
+    {
         return Err(Error::InvalidArgument {
             field: "pointer",
             reason: format!(

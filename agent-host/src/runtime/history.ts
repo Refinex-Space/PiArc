@@ -30,6 +30,7 @@ import { DECLINED_ENTRY, REVIEW_ENTRY } from '../harness/policy.js';
 import { harnessState } from '../harness/session-harness.js';
 import { SUBAGENT_STATE_ENTRY } from '../harness/subagents/definitions.js';
 import { AhpError } from '../protocol/errors.js';
+import { TurnText, WORK_ENTRY } from './completed-work.js';
 import { branchPoints } from './branches.js';
 import { modeItem, modeRecord } from './permission-mode.js';
 import { INPUT_ENTRY, parseInputRecord, type UserInput } from './input.js';
@@ -124,8 +125,10 @@ export function projectHistory(
   const items: HistoryItem[] = [];
   let pending: InputRecord | undefined;
   let currentTurn: string | undefined;
+  let turnText = new TurnText();
   for (const entry of branch) {
     if (entry.type === 'custom' && entry.customType === INPUT_ENTRY) {
+      turnText = new TurnText();
       const data: unknown = entry.data;
       pending = {
         kind:
@@ -135,6 +138,29 @@ export function projectHistory(
         turnId: isObject(data) && typeof data.turnId === 'string' ? data.turnId : undefined,
         input: parseInputRecord(data),
       };
+      continue;
+    }
+    if (
+      entry.type === 'custom' &&
+      entry.customType === WORK_ENTRY &&
+      isObject(entry.data) &&
+      currentTurn !== undefined &&
+      entry.data.turnId === currentTurn
+    ) {
+      const duration = entry.data.durationMs;
+      const work = turnText.complete(
+        typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0
+          ? duration
+          : undefined,
+      );
+      if (work) {
+        const lastAnswer = work.answers.at(-1);
+        const index = items.findLastIndex(
+          (row) => row.turnId === currentTurn && row.item.itemId === lastAnswer,
+        );
+        const answer = items[index];
+        if (answer) items[index] = { ...answer, work };
+      }
       continue;
     }
     const record = modeRecord(entry);
@@ -196,6 +222,7 @@ export function projectHistory(
     }
     const { message } = entry;
     if (message.role === 'user') {
+      turnText = new TurnText();
       const text = contentText(message.content) ?? '';
       // The record belongs to this message when the message starts with what the user wrote
       // (attached PDFs' text follows it).
@@ -212,6 +239,7 @@ export function projectHistory(
         item: userMessage(entry.id, text, matches ? own : undefined),
       });
     } else if (message.role === 'assistant' && !isInterruptionMarker(message)) {
+      turnText.message(entry.id, message);
       items.push(
         ...assistantItems(
           entry.id,

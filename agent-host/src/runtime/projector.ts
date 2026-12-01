@@ -55,6 +55,7 @@ import {
   toolItem,
   userMessage,
 } from './items.js';
+import { TurnText } from './completed-work.js';
 import { classifyTurnError } from './turn-errors.js';
 import type { CompactionNote } from '../harness/compaction.js';
 import { REMINDER_ENTRY, reminderRefs } from '../harness/reminders.js';
@@ -87,7 +88,8 @@ interface OpenTool {
 
 interface Turn {
   readonly turnId: string;
-  started: boolean;
+  startedAt: number | undefined;
+  text: TurnText;
   aborting: boolean;
   messageId: string | undefined;
   userMessages: number;
@@ -113,6 +115,8 @@ export interface ProjectorOptions {
   readonly reminders?: boolean;
   /** The note of the compaction that just ended. */
   readonly compactionNote?: () => CompactionNote | undefined;
+  /** Save the close on this branch. A storage failure leaves the original timeline visible. */
+  readonly saveCompletedWork?: (turnId: string, durationMs: number) => boolean;
   /** A turn failed (T41's `StopFailure`): its error and the failed response, when any. */
   readonly onFailure?: (errorMessage: string, response: AssistantMessage | undefined) => void;
 }
@@ -176,7 +180,8 @@ export class Projector {
   beginTurn(turnId: string): void {
     this.#turn = {
       turnId,
-      started: false,
+      startedAt: undefined,
+      text: new TurnText(),
       aborting: false,
       messageId: undefined,
       userMessages: 0,
@@ -297,8 +302,8 @@ export class Projector {
   }
 
   #startTurn(turn: Turn): void {
-    if (!turn.started) {
-      turn.started = true;
+    if (turn.startedAt === undefined) {
+      turn.startedAt = performance.now();
       this.#sink.event('turn/started', { turnId: turn.turnId });
     }
   }
@@ -312,6 +317,7 @@ export class Projector {
       return;
     }
     if (message.role === 'user') {
+      turn.text = new TurnText();
       this.#startTurn(turn);
       turn.userMessages += 1;
       const record = this.#nextInput;
@@ -340,6 +346,7 @@ export class Projector {
       return;
     }
     const stopReason = typeof message.stopReason === 'string' ? message.stopReason : undefined;
+    if (turn.messageId !== undefined) turn.text.message(turn.messageId, message);
     turn.lastStopReason = stopReason;
     turn.lastErrorMessage =
       typeof message.errorMessage === 'string' ? message.errorMessage : undefined;
@@ -637,7 +644,18 @@ export class Projector {
     const failure =
       status === 'failed' ? classifyTurnError(response, errorMessage ?? '') : undefined;
     if (status === 'failed') this.#options.onFailure?.(errorMessage ?? '', response);
+    const durationMs =
+      turn.startedAt === undefined ? undefined : Math.round(performance.now() - turn.startedAt);
+    let work = status === 'completed' ? turn.text.complete(durationMs) : undefined;
+    if (
+      work &&
+      durationMs !== undefined &&
+      this.#options.saveCompletedWork?.(turn.turnId, durationMs) === false
+    ) {
+      work = undefined;
+    }
     this.#sink.event('turn/completed', {
+      ...(work === undefined ? {} : { work }),
       turnId: turn.turnId,
       status,
       ...(errorMessage === undefined ? {} : { errorMessage: errorMessage.toWellFormed() }),

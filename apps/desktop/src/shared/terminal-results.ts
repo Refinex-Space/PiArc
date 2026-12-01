@@ -1,7 +1,9 @@
 // Checks of the terminal results that cross a process boundary (T34): Core's JSON text in the
 // main process, and the main process's replies in the preload script. Both sides run the same
 // checks, so a malformed value never reaches the page.
+import { isTerminalProfileId } from './preferences.js';
 import type {
+  TerminalProfile,
   TerminalInfoView,
   TerminalLinkInfo,
   TerminalMatchInfo,
@@ -24,6 +26,17 @@ export function parseJson(text: unknown): unknown {
   } catch {
     return undefined;
   }
+}
+
+export function terminalProfilesOf(value: unknown): readonly TerminalProfile[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const profiles: TerminalProfile[] = [];
+  for (const entry of value) {
+    if (!isRecord(entry) || !isTerminalProfileId(entry.id) || typeof entry.label !== 'string')
+      return undefined;
+    profiles.push({ id: entry.id, label: entry.label });
+  }
+  return profiles;
 }
 
 export function terminalOpenedOf(value: unknown): TerminalOpened | undefined {

@@ -438,7 +438,7 @@ pub(super) fn other_call(
         // script that can only drive the browser: the hosts, ports and files it reaches are
         // decided while it runs; `Browser` deny and ask rules still apply.
         "TodoWrite" | "EnterPlanMode" | "SuggestNextSteps" | "AskUserQuestion" | "Agent"
-        | "KillShell" | "ToolSearch" | "Skill" | "Memory" | "Browser" => {
+        | "KillShell" | "ToolSearch" | "Skill" | "Memory" | "Browser" | "Environment" => {
             ladder.read_only = true;
             return Assessment::new(ladder, Vec::new());
         }

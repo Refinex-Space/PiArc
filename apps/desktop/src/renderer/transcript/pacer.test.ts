@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { STREAMING } from './constants.js';
-import { revealLength } from './pacer.js';
+import { revealLength, revealRate } from './pacer.js';
 
 const FRAME = 1000 / 60;
 
@@ -22,14 +22,27 @@ function simulate(charsPerSecond: number, seconds: number): { maxLag: number; en
 describe('revealLength', () => {
   it('trails a 100 token/s stream (about 400 chars/s) by a few frames only', () => {
     const { maxLag } = simulate(400, 5);
-    // About revealTauMs of text, plus one frame of rounding.
-    expect(maxLag).toBeLessThanOrEqual(Math.ceil((400 * (STREAMING.revealTauMs + FRAME)) / 1000));
+    // About shortWindowMs of text, plus one frame of rounding.
+    expect(maxLag).toBeLessThanOrEqual(Math.ceil((400 * (STREAMING.shortWindowMs + FRAME)) / 1000));
   });
 
-  it('never trails by more than maxBacklogChars, even for a burst', () => {
+  it('spreads a large Chinese delta over several paints', () => {
+    const text = '字'.repeat(2000);
+    expect(revealLength(text, 0, FRAME)).toBeLessThan(150);
+  });
+
+  it('drains even a very large burst within its time budget at different refresh rates', () => {
     const text = 'y'.repeat(10_000);
-    const next = revealLength(text, 0, FRAME);
-    expect(text.length - next).toBeLessThan(STREAMING.maxBacklogChars);
+    const rate = revealRate(text.length);
+    for (const hz of [30, 60, 120]) {
+      const frame = 1000 / hz;
+      let shown = 0;
+      for (let time = 0; time < STREAMING.burstWindowMs; time += frame) {
+        shown = revealLength(text, shown, frame, rate);
+      }
+      expect(shown).toBe(text.length);
+    }
+    expect(revealLength(text, 0, 5000, rate)).toBeLessThan(text.length / 4);
   });
 
   it('keeps moving at the minimum speed for a small backlog', () => {

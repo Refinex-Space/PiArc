@@ -51,6 +51,28 @@ test.beforeAll(async () => {
   await Promise.all(markers.map((f) => rm(path.join(AXE_DIR, f), { force: true })));
 });
 
+test('the three composer pickers in light and dark themes', async ({ app, page, workspaces }) => {
+  const workspace = await makeWorkspace(workspaces, 'Composer accessibility', {
+    'notes.md': 'Local fixture.',
+  });
+  await openFolder(page, app, workspace);
+  await page.getByTestId('composer-add').click();
+  await expect(page.getByRole('menu')).toBeVisible();
+  await checkState(page, 'state:composer-add');
+  await page.keyboard.press('Escape');
+  const input = page.getByTestId('home-input');
+  await input.click();
+  await input.pressSequentially('@notes');
+  await expect(page.getByTestId('mention-popup').getByRole('option').first()).toBeVisible();
+  await checkState(page, 'state:composer-mentions');
+  await input.press('Escape');
+  await input.press('ControlOrMeta+a');
+  await input.press('Backspace');
+  await input.pressSequentially('/');
+  await expect(page.getByTestId('command-popup').getByRole('option').first()).toBeVisible();
+  await checkState(page, 'state:composer-commands');
+});
+
 test('windows, the trust dialog, a first conversation, palettes, rail cards and settings pages', async ({
   app,
   page,
@@ -227,6 +249,7 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await page.getByTestId('tile-close-files').click();
   await checkState(page, 'row:userMessage');
   await checkState(page, 'row:agentMessage');
+  await prefer(page, { key: 'appearance.conversationView', value: 'thinking' });
   await checkState(page, 'row:reasoning');
   await checkState(page, 'row:group');
 
@@ -295,10 +318,12 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
     'proxy',
     'git',
     'browser',
+    'terminal',
     'agents',
     'skills',
     'instructions',
     'memory',
+    'environments',
     'mcp',
     'usage',
     'data',
@@ -336,6 +361,20 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await checkState(settings, 'dialog:mcp-add');
   await settings.keyboard.press('Escape');
   await expect(settings.getByTestId('mcp-add-dialog')).toHaveCount(0);
+  await settings.getByTestId('settings-nav-environments').click();
+  const envPage = settings.getByTestId('environments-settings');
+  await envPage.getByRole('button', { name: 'New environment', exact: true }).click();
+  const envEditor = settings.getByTestId('environment-editor');
+  await checkState(settings, 'dialog:environment-edit');
+  await envEditor.getByLabel('Name', { exact: true }).fill('Accessibility fixture');
+  await envEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await envPage.getByRole('button', { name: 'Resources', exact: true }).click();
+  const resources = settings.getByTestId('environment-resources-dialog');
+  await checkState(settings, 'dialog:environment-resources');
+  await resources.getByRole('button', { name: 'Add MySQL resource', exact: true }).click();
+  await checkState(settings, 'dialog:environment-resource-edit');
+  await settings.keyboard.press('Escape');
+  await resources.getByRole('button', { name: 'Close', exact: true }).click();
   // B5.1: the Chrome import dialog (the test home has no Chrome).
   await settings.getByTestId('settings-nav-browser').click();
   await settings.getByTestId('browser-import-open').click();
@@ -391,6 +430,63 @@ test('approval cards of each kind and the rows of tools and the harness', async 
   await checkState(page, 'row:nextSteps');
   await railTab(page, 'tasks');
   await checkState(page, 'panel:tasks');
+});
+
+test('completed work is disclosed in normal view and survives a history reload', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    'work history',
+    't43-completed-work',
+    'Check the notes.',
+    { 'notes.txt': 'The release is on Friday.' },
+  );
+  const toggle = page.getByTestId('completed-work-toggle');
+  const progress = page.getByText('I will check the release note.', { exact: true });
+  await expect(progress).toBeVisible();
+  await expect(toggle).toHaveCount(0);
+  await progress.dblclick();
+  const answer = page.getByTestId('agent-message').filter({ hasText: 'The release is on Friday.' });
+  await expect(answer).toHaveAttribute('data-parsed', 'final');
+  await idle(page);
+  await expect(toggle).toHaveCount(0);
+  expect(await page.evaluate(() => window.getSelection()?.isCollapsed)).toBe(false);
+  await answer.locator('p').click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false', { timeout: 30_000 });
+  await expect(progress).toHaveCount(0);
+  await expect(page.getByText('The release is on Friday.', { exact: true })).toBeVisible();
+  await checkState(page, 'row:work');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(progress).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(progress).toHaveCount(0);
+  await page.reload();
+  await page.locator(`[data-testid="session-row"][data-session-id="${id}"]`).click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('open-search').click();
+  await page.getByTestId('global-search-input').fill('check the release note');
+  await page.getByTestId('message-search').getByTestId('search-hit').first().click();
+  await expect(page.locator('.transcript-row[data-located]')).toContainText(
+    'I will check the release note.',
+  );
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await toggle.click();
+  await answer.getByRole('button', { name: 'Select turn' }).click();
+  await expect
+    .poll(() => page.evaluate(() => window.getSelection()?.toString()))
+    .toContain('I will check the release note.');
+  await prefer(page, { key: 'appearance.conversationView', value: 'thinking' });
+  await expect(toggle).toHaveCount(0);
+  await expect(progress).toBeVisible();
+  await prefer(page, { key: 'appearance.conversationView', value: 'detailed' });
+  await expect(toggle).toHaveCount(0);
+  await expect(progress).toBeVisible();
 });
 
 test('plan mode: the plan card, the plan panel, mode changes and the approved plan', async ({

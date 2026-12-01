@@ -97,6 +97,17 @@ impl CoreRuntime {
         Ok(promise)
     }
 
+    /// Installed interactive terminal profiles as JSON; the system shell is first.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn terminal_profiles<'env>(&self, env: &'env Env) -> napi::Result<Object<'env>> {
+        let (deferred, promise) = env.create_deferred::<String, Settle>()?;
+        boundary::call(env, "CoreRuntime.terminalProfiles", || {
+            self.core
+                .terminal_profiles(move |result| deferred.resolve(settle_json(result)))
+        })?;
+        Ok(promise)
+    }
+
     /// Records the system's proxy as the main process resolved it (`null`: direct). With the
     /// proxy choice at `auto`, the workspaces' Agent Hosts restart with it once idle (ADR-0082).
     #[napi(catch_unwind)]

@@ -62,14 +62,14 @@ test('the rail card and the Usage page show tokens and estimated cost', async ({
   await expect(row.getByTestId('usage-model-cost')).toHaveText('$0.01725');
   const cost = Number(await row.getByTestId('usage-model-cost').getAttribute('data-cost'));
   expect(Math.abs(cost - 2 * REPLY_USD)).toBeLessThan(1e-12);
-  await expect(usage.getByTestId('usage-total-cost')).toHaveText('$0.01725 (estimate)');
+  await expect(usage.getByTestId('usage-total-cost')).toHaveText('$0.01725');
   await expect(usage.getByTestId('usage-session-cost')).toHaveText('$0.01725');
   await settings.screenshot({ path: path.join(EVIDENCE, 'usage-page-light.png') });
   await prefer(page, { key: 'appearance.theme', value: 'dark' });
   await settings.screenshot({ path: path.join(EVIDENCE, 'usage-page-dark.png') });
   await prefer(page, { key: 'language', value: 'zh-CN' });
   await expect(row.getByTestId('usage-price-source')).toHaveText('你的价格');
-  await expect(usage.getByTestId('usage-total-cost')).toHaveText('$0.01725（估算）');
+  await expect(usage.getByTestId('usage-total-cost')).toHaveText('$0.01725');
   await settings.screenshot({ path: path.join(EVIDENCE, 'usage-page-zh-CN-dark.png') });
   await prefer(page, { key: 'language', value: 'en' });
   await prefer(page, { key: 'appearance.theme', value: 'light' });

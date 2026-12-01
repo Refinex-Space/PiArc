@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { TranscriptRow } from '../store/transcript.js';
-import { chooseDetail, DEFAULT_DETAIL, detailOf, shownIn } from './detail.js';
+import { chooseDetail, detailOf, shownIn } from './detail.js';
 
 const item = (type: string, extra: object = {}) =>
   ({
@@ -36,9 +36,9 @@ describe('transcript views (T29)', () => {
   });
 
   it('remembers the choice per session', () => {
-    expect(detailOf('a')).toBe(DEFAULT_DETAIL);
+    expect(detailOf('a', 'normal')).toBe('normal');
     chooseDetail('a', 'detailed');
-    expect(detailOf('a')).toBe('detailed');
-    expect(detailOf('b')).toBe(DEFAULT_DETAIL);
+    expect(detailOf('a', 'thinking')).toBe('detailed');
+    expect(detailOf('b', 'thinking')).toBe('thinking');
   });
 });

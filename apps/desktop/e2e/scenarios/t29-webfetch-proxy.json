@@ -1,0 +1,36 @@
+{
+  "id": "t29-webfetch-proxy",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "fetch_alpha",
+          "name": "WebFetch",
+          "input": {
+            "url": "https://192.0.2.85/search?q=alpha",
+            "prompt": "Extract the titles."
+          }
+        },
+        {
+          "id": "fetch_beta",
+          "name": "WebFetch",
+          "input": {
+            "url": "https://192.0.2.85/search?q=beta",
+            "prompt": "Extract the titles."
+          }
+        },
+        {
+          "id": "fetch_gamma",
+          "name": "WebFetch",
+          "input": {
+            "url": "https://192.0.2.85/search?q=gamma",
+            "prompt": "Extract the titles."
+          }
+        }
+      ]
+    },
+    {
+      "text": "The proxy requires authentication."
+    }
+  ]
+}

@@ -1,3 +1,4 @@
+import { AttachmentImage } from '../../composer/AttachmentImage.js';
 // Pieces several rows share: the copy button, the attachment and mention chips, the clock for
 // running timers, sizes and durations as text.
 import type { InputMention } from '@piarc/protocol';
@@ -5,7 +6,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 
 import { useApp, useT } from '../../app/app-context.js';
 import type { AttachmentChip } from '../../store/transcript.js';
-import { FileGlyph, ImageGlyph } from '../../shell/icons.js';
+import { FileGlyph } from '../../shell/icons.js';
 import { baseName } from './summary.js';
 
 /** How long a copy button shows its confirmation (ms). */
@@ -138,8 +139,10 @@ export function useElapsedText(): (elapsedMs: number) => string {
 }
 
 export function AttachmentChips({
+  sessionId,
   attachments,
 }: {
+  readonly sessionId?: string | undefined;
   readonly attachments: readonly AttachmentChip[];
 }) {
   const t = useT();
@@ -155,9 +158,13 @@ export function AttachmentChips({
           data-testid="attachment-chip"
           data-kind={attachment.kind}
         >
-          <span className="attachment-chip-icon" aria-hidden="true">
-            {attachment.kind === 'pdf' ? <FileGlyph size={20} /> : <ImageGlyph size={20} />}
-          </span>
+          {attachment.kind === 'image' ? (
+            <AttachmentImage attachment={attachment} sessionId={sessionId} />
+          ) : (
+            <span className="attachment-chip-icon" aria-hidden="true">
+              <FileGlyph size={20} />
+            </span>
+          )}
           <span className="attachment-chip-text" aria-hidden="true">
             <span className="attachment-chip-name">{attachment.name}</span>
             <span className="attachment-chip-size">

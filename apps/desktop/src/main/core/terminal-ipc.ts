@@ -35,7 +35,9 @@ import {
   terminalLinkOf,
   terminalMatchesOf,
   terminalOpenedOf,
+  terminalProfilesOf,
 } from '../../shared/terminal-results.js';
+import { isTerminalProfileId } from '../../shared/preferences.js';
 import type { TerminalForwardStats } from '../../shared/test-hooks.js';
 import type { CoreRuntime } from './native/piarc-core.js';
 
@@ -70,6 +72,7 @@ const ACTION_INPUTS: ReadonlySet<string> = new Set([
 /** The Core calls this module makes; the real runtime satisfies it. */
 export type TerminalCore = Pick<
   CoreRuntime,
+  | 'terminalProfiles'
   | 'openSessionTerminal'
   | 'setTerminalShared'
   | 'closeTerminal'
@@ -378,6 +381,9 @@ export function registerTerminalHandlers(
     owners.watch(sender);
     return owners.check(sender.id, id);
   };
+  registerHandler(IPC_CHANNELS.terminalProfiles, () =>
+    parsed(core.terminalProfiles(), terminalProfilesOf),
+  );
   registerSessionHandlers(registerHandler, core, owners, use);
   registerInputHandlers(registerHandler, core, owners, use);
   registerViewHandlers(registerHandler, core, owners, stats, use);
@@ -393,7 +399,9 @@ function registerSessionHandlers(
 ): void {
   registerHandler(
     IPC_CHANNELS.terminalOpenSession,
-    async (event, [sessionId, requested, directory]) => {
+    async (event, [sessionId, requested, directory, profile]) => {
+      if (profile !== undefined && !isTerminalProfileId(profile))
+        throw new TypeError('Invalid terminal profile');
       if (directory !== undefined && !isProjectPath(directory, true))
         throw new TypeError('Invalid terminal directory');
       if (!isSessionId(sessionId)) {
@@ -410,6 +418,7 @@ function registerSessionHandlers(
           rows,
           cellWidth,
           cellHeight,
+          ...(profile === undefined ? {} : { profile }),
           ...(directory === undefined ? {} : { directory }),
         }),
         terminalOpenedOf,

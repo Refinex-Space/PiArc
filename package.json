@@ -7,6 +7,7 @@
   "workspaces": [
     "apps/desktop",
     "agent-host",
+    "packages/environment-driver",
     "packages/protocol",
     "packages/testkit"
   ],

@@ -185,6 +185,13 @@ describe('i18n', () => {
             // In-app updates (ADR-0111).
             arch: 'arm64',
             received: '12 MB',
+            oldKind: 'development',
+            state: 'enabled',
+            tables: 'orders',
+            writes: 'off',
+            database: 'test',
+            user: 'reader',
+            access: 'off',
           }),
         ).not.toThrow();
       }

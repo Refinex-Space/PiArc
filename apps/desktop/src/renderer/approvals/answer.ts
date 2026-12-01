@@ -10,13 +10,11 @@ export async function answerRequest(
   answer: Omit<ApprovalAnswer, 'sessionId' | 'requestId' | 'revision' | 'connectionEpoch'>,
 ): Promise<AnswerOutcome> {
   const { sessionId, requestId, revision, connectionEpoch } = request;
-  const raw = await window.piarc.answerApproval({
-    sessionId,
-    requestId,
-    revision,
-    connectionEpoch,
-    ...answer,
-  });
+  const body = { sessionId, requestId, revision, connectionEpoch, ...answer };
+  const raw =
+    request.tool === 'EnvironmentChange' && answer.decision === 'allowOnce'
+      ? await window.piarc.confirmEnvironmentOperation(body)
+      : await window.piarc.answerApproval(body);
   const value: unknown = JSON.parse(raw);
   const status = value && typeof value === 'object' && 'status' in value ? value.status : undefined;
   if (status === 'applied') return 'applied';

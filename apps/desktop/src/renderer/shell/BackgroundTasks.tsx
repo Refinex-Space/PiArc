@@ -165,18 +165,16 @@ export function TasksCard({ sessionId }: { readonly sessionId: string }) {
         <ul className="bg-task-list">
           {tasks.map((task) => (
             <li key={task.taskId} className="bg-task" data-testid="bg-task" data-task={task.taskId}>
-              <TaskSummary task={task} now={now} />
+              <div className="bg-card-heading">
+                <TaskSummary task={task} now={now} />
+                <StopButton task={task} />
+              </div>
               {task.status === 'running' && (task.tail ?? []).length > 0 ? (
                 <pre className="bg-task-tail">
                   {(task.tail ?? []).slice(-CARD_LINES).join('\n')}
                 </pre>
               ) : null}
-              {task.status === 'running' && (
-                <div className="bg-card-actions">
-                  <OpenTerminalButton task={task} />
-                  <StopButton task={task} />
-                </div>
-              )}
+              <OpenTerminalButton task={task} />
             </li>
           ))}
         </ul>

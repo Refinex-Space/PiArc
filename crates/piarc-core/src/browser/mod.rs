@@ -10,5 +10,7 @@
 
 pub mod import;
 pub mod proxies;
+mod upstream;
+pub use upstream::RouteResolver;
 
 pub use proxies::{BrowserProxies, BrowserProxyRequest};

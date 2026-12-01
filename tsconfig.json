@@ -5,6 +5,7 @@
     {
       "path": "packages/protocol"
     },
+    { "path": "packages/environment-driver" },
     {
       "path": "packages/testkit"
     },

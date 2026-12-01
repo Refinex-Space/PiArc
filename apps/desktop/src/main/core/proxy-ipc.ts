@@ -36,6 +36,35 @@ export function proxyFromRules(rules: string): string | null {
   return null;
 }
 
+/** Chromium's ordered routes for this target, including explicit direct fallbacks. The
+ * guest's own session always points at Core, so resolve through the system session instead. */
+export async function browserProxyRoutes(
+  target: string,
+  choice: { readonly mode: 'auto' | 'manual'; readonly url: string },
+  system: Pick<Session, 'resolveProxy'>,
+): Promise<string[]> {
+  if (choice.mode === 'manual') return [choice.url || 'DIRECT'];
+  const rules = await system.resolveProxy(target);
+  const schemes: Readonly<Record<string, string>> = {
+    PROXY: 'http',
+    HTTPS: 'https',
+    SOCKS: 'socks4',
+    SOCKS4: 'socks4',
+    SOCKS5: 'socks5',
+  };
+  const routes: string[] = [];
+  for (const entry of rules.split(';')) {
+    const [kind = '', address] = entry.trim().split(/\s+/u);
+    if (kind.toUpperCase() === 'DIRECT') routes.push('DIRECT');
+    else {
+      const scheme = schemes[kind.toUpperCase()];
+      if (scheme && address) routes.push(scheme + '://' + address);
+    }
+  }
+  if (!routes.length) throw new Error('System proxy resolution returned no supported route');
+  return routes;
+}
+
 /** What the proxy needs of Core's module. */
 export interface ProxyCore {
   setSystemProxy(url?: string | null): void;

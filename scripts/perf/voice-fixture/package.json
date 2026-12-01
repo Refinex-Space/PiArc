@@ -1,0 +1,8 @@
+{
+  "name": "piarc-perf-speech-fixture",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@echogarden/espeak-ng-emscripten": "0.3.5"
+  }
+}

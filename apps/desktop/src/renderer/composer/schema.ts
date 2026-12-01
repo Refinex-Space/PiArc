@@ -25,7 +25,8 @@ export interface CommandData {
 }
 
 /** The data a mention stores. */
-export interface MentionData {
+export interface FileMention {
+  readonly kind?: 'file';
   /** Stable id of the candidate (for example the file's workspace-relative path). */
   readonly id: string;
   /** What the chip shows after the `@`. */
@@ -34,6 +35,26 @@ export interface MentionData {
   readonly path: string;
 }
 
+export interface ResourceMention {
+  readonly kind: 'resource';
+  readonly id: string;
+  readonly label: string;
+  readonly environment: string;
+  readonly resourceType: string;
+}
+export type MentionData = FileMention | ResourceMention;
+
+export function resourceMentionOf(node: Node): ResourceMention {
+  const { id, label, environment, resourceType } = node.attrs;
+  if (
+    typeof id !== 'string' ||
+    typeof label !== 'string' ||
+    typeof environment !== 'string' ||
+    typeof resourceType !== 'string'
+  )
+    throw new TypeError('Invalid resource mention');
+  return { kind: 'resource', id, label, environment, resourceType };
+}
 export const composerSchema = new Schema({
   nodes: {
     doc: { content: 'paragraph+' },
@@ -44,6 +65,27 @@ export const composerSchema = new Schema({
       toDOM: () => ['p', 0],
     },
     text: { group: 'inline' },
+    resourceMention: {
+      inline: true,
+      group: 'inline',
+      atom: true,
+      selectable: false,
+      attrs: {
+        id: { validate: 'string' },
+        label: { validate: 'string' },
+        environment: { validate: 'string' },
+        resourceType: { validate: 'string' },
+      },
+      toDOM: (node) => [
+        'span',
+        {
+          class: 'mention-chip',
+          'data-resource-mention': resourceMentionOf(node).id,
+          contenteditable: 'false',
+        },
+        '@' + resourceMentionOf(node).label,
+      ],
+    },
     mention: {
       inline: true,
       group: 'inline',
@@ -137,7 +179,7 @@ export function commandOf(node: Node): CommandData {
 }
 
 /** The data of a mention node. */
-export function mentionOf(node: Node): MentionData {
+export function mentionOf(node: Node): FileMention {
   const { id, label, path } = node.attrs;
   if (typeof id !== 'string' || typeof label !== 'string' || typeof path !== 'string') {
     throw new TypeError('A mention node lost its attributes');

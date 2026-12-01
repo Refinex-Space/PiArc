@@ -14,7 +14,7 @@ import type { TranscriptRow } from '../store/transcript.js';
 import { OWN_ROW_TOOLS } from '../store/transcript.js';
 import { planStatus, taskListOf } from './rows/harness.js';
 import { ERROR_TITLE } from './rows/status.js';
-import { STATUS_MESSAGE, summarize, VERB_MESSAGE } from './rows/summary.js';
+import { STATUS_MESSAGE, summarize, partText } from './rows/summary.js';
 
 export { ROW_KINDS, type RowKind };
 
@@ -152,9 +152,7 @@ function hostToolLabel(item: ItemOf<'dynamicToolCall'>, t: Translate, members: r
 
 function groupLabel(items: readonly Item[], t: Translate): string {
   const summary = summarize(items);
-  const text = summary.parts
-    .map((part) => t(VERB_MESSAGE[part.verb], { count: part.count, target: part.target ?? '' }))
-    .join(' · ');
+  const text = summary.parts.map((part) => partText(part, t)).join(' · ');
   return t('a11y.row.group', { summary: text, status: t(STATUS_MESSAGE[summary.status]) });
 }
 
@@ -185,6 +183,8 @@ export function rowLabel(
       return t('a11y.row.error', { title: t(ERROR_TITLE[row.errorKind]) });
     case 'uncertain':
       return t('transcript.uncertain');
+    case 'work':
+      return t('transcript.work.details');
     case 'working':
       return t('a11y.row.working');
     case 'approval':

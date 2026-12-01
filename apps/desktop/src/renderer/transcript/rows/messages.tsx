@@ -9,6 +9,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useT } from '../../app/app-context.js';
 import { IconButton } from '../../app/IconButton.js';
 import { chipOf, type ShownInput, type TranscriptRow } from '../../store/transcript.js';
+import { STREAMING } from '../constants.js';
 import { blocksText } from '../copy.js';
 import { MarkdownView } from '../markdown/MarkdownView.js';
 import { BranchSwitcher } from '../../changes/BranchSwitcher.js';
@@ -161,7 +162,10 @@ function UserBubble({
   /** The branch switcher, shown at all times. */
   readonly branches?: ReactNode;
 }) {
-  const { openFile } = useTranscriptView().actions;
+  const {
+    actions: { openFile },
+    fileLinks,
+  } = useTranscriptView();
   const t = useT();
   const list = useListActions();
   // A long message folds to a fixed height with a fade; the reader opens it in place.
@@ -196,7 +200,7 @@ function UserBubble({
       data-row-id={id}
       data-state={state}
     >
-      <AttachmentChips attachments={input.attachments} />
+      <AttachmentChips sessionId={fileLinks?.sessionId} attachments={input.attachments} />
       <div className="row-user-bubble" data-testid="user-message" data-state={state}>
         <div ref={body} className="row-user-text" data-folded={folded}>
           <MentionText text={input.text} mentions={input.mentions} onOpen={openFile} />
@@ -257,6 +261,20 @@ export function AgentMessageRow({
   const list = useListActions();
   const docKey = transcript.cacheKey(id);
   const parsed = useParsedDoc(docKey);
+  const article = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const node = article.current;
+    if (!node || !parsed || parsed.final) return;
+    node.dataset.revealing = '';
+    const settle = () => {
+      delete node.dataset.revealing;
+    };
+    const timer = window.setTimeout(settle, STREAMING.settleMs);
+    return () => {
+      window.clearTimeout(timer);
+      settle();
+    };
+  }, [parsed]);
   // Only the turn's last reply carries the actions, like the turn's footer.
   const endsTurn = useEndsTurn(id);
   useRowCommitted();
@@ -278,6 +296,7 @@ export function AgentMessageRow({
   }
   return (
     <article
+      ref={article}
       className={`row row-agent is-${item.status}`}
       data-testid="agent-message"
       data-row-id={id}

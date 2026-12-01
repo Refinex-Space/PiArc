@@ -19,6 +19,7 @@
 // are never inferred here (architecture principle 8).
 import type {
   ApprovalRequest,
+  CompletedWork,
   InputAttachment,
   InputMention,
   Item,
@@ -27,6 +28,7 @@ import type {
   TurnUsage,
 } from '@piarc/protocol';
 
+import { workSections, type WorkSection } from './completed-work.js';
 import { sameRequest } from './approvals.js';
 import { SessionContextUsage } from './context-usage.js';
 import { SessionBranches } from './branches.js';
@@ -37,6 +39,8 @@ import type { PendingAttachment } from '../composer/attachments.js';
 
 /** An attachment as the user message shows it: a stored attachment or one being sent. */
 export interface AttachmentChip {
+  readonly file?: Blob;
+  readonly imageKey?: string;
   readonly kind: 'image' | 'pdf';
   readonly name: string;
   readonly mimeType: string;
@@ -69,10 +73,12 @@ export interface TranscriptEntry {
   readonly turnId?: string;
   /** When the entry was written (ms since the epoch), when the session file says. */
   readonly at?: number;
+  readonly work?: unknown;
   readonly item: unknown;
 }
 
 export type TranscriptRow =
+  | WorkSection
   | {
       readonly kind: 'item';
       readonly id: string;
@@ -240,6 +246,22 @@ function isItem(value: unknown): value is Item {
   return isRecord(value) && typeof value.itemId === 'string' && typeof value.type === 'string';
 }
 
+function completedWork(value: unknown): CompletedWork | undefined {
+  if (!isRecord(value) || !Array.isArray(value.progress) || !Array.isArray(value.answers))
+    return undefined;
+  const strings = (ids: unknown[]): ids is string[] => ids.every((id) => typeof id === 'string');
+  if (!strings(value.progress) || !strings(value.answers) || value.answers.length === 0)
+    return undefined;
+  const durationMs = value.durationMs;
+  return {
+    progress: value.progress,
+    answers: value.answers,
+    ...(typeof durationMs === 'number' && Number.isSafeInteger(durationMs) && durationMs >= 0
+      ? { durationMs }
+      : {}),
+  };
+}
+
 function numberOr(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
@@ -269,6 +291,13 @@ export function chipOf(value: unknown): AttachmentChip[] {
     return [];
   }
   const size = isRecord(value.blob) ? numberOr(value.blob.size) : numberOr(value.size);
+  const extension = {
+    'image/png': 'png',
+    'image/jpeg': 'jpg',
+    'image/gif': 'gif',
+    'image/webp': 'webp',
+  }[value.mimeType];
+  const digest = isRecord(value.blob) ? value.blob.sha256 : undefined;
   const pageCount = numberOr(value.pageCount);
   return [
     {
@@ -276,6 +305,9 @@ export function chipOf(value: unknown): AttachmentChip[] {
       name: value.name,
       mimeType: value.mimeType,
       size: size ?? 0,
+      ...(value.kind === 'image' && extension && typeof digest === 'string'
+        ? { imageKey: digest + '.' + extension }
+        : {}),
       ...(pageCount === undefined ? {} : { pageCount }),
     },
   ];
@@ -448,8 +480,14 @@ export class SessionTranscript {
 
   private indexOf: Map<string, number> | undefined;
 
+  private readonly workByAnswer = new Map<string, CompletedWork>();
+  private sections: Map<string, WorkSection> | undefined;
+  completedSections(): ReadonlyMap<string, WorkSection> {
+    return (this.sections ??= workSections(this, this.workByAnswer));
+  }
+
   row(id: string): TranscriptRow | undefined {
-    return this.rows.get(id);
+    return this.rows.get(id) ?? this.sections?.get(id);
   }
 
   isRunning(): boolean {
@@ -555,6 +593,8 @@ export class SessionTranscript {
   load(items: readonly TranscriptEntry[], start?: number): void {
     this.loadedFrom = start;
     const batch = new Batch();
+    batch.listChanged = true;
+    this.workByAnswer.clear();
     const pending = this.order.filter((id) => this.rows.get(id)?.kind === 'optimistic');
     for (const id of this.order) {
       if (!pending.includes(id)) {
@@ -563,8 +603,10 @@ export class SessionTranscript {
       }
     }
     this.order = [];
-    for (const { turnId, item, at } of items) {
+    for (const { turnId, item, at, work } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        const record = completedWork(work);
+        if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
           kind: 'item',
           id: item.itemId,
@@ -590,8 +632,10 @@ export class SessionTranscript {
     this.loadedFrom = start;
     const batch = new Batch();
     const earlier: string[] = [];
-    for (const { turnId, item, at } of items) {
+    for (const { turnId, item, at, work } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        const record = completedWork(work);
+        if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
           kind: 'item',
           id: item.itemId,
@@ -783,6 +827,7 @@ export class SessionTranscript {
     // An adopted turn (`syncStatus`) learns its id from the first event that names one.
     if (this.adopted && this.turn.turnId === undefined && turnId !== '') {
       this.turn = { ...this.turn, turnId };
+      batch.list = true;
       batch.state = true;
     }
     switch (method) {
@@ -873,6 +918,21 @@ export class SessionTranscript {
       this.turnEndedAt = performance.now();
       batch.state = true;
       batch.list = true;
+    }
+    if (params.status === 'completed') {
+      const work = completedWork(params.work);
+      const id = work?.answers.at(-1);
+      const row = id === undefined ? undefined : this.rows.get(id);
+      if (
+        work &&
+        row?.kind === 'item' &&
+        row.turnId === turnId &&
+        row.item.type === 'agentMessage'
+      ) {
+        this.workByAnswer.set(row.id, work);
+        batch.list = true;
+        batch.listChanged = true;
+      }
     }
     if (params.status === 'failed') {
       const id = `error:${turnId}`;
@@ -1061,11 +1121,38 @@ export class SessionTranscript {
       next.push(id);
       members = [];
     };
+    let exchange: string | undefined;
+    const suggestions: string[] = [];
+    const finishExchange = (last: boolean): void => {
+      flush();
+      // After a reload Core can report a running session before its turn id is known.
+      const active =
+        this.turn.running &&
+        (this.turn.turnId === undefined ? last : this.turn.turnId === exchange);
+      if (!active) next.push(...suggestions);
+      suggestions.length = 0;
+    };
     // A run of tool calls and the thinking between them, within one turn, is one group: text, a
     // message, a card of its own or a new turn ends it.
     for (const id of this.order) {
       const row = this.rows.get(id);
-      if (row?.kind === 'item' && (isGrouped(row.item) || row.item.type === 'reasoning')) {
+      if (!row || row.kind === 'group' || row.kind === 'working') continue;
+      const starts =
+        row.kind === 'optimistic' || (row.kind === 'item' && row.item.type === 'userMessage');
+      const turnId: string | undefined = row.turnId ?? (starts ? id : exchange);
+      if (turnId !== exchange) {
+        finishExchange(false);
+        exchange = turnId;
+      }
+      if (
+        row.kind === 'item' &&
+        row.item.type === 'dynamicToolCall' &&
+        row.item.tool === 'SuggestNextSteps'
+      ) {
+        suggestions.push(id);
+        continue;
+      }
+      if (row.kind === 'item' && (isGrouped(row.item) || row.item.type === 'reasoning')) {
         if (groupTurn !== row.turnId) flush();
         groupTurn = row.turnId;
         members.push(id);
@@ -1074,7 +1161,7 @@ export class SessionTranscript {
         next.push(id);
       }
     }
-    flush();
+    finishExchange(true);
     next.push(...this.approvalIds);
     if (this.turn.running) {
       next.push(WORKING_ROW);
@@ -1087,7 +1174,8 @@ export class SessionTranscript {
         this.rows.delete(id);
       }
     }
-    if (!sameList(this.display, next)) {
+    if (batch.listChanged || !sameList(this.display, next)) {
+      this.sections = undefined;
       this.display = next;
       this.indexOf = undefined;
       batch.listChanged = true;

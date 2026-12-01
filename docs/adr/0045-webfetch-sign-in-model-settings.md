@@ -1,6 +1,6 @@
 # 0045. WebFetch、服务商登录、每模型设置与辅助模型的落地（补充）
 
-- 状态：已接受，补充 ADR-0004、ADR-0006、ADR-0021、ADR-0032
+- 状态：已接受，补充 ADR-0004、ADR-0006、ADR-0021、ADR-0032。WebFetch 代理约定由 [ADR-0117](0117-webfetch-and-browser-proxies.md) 修订。
 - 日期：2026-11-19
 - 相关：架构第 5.4、6.1.1、6.1.4、6.2.2、6.13、7.1、7.4、8.2、10.1 节；T29
 
@@ -18,7 +18,7 @@
 6. **登录在设置 Host 上运行，交互经 `core/login` 到客户端。** AHP 新增 `models/login/start`（结束时才应答）、`models/login/cancel`、`models/logout` 与 Agent Host → Core 的 `ui/loginInteraction`（能力 `login`）。Agent Host 把 Pi `AuthInteraction` 的 `notify`（授权 URL、设备码、进度、说明）与 `prompt`（文本、密文、选择、手工粘贴的代码）转成 `ui/loginInteraction`；Core 一次只运行一个登录，把每一步发到事件路由 `core/login`，客户端的答复经 Core API `answerLogin(loginId, value)` 回到等待中的请求，`value` 为空即取消。新的提问顶替屏幕上的提问（被顶替的答 `cancelled`），进度与说明不顶替（流程可能同时等待回环回调与手工粘贴）。授权页由客户端经主进程的外链确认交给系统浏览器；回调由服务商流程自己在 Agent Host 内的回环端口接收。凭据经 `CoreCredentialStore` 写入保险箱（ADR-0021），不进事件、日志与磁盘明文。等待上限 15 分钟。Pi 的 OAuth 流程模块经 `registerLazyOAuthFlows` 打进 bundle；Anthropic 的订阅 OAuth 仍在 `providers/policy.ts` 中移除并拒绝（ADR-0006），可登录服务商列表（`models/list` 的 `loginProviders`）因此不含它。
 7. **每模型设置与辅助模型存在用户级设置，随握手与 `models/reload` 到达 Agent Host。** 写在用户级 `settings.json` 的 `modelProviders.models`（键为 `<服务商>/<模型 id>`，字段 `displayName`、`contextWindow`、`vision`、`defaultEffort`、`toolProfile`）与 `modelProviders.auxiliary`，只能经 Core API `setModelPreferences` 修改（校验范围）。Core 把它们组装为 `ModelPreferences`，在 `core/welcome` 与 `models/reload` 中交给每个工作区的 Agent Host。生效点：显示名进 `models/list`；上下文窗口替换压缩阈值公式中的模型窗口（ADR-0043 的 `contextWindowOverride`）与用量环；关闭图片输入后 `models/list` 的 `vision` 为假（输入框拒绝图片），Agent Host 的输入检查与请求策略也拒绝；默认 effort 在 `session/setModel` 未指定档位时应用。
 8. **低可靠性与保守 Tool Profile。** 工具调用可靠性新增等级 `low`。目前的来源是服务商类型：无密钥的本地端点（`local`）的模型由 Core 标记为 `low`（本地小模型调用工具常常不可靠）；用户可在每模型设置中选"默认"或"保守"覆盖。保守 Profile 只保留 Read、Write、Edit、Bash、PowerShell、Glob、Grep、TodoWrite（MCP 与扩展工具照留），这些工具的描述换成逐步写明参数与用法的版本，名称仍是规范名，权限规则与 hooks 照常按规范名匹配；任务清单提醒提前到 3 轮工具调用，且没有清单时也提醒建立。Profile 在会话打开时按其模型决定（指定的模型，或分支上记录的模型；预测不准时立即按实际模型重开）；切换到另一档 Profile 的模型、或偏好改变了当前模型的 Profile 时，会话在空闲时于同一 id 下重开（沿用 ADR-0044 第 6 条的重开，不触发 hooks）。已冻结的 system prompt 不改写（ADR-0043），因此其中的工具指引仍是会话开始时的。
-9. **三档视图只在客户端。** 普通档隐藏思考块，工具折叠为摘要；思考档显示折叠的思考块（T19 起的行为，作为默认档，不改变既有会话的显示）；详细档全部展开并显示 T27 的 `reminder` 条目。选择按会话记在渲染进程内存中，详细档的展开状态与其他档分开保存。
+9. **三档视图只在客户端。** 普通档隐藏思考块，工具折叠为摘要；思考档显示折叠的思考块（T19 起的行为，作为默认档，不改变既有会话的显示）；详细档全部展开并显示 T27 的 `reminder` 条目。选择按会话记在渲染进程内存中，详细档的展开状态与其他档分开保存。 默认档位后由 [ADR-0113](0113-default-conversation-view.md) 修订。
 
 ## 备选方案
 

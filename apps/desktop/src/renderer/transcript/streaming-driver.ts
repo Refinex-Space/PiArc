@@ -4,7 +4,8 @@
 // message is still being revealed.
 import type { SessionTranscript } from '../store/transcript.js';
 import type { MarkdownClient } from './markdown/markdown-client.js';
-import { revealLength } from './pacer.js';
+import { STREAMING } from './constants.js';
+import { revealLength, revealRate } from './pacer.js';
 
 /** `requestAnimationFrame` and its counterpart; tests pass a manual clock. */
 export interface FrameScheduler {
@@ -16,6 +17,8 @@ interface Revealing {
   readonly rowId: string;
   readonly transcript: SessionTranscript;
   visible: number;
+  target: number;
+  rate: number;
 }
 
 export class StreamingDriver {
@@ -37,15 +40,21 @@ export class StreamingDriver {
       for (const id of ids) {
         const row = transcript.row(id);
         const docKey = transcript.cacheKey(id);
-        if (
-          row?.kind === 'item' &&
-          row.item.type === 'agentMessage' &&
-          row.item.status === 'inProgress' &&
-          !this.revealing.has(docKey) &&
-          !this.streamed.has(docKey)
-        ) {
-          this.revealing.set(docKey, { transcript, rowId: id, visible: 0 });
+        if (row?.kind !== 'item' || row.item.type !== 'agentMessage') continue;
+        const { status, text } = row.item;
+        if (!this.streamed.has(docKey) && (status === 'inProgress' || row.endedAt !== undefined)) {
+          this.revealing.set(docKey, { transcript, rowId: id, visible: 0, target: 0, rate: 0 });
           this.streamed.add(docKey);
+        }
+        const revealing = this.revealing.get(docKey);
+        if (revealing?.visible === 0 && text.length > 0) {
+          // Start Markdown parsing as soon as content exists. Limit this first dispatch to
+          // a normal frame of text; subsequent paints follow the same burst pacing.
+          const visible = revealLength(text, 0, 1000 / 60, STREAMING.charsPerSecond);
+          const done = status !== 'inProgress' && visible === text.length;
+          revealing.visible = visible;
+          this.markdown.stream(docKey, text.slice(0, visible), done);
+          if (done) this.revealing.delete(docKey);
         }
       }
       if (this.revealing.size > 0) {
@@ -85,7 +94,11 @@ export class StreamingDriver {
         continue;
       }
       const { text, status } = row.item;
-      const next = revealLength(text, revealing.visible, dt);
+      if (text.length !== revealing.target) {
+        revealing.target = text.length;
+        revealing.rate = revealRate(text.length - revealing.visible);
+      }
+      const next = revealLength(text, revealing.visible, dt, revealing.rate);
       const done = status !== 'inProgress' && next === text.length;
       if (next !== revealing.visible || done) {
         this.markdown.stream(docKey, text.slice(0, next), done);

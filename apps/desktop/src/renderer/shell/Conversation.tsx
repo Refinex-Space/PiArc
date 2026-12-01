@@ -3,6 +3,7 @@
 // composer with the queue above it. A session shown before in this window is still in the store
 // and shows at once; one shown for the first time loads its last page of history, and earlier
 // pages when the user scrolls to the top.
+import { useSessionEnvironment } from './SessionEnvironment.js';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 
 import { useApp, useT } from '../app/app-context.js';
@@ -411,9 +412,22 @@ export function Conversation({
       t,
     ],
   );
+  const environment = useSessionEnvironment({
+    workspace: session?.open === true ? workspace : undefined,
+    session: id,
+    disabled: turn.running,
+    onError: (e) => {
+      setError(reason(e));
+    },
+  });
   const mentions = useMemo(
-    () => coreMentions(session?.cwd ?? session?.workspace, ui.composer?.maxSearchResults ?? 20),
-    [session?.cwd, session?.workspace, ui.composer?.maxSearchResults],
+    () =>
+      coreMentions(
+        session?.cwd ?? session?.workspace,
+        ui.composer?.maxSearchResults ?? 20,
+        environment.resources,
+      ),
+    [session?.cwd, session?.workspace, ui.composer?.maxSearchResults, environment.resources],
   );
   // Built-in commands map to features the app already has (ADR-0054 rule 13).
   const runBuiltin = useCallback(
@@ -598,6 +612,8 @@ export function Conversation({
           running={turn.running}
           placeholder={pendingPlan === undefined ? undefined : t('composer.placeholder.planReply')}
           handlers={handlers}
+          environmentMenu={environment.menu}
+          onContextOpen={environment.reload}
           mentions={mentions}
           commands={commandsList.commands}
           limits={ui.composer?.limits}
@@ -641,6 +657,7 @@ export function Conversation({
                 reason={session?.autoReviewReason}
               />
               <SandboxStatus workspace={workspace} />
+              {environment.chip}
             </>
           }
           trailing={

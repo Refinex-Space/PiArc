@@ -102,6 +102,8 @@ pub struct SessionConfig {
     pub clear_env: bool,
     /// Scrollback limit in lines.
     pub scrollback_lines: usize,
+    /// Preferred DECSCUSR default for this terminal.
+    pub cursor_style: Option<piarc_protocol::term_frame::CursorStyle>,
     /// Accept clipboard writes from programs (OSC 52).
     pub clipboard_write: bool,
     /// A saved terminal to continue from: its screen and scrollback come first.
@@ -122,6 +124,7 @@ impl Default for SessionConfig {
             env: Vec::new(),
             clear_env: false,
             scrollback_lines: 10_000,
+            cursor_style: None,
             clipboard_write: true,
             restore: None,
             now: None,
@@ -860,6 +863,12 @@ fn initial_terminal(config: &mut SessionConfig) -> Result<(Terminal, Option<Rest
             config.cell_width,
             config.cell_height,
         )?;
+    }
+    if let Some(style) = config.cursor_style {
+        terminal.set_default_cursor_style(style)?;
+        if restored.is_none() {
+            terminal.write(b"\x1b[0 q");
+        }
     }
     terminal.set_clipboard_write(config.clipboard_write);
     Ok((terminal, restored))

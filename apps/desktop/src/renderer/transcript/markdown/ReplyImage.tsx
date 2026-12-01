@@ -6,18 +6,10 @@ import { useContext, useEffect, useState } from 'react';
 
 import { useT } from '../../app/app-context.js';
 import { MediaTrigger } from '../../files/markdown/MediaTrigger.js';
-import { projectPath } from '../../files/file-path.js';
+import { isImagePath, projectPath } from '../../files/file-path.js';
 import { ImageGlyph } from '../../shell/icons.js';
 import { revealBidi } from '../reveal.js';
 import { TranscriptContext } from '../services.js';
-
-/** The file types shown as images. */
-const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|bmp|svg)$/iu;
-
-/** Whether `path` names an image file. */
-export function isImagePath(path: string): boolean {
-  return IMAGE_FILE.test(path.split(/[?#]/u, 1)[0] ?? path);
-}
 
 /** The project path of a local image reference, when it is one in this session's project. */
 export function useProjectImage(reference: string | undefined): string | undefined {

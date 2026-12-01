@@ -300,3 +300,35 @@ node scripts/perf/run.mjs --lane long --absolute --machine <机器类别>
 - 终端：`npm run bench:s7 -- --form packaged --headless`（`tmp/evidence/W3/s7-headless.json`）`cat` 100 MB 期间主进程事件循环 p50 15.33 ms、p99 16.57 ms，与空闲 p99（约 16.6 ms）相同，按第 11 章的 Windows 口径达标；不带 `--headless` 的 100 MB 测量在 Windows 上因 CDP 追踪超过 Node 的字符串上限而中止（基准脚本的限制）。ConPTY 下 `type` 100 MB 用了 74 s（约 1.4 MB/s），吞吐取决于 conhost。回显：`--megabytes 1 --echo-samples 1000` 两次，完整路径 p95 8.90、8.70 ms，直接写 PTY p95 4.61、5.12 ms。
 - 3 会话 + 子 agent（`npm run perf:m3`，两次，`tmp/evidence/W3/m3-memory-{1,2}.json`）：Agent Host 最大 163 MB（上限 270 MB，达标）；应用其余进程最大 576、563 MB（预算 450 MB，**超出**：浏览器进程约 145、GPU 约 210、网络约 58、渲染约 155 MB）。第二次运行中用性能计数器取的私有工作集（`WorkingSetPrivate`）：四个应用进程合计 256 MB（工作集 537 MB），与 macOS 物理占用约 250 MB 的口径分析一致（I26、I201）。2026-11-25 按 ADR-0063 改过的脚本复测（打包开发构建 326d5ba8，两轮，`tmp/evidence/W3/m3-memory-a01-run{1,2}.json`）：私有工作集最大 305.7、313.7 MB（≤ 450 MB，达标），Agent Host 最大 130.1、162.8 MB。
 - 与 M0 的差异：M0 的流式帧 p99 4.7 ms、滚动 75 fps 来自 S1 原型页（75 Hz 屏），这里是正式会话与 60 Hz 屏；权限裁决 W1 的 8.4–8.9 ms 早于 T23 的规则集与 Bash 分析。这些行在第 11 章的基准机型上是否达标，要在基准机型或 CI 的 Nightly 上判定，本表只说明这台笔记本。
+
+
+### 托管 runner 的语音性能语料
+
+性能探针在每个平台从同一份 `scripts/speech/corpus.json` 现场合成 30 条中英短句，以及其中定义的静音、噪声和长音频。生成工具在 `scripts/perf/voice-fixture/package-lock.json` 单独锁定，在本机运行探针前执行 `npm ci --ignore-scripts --prefix scripts/perf/voice-fixture`。测试工具与生成音频都不进入桌面安装包。质量评测继续使用原来的命名系统音色和 CER、WER、MER 门槛。
+
+Windows 从被测进程读取累计 CPU 时间和私有工作集。macOS 读取进程 CPU 时间和物理内存占用。托管机各自使用同一平台、机器类别和测量方法的历史发布版作对照。
+
+1.1.0 发版前首次记录了两种托管机的 Nightly 和一小时长会话基线。选取规则为每个平台、每条流水线取第一个测量完整的历史参考报告。参考分支从 `v1.0.0` 派生，使用同一套语音性能语料。两种平台各有 38 个短时指标和 3 个长会话指标。
+
+| 参考报告 | 使用的测量 | 说明 |
+|---|---|---|
+| [原版应用测量](https://github.com/Refinex-Space/PiArc/actions/runs/46482311989) | 两个平台的 long | 应用代码与 1.0.0 一致，两个一小时报告完整。原版浏览器在一万节点页面上超过 IPC 上限，短时报告有缺项。 |
+| [浏览器修正后的测量](https://github.com/Refinex-Space/PiArc/actions/runs/46484320792) | Windows nightly | 历史参考中回移了浏览器元素引用的紧凑 JSON 编码，保留原 IPC 上限。Windows 的 38 项均有结果。macOS 的空闲探针触发 CSP，报告有缺项。 |
+| [空闲探针修正后的测量](https://github.com/Refinex-Space/PiArc/actions/runs/46529164221) | macOS nightly | 在同一历史应用上修正了等待终端首帧的测量方法。38 项均有结果。 |
+
+登记基线采用 `run.mjs --from-report --update-baseline`。首次测量缺少比较对象时，参考作业会报告尚无判定；登记前逐一核对所用报告的机器类别、指标数与 `measurementErrors`。发布候选独立执行完整的两条流水线并按既定阈值判定。
+
+### 把长会话与短时指标并行测量
+
+每个平台的 nightly 和 long 在两台独立托管机上运行。两项都使用开发构建。短时任务额外构建发布安装包以测量体积，长会话保持一小时。任一必需任务失败，工作流仍然失败。短时报告可单独下载，最终每个平台的 `perf-nightly-<os>` 工件同时保留 `nightly/report.json` 与 `long/report.json`。
+
+历史参考按分支和完整 SHA 隔离排队。候选版按发布分支排队，新候选会取代同分支已过时的运行。常规定时任务仍串行。给正式标签签名之前，仍需核对最终提交的所有必需证据。
+
+以下为基于同一次历史运行的调度推算，单位为分钟。实际值应在独立 runner 上再次验收，并计入排队与工件汇总开销。[历史运行](https://github.com/Refinex-Space/PiArc/actions/runs/46482311989)
+
+| 平台 | 原作业取得 runner 后至结束 | 并行关键路径估算 | 每次重复准备开发构建的额外 runner 时间 |
+|---|---:|---:|---:|
+| macOS | 125.2 | 72.6 | 12.5 |
+| Windows | 134.6 | 75.5 | 15.4 |
+
+估算取短时任务结束时间和“开发包就绪加一小时长会话”中的较大值。需要同平台两台 runner 均能及时取得；容量紧张时排队时间可能抵消收益。验收应分别记录排队、执行、工件汇总、总 runner 分钟和从提交到可审批的实际时间。

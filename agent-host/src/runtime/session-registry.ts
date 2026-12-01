@@ -90,6 +90,7 @@ import {
 } from './input.js';
 import { modeRecord } from './permission-mode.js';
 import { contentText } from './items.js';
+import { WORK_ENTRY } from './completed-work.js';
 import { Projector } from './projector.js';
 import { sessionParts } from './session-parts.js';
 import {
@@ -991,6 +992,16 @@ export class SessionRegistry {
     const projector = new Projector(sink, toCanonical, {
       reminders: this.#options.hostTools?.context === true,
       compactionNote: () => harness.compaction.takeNote(),
+      saveCompletedWork: (turnId, durationMs) => {
+        try {
+          manager.appendCustomEntry(WORK_ENTRY, { turnId, durationMs });
+          return true;
+        } catch (error) {
+          // Presentation metadata must not leave a completed turn running in the client.
+          log(`could not save completed work: ${describeError(error)}`);
+          return false;
+        }
+      },
       // StopFailure (T41): the turn ended with an error after Pi's retries.
       onFailure: (error, response) => {
         void hooks?.stopFailure(stopFailureType(response, error), error, lastText(response));

@@ -271,7 +271,7 @@ impl Hub {
 
     async fn run_login(&self, id: &str, provider: &str, cancel: &CancellationToken) -> Result<()> {
         let inbound = Arc::new(SettingsInbound {
-            secrets: self.ctx.secrets.clone(),
+            secrets: self.ctx.secrets.for_model_settings(),
             logins: Arc::clone(&self.ctx.logins),
             events: self.ctx.events.clone(),
         });

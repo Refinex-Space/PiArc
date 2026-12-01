@@ -547,3 +547,29 @@ pub(in crate::tool_io) fn claim_search(
     state.grants.remove(&p.origin.tool_call_id);
     Ok(())
 }
+
+impl ToolIo {
+    /// Consume the effective, post-policy arguments once and obtain the actual session context.
+    pub(crate) fn claim_environment(
+        &self,
+        id: &str,
+        call: &str,
+        input: &Map<String, Value>,
+        peer: &Peer,
+    ) -> Result<(String, PathBuf, PermissionMode), ErrorObject> {
+        let session = self.session(id)?;
+        let mut state = lock(&session.policy);
+        let grant = state
+            .grants
+            .get(call)
+            .filter(|g| g.belongs("Environment", peer) && &g.input == input)
+            .ok_or_else(mismatch)?;
+        if grant.tool != "Environment" {
+            return Err(mismatch());
+        }
+        state.grants.remove(call);
+        let root = session.subagent.as_ref().map_or(id, |a| a.root_id.as_str());
+        let mode = state.mode();
+        Ok((root.to_owned(), session.project().to_owned(), mode))
+    }
+}

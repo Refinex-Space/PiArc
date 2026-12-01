@@ -573,8 +573,6 @@
   overflow: hidden;
   clip-path: inset(50%);
 }
-/* Menus and the input's pickers share one frame: a hairline ring over the popover shadow. */
-.composer .composer-popup,
 .interactive-list.menu {
   max-height: min(58vh, 32rem);
   border: 0;
@@ -586,26 +584,25 @@
   font-size: var(--piarc-session-body);
   line-height: var(--piarc-session-body-line);
 }
-.composer .composer-popup {
-  left: calc(var(--piarc-session-composer-pad) + var(--piarc-space-1));
-  max-width: calc(100% - 2 * var(--piarc-space-4));
-  max-height: min(384px, 58vh);
-  margin-bottom: var(--piarc-space-2);
+.composer-panel .composer-popup {
+  position: static;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  margin: 0;
   padding: var(--piarc-session-pad-xs);
-  /* Neighbouring rows keep 2 px apart: a hovered row never merges with the selected one. */
   row-gap: 2px;
-  z-index: 5;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--piarc-session-body);
+  line-height: var(--piarc-session-body-line);
 }
-.composer .command-popup {
-  width: max-content;
-  min-width: min(240px, 100%);
-  max-width: min(512px, calc(100% - 2 * var(--piarc-space-4)));
-}
-.composer .mention-popup {
-  width: min(420px, calc(100% - 2 * var(--piarc-space-4)));
-}
-.composer .mention-option,
-.composer .mention-empty {
+.composer-panel .mention-option,
+.composer-panel .mention-empty {
   align-items: center;
   gap: var(--piarc-session-gap-xs);
   min-height: var(--piarc-session-row);
@@ -614,43 +611,35 @@
     calc(var(--piarc-session-pad-sm) + 2px);
   border-radius: var(--piarc-session-radius);
 }
-.composer .mention-empty {
+.composer-panel .mention-empty {
   color: var(--piarc-text-secondary);
 }
 .composer-popup .mention-label {
-  flex: none;
-  max-width: 60%;
-  overflow: hidden;
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--piarc-text-primary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .composer-popup .mention-path {
   flex: 1;
   min-width: 0;
-  margin-inline-start: auto;
-  padding-inline-start: var(--piarc-space-2);
   color: var(--piarc-text-secondary);
   font-size: var(--piarc-session-caption);
-  text-align: end;
-}
-.composer .mention-popup .mention-path {
   text-align: start;
 }
 /* One section per source. Its heading stays at the top while its own commands scroll under it
    and the next section's heading pushes it away; a hairline across the list and some air
    above it close the previous section. */
-.composer .command-section {
+.composer-panel .command-section {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
 }
-.composer .command-section + .command-section {
+.composer-panel .command-section + .command-section {
   margin-top: var(--piarc-space-2);
   border-top: 1px solid var(--piarc-session-line);
   margin-inline: calc(-1 * var(--piarc-session-pad-xs));
   padding-inline: var(--piarc-session-pad-xs);
 }
-.composer .command-section-list {
+.composer-panel .command-section-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: 2px;
@@ -658,7 +647,7 @@
   padding: 0;
   list-style: none;
 }
-.composer .command-group {
+.composer-panel .command-group {
   position: sticky;
   top: calc(-1 * var(--piarc-session-pad-xs));
   z-index: 1;
@@ -666,32 +655,39 @@
   padding: 0;
   container-type: scroll-state;
 }
-.composer .command-group-label {
+.composer-panel .command-group-label {
   display: block;
   padding: var(--piarc-space-2)
     calc(var(--piarc-session-pad-sm) + 2px + var(--piarc-session-pad-xs)) var(--piarc-space-1);
   border-bottom: 1px solid transparent;
-  background: var(--piarc-surface-raised);
+  background: var(--piarc-workbench-canvas);
   color: var(--piarc-text-secondary);
   font-size: var(--piarc-session-footnote);
   font-weight: var(--piarc-font-weight-semibold);
   line-height: var(--piarc-session-footnote-line);
   transition: border-color var(--piarc-motion-fast) var(--piarc-motion-easing);
 }
-.composer .command-section + .command-section .command-group-label {
+.composer-panel .command-section + .command-section .command-group-label {
   padding-top: var(--piarc-space-3);
 }
 /* Stuck over scrolled commands, the heading ends in a hairline instead of cutting a row. */
 @container scroll-state(stuck: top) {
-  .composer .command-group-label {
+  .composer-panel .command-group-label {
     border-bottom-color: var(--piarc-session-line);
   }
 }
-.composer .command-hint {
+.composer-panel .command-hint {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 35%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--piarc-text-secondary);
 }
-.composer .command-kind {
-  margin-inline-start: var(--piarc-space-2);
+.composer-panel .command-kind {
+  flex: none;
+  margin: 0;
   padding: 0 var(--piarc-space-1);
   border: 0;
   border-radius: var(--piarc-radius-sm);
@@ -712,7 +708,7 @@
   flex-shrink: 0;
 }
 .composer .menu .icon,
-.composer .mention-popup .icon {
+.composer-panel .mention-popup .icon {
   stroke-width: 1;
 }
 .menu-shortcut,
@@ -753,7 +749,7 @@
   border-radius: var(--piarc-session-radius);
 }
 .interactive-list.menu .menu-item.is-active,
-.composer .composer-popup .is-active {
+.composer-panel .composer-popup .is-active {
   background: var(--piarc-session-ghost-hover);
 }
 
@@ -974,5 +970,118 @@
   .composer-dictation .dictation-dot {
     forced-color-adjust: none;
     background: Highlight;
+  }
+}
+
+/* ADR-0122: the anchor is the editor card, independent of its tray or the surrounding pane. */
+.composer-tray[inert] {
+  visibility: hidden;
+}
+.composer-panel {
+  position: fixed;
+  position-area: top;
+  justify-self: anchor-center;
+  align-self: end;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: anchor-size(width);
+  max-height: min(
+    calc(var(--piarc-session-composer-row) * 11.5),
+    calc(100% - var(--piarc-space-3))
+  );
+  margin-bottom: var(--piarc-space-1);
+  overflow: hidden;
+  border-radius: var(--piarc-workbench-composer-radius);
+  background: var(--piarc-workbench-canvas);
+  box-shadow:
+    0 0 0 1px var(--piarc-session-line),
+    0 1px 3px var(--piarc-session-line);
+}
+.composer-panel > .interactive-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.composer-add-list {
+  padding: var(--piarc-space-1);
+}
+.composer-panel[data-more='true']::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  inset: auto var(--piarc-space-3) 0 var(--piarc-space-1);
+  height: var(--piarc-space-3);
+  background: linear-gradient(transparent, var(--piarc-workbench-canvas));
+}
+.composer-add-list > [role='group'] + [role='group'] {
+  padding-block-start: var(--piarc-space-2);
+}
+.composer-add-heading {
+  position: sticky;
+  top: calc(-1 * var(--piarc-space-1));
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: var(--piarc-session-composer-row);
+  padding-inline: var(--piarc-space-2);
+  background: var(--piarc-workbench-canvas);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-button);
+  font-weight: var(--piarc-font-weight-medium);
+}
+:root[data-app] .composer-add-option {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  width: 100%;
+  min-height: var(--piarc-session-composer-row);
+  padding: var(--piarc-space-1) var(--piarc-space-2);
+  border: 0;
+  border-radius: var(--piarc-workbench-menu-radius);
+  background: transparent;
+  color: var(--piarc-text-primary);
+  font: inherit;
+  font-size: var(--piarc-font-size-button);
+  text-align: start;
+  cursor: pointer;
+}
+:root[data-app] .composer-add-option:focus {
+  outline: none;
+  background: var(--piarc-session-fill);
+}
+.composer-add-option > svg,
+.composer-add-check > svg {
+  flex: none;
+  width: var(--piarc-session-icon);
+  height: var(--piarc-session-icon);
+  color: var(--piarc-text-secondary);
+}
+.composer-add-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.composer-add-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--piarc-text-secondary);
+}
+.composer-add-check {
+  display: flex;
+  margin-inline-start: auto;
+}
+:root[data-app] .composer-add-option:disabled {
+  color: var(--piarc-text-disabled);
+  cursor: default;
+}
+@media (forced-colors: active) {
+  :root[data-app] .composer-add-option:focus {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
   }
 }

@@ -2403,6 +2403,33 @@
         }
       ]
     },
+    "CompletedWork": {
+      "description": "Display metadata for a successful turn with process text and a final response (ADR-0116).",
+      "properties": {
+        "answers": {
+          "description": "All answer blocks of the last normally finished model response.",
+          "items": {
+            "$ref": "#/$defs/ItemId"
+          },
+          "type": "array"
+        },
+        "durationMs": {
+          "description": "Measured wall time for this turn, when available.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "progress": {
+          "description": "Assistant text identified as commentary or an introduction to a tool call.",
+          "items": {
+            "$ref": "#/$defs/ItemId"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["progress", "answers"],
+      "type": "object"
+    },
     "ConflictChoice": {
       "description": "The user's choice for a conflicting file.",
       "properties": {
@@ -2725,6 +2752,121 @@
           "const": "missing",
           "description": "The directory no longer exists.",
           "type": "string"
+        }
+      ]
+    },
+    "DatabaseOperation": {
+      "description": "A prepared operation. Identifiers are validated against the resource scope by Core;\nonly scalar values are bound as parameters.",
+      "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "count",
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "table"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "select",
+              "type": "string"
+            },
+            "limit": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "offset": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "table": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "table", "fields", "limit", "offset"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "insert",
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "values": {
+              "items": true,
+              "type": "array"
+            }
+          },
+          "required": ["kind", "table", "fields", "values"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "update",
+              "type": "string"
+            },
+            "matchColumn": {
+              "type": "string"
+            },
+            "matchValue": true,
+            "table": {
+              "type": "string"
+            },
+            "values": {
+              "items": true,
+              "type": "array"
+            }
+          },
+          "required": ["kind", "table", "fields", "values", "matchColumn", "matchValue"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "delete",
+              "type": "string"
+            },
+            "matchColumn": {
+              "type": "string"
+            },
+            "matchValue": true,
+            "table": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "table", "matchColumn", "matchValue"],
+          "type": "object"
         }
       ]
     },
@@ -3390,6 +3532,133 @@
             }
           },
           "required": ["action"],
+          "type": "object"
+        }
+      ]
+    },
+    "EnvironmentCallParams": {
+      "description": "Authenticated by the workspace connection and the policy grant for this exact call.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/EnvironmentInput"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "EnvironmentCallRequest": {
+      "description": "Request for `environment/call`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "environment/call",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/EnvironmentCallParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "EnvironmentCallResponse": {
+      "description": "Successful response to `environment/call`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/EnvironmentCallResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "EnvironmentCallResult": {
+      "description": "The run's bounded, policy-filtered result. Business data is always untrusted.",
+      "properties": {
+        "data": true,
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": ["status", "data"],
+      "type": "object"
+    },
+    "EnvironmentInput": {
+      "description": "Operations of the current session's environment tool.",
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "list",
+              "type": "string"
+            }
+          },
+          "required": ["op"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "op": {
+              "const": "check",
+              "type": "string"
+            },
+            "resourceId": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "resourceId"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "$ref": "#/$defs/InspectKind"
+            },
+            "op": {
+              "const": "inspect",
+              "type": "string"
+            },
+            "resourceId": {
+              "type": "string"
+            },
+            "table": {
+              "type": ["string", "null"]
+            }
+          },
+          "required": ["op", "resourceId", "kind"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "op": {
+              "const": "execute",
+              "type": "string"
+            },
+            "operation": {
+              "$ref": "#/$defs/DatabaseOperation"
+            },
+            "resourceId": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "resourceId", "operation"],
           "type": "object"
         }
       ]
@@ -9339,6 +9608,17 @@
             }
           ],
           "description": "The enclosing turn, or its first user entry in session files without PiArc turn IDs."
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletedWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only on the final answer's last block, when a success marker is on this branch."
         }
       },
       "required": ["entryId", "item"],
@@ -10096,6 +10376,11 @@
       },
       "required": ["path", "start", "end"],
       "type": "object"
+    },
+    "InspectKind": {
+      "description": "Metadata available through inspection.",
+      "enum": ["tables", "columns", "indexes", "routines"],
+      "type": "string"
     },
     "Item": {
       "description": "An item in its current state, discriminated by the `type` member. Every variant carries\n`itemId` and `status`.\n\nTool calls are items too: the Agent Host maps each canonical tool name to one of the tool\nitem types (architecture section 5.3) and every tool item carries the canonical `tool`\nname, the `arguments` the model gave and, once known, the `output` text the model sees\n(bounded; longer text keeps its end and starts with a truncation note). Whether a tool\ncall succeeded comes from the tool layer's own result, never from an exit code.",
@@ -14946,6 +15231,10 @@
             "type": "string"
           },
           "type": "array"
+        },
+        "environmentAvailable": {
+          "description": "Core found usable resources in the current session's trusted environment.",
+          "type": "boolean"
         }
       },
       "required": ["denied"],
@@ -16546,7 +16835,7 @@
       "description": "Parameters of `secrets/getAll`.",
       "properties": {
         "prefixes": {
-          "description": "Only keys starting with one of these prefixes (for example `provider/` and `oauth/`);\nevery key when absent. `secrets/changed` is pushed for every key regardless.",
+          "description": "Only keys starting with one of these prefixes (for example `provider/` and `oauth/`);\nevery key available to the Host role when absent. Change pushes use the same role boundary.",
           "items": {
             "type": "string"
           },
@@ -16596,7 +16885,7 @@
       "description": "Result of `secrets/getAll`.",
       "properties": {
         "entries": {
-          "description": "Every stored credential, ordered by key.",
+          "description": "Credentials visible to the caller, ordered by key.",
           "items": {
             "$ref": "#/$defs/SecretEntry"
           },
@@ -21369,6 +21658,17 @@
             }
           ],
           "description": "Token use and cost of the turn's model responses."
+        },
+        "work": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CompletedWork"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Details eligible for folding after this turn has settled successfully."
         }
       },
       "required": ["sessionId", "seq", "ts", "turnId", "status"],
@@ -22953,6 +23253,12 @@
     },
     {
       "$ref": "#/$defs/FsForgetReadsResponse"
+    },
+    {
+      "$ref": "#/$defs/EnvironmentCallRequest"
+    },
+    {
+      "$ref": "#/$defs/EnvironmentCallResponse"
     },
     {
       "$ref": "#/$defs/WebFetchRequest"

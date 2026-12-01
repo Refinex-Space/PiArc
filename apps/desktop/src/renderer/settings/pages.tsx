@@ -18,6 +18,9 @@ import {
 import {
   CONTRASTS,
   DENSITY_PREFERENCES,
+  TERMINAL_CURSORS,
+  isTerminalProfileId,
+  TRANSCRIPT_DETAILS,
   LANGUAGES,
   MOTIONS,
   THEMES,
@@ -32,6 +35,7 @@ import { PermissionsPage } from './PermissionsPage.js';
 import { SandboxPage } from './SandboxPage.js';
 import { ProxyPage } from './ProxyPage.js';
 import { VoicePage } from './VoicePage.js';
+import { EnvironmentsPage } from './EnvironmentsPage.js';
 import { GitPage } from './GitPage.js';
 import { BrowserPage } from './BrowserPage.js';
 import { ProvidersPage } from './ProvidersPage.js';
@@ -350,6 +354,89 @@ function ThemeCards({
   );
 }
 
+function TerminalPage() {
+  const {
+    t,
+    preferences: { terminal },
+  } = useApp();
+  const { save, error } = useSave();
+  const [profiles, setProfiles] =
+    useState<Awaited<ReturnType<typeof window.piarc.terminalProfiles>>>();
+  const [loadError, setLoadError] = useState<string>();
+  const managed = useIsManaged('/terminal/defaultProfile');
+  const id = useId();
+  useEffect(() => {
+    let live = true;
+    window.piarc.terminalProfiles().then(
+      (items) => {
+        if (live) setProfiles(items);
+      },
+      (e: unknown) => {
+        if (live) setLoadError(reason(e));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, []);
+  const missing =
+    profiles &&
+    terminal.defaultProfile !== 'system' &&
+    !profiles.some((p) => p.id === terminal.defaultProfile);
+  return (
+    <SettingsSection title={t('terminal.settings.new')}>
+      <SettingsRow
+        label={t('terminal.settings.profile')}
+        htmlFor={id}
+        testId="setting-terminal-profile"
+        badge={managed && <ManagedBadge />}
+        description={missing ? t('terminal.profileMissing') : undefined}
+      >
+        <select
+          id={id}
+          className="input preference-select-ghost"
+          disabled={managed || !profiles}
+          value={terminal.defaultProfile}
+          onChange={(e) => {
+            const value = e.currentTarget.value;
+            if (value === 'system' || isTerminalProfileId(value))
+              save({ key: 'terminal.defaultProfile', value });
+          }}
+        >
+          <option value="system">{t('terminal.systemDefault')}</option>
+          {missing && (
+            <option disabled value={terminal.defaultProfile}>
+              {terminal.defaultProfile}
+            </option>
+          )}
+          {profiles?.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
+      </SettingsRow>
+      <Choice
+        name="terminal-cursor"
+        label="terminal.settings.cursor"
+        hint="terminal.cursorHint"
+        pointer="/terminal/cursorStyle"
+        options={TERMINAL_CURSORS}
+        value={terminal.cursorStyle}
+        labelOf={(v) => `terminal.cursor.${v}`}
+        onChange={(value) => {
+          save({ key: 'terminal.cursorStyle', value });
+        }}
+      />
+      {(loadError ?? error) && (
+        <p className="error-text" role="alert">
+          {loadError ?? error}
+        </p>
+      )}
+    </SettingsSection>
+  );
+}
+
 function AppearancePage() {
   const { t, preferences } = useApp();
   const { save, error } = useSave();
@@ -386,6 +473,18 @@ function AppearancePage() {
           labelOf={(o) => `settings.density.${o}`}
           onChange={(value) => {
             save({ key: 'appearance.density', value });
+          }}
+        />
+        <Choice
+          label="settings.conversationView"
+          name="conversationView"
+          pointer="/appearance/conversationView"
+          hint="settings.conversationView.hint"
+          options={TRANSCRIPT_DETAILS}
+          value={appearance.conversationView}
+          labelOf={(view) => `transcript.view.${view}`}
+          onChange={(value) => {
+            save({ key: 'appearance.conversationView', value });
           }}
         />
       </SettingsSection>
@@ -649,12 +748,29 @@ export function registerBuiltInSettingsPages(): void {
     component: ProxyPage,
   });
   registerSettingsPage({
+    id: 'environments',
+    group: 'tools',
+    description: 'env.subtitle',
+    title: 'env.title',
+    scoped: true,
+    order: 41,
+    component: EnvironmentsPage,
+  });
+  registerSettingsPage({
     id: 'git',
     group: 'tools',
     description: 'settings.description.git',
     title: 'settings.git',
     order: 38,
     component: GitPage,
+  });
+  registerSettingsPage({
+    id: 'terminal',
+    group: 'tools',
+    description: 'terminal.settings.description',
+    title: 'panel.terminal',
+    order: 40,
+    component: TerminalPage,
   });
   registerSettingsPage({
     id: 'browser',

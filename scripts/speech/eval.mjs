@@ -277,37 +277,46 @@ function samplesOf(bytes) {
   return out;
 }
 
+/** @param {Item} item @param {string} file */
+function synthesizeQualityItem(item, file) {
+  const said = spawnSync(
+    'say',
+    [
+      '-v',
+      voiceFor(item.voice, item.locale),
+      '--file-format=WAVE',
+      '--data-format=LEI16@16000',
+      '-o',
+      file,
+      item.text,
+    ],
+    { encoding: 'utf8' },
+  );
+  if (said.status !== 0) throw new Error(`say failed for ${item.id}: ${said.stderr}`);
+}
+
 /**
+ * @param {(item: Item, file: string) => void | Promise<void>} [synthesize]
+ * @param {string} [dir]
  * Synthesizes the corpus; returns the items, the special cases and `id → path`.
  * @returns {Promise<{ items: Item[], special: Special[], files: Map<string, string> }>}
  */
-export async function prepareCorpus() {
+export async function prepareCorpus(
+  synthesize = synthesizeQualityItem,
+  dir = path.join(WORK, 'corpus'),
+) {
   const corpus = readJsonFile(CORPUS);
   if (!isRecord(corpus) || !Array.isArray(corpus.items) || !Array.isArray(corpus.special)) {
     throw new Error(`${CORPUS} has the wrong shape`);
   }
   const items = /** @type {Item[]} */ (corpus.items);
   const special = /** @type {Special[]} */ (corpus.special);
-  const dir = path.join(WORK, 'corpus');
   await mkdir(dir, { recursive: true });
   /** @type {Map<string, string>} */
   const files = new Map();
   for (const item of items) {
     const file = path.join(dir, `${item.id}.wav`);
-    const said = spawnSync(
-      'say',
-      [
-        '-v',
-        voiceFor(item.voice, item.locale),
-        '--file-format=WAVE',
-        '--data-format=LEI16@16000',
-        '-o',
-        file,
-        item.text,
-      ],
-      { encoding: 'utf8' },
-    );
-    if (said.status !== 0) throw new Error(`say failed for ${item.id}: ${said.stderr}`);
+    await synthesize(item, file);
     files.set(item.id, file);
   }
   let seed = 7;

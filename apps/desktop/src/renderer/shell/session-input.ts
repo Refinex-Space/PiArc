@@ -66,6 +66,7 @@ export function chipsOf(draft: Draft): AttachmentChip[] {
       name: file.name,
       mimeType: file.mimeType,
       size: file.size,
+      ...(file.kind === 'image' ? { file: file.file } : {}),
     })),
   ];
 }

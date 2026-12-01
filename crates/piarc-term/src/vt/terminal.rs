@@ -248,6 +248,28 @@ impl Terminal {
         }
     }
 
+    /// Sets the VT default used when an interactive program resets its cursor.
+    ///
+    /// # Errors
+    /// Returns a VT error if the option is rejected.
+    pub fn set_default_cursor_style(
+        &mut self,
+        style: piarc_protocol::term_frame::CursorStyle,
+    ) -> Result<()> {
+        use piarc_protocol::term_frame::CursorStyle;
+        let value = match style {
+            CursorStyle::Block => sys::GHOSTTY_CURSOR_STYLE_BLOCK,
+            CursorStyle::Bar => sys::GHOSTTY_CURSOR_STYLE_BAR,
+            CursorStyle::Underline => sys::GHOSTTY_CURSOR_STYLE_UNDERLINE,
+            CursorStyle::BlockHollow => sys::GHOSTTY_CURSOR_STYLE_BLOCK_HOLLOW,
+        };
+        self.set(
+            "default cursor style",
+            sys::GHOSTTY_TERMINAL_OPT_DEFAULT_CURSOR_STYLE,
+            std::ptr::from_ref(&value).cast(),
+        )
+    }
+
     /// Sets the default foreground, background and cursor colors (the viewer's theme, T34):
     /// what cells without colors of their own show and what programs read back with OSC 10,
     /// 11 and 12. `None` keeps libghostty-vt's default.

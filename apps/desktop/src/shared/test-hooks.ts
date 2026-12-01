@@ -85,6 +85,7 @@ export interface TestTerminalOptions {
  * to it, so a signature change there fails type checking here.
  */
 export interface TestCoreApi {
+  fixtureEnvironmentPassword(target: string, id: string, revision: number): Promise<string>;
   readonly state: string;
   startDemoSource(options: {
     route: string;

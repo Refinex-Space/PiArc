@@ -1,3 +1,4 @@
+import { AttachmentImage } from './AttachmentImage.js';
 // The composer (architecture sections 8.2 and 8.5): ProseMirror multi-line input with `@` mention
 // chips found by Core's fuzzy file search, the `/` command palette of Core's commands, image and
 // PDF attachments by drop or paste, the idle/running key semantics of intents.ts, and the input
@@ -8,7 +9,7 @@ import { keydownHandler, keymap } from 'prosemirror-keymap';
 import { Fragment, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
 import { fileMentionPath, type MentionScope } from '../files/file-path.js';
 import { onFileAttachment, droppedFiles, FILE_DRAG_TYPE } from '../files/navigation.js';
@@ -28,15 +29,17 @@ import {
   FileCodeCornerIcon,
   FileGlyph,
   GearIcon,
-  ImageGlyph,
-  LayoutFreeformIcon,
+  SkillIcon,
   PaperclipIcon,
+  LayersIcon,
   PlusIcon,
   SendIcon,
   StopIcon,
   UnplugIcon,
 } from '../shell/icons.js';
-import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
+import type { MenuItem } from '../shell/Menu.js';
+import { ComposerPanel } from './ComposerPanel.js';
+import { ComposerAddPanel, type AddAction, type AddSection } from './ComposerAddPanel.js';
 import { revealListOption } from '../app/list-navigation.js';
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useApp } from '../app/app-context.js';
@@ -112,6 +115,8 @@ export interface ComposerHandlers {
 export interface MentionSource {
   /** The candidates for `query`; a newer call supersedes an older one. */
   search(query: string): Promise<readonly MentionData[]>;
+  /** Resource references are usable only while this source advertises the same binding. */
+  acceptsResource?(id: string, environment: string): boolean;
   /** The picker closed: stop searching. */
   cancel(): void;
 }
@@ -237,6 +242,8 @@ export function Composer({
   supportsImages = true,
   above,
   tray,
+  environmentMenu,
+  onContextOpen,
   leading,
   trailing,
   error,
@@ -261,6 +268,8 @@ export function Composer({
   above?: ReactNode;
   /** Where the work runs (folder, environment, worktree): a tinted tray tucked behind the card's top. */
   tray?: ReactNode;
+  environmentMenu?: MenuItem | undefined;
+  onContextOpen?: () => void;
   /** The action row's controls after `+` (permission mode and its status). */
   leading?: ReactNode;
   /** The action row's controls before the microphone and send (model, effort, context usage). */
@@ -280,7 +289,12 @@ export function Composer({
   placeholder?: string | undefined;
 }) {
   const { t, platform, preferences } = useApp();
-  const add = useMenu();
+  const [addButton, setAddButton] = useState<HTMLButtonElement | null>(null);
+  const addPanelId = useId();
+  const panelAnchor = `--composer-${CSS.escape(addPanelId)}`;
+  const closeAdd = useCallback(() => {
+    setAddButton(null);
+  }, []);
   const fileInput = useRef<HTMLInputElement>(null);
   const saved = useRef(savedDraft);
   const mount = useRef<HTMLDivElement | null>(null);
@@ -299,6 +313,7 @@ export function Composer({
   const [openContext, setOpenContext] = useState<string>();
   const currentContexts = useRef(contexts);
   currentContexts.current = contexts;
+  const [staleResource, setStaleResource] = useState(false);
   const [problems, setProblems] = useState<readonly AttachmentProblem[]>([]);
   const [empty, setEmpty] = useState(
     !saved.current?.doc?.content.size || saved.current.doc.content.size === 2,
@@ -378,6 +393,13 @@ export function Composer({
       }
     }
     const typed = serializeDoc(state.doc);
+    const stale = typed.mentions.some(
+      (m) =>
+        m.kind === 'resource' &&
+        latest.current.mentions.acceptsResource?.(m.id, m.environment) !== true,
+    );
+    setStaleResource(stale);
+    if (stale) return;
     if (locked || (isBlank(typed) && attachments.length === 0 && attachedContexts.length === 0)) {
       return;
     }
@@ -580,7 +602,9 @@ export function Composer({
           return false;
         }
         if (text === '@') {
-          editor.dispatch(openMention(editor.state, from, to));
+          editor.dispatch(
+            openMention(editor.state, from, to).setMeta(commandKey, { type: 'close' }),
+          );
           latest.current.handlers.mentionOpened();
           return true;
         }
@@ -778,7 +802,7 @@ export function Composer({
         return t('composer.attachment.count', { count: problem.maxCount });
     }
   };
-  const menuItems: MenuItem[] = [
+  const addActions: AddAction[] = [
     {
       id: 'attach',
       label: t('composer.attach'),
@@ -813,46 +837,51 @@ export function Composer({
         editor.focus();
       },
     },
-    ...(savedDraft !== undefined || firstTurn
-      ? [
-          {
-            id: 'skills',
-            label: t('skills.title'),
-            icon: <LayoutFreeformIcon />,
-            submenu: [
-              ...commands
-                .filter((c) => c.kind === 'skill')
-                .map((c) => ({
-                  id: c.name,
-                  label: c.name,
-                  tooltip: c.description,
-                  disabled: !empty,
-                  run: () => {
-                    const view = viewRef.current;
-                    if (view) insertCommand(view, c, 1, view.state.doc.content.size - 1);
-                  },
-                })),
-              {
-                id: 'manage-skills',
-                label: t('settings.skills'),
-                icon: <GearIcon />,
-                run: () => {
-                  void window.piarc.openSettings('skills');
-                },
-              },
-            ],
-          },
-          {
-            id: 'manage-connectors',
-            label: t('settings.mcp'),
-            icon: <UnplugIcon />,
-            run: () => {
-              void window.piarc.openSettings('mcp');
-            },
-          },
-        ]
-      : []),
   ];
+  const sections: AddSection[] = [{ id: 'add', label: t('composer.add'), actions: addActions }];
+  if (environmentMenu?.run) addActions.push(environmentMenu);
+  if (environmentMenu?.submenu) {
+    const choices = environmentMenu.submenu.filter(
+      (item): item is AddAction => item.run !== undefined,
+    );
+    sections.push({
+      id: 'environments',
+      label: environmentMenu.label,
+      actions: choices.map((item) => ({ ...item, icon: item.icon ?? <LayersIcon /> })),
+    });
+  }
+  if (savedDraft !== undefined || firstTurn) {
+    addActions.push({
+      id: 'manage-connectors',
+      label: t('settings.mcp'),
+      icon: <UnplugIcon />,
+      run: () => {
+        void window.piarc.openSettings('mcp');
+      },
+    });
+    const skills: AddAction[] = commands
+      .filter((c) => c.kind === 'skill')
+      .map((c) => ({
+        id: 'skill-' + c.name,
+        label: c.name,
+        hint: c.description,
+        icon: <SkillIcon />,
+        disabled: !empty,
+        run: () => {
+          const view = viewRef.current;
+          if (view) insertCommand(view, c, 1, view.state.doc.content.size - 1);
+        },
+      }));
+    skills.push({
+      id: 'manage-skills',
+      label: t('settings.skills'),
+      icon: <GearIcon />,
+      run: () => {
+        void window.piarc.openSettings('skills');
+      },
+    });
+    sections.push({ id: 'skills', label: t('skills.title'), actions: skills });
+  }
 
   return (
     <div
@@ -887,105 +916,111 @@ export function Composer({
     >
       {above}
       {mention.active ? (
-        <ul
-          className="interactive-list composer-popup mention-popup"
-          role="listbox"
-          data-testid="mention-popup"
-          aria-label={t('composer.mentions.label')}
-        >
-          {matches.length === 0 ? (
-            <li className="mention-empty">
-              {searching ? t('composer.mentions.searching') : t('composer.mentions.none')}
-            </li>
-          ) : (
-            matches.map((candidate, index) => (
-              <li
-                key={candidate.id}
-                role="option"
-                ref={index === highlighted ? revealListOption : undefined}
-                aria-selected={index === highlighted}
-                className={index === highlighted ? 'mention-option is-active' : 'mention-option'}
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  const view = viewRef.current;
-                  if (view !== null) {
-                    view.dispatch(chooseMention(view.state, candidate));
-                    handlers.mentionChosen(candidate);
-                    mentions.cancel();
-                  }
-                }}
-              >
-                <FileCodeCornerIcon />
-                <span className="mention-label">{candidate.label}</span>
-                {/* A file at the root has no folder to add to its name. */}
-                {candidate.path === candidate.label ? null : (
-                  <span className="mention-path">{candidate.path}</span>
-                )}
+        <ComposerPanel anchor={panelAnchor} label={t('composer.mentions.label')}>
+          <ul
+            className="interactive-list composer-popup mention-popup"
+            role="listbox"
+            data-testid="mention-popup"
+            aria-label={t('composer.mentions.label')}
+          >
+            {matches.length === 0 ? (
+              <li className="mention-empty">
+                {searching ? t('composer.mentions.searching') : t('composer.mentions.none')}
               </li>
-            ))
-          )}
-        </ul>
+            ) : (
+              matches.map((candidate, index) => (
+                <li
+                  key={candidate.id}
+                  role="option"
+                  ref={index === highlighted ? revealListOption : undefined}
+                  aria-selected={index === highlighted}
+                  className={index === highlighted ? 'mention-option is-active' : 'mention-option'}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    const view = viewRef.current;
+                    if (view !== null) {
+                      view.dispatch(chooseMention(view.state, candidate));
+                      handlers.mentionChosen(candidate);
+                      mentions.cancel();
+                    }
+                  }}
+                >
+                  {candidate.kind === 'resource' ? <LayersIcon /> : <FileCodeCornerIcon />}
+                  <span className="mention-label">{candidate.label}</span>
+                  {/* A file at the root has no folder to add to its name. */}
+                  {candidate.kind === 'resource' ? (
+                    <span className="mention-path">
+                      {t('env.mentionResource', { type: candidate.resourceType })}
+                    </span>
+                  ) : candidate.path === candidate.label ? null : (
+                    <span className="mention-path">{candidate.path}</span>
+                  )}
+                </li>
+              ))
+            )}
+          </ul>
+        </ComposerPanel>
       ) : null}
       {palette.active ? (
-        <ul
-          className="interactive-list composer-popup command-popup"
-          data-tooltip-side="end"
-          role="listbox"
-          data-testid="command-popup"
-          aria-label={t('composer.commands.label')}
-        >
-          {paletteMatches.length === 0 ? (
-            <li className="mention-empty">{t('composer.commands.none')}</li>
-          ) : (
-            // One section per source: its heading stays at the top while its own commands
-            // scroll, and the next section's heading pushes it away.
-            paletteSections(paletteMatches).map(({ source, start: first, choices }) => (
-              <li
-                key={source}
-                className="command-section"
-                role="group"
-                aria-labelledby={`${paletteId}-${source}`}
-              >
+        <ComposerPanel anchor={panelAnchor} label={t('composer.commands.label')}>
+          <div
+            className="interactive-list composer-popup command-popup"
+            data-tooltip-side="end"
+            role="listbox"
+            data-testid="command-popup"
+            aria-label={t('composer.commands.label')}
+          >
+            {paletteMatches.length === 0 ? (
+              <div className="mention-empty">{t('composer.commands.none')}</div>
+            ) : (
+              // One section per source: its heading stays at the top while its own commands
+              // scroll, and the next section's heading pushes it away.
+              paletteSections(paletteMatches).map(({ source, start: first, choices }) => (
                 <div
-                  id={`${paletteId}-${source}`}
-                  className="command-group"
-                  role="presentation"
-                  data-testid="command-group"
-                  data-source={source}
+                  key={source}
+                  className="command-section"
+                  role="group"
+                  aria-labelledby={`${paletteId}-${source}`}
                 >
-                  <span className="command-group-label">{sourceLabel(t, source)}</span>
-                </div>
-                <ul className="command-section-list" role="none">
-                  {choices.map((choice, offset) => {
-                    const index = first + offset;
-                    const label = builtin(choice.name)?.label;
-                    return (
-                      <li
-                        key={choice.name}
-                        role="option"
-                        ref={index === paletteIndex ? revealListOption : undefined}
-                        aria-selected={index === paletteIndex}
-                        data-command={choice.name}
-                        data-kind={choice.kind}
-                        className={
-                          index === paletteIndex ? 'mention-option is-active' : 'mention-option'
-                        }
-                        data-tooltip={choice.description === '' ? undefined : choice.description}
-                        onMouseDown={(event) => {
-                          event.preventDefault();
-                          const view = viewRef.current;
-                          if (view === null) return;
-                          if (choice.kind !== 'builtIn') {
-                            insertCommand(view, choice, palette.from, view.state.selection.from);
-                            return;
+                  <div
+                    id={`${paletteId}-${source}`}
+                    className="command-group"
+                    role="presentation"
+                    data-testid="command-group"
+                    data-source={source}
+                  >
+                    <span className="command-group-label">{sourceLabel(t, source)}</span>
+                  </div>
+                  <ul className="command-section-list" role="none">
+                    {choices.map((choice, offset) => {
+                      const index = first + offset;
+                      const label = builtin(choice.name)?.label;
+                      return (
+                        <li
+                          key={choice.name}
+                          role="option"
+                          ref={index === paletteIndex ? revealListOption : undefined}
+                          aria-selected={index === paletteIndex}
+                          data-command={choice.name}
+                          data-kind={choice.kind}
+                          className={
+                            index === paletteIndex ? 'mention-option is-active' : 'mention-option'
                           }
-                          view.dispatch(closeCommands(view.state));
-                          clearCommand()(view.state, view.dispatch.bind(view), view);
-                          handlers.runCommand?.(choice);
-                        }}
-                      >
-                        <span className="mention-label">
-                          /{choice.name}
+                          data-tooltip={choice.description === '' ? undefined : choice.description}
+                          onMouseDown={(event) => {
+                            event.preventDefault();
+                            const view = viewRef.current;
+                            if (view === null) return;
+                            if (choice.kind !== 'builtIn') {
+                              insertCommand(view, choice, palette.from, view.state.selection.from);
+                              return;
+                            }
+                            view.dispatch(closeCommands(view.state));
+                            clearCommand()(view.state, view.dispatch.bind(view), view);
+                            handlers.runCommand?.(choice);
+                          }}
+                        >
+                          <span className="mention-label">/{choice.name}</span>
                           {choice.argumentHint === undefined ? null : (
                             <span
                               className="command-hint"
@@ -1001,21 +1036,22 @@ export function Composer({
                               {t('composer.commands.kind.skill')}
                             </span>
                           ) : null}
-                        </span>
-                        <span className="mention-path">
-                          {label === undefined ? choice.description : t(label)}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </li>
-            ))
-          )}
-        </ul>
+                          <span className="mention-path">
+                            {label === undefined ? choice.description : t(label)}
+                          </span>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))
+            )}
+          </div>
+        </ComposerPanel>
       ) : null}
-      {problems.length === 0 && error === undefined ? null : (
+      {problems.length === 0 && error === undefined && !staleResource ? null : (
         <div className="composer-problems" role="alert" data-testid="composer-problems">
+          {staleResource && <div>{t('env.staleMention')}</div>}
           {problems.map((problem, index) => (
             <div key={index}>{problemText(problem)}</div>
           ))}
@@ -1023,11 +1059,16 @@ export function Composer({
         </div>
       )}
       {tray === undefined ? null : (
-        <div className="composer-tray" data-testid="composer-tray">
+        <div
+          className="composer-tray"
+          data-testid="composer-tray"
+          inert={!!addButton || mention.active || palette.active}
+        >
           {tray}
         </div>
       )}
       <div
+        style={{ anchorName: panelAnchor }}
         className={`composer-box${disabled ? ' is-disabled' : ''}${voice.controller === undefined ? '' : ' has-mic'}${voice.controller !== undefined && dictationShown(voice.ui, voice.notice) ? ' is-dictating' : ''}`}
       >
         {voice.controller !== undefined && (
@@ -1063,9 +1104,13 @@ export function Composer({
                 data-testid="pending-attachment"
                 data-kind={attachment.kind}
               >
-                <span className="attachment-chip-icon" aria-hidden="true">
-                  {attachment.kind === 'pdf' ? <FileGlyph size={20} /> : <ImageGlyph size={20} />}
-                </span>
+                {attachment.kind === 'image' ? (
+                  <AttachmentImage attachment={attachment} />
+                ) : (
+                  <span className="attachment-chip-icon" aria-hidden="true">
+                    <FileGlyph size={20} />
+                  </span>
+                )}
                 <span className="attachment-chip-text">
                   <span className="attachment-chip-name">{attachment.name}</span>
                   <span className="attachment-chip-size">{formatSize(attachment.size)}</span>
@@ -1091,11 +1136,23 @@ export function Composer({
           className="composer-attach"
           data-testid="composer-add"
           aria-haspopup="menu"
-          aria-expanded={add.open !== null}
+          aria-expanded={addButton !== null}
+          aria-controls={addButton ? addPanelId : undefined}
           disabled={disabled}
           onClick={(event) => {
+            if (addButton) {
+              closeAdd();
+              return;
+            }
+            const editor = viewRef.current;
+            if (editor && mention.active) {
+              editor.dispatch(closeMention(editor.state));
+              mentions.cancel();
+            }
+            if (editor && palette.active) editor.dispatch(closeCommands(editor.state));
             handlers.command();
-            add.openAbove(event.currentTarget);
+            onContextOpen?.();
+            setAddButton(event.currentTarget);
           }}
         >
           <PlusIcon />
@@ -1113,13 +1170,15 @@ export function Composer({
             event.currentTarget.value = '';
           }}
         />
-        {add.open !== null && (
-          <MenuPopup
-            at={add.open}
-            onClose={add.close}
-            label={t('composer.add')}
-            items={menuItems}
-          />
+        {addButton && (
+          <ComposerPanel anchor={panelAnchor} label={t('composer.add')} testId="composer-add-panel">
+            <ComposerAddPanel
+              trigger={addButton}
+              id={addPanelId}
+              sections={sections}
+              onClose={closeAdd}
+            />
+          </ComposerPanel>
         )}
         <div
           ref={mount}

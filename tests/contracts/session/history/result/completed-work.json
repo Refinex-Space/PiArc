@@ -1,0 +1,25 @@
+{
+  "jsonrpc": "2.0",
+  "id": 29,
+  "result": {
+    "start": 2,
+    "total": 3,
+    "items": [
+      {
+        "entryId": "answer",
+        "turnId": "turn-1",
+        "item": {
+          "type": "agentMessage",
+          "itemId": "answer#0",
+          "status": "completed",
+          "text": "Ready."
+        },
+        "work": {
+          "progress": ["pre#0"],
+          "answers": ["answer#0"],
+          "durationMs": 4200
+        }
+      }
+    ]
+  }
+}

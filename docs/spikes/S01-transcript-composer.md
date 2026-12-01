@@ -54,7 +54,7 @@ Markdown 解析库的对比（Node，同机）：10 KB 混合内容 marked 0.35 
 | `SCROLL_FOLLOW.resumePx` | 40 px | 设计系统文档取值；1 px 要求用户精确滚到底，触控板惯性滚动很难做到；L4 验证 41 px 不恢复、40 px 恢复 |
 | `SCROLL_FOLLOW.buttonPx` | 200 px | 参考区间 120–200 px 的上端：小幅回看时按钮不闪现；L4 验证 200 px 不显示、201 px 显示 |
 | `SCROLL_FOLLOW.userInputWindowMs` | 150 ms | 参考实现的冷却窗口：用户输入后这段时间内的滚动算用户的，也不贴底，避免和滚轮抢视口 |
-| `STREAMING.revealTauMs` | 50 ms | 每帧显示未显示部分的 1 − e^(−Δt/τ)；100 token/s（约 400 字符/秒）时显示落后约 20 字符、3 帧，单元测试 `pacer.test.ts` 验证 |
+| `STREAMING.revealTauMs`（原型值，后由 [ADR-0114](../adr/0114-streaming-reveal-and-scrollbar.md) 修订） | 50 ms | 每帧显示未显示部分的 1 − e^(−Δt/τ)；100 token/s（约 400 字符/秒）时显示落后约 20 字符、3 帧，单元测试 `pacer.test.ts` 验证 |
 | `STREAMING.minCharsPerSecond` | 120 | 消息尾部的少量字符不会逐个爬出 |
 | `STREAMING.maxBacklogChars` | 400 | 一次到达大段文本时显示最多落后 400 字符，不会拖到几秒后 |
 | `VIRTUAL_LIST.overscanViewports` | 1 | "可见区上下约一屏"；按像素换算行数 |

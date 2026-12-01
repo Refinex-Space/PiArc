@@ -2,6 +2,8 @@
 
 /** PiArc Core, loaded once in the Electron main process (ADR-0014). */
 export declare class CoreRuntime {
+  /** Installs the main-process route resolver. Guest pages cannot call this export. */
+  setBrowserProxyResolver(resolve: (url: string) => Promise<string[]>): void;
   /**
    * The port on `127.0.0.1` of a browser partition's proxy, started on first use; JSON
    * `{ partition, localNames, deniedPorts }`. Answers `{ port }`.
@@ -124,6 +126,44 @@ export declare class CoreRuntime {
    * `SpeechModels` JSON. The main process asks natively before `delete`.
    */
   speechModelAction(modelId: string, action: string): Promise<string>;
+  /** The environment catalog for one listed workspace. */
+  environmentCatalog(workspace: string): Promise<string>;
+  /** The owners available for explicit reassociation in trusted settings. */
+  detachedEnvironmentOwners(): Promise<string>;
+  /** Apply the catalog edit the main process reviewed. */
+  editEnvironment(workspace: string, input: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  environmentResources(target: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  editEnvironmentResource(target: string, edit: string): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  clearResourceSecret(target: string, id: string, revision: number): Promise<string>;
+  /** The native password field returns only to Rust. JavaScript receives the operation outcome. */
+  promptResourceSecret(
+    target: string,
+    id: string,
+    revision: number,
+    labels: string,
+  ): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  resolveEnvironmentResource(target: string, id: string, revision: number): Promise<string>;
+  /** Trusted client operation for the environment settings window. */
+  checkEnvironmentResource(
+    target: string,
+    id: string,
+    revision: number,
+    addresses: string,
+  ): Promise<string>;
+  /** Selectable environments of a known workspace or live session. */
+  environmentChoices(
+    workspace: string,
+    session?: string | null,
+    preferred?: string | null,
+  ): Promise<string>;
+  /** Switch one idle session's binding. */
+  selectEnvironment(session: string, choice: string): Promise<string>;
+  /** Inspect or apply a native confirmation on the main-process-only Core API. */
+  environmentApproval(answer: string, confirmed: boolean): Promise<string>;
   /** One page of the market; `query_json` is a `MarketQuery`. Answers a `MarketPage`. */
   marketQuery(queryJson: string): Promise<string>;
   /** One package's details (`MarketDetail`) as `workspace` sees its installed state. */
@@ -554,6 +594,8 @@ export declare class CoreRuntime {
   revokeProjectTrust(path: string): Promise<string>;
   /** The user's settings file (`<data>/settings.json`) as JSON; `{}` when it does not exist. */
   userSettings(): Promise<string>;
+  /** Installed interactive terminal profiles as JSON; the system shell is first. */
+  terminalProfiles(): Promise<string>;
   /**
    * Records the system's proxy as the main process resolved it (`null`: direct). With the
    * proxy choice at `auto`, the workspaces' Agent Hosts restart with it once idle (ADR-0082).
@@ -828,6 +870,8 @@ export interface SessionTerminalOptions {
   restore?: string;
   /** Optional project-relative starting folder selected in Files. */
   directory?: string;
+  /** Optional installed profile id selected for this tab. */
+  profile?: string;
 }
 
 /** A terminal's default colors as `0xRRGGBB` numbers (T34); absent keeps the built-in one. */

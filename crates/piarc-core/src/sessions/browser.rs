@@ -5,6 +5,10 @@ use crate::browser::BrowserProxyRequest;
 use crate::error::{Error, Result};
 
 impl Hub {
+    pub(crate) fn install_browser_resolver(&self, resolver: crate::browser::RouteResolver) -> bool {
+        self.ctx.browser.install_resolver(resolver)
+    }
+
     /// The port of a browser partition's proxy; JSON `{ partition, localNames, deniedPorts }`
     /// in, `{ port }` out.
     pub async fn browser_proxy(&self, request_json: String) -> Result<serde_json::Value> {

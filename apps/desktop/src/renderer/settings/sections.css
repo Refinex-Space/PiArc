@@ -524,3 +524,67 @@
 .proxy-settings > .error-text {
   margin: 0 0 var(--piarc-space-3);
 }
+
+.environment-fields {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-inline-size: 0;
+}
+.environment-fields .settings-row-control {
+  padding-inline-end: var(--piarc-space-1);
+}
+/* Short values share a trailing column. The description uses the page measure. */
+.environment-metadata .settings-row:not(.is-wide) > .settings-row-control:has(> .input) {
+  inline-size: min(48%, calc(var(--piarc-settings-measure) / 3));
+}
+.settings-surface .environment-metadata .settings-row-control > .input {
+  box-sizing: border-box;
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+.settings-surface
+  .environment-metadata
+  .settings-row:not(.is-wide)
+  > .settings-row-control
+  > .input {
+  height: var(--piarc-c-input-height);
+}
+.environment-metadata .settings-row.is-wide > .settings-row-control {
+  padding-inline-end: var(--piarc-space-1);
+}
+.environment-actions {
+  padding: var(--piarc-space-3) var(--piarc-space-1) var(--piarc-space-2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--piarc-space-2);
+}
+
+.settings-surface .environment-dialog {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  max-height: calc(100% - var(--piarc-space-6));
+}
+.environment-dialog > form {
+  display: flex;
+  flex: 0 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+.environment-dialog .environment-fields,
+.environment-dialog .environment-resource-list {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.environment-dialog .environment-actions,
+.environment-dialog .dialog-title {
+  flex: none;
+}
+.environment-dialog .environment-actions {
+  padding-block-end: 0;
+}

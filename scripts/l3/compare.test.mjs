@@ -89,6 +89,25 @@ excluded:
     ]);
   });
 
+  it('requires the exact PiArc-only value when an intentional extra tool is documented', () => {
+    const { allowlist, problems } = parseAllowlist(`differences:
+  - scenario: test
+    path: tools.Memory
+    claude_code: '2.1.318'
+    reason: Additional local tool.
+    piarc_only: {required: [action]}`);
+    expect(problems).toEqual([]);
+    const path = 'tools.Memory';
+    const declared = { required: ['action'] };
+    const changes = [
+      { path, piarc: declared, claude: undefined },
+      { path, piarc: {}, claude: undefined },
+      { path, piarc: undefined, claude: declared },
+    ];
+    const result = applyAllowlist(allowlist, '2.1.318', new Map([['test', changes]]), ['test']);
+    expect(result.results.get('test')?.unexplained).toEqual(changes.slice(1));
+  });
+
   it('splits allowed from unexplained and finds stale entries', () => {
     const { allowlist, problems } = parseAllowlist(text);
     expect(problems).toEqual([]);

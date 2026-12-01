@@ -1,0 +1,13 @@
+{
+  "machine": "github-arm64",
+  "lane": "long",
+  "platform": "darwin-arm64",
+  "cpu": "Apple M1 (Virtual)",
+  "updated": "2026-11-30T20:27:05.901Z",
+  "reason": "Initial hosted long-run reference on PiArc v1.0.0, performance workflow 46482311989 (macOS arm64); application sources unchanged.",
+  "values": {
+    "long-run-growth-main": 6.504374286801064,
+    "long-run-growth-renderer": 12.081446468118848,
+    "long-run-growth-agent-host": 31.544697512821923
+  }
+}

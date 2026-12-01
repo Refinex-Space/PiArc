@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.89（2026-11-30） |
+| 版本 | 2.98（2026-12-01） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -267,6 +267,9 @@ PiArc/
 | [0110](../adr/0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导，宫格按服务商家族与变体，先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 补充；8.1 节 |
 | [0111](../adr/0111-in-app-updates.md) | 应用内更新：更新源是 GitHub Releases 的最新正式版（产物命名为契约），Core 经生效代理读签名清单与更新说明、下载并校验本平台产物，主进程安装（macOS 解压到同卷并核对包标识与版本后由分离脚本替换应用包，Windows 经 Velopack 本地源）；设置“关于”页与侧栏提示，用户级 `updates.autoCheck` | 修订 ADR-0018 第 2 条；13.2–13.4 节、10.1 节 |
 | [0112](../adr/0112-ci-tiers-and-change-scope.md) | CI 分层：PR 与 `main` 按变更范围（文档、前端、全量）跑 verify 与 L4 冒烟集，L4 全量、发布构建检查、四目标 Core 与安装包移到 Nightly，发布在要发布的提交上自带关键检查 | 12.1 节、13.3 节 |
+| [0113](../adr/0113-default-conversation-view.md) | 对话视图的用户默认值与会话单独选择 | 8.2 节 |
+| [0114](../adr/0114-streaming-reveal-and-scrollbar.md) | 流式显示的有界追赶时间、正文末行淡入与滚动条位置 | 8.4 节 |
+| [0115](../adr/0115-user-terminal-profiles-and-cursor.md) | 用户终端的默认类型、手动选择与光标风格 | 6.11 节 |
 | [0043](../adr/0043-reminders-compaction-usage.md) | 运行时提示统一走 system reminder 通道；压缩用 PiArc 自写的分节摘要、按阈值公式配置 Pi 触发、连续 3 次失败或无效即熔断、压缩后按上限重注入；上下文用量按类别估算并以服务商报告为准 | 动态信息不改写 system prompt，长会话压缩及时且不丢关键状态，用户看得到上下文被什么占用 |
 | [0044](../adr/0044-checkpoints-rewind-changes.md) | 检查点按会话加回合 id 建索引，写前快照存内容寻址对象库；代码恢复按时间计算、冲突逐个选择、逐文件结果可撤销；对话回退在 Agent Host 移动 leaf 并以追加条目持久化，分支变化后同一 id 重建会话；Changes 面板基于最早快照并在路径锁内核对版本后丢弃 | 回退结果与对话分支经过的路径无关；回退位置跨重启保留；不在过期的 diff 上改文件 |
 | [0045](../adr/0045-webfetch-sign-in-model-settings.md) | WebFetch 由 Core 抓取（`piarc-web`：rustls + 系统信任库、SSRF 纯函数、连接钉住已检查的地址、同站重定向）并绑定已获准的调用；辅助模型通道在 Agent Host；登录在设置 Host 上运行、交互经 `core/login`；每模型设置与辅助模型存用户级设置并随握手下发；本地端点的模型为低可靠性、用保守 Tool Profile | 网络访问与文件、命令一样由 Core 授权审计；规则主机与连接主机不会不一致；凭据只在保险箱 |
@@ -389,6 +392,8 @@ agent-host/
   - 投影的 golden 测试回放从真实 Agent Host 录制的 Pi 事件序列（`agent-host/test/golden/`），覆盖上表每一行、六种工具条目与五种状态；mock 产生不了的三类（thinking、Harness entry、被拒的调用）用同形状的构造事件。
 
 ### 5.4 凭据与登录
+
+[环境与凭证](addenda/environments.md)的授权绑定 Core 登记的工作区 UUID 与目录身份。首次保存环境密钥时，保险箱连同条目原子升级到 v2；环境密钥仅在 Core 内使用。工作区身份及降级规则见 ADR-0118、0119。MySQL 和 Oracle 使用内置 Node 的独立短时驱动进程；只有 Core 可以向它提交一次已授权操作与所需凭据（ADR-0120）。业务结果进入会话前单独裁决披露范围；带外发 hooks 或第三方扩展的普通会话只接收允许披露的摘要，原始字段的隔离分析与本地查看遵循 ADR-0121。
 
 - `ModelRuntime.create({ credentials })` 注入 PiArc 的 `CredentialStore`：读取来自 Core（凭据保险箱，第 9.1 节），写入经 AHP 交给 Core 持久化。Agent Host 启动时向 Core 一次性取回凭据放在内存中，写操作先更新内存、再异步回写 Core。
 - T08 落地（S5，ADR-0021）：Pi 1.5.2 的这个注入点是 pi-ai 的异步 `CredentialStore`（`read`、`list`、`modify`、`delete`），同步的 `AuthStorageBackend.withLock` 只属于 coding-agent 的 `auth.json` 后端，PiArc 不使用，风险 R11 在此不出现。适配层 `agent-host/src/runtime/credentials.ts`：启动时 `secrets/getAll`，读从内存返回；`modify`、`delete` 按 provider 串行，在 Core 的键锁（`secrets/lock`，锁 `provider/<id>` 与 `oauth/<id>`）内运行，先改内存再 `secrets/set`/`secrets/delete`，Core 存好后才完成；写回或取回失败时拒绝，pi-ai 让该次模型请求失败，会话以 `turn/completed` 的 `failed` 报出，不回退到明文或环境变量。其他 Agent Host 的写入经 `secrets/changed` 推送，按 `revision` 丢弃过期通知。pi-ai 在 `modify` 内刷新 OAuth（剩余不到 5 分钟），两个 Agent Host 同时刷新时第二个在锁内看到新 token，不再刷新。
@@ -564,7 +569,7 @@ T42 落地（ADR-0060）：`NotebookEdit` 的参数沿用 Claude Code（`noteboo
 
 T32 落地（ADR-0049）：`KillShell` 的参数是 `shell_id`，停止本会话（含其子 agent）的后台任务，裁决阶梯里与宿主工具一样是只读（默认不询问，`KillShell` 规则照常生效）；`Monitor` 的参数是 `command`、`description` 与可选的 `timeout`（秒），裁决同 Bash 的规则与分析（`Bash(…)` 规则覆盖 Monitor），但只读白名单与 Accept edits 不让它免审批；`Bash`/`PowerShell` 增加 `run_in_background`。
 
-T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fetch`，能力 `webFetch`，功能 crate `piarc-web`）。请求必须指向一个已获准的 WebFetch 调用且 URL 与其参数相同，一次批准抓取一次；解析主机后对每个地址做 SSRF 检查（回环、私有、链路本地、组播、未指定、广播、保留网段及其 IPv6、IPv4 映射、NAT64、6to4 形式），只连接已检查的地址（防 DNS 重绑定），每次同站重定向重新检查；允许列表只来自 `CoreConfig.web`。同站重定向跟随（至多 10 次），跨站重定向把目标地址交给模型。上限在 `piarc_web::FetchLimits`：响应体 10 MiB、正文 100,000 字符、总时长 60 s。HTML 经 htmd 转 Markdown，文本类型按字符集解码，二进制拒绝，不支持压缩编码与 HTTP 代理（I112）。每次抓取写 `webFetch` 审计。Agent Host 的工具（`harness/web-fetch.ts`）再经辅助模型通道（`harness/auxiliary.ts`）按调用的 `prompt` 提取，提取提示自写，跨站重定向时不调用模型。
+T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fetch`，能力 `webFetch`，功能 crate `piarc-web`）。请求必须指向一个已获准的 WebFetch 调用且 URL 与其参数相同，一次批准抓取一次；解析主机后对每个地址做 SSRF 检查（回环、私有、链路本地、组播、未指定、广播、保留网段及其 IPv6、IPv4 映射、NAT64、6to4 形式），只连接已检查的地址（防 DNS 重绑定），每次同站重定向重新检查；允许列表只来自 `CoreConfig.web`。同站重定向跟随（至多 10 次），跨站重定向把目标地址交给模型。上限在 `piarc_web::FetchLimits`：响应体 10 MiB、正文 100,000 字符、总时长 60 s。HTML 经 htmd 转 Markdown，文本类型按字符集解码，二进制拒绝，不支持压缩编码；网页抓取使用设置中的生效代理，每跳 CONNECT 到已检查的 IP（ADR-0117）。每次抓取写 `webFetch` 审计。Agent Host 的工具（`harness/web-fetch.ts`）再经辅助模型通道（`harness/auxiliary.ts`）按调用的 `prompt` 提取，提取提示自写，跨站重定向时不调用模型。
 
 T38 落地（ADR-0055）：`WebSearch` 的参数为 `query`、可选的 `allowed_domains`、`blocked_domains`，与其他工具一样经 `tool_call` 闸门（Manual 询问，`WebSearch` 规则与 PreToolUse、PermissionRequest hooks 生效）。会话打开时，模型支持原生搜索（能力表的 `nativeWebSearch`：服务商 `anthropic` 且线协议为 Anthropic Messages，或用户的每模型设置）或 Core 的 `web/searchBackend` 报告第三方后端可用，才注册该工具。执行时：原生后端经辅助模型通道向会话的模型发一次请求，`onPayload` 只加入 `web_search_20250305`（`max_uses` 1），`onProviderStreamEvent` 收集 `web_search_tool_result` 与引用（`agent-host/src/providers/web-search.ts`）；第三方后端经 Core 的 `web/search`（消费同一调用、同一查询的授权，`piarc_web::search` 的 `Backend` 适配，首个为 Brave Search，key 在保险箱 `websearch/<后端>`，Agent Host 读不到，写 `webSearch` 审计）。结果统一为标题、URL、摘要（至多 10 条，按域名过滤），工具结果列出地址并要求回答注明来源，transcript 的 `webSearch` 条目显示来源链接，点击经第 8.5 节的确认后打开。设置是用户级的 `webSearch.backend` 与每模型的 `nativeWebSearch`。
 
@@ -935,10 +940,10 @@ T36 落地（ADR-0053）：
   - 输入：键盘按终端模式编码（legacy 与 Kitty 键盘协议）、鼠标按跟踪模式与格式（含 SGR）编码、粘贴按 bracketed paste 与 Kitty 粘贴事件包装并对可能自行执行的文本返回 `unsafe`（用户确认后带 `allowUnsafe` 重发）、焦点按 1004 模式上报。
   - 保存与恢复：会话终端在应用退出时保存到 `sessions/<主会话 id>/terminals/<任务 id>.snap`（snapshot、VT 重放、纯文本三份，各带哈希；文件头记 libghostty-vt 版本与 snapshot 格式号），下次以该任务 id 续开时依次尝试三者；用户或模型关闭终端时删除。
   - shell integration：zsh（`ZDOTDIR`）、bash 与 Git Bash（`--rcfile`）、PowerShell（profile 之后点源）的脚本为 PiArc 自写，装在数据目录的 `shell-integration/`，不改用户的启动文件；发出 OSC 133 A/B/C/D（C 带百分号编码的命令行）与 OSC 7。终端以会话的 shell 目录（含 worktree）和 T17 的命令环境启动，另加 `TERM=xterm-256color`、`COLORTERM=truecolor` 与脚本位置；环境里没有 locale 时补 UTF-8 locale（macOS `en_US.UTF-8`，Windows `C.UTF-8`），否则 bash 的行编辑器在 C locale 下把键入的中文当成 Meta 键。沙箱会话的终端套同一个沙箱包装。
-  - 会话终端与 agent：用户的终端（`openSessionTerminal`，登录 shell）与模型的终端（`exec/run` 带 `terminal`）都是 `terminal` 类任务（来源 `user`/`agent`、是否共享在 `background_tasks.metadata`，不改 schema）。屏幕文件 `tasks/<任务 id>.log` 第一行是终端与标题，第二行是最近一条命令及其结束方式，之后是 formatter 的全部文本；变化后至多每 500 ms 重写，通知与读取前立即重写。模型的命令结束时先挂起提醒，再把退出码写到仍在运行的任务上（终端保留）。用户的终端未共享时不列出、读不到、没有屏幕文件，KillShell 停不了它。
+  - 会话终端与 agent：用户的终端（`openSessionTerminal`，使用用户设置的默认类型或本次选择；未设置时使用系统 shell，ADR-0115）与模型的终端（`exec/run` 带 `terminal`）都是 `terminal` 类任务（来源 `user`/`agent`、是否共享在 `background_tasks.metadata`，不改 schema）。屏幕文件 `tasks/<任务 id>.log` 第一行是终端与标题，第二行是最近一条命令及其结束方式，之后是 formatter 的全部文本；变化后至多每 500 ms 重写，通知与读取前立即重写。模型的命令结束时先挂起提醒，再把退出码写到仍在运行的任务上（终端保留）。用户的终端未共享时不列出、读不到、没有屏幕文件，KillShell 停不了它。
   - 进程树：macOS 上 `TerminalTree` 在挂断前按终端设备列出全部进程（作业各在自己的进程组），挂断后向它们的进程组发 `SIGHUP`、`SIGCONT`，宽限 2 秒后 `SIGKILL`；Windows 上 shell 启动后立即加入 `KILL_ON_JOB_CLOSE` 的 Job Object。关闭终端与有序关闭都等进程树结束（含忽略挂断的进程）才返回。
 - **T34 落地（ADR-0051）**：
-  - 路线：S7 结论的正式路线，fork 的 `CanvasRenderer` 由帧协议驱动（`apps/desktop/src/renderer/terminal/`），不启用 xterm.js 退路。渲染器按设备像素度量与绘制（小数缩放比下格子落在整像素），按行 id 复用、只重画脏行与相邻行，宽字符与 emoji 在两格内居中，Powerline 分隔符画成形状；光标样式来自帧，闪烁只在获得焦点且未开启减少动效时计时，失焦显示空心块。字体是设计令牌的系统等宽字体，默认前景、背景、光标取组件令牌 `terminal.*` 并交给 Core 作为终端的默认颜色（程序的 OSC 10/11/12 查询得到同一组值），ANSI 调色板是终端自己的。
+  - 路线：S7 结论的正式路线，fork 的 `CanvasRenderer` 由帧协议驱动（`apps/desktop/src/renderer/terminal/`），不启用 xterm.js 退路。渲染器按设备像素度量与绘制（小数缩放比下格子落在整像素），按行 id 复用、只重画脏行与相邻行，宽字符与 emoji 在两格内居中，Powerline 分隔符画成形状；光标样式来自帧；新用户终端的 VT 默认光标可在设置中选择，程序可用 DECSCUSR 临时指定形状或复位（ADR-0115）。闪烁只在获得焦点且未开启减少动效时计时，失焦显示空心块。字体是设计令牌的系统等宽字体，默认前景、背景、光标取组件令牌 `terminal.*` 并交给 Core 作为终端的默认颜色（程序的 OSC 10/11/12 查询得到同一组值），ANSI 调色板是终端自己的。
   - 拉帧：只在 rAF 回调中拉；连续 8 个空帧后带 `park` 拉取，仍为空就停止拉取与 rAF，Core 在下一段输出时于 `term/<id>` 发一次 `output` 事件唤醒；输入后连续拉取直到回显（至多 50 ms）。面板关闭、标签不可见、页面隐藏、窗口最小化或隐藏（主进程的 `visibility` 应用事件）时不拉帧。
   - 会话终端归会话：面板只经 `openSessionTerminal` 打开终端，任何窗口都可查看与输入，重载后从 `core/tasks` 找回并以一次 RESET 帧恢复，shell 不受影响；关闭标签经任务停止结束 shell 及其全部进程。agent 的终端任务也列为标签（标 Agent），后台任务卡可"在终端面板中打开"。
   - 选区、滚动、链接在 Core：piarc-term 暴露 libghostty-vt 的选区手势（拖选、双击选词、三击选行、Shift 扩展；点击次数取渲染进程的 `MouseEvent.detail`）、选区文本（formatter 合并折行、去行尾空格）、视口滚动与 OSC 8 链接；指针事件与按键走同一个写线程，程序跟踪鼠标时交给鼠标编码器，否则（或按住 Shift 的左键）作为选区；滚轮在主屏滚动 scrollback、在备用屏且开启 1007 时发方向键；键入回到底部并清除选区。普通 URL 由渲染进程在帧的行文本中识别。
@@ -1330,9 +1335,9 @@ ADR-0110 起，首次运行（偏好 `onboarding.completed` 未完成、没有�
 - **侧栏**：按工作区分组；会话状态徽标优先级：错误 > 等待审批 > 运行中 > 未读 > 空闲；支持过滤、置顶、归档、重命名；宽度 200–420 px，可折叠。会话标题依次取用户改的名、Pi 的会话名、按首条消息生成的标题（ADR-0106，生成前显示首条消息，到达时就地替换）。
 - **新建会话**：在托盘中选择工作区与运行位置（可选独立 worktree，名称与基础分支在托盘第二行）→ 先显示乐观的用户消息 → 创建会话 → 发送首条输入；首条消息失败时回滚并保留输入内容。
 - **composer**：基于 ProseMirror。多行输入；`@` 文件提及（Core 提供模糊匹配，提及以胶囊显示）；`/` 命令面板（句中词首也可唤起，选中的命令与 skill 是芯片，ADR-0080）；图片与 PDF 拖放 / 粘贴；运行中 Enter 为 steer、Mod+Enter 为排队、Esc 停止；排队项可编辑、删除。发送键左侧是语音输入：本机流式识别，文字边说边进入输入框，Esc 停止并保留文字，× 取消（ADR-0094–0097，[设计增补](addenda/voice-dictation.md)）。胶囊的存储数据、显示形态和发送时拼接的文本三者分开。
-- **输入卡片**（ADR-0100）：编辑区在上，至少两行高；卡片内的操作行左侧是 `+`、权限模式菜单（Mod+Shift+M，数字键快选）及自动审查、沙箱状态，右侧是模型菜单与紧随其后的 effort、上下文用量环（75%、90% 两级提示）、语音输入和发送键。卡片上方的托盘放运行位置：新会话页为本机或 worktree 与文件夹，会话页只在 worktree 会话中显示 worktree 名与分支。
+- **输入卡片**（ADR-0100、[ADR-0122](../adr/0122-composer-add-panel.md)）：加号在输入框上方打开等宽的单层分组面板，环境和技能直接选取。`@` 与 `/` 候选面板共用加号面板的宽度和定位，展开时覆盖位置托盘。编辑区在上，至少两行高；卡片内的操作行左侧是 `+`、权限模式菜单（Mod+Shift+M，数字键快选）及自动审查、沙箱状态，右侧是模型菜单与紧随其后的 effort、上下文用量环（75%、90% 两级提示）、语音输入和发送键。卡片上方的托盘放运行位置：新会话页为本机或 worktree 与文件夹，会话页只在 worktree 会话中显示 worktree 名与分支。
 - **侧边对话**（T49，ADR-0070）：在会话中用可自定义的 Mod+; 或 `/btw` 打开停靠面板。首问取已完成的主会话历史。用户可停止侧边回答、复制文字或关闭面板。主转录与队列独立；关闭面板丢弃内容，用量归入当前会话的“侧边对话”。
-- **transcript 行类型**：用户消息、回复正文（Markdown）、思考块（默认折叠，生成中标签为"正在思考…"，结束后为"思考了 N 秒"）、工具组摘要（动词 + 对象 + 增删计数；同一回合里连续的工具调用与其间的思考合成一组，运行中展开、正文开始或回合结束后收起，ADR-0079）、bash 卡（语义状态，超过 10 秒显示计时，在组内显示）、文件改动卡、审批卡、子 agent 卡、压缩提示、错误卡（分类 + 重试）、计划卡、任务卡、下一步建议。回复里的 Mermaid 经隔离绘图文档画成图片，项目内的本地图片内联、远程图片只显示卡片，用户消息与回合末回复显示消息时间（ADR-0080）。三档视图：普通（工具折叠为摘要）/ 思考（加思考摘要）/ 详细（全部展开）。T29 落地：切换控件在会话标题栏（`transcript/DetailSwitch.tsx`），选择按会话记在渲染进程内存；普通档隐藏思考块，思考档为默认（保持 T19 起的显示），详细档展开工具组与思考块并显示 `reminder` 条目，展开状态与其他档分开保存。
+- **transcript 行类型**：用户消息、回复正文（Markdown）、思考块（默认折叠，生成中标签为"正在思考…"，结束后为"思考了 N 秒"）、工具组摘要（动词 + 对象 + 增删计数；同一回合里连续的工具调用与其间的思考合成一组，运行中展开、正文开始或回合结束后收起，ADR-0079）、bash 卡（语义状态，超过 10 秒显示计时，在组内显示）、文件改动卡、审批卡、子 agent 卡、压缩提示、错误卡（分类 + 重试）、计划卡、任务卡、下一步建议。回复里的 Mermaid 经隔离绘图文档画成图片，项目内的本地图片内联、远程图片只显示卡片，用户消息与回合末回复显示消息时间（ADR-0080）。三档视图：普通（工具折叠为摘要。有中途说明的成功回合等最终答复展示后，再将过程收进可展开的一行，ADR-0116）/ 思考（加思考摘要）/ 详细（全部展开）。T29 落地：切换控件在会话标题栏（`transcript/DetailSwitch.tsx`），选择按会话记在渲染进程内存；普通档隐藏思考块，默认档由用户在外观设置中选择，初始为普通；会话标题菜单的单独选择优先（ADR-0113），详细档展开工具组与思考块并显示 `reminder` 条目，展开状态与其他档分开保存。
 - **审批卡**：四类——命令、文件改动（带 diff 预览）、权限扩展（越界目录、网络域名）、提问表单。按钮：拒绝（可附反馈）、仅本次允许、本会话允许、总是允许（可编辑规则）。
 - **右栏卡片**：运行环境、上下文（百分比 + 分类明细 + 压缩按钮）、改动、任务、后台任务；空间不足时变为浮层。
 - **设置**（工作台里的一个视图，ADR-0101：左栏换成按组列出的设置导航与搜索，主区换成居中单栏的设置页，工作台保持挂载并在设置期间不接收输入）：通用、模型与服务商（每模型显示名、上下文窗口、图片输入、默认 effort；密钥加密存储；T29 起另有登录与登出、每模型的 Tool Profile 与辅助模型，T31 起另有模型别名表，见第 6.13 节）、子 agent（T31：按工作区列出类型、来源、覆盖关系、解析到的模型、工具与警告，以及无效的定义文件与行号）、权限（规则可视化管理、审计记录）、hooks、MCP（T36：按工作区列出每个 server 的来源、作用域、传输、状态、工具数、在用会话数与最近错误，被替换的定义与配置问题；重连、启用、停用、登录）、skills 与插件、memory 文件、沙箱、外观、快捷键、配置诊断、关于与更新。
@@ -1380,7 +1385,7 @@ Core 事件批次 ──► 主进程（只转发）──MessagePort──► �
 - **代码高亮**：shiki 在 Worker 中运行，TextMate 语法按需加载，使用 JavaScript 正则引擎（不需要 `wasm-unsafe-eval`，CSP 不放宽），以 token 级 API 输出每行的 token 与明暗两套颜色；流式代码块先显示纯文本，围栏闭合（或消息结束）后换成高亮结果；超过 100,000 字符的代码与未收录的语言保持纯文本。
 - **重型内容**：公式、Mermaid 等按需懒加载（P1），同样走安全渲染路径。
 - **diff**：Core 给出结构化 hunk（第 7.7 节），渲染进程只负责显示；大 diff 虚拟化。
-- **流式节奏**：Core 合并 delta（约 16 ms）；渲染进程在一个 `requestAnimationFrame` 循环中平滑输出字符：每帧显示尚未显示部分的 `1 − e^(−Δt/50 ms)`，最慢 120 字符/秒，显示落后于已收到的文本不超过 400 字符（`STREAMING`）。100 token/s 时显示约落后 3 帧；追上之后循环停止，不空转。
+- **流式节奏**：Core 合并 delta（约 16 ms）。渲染进程根据积压量按 50–320 ms 的窗口分帧显示，追上即停止；正在增长的正文末行轻微淡入。详情栏停靠时，会话原生滚动条位于卡片右侧（ADR-0114）。
 - **滚动跟随**：在底部时内容增长自动贴底，行或虚拟列表提交后在布局阶段检查贴底，滚动容器与列表尺寸变化时也在 `ResizeObserver` 回调中检查，绘制前直接定位到底部。只有用户输入（滚轮、触控板、拖动滚动条、键盘）之后 150 ms 内的滚动算用户滚动，这段时间内也不贴底；用户向上滚动、距底超过 2 px 即解除跟随；用户向下滚动、停在距底 40 px 以内即恢复；距底超过 200 px 显示"回到底部"（`SCROLL_FOLLOW`）。取值以参考实现为起点（解除 2 px、恢复 1–40 px、按钮 120–200 px），由 T09 的 L4 用例验证。
 - **选择与复制**：“选中本回合”按 `turnId` 挂载该回合的全部行并创建 DOM Range，运行中插入的 steer 属于原回合。Agent Host 从 `piarc.input` 恢复历史条目的回合 ID，缺少标记的旧文件按最近的用户消息分组。Web 天然支持跨块连续选择，复制得到 Chromium 的纯文本序列化（段落之间空一行，其他块之间换行，界面上的标签和按钮设为不可选，不进入复制内容）；另提供"复制本条消息（Markdown / 纯文本）"，剪贴板写入权限 `clipboard-sanitized-write` 在放行清单中，读取仍拒绝。
 
@@ -1961,6 +1966,15 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.87 | 2026-11-28 | 第 4 章决策表加入 ADR-0110；8.1 节：首次运行的欢迎屏与连接模型。 |
 | 2.88 | 2026-11-28 | 第 4 章决策表加入 ADR-0111（修订 ADR-0018 第 2 条：应用内更新）；10.1 节"更新通道被劫持"的对策；13.2 节发布产物命名、更新说明与 Release 草稿；13.3 节 Release 流水线；13.4 节版本来源、CHANGELOG 与"关于"页；R17 改为应用内更新。设计增补 `addenda/about-and-updates.md`。 |
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
+| 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
+| 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.98 | 2026-12-01 | 输入器加号改用单层分组面板，文件与命令候选和输入卡片等宽（ADR-0122）。 |
+| 2.97 | 2026-11-30 | 记录环境业务数据进入模型、hooks 和会话历史前的披露边界（ADR-0121）。 |
+| 2.96 | 2026-11-30 | 记录 MySQL 与 Oracle 驱动的独立进程边界（ADR-0120）。 |
+| 2.95 | 2026-11-30 | 接受项目环境的工作区 UUID 身份和首次保存环境密钥时的保险箱格式升级（ADR-0118、0119）。 |
+| 2.94 | 2026-11-30 | WebFetch 与内置浏览器接入上游代理，分区继续检查实际连接地址（ADR-0117）。 |
+| 2.93 | 2026-11-30 | 按 ADR-0116 在普通档的最终答复上方收起已结束回合的过程。 |
+| 2.92 | 2026-11-30 | 按 ADR-0115 增补用户终端的 shell 选择与 VT 默认光标。 |
 | 2.80 | 2026-11-27 | 第 4 章决策表：计划审阅回到对话，计划卡改为决策栏，计划面板渲染 Markdown 并保持原文偏移锚点，窗口从会话快照接管错过的运行态（ADR-0103，修订 ADR-0042 第 2、3 条）。 |
 | 2.78 | 2026-11-27 | 第 8.2 节：设置改为工作台里的一个视图，按组导航，搜索结果在主区（ADR-0101）。 |
 | 2.77 | 2026-11-27 | 第 8.2 节：两层输入卡片与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏（ADR-0100）。 |

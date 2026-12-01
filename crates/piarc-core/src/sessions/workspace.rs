@@ -452,6 +452,7 @@ impl WorkspaceActor {
             return;
         };
         let inbound = Arc::new(WorkspaceInbound {
+            environment: Arc::downgrade(&self.ctx),
             workspace: self.handle.path.clone(),
             trust: self.ctx.trust.clone(),
             secrets: self.ctx.secrets.clone(),

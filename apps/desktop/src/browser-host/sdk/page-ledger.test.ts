@@ -483,3 +483,24 @@ test('a failed ledger binding surfaces its message and error code', async () => 
     error_code: 'EGO_TASK_SPACE_NOT_FOUND',
   });
 });
+
+test('the links of a ten-thousand-node page fit the ledger transport and round-trip', async () => {
+  const storage = new MemoryStorage();
+  const store = new PageLedgerStore({ storage });
+  await store.addPage(1, 'fixture');
+  const refs = Array.from({ length: 3334 }, (_, i) => ({
+    refId: String(i + 1),
+    backendNodeId: i + 1,
+    active: true,
+    role: 'link',
+    name: 'Item ' + String(i),
+    frameId: 'f'.repeat(32),
+    documentId: 'd'.repeat(75),
+    frameProvenance: 'page' as const,
+  }));
+  await store.setPageRefs(1, 'p1', { nextRef: refs.length + 1, refs });
+  const raw = storage.documents.get(1);
+  expect(raw).toBeDefined();
+  expect(raw?.length).toBeLessThanOrEqual(1024 * 1024);
+  expect((await store.read(1)).pages.p1?.refs?.refs).toEqual(refs);
+});

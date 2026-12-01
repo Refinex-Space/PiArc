@@ -12,12 +12,18 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { AgentSessionEvent } from '@earendil-works/pi-coding-agent';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { plainInput } from './input.js';
 import { isObject } from './items.js';
 import { Projector, type ProjectionSink } from './projector.js';
 import { InputQueue, type PiQueue } from './queue.js';
+
+// Recorded events have no wall-clock delays when replayed.
+beforeEach(() => {
+  vi.spyOn(performance, 'now').mockReturnValue(1000);
+});
+afterEach(() => vi.restoreAllMocks());
 
 const GOLDEN = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

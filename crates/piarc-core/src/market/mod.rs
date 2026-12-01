@@ -242,13 +242,21 @@ impl Market {
     ///
     /// The database failed.
     pub async fn status(&self) -> Result<MarketStatus> {
-        let (sync, (classified, indexed)) = self
+        let (sync, progress) = self
             .inner
             .storage
             .run(|s| Ok::<_, piarc_store::Error>((s.market_sync()?, s.market_classified()?)))
             .await??;
+        Ok(self.status_from(&sync, progress))
+    }
+
+    fn status_from(
+        &self,
+        sync: &piarc_store::MarketSync,
+        (classified, indexed): (i64, i64),
+    ) -> MarketStatus {
         let syncing = self.inner.syncing.load(Ordering::SeqCst);
-        Ok(MarketStatus {
+        MarketStatus {
             state: if syncing {
                 MarketSyncState::Syncing
             } else if sync.state == "failed" {
@@ -262,7 +270,7 @@ impl Market {
             classified: to_u64(classified),
             indexed: to_u64(indexed),
             problem: lock(&self.inner.problem).clone(),
-        })
+        }
     }
 
     /// Starts a sync in the background unless one runs or the index is fresh (`force`: even
@@ -390,13 +398,21 @@ impl Market {
             offset: i64::try_from(query.offset).unwrap_or(0),
             limit: i64::try_from(query.limit).unwrap_or(50),
         };
-        let (rows, total, counts) = self
+        // The storage worker serializes classification writes. Read status with the rows
+        // and category counts so a page cannot report completion for an older snapshot.
+        let (rows, total, counts, sync, progress) = self
             .inner
             .storage
             .run(move |s| {
                 let (rows, total) = s.market_query(&filter)?;
                 let counts = s.market_counts(&filter)?;
-                Ok::<_, piarc_store::Error>((rows, total, counts))
+                Ok::<_, piarc_store::Error>((
+                    rows,
+                    total,
+                    counts,
+                    s.market_sync()?,
+                    s.market_classified()?,
+                ))
             })
             .await??;
         Ok(MarketPage {
@@ -408,7 +424,7 @@ impl Market {
                 skill: to_u64(counts.skill),
                 prompt: to_u64(counts.prompt),
             },
-            status: self.status().await?,
+            status: self.status_from(&sync, progress),
             live,
         })
     }

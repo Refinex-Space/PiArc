@@ -1,7 +1,7 @@
 import type { Item } from '@piarc/protocol';
 import { describe, expect, it } from 'vitest';
 
-import { summarize, targetOf, verbOf } from './summary.js';
+import { fetchTarget, summarize, targetOf, verbOf } from './summary.js';
 
 const read = (id: string, path: string, status: Item['status'] = 'completed'): Item => ({
   type: 'dynamicToolCall',
@@ -132,4 +132,36 @@ describe('tool summaries', () => {
     };
     expect([verbOf(mcp), targetOf(mcp)]).toEqual(['mcp', 'github · search']);
   });
+});
+
+it('distinguishes search pages on one host and counts repeat attempts', () => {
+  const fetch = (itemId: string, query: string): Extract<Item, { type: 'webFetch' }> => ({
+    type: 'webFetch',
+    tool: 'WebFetch',
+    itemId,
+    status: 'completed',
+    arguments: {},
+    url: 'https://html.duckduckgo.com/html/?q=' + query + '&session=not-for-the-label',
+  });
+  const ordinary = {
+    ...fetch('ordinary', ''),
+    url: 'https://example.com/docs?page=2&p=password&token=opaque#private',
+  };
+  expect(fetchTarget(ordinary, true)).toBe('example.com/docs');
+  const items = [
+    fetch('1', 'agent+harness'),
+    fetch('2', '%22harness+engineer%22'),
+    fetch('3', 'agent+runtime'),
+  ];
+  expect(items.map(targetOf)).toEqual([
+    'html.duckduckgo.com · agent harness',
+    'html.duckduckgo.com · "harness engineer"',
+    'html.duckduckgo.com · agent runtime',
+  ]);
+  expect(summarize(items).parts).toEqual([
+    { verb: 'fetch', count: 3, target: 'html.duckduckgo.com' },
+  ]);
+  expect(summarize([fetch('1', 'agent+harness'), fetch('4', 'agent+harness')]).parts).toEqual([
+    { verb: 'fetch', count: 2, target: 'html.duckduckgo.com', repeated: true },
+  ]);
 });

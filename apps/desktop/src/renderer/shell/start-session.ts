@@ -82,6 +82,7 @@ export async function startSession(options: {
   readonly effort?: EffortLevel;
   readonly mode?: PermissionMode;
   readonly clientId: string;
+  readonly bindEnvironment?: (id: string) => Promise<boolean>;
   readonly watch: (sessionId: string) => () => void;
   readonly onStep: (step: StartStep) => void;
 }): Promise<string> {
@@ -95,6 +96,14 @@ export async function startSession(options: {
   const sessionId = field(created, 'sessionId');
   if (sessionId === undefined) {
     throw new Error('Core did not return a session id');
+  }
+  if (options.bindEnvironment) {
+    try {
+      if (!(await options.bindEnvironment(sessionId))) throw new StartDeclined();
+    } catch (error) {
+      discard(api, sessionId, existing);
+      throw error;
+    }
   }
   // The mode goes first: Bypass permissions asks natively, and declining it leaves the user on
   // the new-session view with the message instead of sending it under another mode.

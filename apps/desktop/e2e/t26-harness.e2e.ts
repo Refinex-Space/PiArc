@@ -249,6 +249,17 @@ test('next steps: run here sends the next input, a new session starts with the s
   await idle(page);
   const steps = page.getByTestId('next-step');
   await expect(steps).toHaveCount(2);
+  const lastAnswer = page.getByTestId('agent-message').last();
+  await expect(lastAnswer).toContainText('Pick a next step if you like.');
+  expect(
+    await lastAnswer.evaluate((answer) => {
+      const card = document.querySelector('[data-testid="next-steps"]');
+      return (
+        card !== null &&
+        Boolean(answer.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+    }),
+  ).toBe(true);
   await shoot(page, info, 'next-steps');
   await steps.nth(0).getByTestId('next-run-here').click();
   await expect(page.getByTestId('user-message').last()).toContainText(

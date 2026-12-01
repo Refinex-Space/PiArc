@@ -376,6 +376,31 @@ async fn concurrent_locked_updates_lose_nothing() {
 }
 
 #[tokio::test]
+async fn thr04_host_requests_cannot_name_an_unassigned_credential_namespace() {
+    let f = Fixture::new("namespace", Duration::from_secs(30));
+    let (peer, _frames) = Peer::channel(8);
+    for key in ["environment/w/e/r/f", "future/example"] {
+        for (method, params) in [
+            ("secrets/get", json!({ "key": key })),
+            ("secrets/set", json!({ "key": key, "value": {} })),
+            ("secrets/delete", json!({ "key": key })),
+            ("secrets/lock", json!({ "keys": ["provider/p", key] })),
+        ] {
+            let error = f
+                .call(&peer, method, params)
+                .await
+                .expect_err("private key");
+            assert_eq!(error.data.kind, ErrorKind::PermissionDenied, "{method}");
+        }
+    }
+    // A rejected mixed lock must not reserve any of its permitted keys or open the vault.
+    assert!(!f.dir.join("secrets.vault").exists());
+    f.call(&peer, "secrets/lock", json!({ "keys": ["provider/p"] }))
+        .await
+        .expect("provider key remains available");
+}
+
+#[tokio::test]
 async fn get_all_returns_only_the_requested_prefixes() {
     let f = Fixture::new("prefixes", Duration::from_secs(30));
     let (peer, _frames) = Peer::channel(16);
