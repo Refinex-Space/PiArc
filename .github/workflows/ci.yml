@@ -167,6 +167,11 @@ jobs:
 
       # package:desktop builds the Core module of the flavor before packaging; the dev form runs
       # the .vite/ bundle it writes.
+      - name: Cache verified speech downloads
+        uses: ./.github/actions/cache-speech-assets
+        with:
+          target: ${{ matrix.arch }}
+
       - name: Package the development flavor
         run: npm run package:desktop -- --flavor development
 

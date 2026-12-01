@@ -66,6 +66,11 @@ jobs:
       - name: Download the Electron binary (skipped by --ignore-scripts)
         run: node node_modules/electron/install.js
 
+      - name: Cache verified speech downloads
+        uses: ./.github/actions/cache-speech-assets
+        with:
+          target: ${{ matrix.arch }}
+
       - name: Package the development flavor (the measured app)
         run: npm run package:desktop -- --flavor development
 

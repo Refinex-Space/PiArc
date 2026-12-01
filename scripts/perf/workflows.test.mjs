@@ -100,3 +100,29 @@ it('keeps release checks scheduled when an independent desktop test fails', asyn
     );
   }
 });
+
+it('caches only locked speech downloads before desktop packaging jobs', async () => {
+  for (const file of ['ci.yml', 'nightly.yml', 'perf-nightly.yml', 'release.yml']) {
+    /** @type {unknown} */
+    const doc = parse(await readFile(path.join(repoRoot, '.github', 'workflows', file), 'utf8'));
+    if (!isRecord(doc) || !isRecord(doc.jobs)) throw new Error(file);
+    for (const [name, definition] of Object.entries(doc.jobs)) {
+      if (!isRecord(definition) || !Array.isArray(definition.steps)) continue;
+      const steps = definition.steps.filter(isRecord);
+      const pack = steps.findIndex(
+        (step) => typeof step.run === 'string' && step.run.includes('npm run package:desktop'),
+      );
+      if (pack < 0) continue;
+      expect(
+        steps.slice(0, pack).some((step) => step.uses === './.github/actions/cache-speech-assets'),
+        file + '/' + name,
+      ).toBe(true);
+    }
+  }
+  const action = await readFile(
+    path.join(repoRoot, '.github/actions/cache-speech-assets/action.yml'),
+    'utf8',
+  );
+  expect(action).toContain('path: .tools/cache/speech');
+  expect(action).toContain("hashFiles('third-party/speech-assets.lock.json')");
+});
