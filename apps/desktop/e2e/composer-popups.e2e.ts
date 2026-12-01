@@ -5,7 +5,7 @@
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, makeWorkspace, openFolder, test } from './sessions.js';
-import { idle, openSession, typeInComposer } from './t19.js';
+import { idle, openSession, prefer, typeInComposer } from './t19.js';
 
 const SKILLS = Object.fromEntries(
   Array.from({ length: 14 }, (_, i) => {
@@ -134,6 +134,7 @@ test('the + panel is a single grouped list anchored to the composer, with inline
   page,
   workspaces,
 }, info) => {
+  await prefer(page, { key: 'language', value: 'zh-CN' });
   const ws = await makeWorkspace(workspaces, 'plus panel', FILES);
   await openFolder(page, app, ws);
   const trigger = page.getByTestId('composer-add');
@@ -144,8 +145,16 @@ test('the + panel is a single grouped list anchored to the composer, with inline
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS('cursor', 'pointer');
   await expect(row).toHaveAccessibleDescription(/Does task number 3/u);
+  await expect(row.locator('.composer-add-source')).toHaveText('项目（.claude）');
+  await expect(
+    panel
+      .getByRole('menuitem', { name: 'piarc-word', exact: true })
+      .locator('.composer-add-source'),
+  ).toHaveText('PiArc 内置技能');
+  await expect(row).toHaveAccessibleDescription(/skill-03[/\\]SKILL\.md/u);
   await expect(row).not.toHaveAttribute('title');
   await row.hover();
+  await expect(page.locator('.tooltip[data-placed="true"]')).toContainText('SKILL.md');
   await expect(page.getByRole('menu')).toHaveCount(1);
   const card = await page.locator('.composer-box').boundingBox();
   const rect = await panel.boundingBox();

@@ -16,6 +16,13 @@ describe('parseCommandsList', () => {
             description: 'Review',
             argumentHint: '[file]',
           },
+          {
+            name: 'outline',
+            kind: 'skill',
+            source: 'plugin',
+            plugin: 'docs',
+            path: 'docs/skills/outline/SKILL.md',
+          },
           { kind: 'skill' },
         ],
         outputStyles: [{ name: 'Default', source: 'builtIn' }, { name: 7 }],
@@ -30,6 +37,14 @@ describe('parseCommandsList', () => {
         source: 'projectClaude',
         description: 'Review',
         argumentHint: '[file]',
+      },
+      {
+        name: 'outline',
+        kind: 'skill',
+        source: 'plugin',
+        plugin: 'docs',
+        path: 'docs/skills/outline/SKILL.md',
+        description: '',
       },
     ]);
     expect(list.styles).toEqual([{ name: 'Default', source: 'builtIn', description: '' }]);

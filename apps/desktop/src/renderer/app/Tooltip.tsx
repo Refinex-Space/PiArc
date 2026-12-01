@@ -55,6 +55,7 @@ export function TooltipLayer() {
     let current: HTMLElement | null = null;
     let timer: number | undefined;
     let warmUntil = 0;
+    let pointer: { x: number; y: number } | undefined;
     const hide = () => {
       view.clearTimeout(timer);
       if (current !== null) warmUntil = performance.now() + WARM_MS;
@@ -85,6 +86,7 @@ export function TooltipLayer() {
       }, delay);
     };
     const over = (event: PointerEvent) => {
+      pointer = { x: event.clientX, y: event.clientY };
       const element = tooltipOf(view, event.target);
       if (element === null) {
         if (current !== null) hide();
@@ -96,6 +98,7 @@ export function TooltipLayer() {
     // scrolled under it, or scrolled the hovered row into view after `pointerover`): the next
     // move over it opens the bubble again.
     const move = (event: PointerEvent) => {
+      pointer = { x: event.clientX, y: event.clientY };
       if (current !== null) return;
       const element = tooltipOf(view, event.target);
       if (element !== null) arm(element, false);
@@ -110,13 +113,35 @@ export function TooltipLayer() {
     const leave = () => {
       hide();
     };
+    const scroll = (event: Event) => {
+      const scroller = event.target;
+      const anchor = current;
+      hide();
+      if (
+        !anchor ||
+        !(scroller instanceof view.Element) ||
+        !scroller.hasAttribute('data-tooltip-follow-scroll') ||
+        !scroller.contains(anchor)
+      )
+        return;
+      const row = anchor.getBoundingClientRect();
+      const bounds = scroller.getBoundingClientRect();
+      if (row.bottom <= bounds.top || row.top >= bounds.bottom) return;
+      // Scrolling a row into view may finish after its hover or keyboard focus event.
+      if (
+        anchor.matches(':focus-visible') ||
+        (pointer && anchor.contains(doc.elementFromPoint(pointer.x, pointer.y)))
+      ) {
+        arm(anchor, false);
+      }
+    };
     doc.addEventListener('pointerover', over, true);
     doc.addEventListener('pointermove', move, true);
     doc.addEventListener('focusin', focus, true);
     doc.addEventListener('focusout', blur, true);
     doc.addEventListener('pointerdown', leave, true);
     doc.addEventListener('keydown', leave, true);
-    doc.addEventListener('scroll', leave, true);
+    doc.addEventListener('scroll', scroll, true);
     doc.documentElement.addEventListener('pointerleave', leave);
     view.addEventListener('blur', leave);
     return () => {
@@ -127,7 +152,7 @@ export function TooltipLayer() {
       doc.removeEventListener('focusout', blur, true);
       doc.removeEventListener('pointerdown', leave, true);
       doc.removeEventListener('keydown', leave, true);
-      doc.removeEventListener('scroll', leave, true);
+      doc.removeEventListener('scroll', scroll, true);
       doc.documentElement.removeEventListener('pointerleave', leave);
       view.removeEventListener('blur', leave);
     };

@@ -148,6 +148,7 @@ export interface PaletteCommand {
   /** Where it came from (`builtIn`, `projectClaude`, `user`, ...). */
   readonly source: string;
   readonly plugin?: string;
+  readonly path?: string;
   /** `builtIn` runs in the client; the others are sent as `/name arguments`. */
   readonly kind: string;
   readonly argumentHint?: string | undefined;

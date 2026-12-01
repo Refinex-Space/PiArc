@@ -1092,6 +1092,16 @@
   white-space: nowrap;
   color: var(--piarc-text-secondary);
 }
+.composer-add-source {
+  flex: 0 0 auto;
+  max-width: 38%;
+  margin-inline-start: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+}
 .composer-add-check {
   display: flex;
   margin-inline-start: auto;

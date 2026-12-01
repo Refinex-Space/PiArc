@@ -46,6 +46,7 @@ export function parseCommandsList(json: string): CommandsList {
                 name: entry.name,
                 kind: entry.kind,
                 source: entry.source,
+                ...(typeof entry.path === 'string' && entry.path ? { path: entry.path } : {}),
                 ...(typeof entry.plugin === 'string' ? { plugin: entry.plugin } : {}),
                 description: text(entry.description),
                 ...(typeof entry.argumentHint === 'string'

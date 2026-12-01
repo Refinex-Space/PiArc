@@ -864,6 +864,7 @@ export function Composer({
         id: 'skill-' + c.name,
         label: c.name,
         hint: c.description,
+        origin: skillOrigin(t, c),
         icon: <SkillIcon />,
         run: () => {
           const view = viewRef.current;
@@ -1270,6 +1271,14 @@ const SOURCE_LABELS: Readonly<Record<string, MessageId>> = {
 export function sourceLabel(t: (id: MessageId) => string, source: string): string {
   const id = Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source] : undefined;
   return id === undefined ? source : t(id);
+}
+
+function skillOrigin(t: ReturnType<typeof useApp>['t'], skill: PaletteCommand) {
+  const label =
+    skill.source === 'plugin' && skill.plugin
+      ? t('catalog.extensions.from', { id: revealBidi(skill.plugin) })
+      : sourceLabel(t, commandGroup(skill));
+  return { label, detail: skill.path ? label + ' · ' + revealBidi(skill.path) : label };
 }
 
 /** A browser context attachment (B3.5): its page and item count, expandable to the items. */

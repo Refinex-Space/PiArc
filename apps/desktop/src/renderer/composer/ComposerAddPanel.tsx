@@ -6,7 +6,9 @@ import { CheckIcon } from '../shell/icons.js';
 import type { MenuItem } from '../shell/Menu.js';
 import { isImeComposing } from './ime-guard.js';
 
-export type AddAction = Extract<MenuItem, { readonly run: () => void }>;
+export type AddAction = Extract<MenuItem, { readonly run: () => void }> & {
+  readonly origin?: { readonly label: string; readonly detail: string };
+};
 export interface AddSection {
   readonly id: string;
   readonly label: string;
@@ -101,6 +103,7 @@ export function ComposerAddPanel({
       role="menu"
       aria-label={t('composer.add')}
       className="composer-add-list interactive-list"
+      data-tooltip-follow-scroll=""
       onKeyDown={onKeyDown}
     >
       {sections
@@ -112,6 +115,10 @@ export function ComposerAddPanel({
             </div>
             {section.actions.map((action) => {
               const detailId = headingPrefix + section.id + '-' + action.id + '-detail';
+              const originId = detailId + '-origin';
+              const describedBy = [action.hint && detailId, action.origin && originId]
+                .filter(Boolean)
+                .join(' ');
               return (
                 <button
                   type="button"
@@ -120,7 +127,8 @@ export function ComposerAddPanel({
                   role={action.selected === undefined ? 'menuitem' : 'menuitemradio'}
                   aria-checked={action.selected}
                   aria-label={action.label}
-                  aria-describedby={action.hint ? detailId : undefined}
+                  aria-describedby={describedBy || undefined}
+                  data-tooltip={action.origin?.detail}
                   className="composer-add-option"
                   data-testid={action.testId ?? 'menu-' + action.id}
                   disabled={action.disabled}
@@ -139,6 +147,16 @@ export function ComposerAddPanel({
                     <span className="composer-add-hint" id={detailId}>
                       {action.hint}
                     </span>
+                  )}
+                  {action.origin && (
+                    <>
+                      <span className="composer-add-source" aria-hidden="true">
+                        {action.origin.label}
+                      </span>
+                      <span id={originId} className="visually-hidden">
+                        {action.origin.detail}
+                      </span>
+                    </>
                   )}
                   {action.selected && (
                     <span className="composer-add-check">
