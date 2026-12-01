@@ -1,0 +1,7 @@
+{
+  "jsonrpc": "2.0",
+  "id": 51,
+  "result": {
+    "endpoint": "https://example.invalid"
+  }
+}

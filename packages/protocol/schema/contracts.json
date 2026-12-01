@@ -999,6 +999,18 @@
     },
     {
       "kind": "request",
+      "method": "models/environmentAnalysis",
+      "name": "models/environmentAnalysis",
+      "schema": "ModelsEnvironmentAnalysisRequest"
+    },
+    {
+      "kind": "response",
+      "method": "models/environmentAnalysis",
+      "name": "models/environmentAnalysis/result",
+      "schema": "ModelsEnvironmentAnalysisResponse"
+    },
+    {
+      "kind": "request",
       "method": "environment/call",
       "name": "environment/call",
       "schema": "EnvironmentCallRequest"

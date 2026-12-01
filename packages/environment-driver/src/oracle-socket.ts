@@ -8,9 +8,18 @@ export function authorizeOracleTarget(target: DriverTarget) {
   if (approved || !net.isIP(target.ip)) throw new Fault('ScopeDenied');
   approved = target;
 }
-export function connect(port: number | string, host: string, ready: () => void) {
+export function addresses(host: string) {
   const target = approved;
-  if (Number(port) !== target?.port || host.toLowerCase() !== target.host.toLowerCase())
+  if (host.toLowerCase() !== target?.host.toLowerCase()) throw new Fault('ScopeDenied');
+  return [{ address: target.ip, family: net.isIP(target.ip) }];
+}
+export function connect(port: number | string, host: string, hostname: string, ready: () => void) {
+  const target = approved;
+  if (
+    Number(port) !== target?.port ||
+    hostname.toLowerCase() !== target.host.toLowerCase() ||
+    !(host === target.ip || host.toLowerCase() === target.host.toLowerCase())
+  )
     throw new Fault('ScopeDenied');
   return net.connect(target.port, target.ip, ready);
 }

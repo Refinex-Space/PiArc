@@ -11,7 +11,7 @@ import type {
   RewindRequest,
 } from '@piarc/protocol';
 
-import type { ResourceTarget, ResourceEdit, ResourceAction } from './environment-resources.js';
+import type { ResourceTarget, ResourceEditInput, ResourceAction } from './environment-resources.js';
 import type { EnvironmentChoice } from './environment-selection.js';
 import type { CatalogChange } from './environments.js';
 import type { ImageInput, ImageSettingsRequest } from './markdown-images.js';
@@ -1266,7 +1266,7 @@ export interface PiarcApi {
    */
   webSearchSettings(): Promise<string>;
   environmentResources(target: ResourceTarget): Promise<string>;
-  editEnvironmentResource(target: ResourceTarget, edit: ResourceEdit): Promise<boolean>;
+  editEnvironmentResource(target: ResourceTarget, edit: ResourceEditInput): Promise<boolean>;
   environmentResourceAction(
     target: ResourceTarget,
     id: string,

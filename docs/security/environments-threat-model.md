@@ -46,3 +46,10 @@ flowchart LR
 | ENV-07 | SQLite 写入中断或进程崩溃导致旧密码丢失，或回收了其他资源的凭据 | 高，轮换会跨两个存储 | 先登记不可变代次；Vault 落盘后再以版本条件替换指针。恢复按未引用行和固定命名空间清理，使用故障注入及重新打开验证 |
 
 严重风险需要阻断发布。高风险须有实际覆盖相关边界的证据。中风险优先测可观察的效果，如被取消的操作已退出、日志不含原文。单次连通、契约 mock 和一次桌面截图都不能证明其余数据流安全。
+
+## 验收入口
+
+- `crates/piarc-testkit/tests/sessions/environments.rs` 经设置 API、保险箱、真实工作区 Host 与严格 mock 检查认证、范围外拒绝、原生确认、单次写入及结果披露。MySQL 用例还在审批等待期间关闭生产写入窗口，批准旧卡后核对表内数据仍然存在。
+- `scripts/environments/service-integration.py --core redis elasticsearch http nacos tls` 用独立客户端读回确切值。Redis 用例通过两个资源核对复制前后的值，隔离模型只处理获批字段，主会话取得有限结论。HTTP 与 Redis TLS 用例用固定回环 IP 连接，为原始主机名验证证书。
+- `scripts/environments/oracle-integration.py --core --tls` 使用临时 TCPS 监听器和私有 CA，检查主机名、信任根和操作结果。驱动构建会核对 Oracle Thin 的地址解析、套接字、监听器重定向和两处 TLS 证书处理代码。任一补丁定位失效即停止构建。
+- `environment_resources::tests` 检查证据的会话、绑定、字段、行数与版本，生产授权的过期和配置变更，旧 MySQL 记录以及资源类型标记。`environment_runtime::policy::tests` 检查未登记操作和多余回执字段。`piarc-config` 的托管策略测试覆盖多来源限制及错误类型。

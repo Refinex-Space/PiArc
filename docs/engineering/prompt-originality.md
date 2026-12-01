@@ -75,3 +75,7 @@ T27 的摘要提示另与 Pi 1.5.2 自带的摘要提示（`node_modules/@earend
 ## 会话标题请求（ADR-0106）
 
 `SESSION_TITLE_SYSTEM`（`agent-host/src/harness/prompts/session-title.ts`）是按首条消息给新会话起标题的辅助请求的 system 文本，脚本自此一并取出。按 ADR-0106 自写：调研只记录了参考实现的行为（何时触发、标题的长度与语言、不回答原问题），写作时没有打开参考仓库的提示词原文。2026-11-27 做 10 词窗口比对，PiArc 词数 10883，0 个匹配窗口。
+
+## 环境工具与隔离分析
+
+环境工具的英文指引和隔离分析的请求文案也参与连续 10 词比对。2026-12-01 执行 `node scripts/dev/check-prompt-originality.mjs`，比对 3,533 份参考文件，PiArc 词数 10,998，匹配窗口为 0。

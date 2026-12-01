@@ -34,6 +34,8 @@ use crate::settings::Issue;
 /// JSON Pointers that only managed settings may set (design addendum section 5.3); other
 /// layers lose them in the merge.
 pub const ONLY: &[&str] = &[
+    "/disableEnvironmentDisclosure",
+    "/disableEnvironmentTransfers",
     "/allowManagedHooksOnly",
     "/allowManagedPermissionRulesOnly",
     "/allowManagedMcpServersOnly",
@@ -53,6 +55,8 @@ pub(super) fn managed_http_lists(managed: Option<&Value>) -> impl Iterator<Item 
 /// value, the merged value is restrictive (section 6.3); a wrong type reads as restrictive
 /// (section 8.1).
 pub const LOCKS: &[(&str, Restrictive)] = &[
+    ("/disableEnvironmentDisclosure", Restrictive::True),
+    ("/disableEnvironmentTransfers", Restrictive::True),
     ("/allowManagedHooksOnly", Restrictive::True),
     ("/allowManagedPermissionRulesOnly", Restrictive::True),
     ("/allowManagedMcpServersOnly", Restrictive::True),

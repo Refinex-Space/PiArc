@@ -368,13 +368,26 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await checkState(settings, 'dialog:environment-edit');
   await envEditor.getByLabel('Name', { exact: true }).fill('Accessibility fixture');
   await envEditor.getByRole('button', { name: 'Save', exact: true }).click();
-  await envPage.getByRole('button', { name: 'Resources', exact: true }).click();
-  const resources = settings.getByTestId('environment-resources-dialog');
-  await checkState(settings, 'dialog:environment-resources');
-  await resources.getByRole('button', { name: 'Add MySQL resource', exact: true }).click();
+  await envPage.getByRole('button', { name: 'Accessibility fixture', exact: true }).click();
+  const resources = envPage.getByRole('region', {
+    name: 'Resources in Accessibility fixture',
+    exact: true,
+  });
+  await checkState(settings, 'state:environment-resources');
+  await envPage.getByRole('button', { name: 'Add resource', exact: true }).click();
+  const resourceEditor = settings.getByTestId('environment-resource-editor');
   await checkState(settings, 'dialog:environment-resource-edit');
-  await settings.keyboard.press('Escape');
+  await resourceEditor.getByLabel('Resource name').fill('HTTP fixture');
+  await resourceEditor.getByLabel('Stable alias').fill('sample');
+  await resourceEditor.getByLabel('Resource type').selectOption('http');
+  await resourceEditor.getByLabel('Host', { exact: true }).fill('127.0.0.1');
+  await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
+  await resourceEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await resources.getByRole('button', { name: 'More actions for HTTP fixture' }).click();
+  await resources.getByRole('menuitem', { name: 'Operation history' }).click();
+  await checkState(settings, 'state:environment-resource-history');
   await resources.getByRole('button', { name: 'Close', exact: true }).click();
+  await envPage.getByRole('button', { name: 'Accessibility fixture', exact: true }).click();
   // B5.1: the Chrome import dialog (the test home has no Chrome).
   await settings.getByTestId('settings-nav-browser').click();
   await settings.getByTestId('browser-import-open').click();

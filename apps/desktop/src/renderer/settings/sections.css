@@ -567,7 +567,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  max-height: calc(100% - var(--piarc-space-6));
+  max-height: calc(100% - 2 * var(--piarc-space-5));
 }
 .environment-dialog > form {
   display: flex;
@@ -575,8 +575,7 @@
   flex-direction: column;
   min-height: 0;
 }
-.environment-dialog .environment-fields,
-.environment-dialog .environment-resource-list {
+.environment-dialog .environment-fields {
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -587,4 +586,154 @@
 }
 .environment-dialog .environment-actions {
   padding-block-end: 0;
+}
+
+/* Each environment owns its resource list in the settings page. */
+.environment-group {
+  border-block-end: 1px solid var(--settings-divider);
+}
+.environment-group-head.settings-item {
+  border: 0;
+}
+.environment-group-head h4 {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 var(--piarc-space-2);
+  flex: 1;
+  margin: 0;
+  min-width: 0;
+}
+:root[data-app] .environment-disclosure,
+:root[data-app] .environment-resource-name {
+  background: transparent;
+  border: 0;
+  text-align: start;
+  cursor: pointer;
+  border-radius: var(--piarc-radius-sm);
+  color: var(--piarc-text-primary);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.environment-disclosure {
+  display: flex;
+  align-items: center;
+  max-width: 100%;
+  min-width: 0;
+  gap: var(--piarc-space-2);
+  padding: var(--piarc-space-1) 0;
+}
+.environment-disclosure > svg {
+  flex: none;
+  color: var(--piarc-text-secondary);
+}
+.environment-disclosure[aria-expanded='true'] > svg {
+  transform: rotate(90deg);
+}
+.environment-disclosure::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+}
+.environment-group-name,
+.environment-group-meta {
+  overflow-wrap: anywhere;
+}
+.environment-group-kind,
+.environment-group-meta {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  font-weight: var(--piarc-font-weight-regular);
+}
+.environment-group-meta {
+  padding-inline-start: var(--piarc-space-5);
+  flex-basis: 100%;
+  text-align: start;
+}
+.environment-resource-list {
+  margin-inline-start: calc(var(--piarc-space-5) + var(--piarc-space-2));
+  padding-block-end: var(--piarc-space-2);
+  min-width: 0;
+}
+.environment-empty {
+  margin: var(--piarc-space-1) 0 var(--piarc-space-3);
+}
+.environment-resource-search.input {
+  width: min(100%, 18rem);
+  margin-block: var(--piarc-space-1) var(--piarc-space-2);
+}
+.environment-resource-list .settings-item {
+  display: grid;
+  grid-template-columns: var(--piarc-space-4) minmax(0, 1fr) auto;
+  gap: var(--piarc-space-2);
+  align-items: center;
+}
+.environment-resource-list .settings-item > svg {
+  color: var(--piarc-text-secondary);
+}
+.environment-resource-list .settings-item:last-child {
+  border: 0;
+}
+.environment-resource-list .settings-item-body {
+  min-width: 0;
+}
+:root[data-app] .environment-resource-name {
+  padding: var(--piarc-space-1) 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.environment-resource-name:hover {
+  text-decoration: underline;
+}
+.environment-history {
+  margin-block: var(--piarc-space-2);
+  overflow-wrap: anywhere;
+}
+.environment-history > div {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-3);
+}
+.environment-history h5 {
+  margin: 0;
+  font-size: inherit;
+}
+.environment-history ul {
+  padding-inline-start: var(--piarc-space-4);
+}
+@media (max-width: 560px) {
+  .environment-resource-list {
+    margin-inline-start: var(--piarc-space-4);
+  }
+  .environment-group-head {
+    gap: var(--piarc-space-1);
+  }
+}
+
+/* Allow the project picker to move below the title when both no longer fit. */
+.settings-page-body:has(.environment-catalog) .settings-page-head {
+  flex-wrap: wrap;
+}
+.settings-page-body:has(.environment-catalog) .settings-page-heading {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+.environment-resource-list .settings-item-detail {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.settings-page-body:has(.environment-catalog) .settings-page-actions {
+  margin-inline-start: auto;
+  max-width: 100%;
+}
+.environment-resource-meta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--piarc-space-2);
+}
+.environment-resource-state[data-checked='authenticated'],
+.environment-resource-state[data-checked='reachable'] {
+  color: var(--piarc-text-success);
 }

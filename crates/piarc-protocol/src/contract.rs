@@ -21,7 +21,7 @@ use crate::context::{
     ContextSettingsGet, FsChanges, FsForgetReads, SessionGetContextUsage, SessionRemind,
     SessionUsage,
 };
-use crate::environment::EnvironmentCall;
+use crate::environment::{EnvironmentCall, ModelsEnvironmentAnalysis};
 use crate::exec::{ExecKill, ExecOutput, ExecRun, ExecShells};
 use crate::fs::{FsGlob, FsGrep, FsList, FsMkdir, FsPdf, FsRead, FsSpill, FsStat, FsWrite};
 use crate::handshake::HostHello;
@@ -343,6 +343,8 @@ pub static CONTRACTS: &[Contract] = &[
     response::<FsChanges>("fs/changes/result"),
     request::<FsForgetReads>(FsForgetReads::NAME),
     response::<FsForgetReads>("fs/forgetReads/result"),
+    request::<ModelsEnvironmentAnalysis>(ModelsEnvironmentAnalysis::NAME),
+    response::<ModelsEnvironmentAnalysis>("models/environmentAnalysis/result"),
     request::<EnvironmentCall>(EnvironmentCall::NAME),
     response::<EnvironmentCall>("environment/call/result"),
     request::<WebFetch>(WebFetch::NAME),

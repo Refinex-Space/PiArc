@@ -1,8 +1,11 @@
 //! Resolve environmental authority solely from a live Core session. The session actor and
 //! tool policy use the same attachment and revision checks as the settings window.
-use super::environment_resources::{Mysql, visible_environment};
+mod disclosure;
+mod policy;
+use super::environment_resources::{ResourceConfig, visible_environment};
 use super::environments::denied;
 use crate::error::Error;
+use disclosure::{analyze, resolve_copy};
 use piarc_protocol::environment::EnvironmentInput;
 use piarc_protocol::policy::PermissionMode;
 use piarc_store::environment_resources::Resource;
@@ -69,8 +72,11 @@ pub(crate) async fn available(storage: &Storage, session: &str, workspace: &Path
     storage
         .run(move |s| {
             Ok(s.resources(&t.scope()?)?.is_some_and(|rows| {
-                rows.iter()
-                    .any(|r| r.fields.agent_access && r.fields.enabled && r.secret_id.is_some())
+                rows.iter().any(|r| {
+                    r.fields.agent_access
+                        && r.fields.enabled
+                        && (r.secret_id.is_some() || r.kind == "custom")
+                })
             }))
         })
         .await?
@@ -123,9 +129,9 @@ pub(super) async fn invoke(
         .resource_rows(&target)
         .await
         .map_err(|e| e.to_error_object())?;
-    let permitted = resources
-        .into_iter()
-        .filter(|r| r.fields.enabled && r.fields.agent_access && r.secret_id.is_some());
+    let permitted = resources.into_iter().filter(|r| {
+        r.fields.enabled && r.fields.agent_access && (r.secret_id.is_some() || r.kind == "custom")
+    });
     if matches!(parsed, EnvironmentInput::List) {
         return Ok(
             json!({"status":"success","data":{"untrusted":true,"resources":permitted.map(|r|summary(&r)).collect::<Vec<_>>()}}),
@@ -154,7 +160,38 @@ pub(super) async fn invoke(
 
 fn operation(input: EnvironmentInput) -> Result<(String, Value)> {
     match input {
+        EnvironmentInput::Analyze {
+            resource_id,
+            operation_id,
+            fields,
+            limit,
+            purpose,
+        } => Ok((
+            resource_id,
+            json!({"kind":"analyze","operationId":operation_id,"fields":fields,"limit":limit,"purpose":purpose}),
+        )),
         EnvironmentInput::List => Err(denied("UnsupportedOperation")),
+        EnvironmentInput::Copy {
+            resource_id,
+            source,
+            destination,
+        } => {
+            use piarc_protocol::environment::CopyDestination;
+            let mut op = match destination {
+                CopyDestination::Insert { table, field } => {
+                    json!({"kind":"insert","table":table,"fields":[field],"source":source})
+                }
+                CopyDestination::PutObject { object, document } => {
+                    json!({"kind":"putObject","object":object,"document":document,"source":source})
+                }
+            };
+            if op.get("document") == Some(&Value::Null)
+                && let Some(fields) = op.as_object_mut()
+            {
+                fields.remove("document");
+            }
+            Ok((resource_id, op))
+        }
         EnvironmentInput::Check { resource_id } => Ok((resource_id, json!({"kind":"check"}))),
         EnvironmentInput::Inspect {
             resource_id,
@@ -234,19 +271,17 @@ async fn check_context(ctx: &super::Ctx, c: &Call<'_>, write: bool) -> Result<()
 async fn admit_operation(
     ctx: &super::Ctx,
     c: &Call<'_>,
-    cfg: &Mysql,
+    cfg: &ResourceConfig,
     kind: &str,
     mode: PermissionMode,
-) -> Result<(piarc_store::environments::Environment, bool)> {
-    let write = matches!(kind, "insert" | "update" | "delete");
-    if let Some(table) = c.op["table"].as_str()
-        && !cfg.tables.iter().any(|t| t == table)
-    {
-        return Err(denied("ScopeDenied"));
-    }
-    if kind == "routines" {
-        return Err(denied("ScopeDenied"));
-    }
+) -> Result<(
+    piarc_store::environments::Environment,
+    bool,
+    Option<std::time::Instant>,
+)> {
+    let policy = policy::lookup(&c.resource.kind, kind)?;
+    policy.check_scope(&c.resource.kind, c.op, cfg)?;
+    let write = policy.write;
     if write && (!cfg.allow_writes || mode == PermissionMode::Plan) {
         return Err(denied("ScopeDenied"));
     }
@@ -261,40 +296,63 @@ async fn admit_operation(
     {
         return Err(denied("ScopeDenied"));
     }
-    if write && env.fields.kind == "production" {
-        return Err(denied("ProductionWriteGrantRequired"));
-    }
+    let window = if write && env.fields.kind == "production" {
+        Some(
+            ctx.environment_writer
+                .lock()
+                .await
+                .active(c.target, &c.resource.id, c.resource.revision)
+                .ok_or_else(|| denied("ProductionWriteGrantRequired"))?,
+        )
+    } else {
+        None
+    };
     let approved = ctx
         .resolve_resource(c.target, &c.resource.id, c.resource.revision)
         .await?;
     if cfg.addresses.is_empty() || approved != cfg.addresses {
         return Err(denied("TargetConfirmationRequired"));
     }
-    Ok((env, write))
+    Ok((env, write, window))
 }
 
 async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Value> {
-    let cfg: Mysql =
-        serde_json::from_str(&c.resource.config).map_err(|_| denied("invalidConfiguration"))?;
+    let cfg: ResourceConfig = ResourceConfig::stored(c.resource)?;
     let kind = c.op["kind"]
         .as_str()
         .ok_or_else(|| denied("invalidRequest"))?;
-    let (env, write) = admit_operation(ctx, &c, &cfg, kind, mode).await?;
+    let admission = admit_operation(ctx, &c, &cfg, kind, mode).await;
+    let (name, write) = admission
+        .as_ref()
+        .map_or((c.target.environment.as_str(), false), |(env, write, _)| {
+            (env.fields.name.as_str(), *write)
+        });
     let operation_id = super::new_session_id()?;
-    let detail = json!({"environment":env.fields.name,"resource":c.resource.fields.alias,"database":cfg.database,"operation":c.op,
-        "workspaceId":c.target.owner.id,"environmentId":env.id,"resourceId":c.resource.id,"sessionId":c.id,
+    let detail = json!({"environment":name,"resource":c.resource.fields.alias,"database":cfg.database,"operation":c.op,
+        "workspaceId":c.target.owner.id,"environmentId":c.target.environment,"resourceId":c.resource.id,"sessionId":c.id,
         "bindingRevision":c.binding,"configRevision":c.resource.revision,"secretRevision":c.resource.secret_id});
     let hash = digest(&detail)?;
+    let audit_kind = if c.op.get("source").is_some() {
+        "copy"
+    } else {
+        kind
+    };
+    let risk = match policy::lookup(&c.resource.kind, kind).map(|p| p.write) {
+        Ok(true) => 2,
+        Ok(false) if kind == "analyze" => 2,
+        Ok(false) => 1,
+        Err(_) => 0,
+    };
     let now = crate::storage::now_ms();
     let record_id = operation_id.clone();
     let (session, call, workspace, environment, resource) = (
         c.id.to_owned(),
         c.call.to_owned(),
         c.target.owner.id.clone(),
-        env.id.clone(),
+        c.target.environment.clone(),
         c.resource.id.clone(),
     );
-    let (binding, config, op) = (c.binding, c.resource.revision, kind.to_owned());
+    let (binding, config, op) = (c.binding, c.resource.revision, audit_kind.to_owned());
     let reserved = ctx
         .storage
         .run(move |s| {
@@ -308,7 +366,7 @@ async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Valu
                 binding,
                 config,
                 kind: &op,
-                risk: if write { 2 } else { 1 },
+                risk,
                 digest: &hash,
                 now,
             })
@@ -317,24 +375,14 @@ async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Valu
     if !reserved {
         return Err(denied("DuplicateOperation"));
     }
-    let result = execute_reviewed(ctx, &c, &cfg, write, &operation_id, &detail).await;
-    let (decision, status, affected) = match &result {
-        Ok(data) => (
-            if write { "approved" } else { "read" },
-            "success",
-            data["affectedRows"].as_i64(),
-        ),
-        Err(e) => (
-            "refusedOrFailed",
-            match e.to_string().as_str() {
-                "OutcomeUnknown" => "outcomeUnknown",
-                "ApprovalDenied" => "denied",
-                "Cancelled" => "cancelled",
-                _ => "failed",
-            },
-            None,
-        ),
+    let result = match &admission {
+        Err(e) => Err(Error::feature(&e.to_error_object())),
+        Ok(_) if kind == "analyze" => analyze(ctx, &c, &operation_id, name).await,
+        Ok((_, _, window)) => {
+            execute_reviewed(ctx, &c, &cfg, write, &operation_id, &detail, *window).await
+        }
     };
+    let (decision, status, affected) = audit_outcome(&result, write || kind == "analyze");
     let finished = operation_id.clone();
     let elapsed = crate::storage::now_ms().saturating_sub(now);
     ctx.storage
@@ -344,36 +392,100 @@ async fn run(ctx: &super::Ctx, c: Call<'_>, mode: PermissionMode) -> Result<Valu
         .await??;
     let data = result?;
     Ok(
-        json!({"status":"success","data":{"operationId":operation_id,"environment":env.fields.name,"resource":c.resource.fields.alias,"untrusted":true,"durationMs":elapsed,"result":data}}),
+        json!({"status":"success","data":{"operationId":operation_id,"environment":name,"resource":c.resource.fields.alias,"untrusted":true,"durationMs":elapsed,"result":data}}),
     )
+}
+
+fn audit_outcome(
+    result: &Result<Value>,
+    reviewed: bool,
+) -> (&'static str, &'static str, Option<i64>) {
+    match result {
+        Ok(data) => (
+            if reviewed { "approved" } else { "read" },
+            "success",
+            data["affectedRows"].as_i64(),
+        ),
+        Err(e) => (
+            "refusedOrFailed",
+            match e.to_string().as_str() {
+                "OutcomeUnknown" => "outcomeUnknown",
+                "ApprovalDenied"
+                | "ScopeDenied"
+                | "ManagedPolicyDenied"
+                | "ProductionWriteGrantRequired"
+                | "UntrustedWorkspace" => "denied",
+                "Cancelled" => "cancelled",
+                _ => "failed",
+            },
+            None,
+        ),
+    }
+}
+
+async fn review_write(
+    ctx: &super::Ctx,
+    c: &Call<'_>,
+    id: &str,
+    detail: &Value,
+    cfg: &ResourceConfig,
+) -> Result<()> {
+    let mut facts = json!({"environment":detail["environment"],"resource":detail["resource"],"database":cfg.database,"operation":c.op});
+    if let Some(source) = c.op.get("source") {
+        if disclosure::managed_blocks(ctx, "disableEnvironmentTransfers") {
+            return Err(denied("ManagedPolicyDenied"));
+        }
+        let rows = ctx.resource_rows(c.target).await?;
+        let row = rows
+            .iter()
+            .find(|r| source["resourceId"] == r.id && r.id != c.resource.id)
+            .ok_or_else(|| denied("ScopeDenied"))?;
+        let guard = ctx.environment_writer.lock().await;
+        if !guard.has_evidence(
+            c.target,
+            row,
+            c.id,
+            c.binding,
+            source["operationId"].as_str().unwrap_or_default(),
+        ) {
+            return Err(denied("ResultExpired"));
+        }
+        facts["sourceResource"] = json!(row.fields.alias);
+    }
+    let review = serde_json::to_string_pretty(&facts).map_err(|_| denied("invalidRequest"))?;
+    if review.len() > 8192 {
+        return Err(denied("ResultLimitExceeded"));
+    }
+    ctx.tool_io
+        .ask_environment(
+            c.id,
+            id,
+            detail["environment"].as_str().unwrap_or_default(),
+            review,
+            c.peer,
+            &ctx.cancel,
+        )
+        .await
+        .map_err(|e| Error::feature(&e))?;
+    Ok(())
 }
 
 async fn execute_reviewed(
     ctx: &super::Ctx,
     c: &Call<'_>,
-    cfg: &Mysql,
+    cfg: &ResourceConfig,
     write: bool,
     id: &str,
     detail: &Value,
+    window: Option<std::time::Instant>,
 ) -> Result<Value> {
     if write {
-        let review=serde_json::to_string_pretty(&json!({"environment":detail["environment"],"resource":detail["resource"],"database":cfg.database,"operation":c.op})).map_err(|_|denied("invalidRequest"))?;
-        if review.len() > 8192 {
-            return Err(denied("ResultLimitExceeded"));
-        }
-        ctx.tool_io
-            .ask_environment(
-                c.id,
-                id,
-                detail["environment"].as_str().unwrap_or_default(),
-                review,
-                c.peer,
-                &ctx.cancel,
-            )
-            .await
-            .map_err(|e| Error::feature(&e))?;
+        review_write(ctx, c, id, detail, cfg).await?;
     }
-    let _guard = ctx.environment_writer.lock().await;
+    let mut guard = ctx.environment_writer.lock().await;
+    if window.is_some() && guard.active(c.target, &c.resource.id, c.resource.revision) != window {
+        return Err(denied("ProductionWriteGrantRequired"));
+    }
     check_context(ctx, c, write).await?;
     let ips = ctx
         .resolve_resource(c.target, &c.resource.id, c.resource.revision)
@@ -382,6 +494,7 @@ async fn execute_reviewed(
         return Err(denied("ConfigChanged"));
     }
     let mut op = c.op.clone();
+    resolve_copy(ctx, c, &guard, &mut op).await?;
     if op["table"].is_null()
         && let Some(map) = op.as_object_mut()
     {
@@ -401,27 +514,45 @@ async fn execute_reviewed(
     {
         return Err(denied("DuplicateOperation"));
     }
+    if op["kind"] == "objects" {
+        return Ok(json!({"objects":cfg.objects}));
+    }
+    if window.is_some_and(|end| end <= std::time::Instant::now()) {
+        return Err(denied("ProductionWriteGrantRequired"));
+    }
     let job = ctx.drive_resource(c.target, c.resource, cfg, ips[0], &op, write);
     let data = tokio::select! {biased;
         ()=c.peer.closed()=>return Err(denied(if write{"OutcomeUnknown"}else{"Cancelled"})),
         result=job=>result?.map_err(denied)?,
     };
+    let summary = policy::project_result(&c.resource.kind, &op, &data)
+        .map_err(|e| if write { denied("OutcomeUnknown") } else { e })?;
     match op["kind"].as_str() {
-        Some("select") => Ok(
-            json!({"rowCount":data["rows"].as_array().map_or(0,Vec::len),"columns":op["fields"],"visibility":"summary"}),
-        ),
-        Some("count") => {
-            let total = &data["rows"][0][0];
-            if !total.is_u64()
-                && !total
-                    .as_str()
-                    .is_some_and(|s| s.len() <= 20 && s.bytes().all(|b| b.is_ascii_digit()))
-            {
-                return Err(denied("invalidResult"));
-            }
-            Ok(json!({"count":total}))
-        }
-        Some("routines") => Err(denied("ScopeDenied")),
-        _ => Ok(data),
+        Some("select") => guard.capture(
+            c.target,
+            c.resource,
+            id,
+            &json!({"columns":op["fields"],"rows":data["rows"]}),
+            c.id,
+            c.binding,
+        )?,
+        Some("searchIndex") => guard.capture(
+            c.target,
+            c.resource,
+            id,
+            &data["localValue"],
+            c.id,
+            c.binding,
+        )?,
+        Some("readObject") if data["found"] == true => guard.capture(
+            c.target,
+            c.resource,
+            id,
+            &data["localValue"],
+            c.id,
+            c.binding,
+        )?,
+        _ => {}
     }
+    Ok(summary)
 }

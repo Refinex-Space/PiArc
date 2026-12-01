@@ -19,6 +19,7 @@ import {
   CircleDashed,
   CircleStop,
   Copy,
+  Database,
   Download,
   CornerDownLeft,
   Ellipsis,
@@ -143,6 +144,7 @@ function glyph(Shape: LucideIcon) {
 export const PlusIcon = glyph(Plus);
 export const GearIcon = glyph(Settings);
 export const FolderIcon = glyph(Folder);
+export const DatabaseIcon = glyph(Database);
 export const LayersIcon = glyph(Layers);
 export const PinIcon = glyph(Pin);
 export const ArrowUpIcon = glyph(ArrowUp);

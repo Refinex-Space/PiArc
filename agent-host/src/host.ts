@@ -1,5 +1,6 @@
 // The Agent Host program, independent of the real process: wires the AHP connection, the
 // handshake, the request handlers and the orderly shutdown. start.ts runs it on stdio.
+import { analyzeEnvironment } from './providers/environment-analysis.js';
 import path from 'node:path';
 
 import { PROTOCOL_VERSION, isPermissionMode } from '@piarc/protocol';
@@ -297,6 +298,13 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     );
   });
   // Checks of the settings window (ADR-0083).
+  connection.handle('models/environmentAnalysis', async (params) => {
+    const method = 'models/environmentAnalysis';
+    return analyzeEnvironment(
+      (await sessions(method)).workspace.modelRuntime,
+      paramsObject(method, params),
+    );
+  });
   connection.handle('models/test', async (params) => {
     const method = 'models/test';
     const fields = paramsObject(method, params);

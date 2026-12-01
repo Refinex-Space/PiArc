@@ -38,7 +38,8 @@ export function safeError(error: unknown, pendingWrite: boolean) {
     code === 'ER_PROCACCESS_DENIED_ERROR'
   )
     return 'PermissionDenied';
-  if (typeof code === 'string' && /CERT|SSL|TLS|ISSUER/u.test(code)) return 'TlsFailed';
+  if (typeof code === 'string' && /CERT|SSL|TLS|ISSUER|UNABLE_TO_VERIFY_LEAF_SIGNATURE/u.test(code))
+    return 'TlsFailed';
   if (pendingWrite) return 'OutcomeUnknown';
   if (code === 'ETIMEDOUT') return 'ConnectionTimeout';
   if (code === 'ENETUNREACH' || code === 'ECONNREFUSED' || code === 'EHOSTUNREACH')

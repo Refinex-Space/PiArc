@@ -1,8 +1,9 @@
-import { BrowserWindow, type WebContents, type IpcMainInvokeEvent } from 'electron';
+import { BrowserWindow, dialog, type WebContents, type IpcMainInvokeEvent } from 'electron';
 import { isAbsolute } from 'node:path';
 import { isIP } from 'node:net';
 import { IPC_CHANNELS } from '../../shared/ipc.js';
 import {
+  record,
   targetOf,
   resourceEdit,
   resourceRows,
@@ -46,34 +47,54 @@ export function registerResourceHandlers(
             (r) => r.id === edit.id && r.revision === edit.revision,
           );
     if (edit.op !== 'create' && !old) throw new Error('Resource revision changed');
-    const shown = edit.op === 'delete' ? old : edit;
+    const shown = edit.op === 'delete' || edit.op === 'productionWindow' ? old : edit;
     if (!shown) throw new Error('Resource unavailable');
-    const overview = language.t('env.resource.confirmDetails', {
-      name: shown.fields.name,
-      alias: shown.fields.alias,
-      host: shown.config.host,
-      port: shown.config.port,
-      database: shown.config.database,
-      user: shown.config.user,
-      transport: language.t(
-        shown.config.developmentPlaintext ? 'env.resource.plain' : 'env.resource.tls',
-      ),
-      access: language.t(shown.fields.agentAccess ? 'env.enabled' : 'env.disabled'),
-    });
+    const overview =
+      shown.kind === 'custom'
+        ? language.t('env.resource.customReview', {
+            name: shown.fields.name,
+            alias: shown.fields.alias,
+            description: shown.fields.description,
+            access: language.t(shown.fields.agentAccess ? 'env.enabled' : 'env.disabled'),
+          })
+        : language.t('env.resource.confirmDetails', {
+            name: shown.fields.name,
+            alias: shown.fields.alias,
+            host: shown.config.host,
+            port: shown.config.port,
+            database: shown.config.database,
+            user: shown.config.user,
+            transport: language.t(
+              shown.config.developmentPlaintext ? 'env.resource.plain' : 'env.resource.tls',
+            ),
+            access: language.t(shown.fields.agentAccess ? 'env.enabled' : 'env.disabled'),
+          });
     const detail =
+      language.t(`env.type.${shown.kind}`) +
+      ' · ' +
       overview +
       '\n' +
       language.t('env.resource.scopeReview', {
-        tables: shown.config.tables?.length
-          ? shown.config.tables.join(', ')
-          : language.t('env.none'),
+        tables:
+          shown.config.objects?.length || shown.config.tables?.length
+            ? (shown.config.objects?.length
+                ? shown.config.objects
+                : (shown.config.tables ?? [])
+              ).join(', ')
+            : language.t('env.none'),
         writes: language.t(shown.config.allowWrites ? 'env.enabled' : 'env.disabled'),
       });
     const approved = await confirm.ask(
       BrowserWindow.fromWebContents(e.sender),
       {
         message: language.t(
-          edit.op === 'delete' ? 'env.resource.confirmDelete' : 'env.resource.confirmSave',
+          edit.op === 'productionWindow'
+            ? edit.open
+              ? 'env.window.open'
+              : 'env.window.close'
+            : edit.op === 'delete'
+              ? 'env.resource.confirmDelete'
+              : 'env.resource.confirmSave',
         ),
         detail,
       },
@@ -89,7 +110,13 @@ export function registerResourceHandlers(
     if (
       !uuid(id) ||
       !revision(rev) ||
-      !(action === 'check' || action === 'replace' || action === 'clear')
+      !(
+        action === 'check' ||
+        action === 'replace' ||
+        action === 'clear' ||
+        action === 'viewResult' ||
+        action === 'history'
+      )
     )
       throw new TypeError('Invalid resource operation');
     const row = resourceRows(await core.environmentResources(t)).find(
@@ -97,9 +124,58 @@ export function registerResourceHandlers(
     );
     if (!row) throw new Error('Resource revision changed');
     const language = translate();
+    if (action === 'history')
+      return core.editEnvironmentResource(t, JSON.stringify({ op: 'history', id, revision: rev }));
+    if (action === 'viewResult') {
+      if (!row.localResult) throw new Error('Result expired');
+      const parent = BrowserWindow.fromWebContents(e.sender);
+      if (!parent) throw new Error('Workbench window required');
+      const accepted = await confirm.ask(
+        parent,
+        {
+          message: language.t('env.result.view'),
+          detail: language.t('env.result.confirm', { name: row.fields.name }),
+        },
+        [language.t('env.confirm'), language.t('env.cancel')],
+      );
+      if (!accepted) return JSON.stringify(false);
+      target(e, raw);
+      const result: unknown = JSON.parse(
+        await core.editEnvironmentResource(
+          t,
+          JSON.stringify({ op: 'localResult', id, revision: rev, operation: row.localResult }),
+        ),
+      );
+      if (
+        !record(result) ||
+        typeof result.content !== 'string' ||
+        result.operation !== row.localResult
+      )
+        throw new Error('Invalid local result');
+      const content = result.content;
+      for (let index = 0; index < content.length; index += 3000) {
+        const more = index + 3000 < content.length;
+        const choice = await dialog.showMessageBox(parent, {
+          type: 'info',
+          message: row.fields.name,
+          detail: content.slice(index, index + 3000),
+          buttons: more
+            ? [language.t('env.result.next'), language.t('env.close')]
+            : [language.t('env.close')],
+          cancelId: more ? 1 : 0,
+          noLink: true,
+        });
+        if (!more || choice.response !== 0) break;
+      }
+      return JSON.stringify(true);
+    }
+    const token = row.config.user === '' && (row.kind === 'http' || row.kind === 'elasticsearch');
+    const principal = token ? language.t('env.resource.token') : row.config.user;
     const title = language.t(
       action === 'replace'
-        ? 'env.resource.setSecret'
+        ? token
+          ? 'env.resource.setToken'
+          : 'env.resource.setSecret'
         : action === 'clear'
           ? 'env.resource.clearSecret'
           : 'env.resource.check',
@@ -108,7 +184,7 @@ export function registerResourceHandlers(
       name: row.fields.name,
       host: row.config.host,
       port: row.config.port,
-      user: row.config.user,
+      user: principal,
       database: row.config.database,
     });
     if (action === 'replace') {
@@ -120,7 +196,7 @@ export function registerResourceHandlers(
         JSON.stringify({
           title,
           detail: detail + '\n\n' + language.t('env.resource.vaultUpgrade'),
-          user: row.config.user,
+          user: principal,
           save: language.t('env.save'),
           cancel: language.t('env.cancel'),
         }),

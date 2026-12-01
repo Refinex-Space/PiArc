@@ -34,3 +34,44 @@
 5. 在合成数据上检验两工作区、并行会话、子会话、跨环境切换、凭据轮换、托管披露规则和桌面中英文交互。分别记录各发布目标的构建与实机证据。
 
 本页是设计与验收依据。连接器和用户入口的可用状态以运行证据为准。
+
+## 设置与日常使用
+
+在“设置 → 环境与凭证”选择项目，建立环境，点击环境名称展开资源列表，再点该环境标题行的“添加资源”。各环境可分别展开，组内从五条资源起提供搜索。点击资源名称打开编辑表单，更多菜单提供凭证维护、操作记录及删除等操作。先选择资源类型，填写连接与允许范围，经原生确认保存。随后单独设置密码或令牌，再测试连接。HTTP 的检查显示“端点可访问”，只有具备身份验证语义的专用连接器才显示“认证成功”。连接测试会确认实际地址；地址变化时重新测试。切换类型需要创建新资源。旧 MySQL 记录按原类型读取，其他类型的配置带持久化类型标记，旧版 MySQL 读取器会拒绝识别。
+
+| 类型 | 连接与凭证 | 会话内允许的范围和操作 |
+|---|---|---|
+| MySQL | 主机、端口、数据库、用户名和密码 | 明确列出的表。查看表、列、索引，计数、限定行数的查询、参数绑定的新增、更新及删除 |
+| Oracle | Thin 驱动、主机、端口、服务名、用户名和密码 | 当前用户的表名和列名按实际大小写填写。与 MySQL 共用逐次写入审批，驱动使用 Oracle 参数绑定 |
+| Redis | 主机、端口、逻辑库编号、ACL 用户和密码 | 精确键名。查看类型和 TTL，读取、写入字符串，删除指定键。集群重定向不会连接其他节点 |
+| Elasticsearch | 主机、端口。用户名和密码使用 Basic 身份验证，用户名留空时填写 API Key | 精确索引名。按文档 ID 读写或删除，按单字段、单词项做有结果上限的搜索 |
+| HTTP | 主机、端口、HEAD 检查路径。填写用户名时使用 Basic 身份验证，否则使用 Bearer 令牌 | 每个允许的操作单独填方法和固定路径，如 `GET /items/demo`、`PUT /items/demo`。GET 读取，PUT、POST、DELETE 逐次审批。请求不跟随重定向 |
+| Nacos | 配置服务的用户名、密码、命名空间 ID。公共命名空间可以留空 | Nacos 2.x 配置接口，范围精确到 `组名/配置名`。读取、发布、删除都限于已配置的命名空间 |
+| 自定义 | 名称、别名、用途 | 只保存非秘密元数据，可按授权作为资源提及；没有连接、凭证或执行操作 |
+
+在输入框选择环境，输入 `@` 引用资源。工具只列出本会话环境中启用且允许智能体访问的资源。凭证轮换后重新检查授权。生产环境还须在资源行的更多菜单中显式开启五分钟写入授权；每笔写入仍单独确认。关闭授权、资源版本变化或重启后，需要重新开启。网络中断可能使远端写入结果未知；使用只读操作和操作记录核对，避免重复提交。
+
+## 结果、分析与复制
+
+- 普通会话只收到允许的结构、计数、字节数或写入回执。资源行更多菜单中的“操作记录”列出最近 30 条智能体操作。最近一次业务读取可经“在本机查看最近读取结果”原生确认并查看。Core 在内存中最多保留八份本地结果，每个资源只保留最新一份；十分钟后不可访问，重启后消失。
+- 独立分析使用用户配置的辅助模型，限支持显式 HTTP 传输控制的 Anthropic Messages、OpenAI Chat Completions 和 Responses 接口。请求带原始读取操作 ID、选定字段、行数上限和要判断的条件。审批显示实际服务地址、模型、用途和保存边界。新的设置 Host 在隔离上下文中发起一次请求，不创建项目会话，不带工具，不跟随重定向。回到会话的模型结论只接受 `PASS`、`FAIL`、`INCONCLUSIVE`。已向获批服务商发送的数据受服务商的数据保留策略约束。
+- 同一会话、同一环境内跨资源复制使用 `copy`。源绑定读取操作 ID，SQL 源还须指定行和列；目标为获准的单列新增或精确对象写入。用户核对源和目标后逐次批准，Core 在写入前再次核对两端并绑定本地值。原值不经普通会话中转。
+- 管理员可在 PiArc 托管设置中设 `disableEnvironmentDisclosure: true` 禁止向辅助模型披露原始字段，或设 `disableEnvironmentTransfers: true` 禁止跨资源复制。这两个键仅接受托管来源，多来源取更严格的值。
+
+## 运行专项验证
+
+以下命令从仓库根目录运行，使用临时账户和合成数据。服务测试需要本机 Docker；工作区 Host、短时驱动和设置 Host 通过实际应用路径启动，模型使用回环 mock。
+
+| 命令 | 验证内容 |
+|---|---|
+| `python3 scripts/environments/mysql-integration.py` | MySQL 8.4 认证、私有 CA、参数化写入、拒绝和读回；生产资源授权在第二个审批等待期间撤销后的真实数据库状态 |
+| `python3 scripts/environments/oracle-integration.py --core` | Oracle Database Free、Thin 驱动、资源目录、会话审批与修改读回 |
+| `python3 scripts/environments/oracle-integration.py --core --tls` | Oracle TCPS 初次握手与重协商、私有 CA、错误主机名和错误信任根。测试机需有 `orapki`，也可通过 `--orapki-jar <文件>` 使用脚本校验过摘要的 [Oracle PKI 23.26.4.0.0](https://repo.maven.apache.org/maven2/com/oracle/database/security/oraclepki/23.26.4.0.0/)。仅生成一次性测试钱包，应用运行时无需安装 Java |
+| `python3 scripts/environments/service-integration.py --core redis elasticsearch http nacos tls` | 四类服务的认证或端点检查、错误凭据、对象范围、逐次批准与拒绝、独立读回；Redis 源证据的复制与隔离分析。TLS 子项分别检查 Redis 和 HTTPS 的私有 CA、固定 IP 和原始主机名 |
+| `PIARC_EVIDENCE_TASK=environments npx playwright test -c apps/desktop/playwright.config.ts environments.e2e` | 开发版和打包版中的资源类型、配置保存与重开、密码入口、操作记录、默认环境与会话提及。先运行 `npm run package:desktop -- --flavor development` |
+
+### 2026-12-01 本地核验
+
+在基于 `637ada21` 的工作树上，以临时配置和合成数据验证。MySQL 8.4.11 通过 TLS 和真实 DML 读回，Oracle Database Free 23.26.4 通过 TCPS 和真实 DML 读回。Redis 7.4.11、Elasticsearch 8.19.10、Nacos 2.5.1 与本地 HTTP 服务分别通过范围外拒绝、批准写入、拒绝删除及客户端独立读回。Redis 与 HTTPS 的负例覆盖错误 CA 和错误主机名，Oracle 的负例针对真实 TCPS 监听器。
+
+macOS ARM64 的环境桌面用例在开发版与打包版各通过 6 项。无障碍设置旅程覆盖资源编辑与操作记录。Windows x64 完成 Rust 交叉类型检查与 Clippy。macOS x64 已出开发包，在 Rosetta 下可新建环境；桌面自动化多次在等待界面时超时。原生 Intel Mac 和 Windows x64、ARM64 的桌面验收仍待补充。

@@ -14,37 +14,74 @@ export interface ResourceFields {
   readonly enabled: boolean;
   readonly agentAccess: boolean;
 }
-export interface MysqlSettings {
+export const RESOURCE_TYPES = [
+  'mysql',
+  'oracle',
+  'redis',
+  'elasticsearch',
+  'http',
+  'nacos',
+  'custom',
+] as const;
+export type ResourceType = (typeof RESOURCE_TYPES)[number];
+export function isResourceType(v: unknown): v is ResourceType {
+  return RESOURCE_TYPES.some((kind) => kind === v);
+}
+export function sqlResource(kind: ResourceType) {
+  return kind === 'mysql' || kind === 'oracle';
+}
+export interface ResourceSettings {
   readonly host: string;
   readonly port: number;
   readonly database: string;
   readonly user: string;
   readonly developmentPlaintext: boolean;
   readonly ca?: string;
+  readonly objects?: readonly string[];
   readonly tables?: readonly string[];
   readonly allowWrites?: boolean;
 }
 export interface ResourceRow {
   readonly id: string;
   readonly revision: number;
-  readonly kind: 'mysql';
+  readonly kind: ResourceType;
+  readonly expiresInMs?: number;
+  readonly localResult?: string;
+  readonly productionWindowOpen: boolean;
   readonly fields: ResourceFields;
-  readonly config: MysqlSettings;
+  readonly config: ResourceSettings;
   readonly hasSecret: boolean;
   readonly lastCheck: string | null;
   readonly checkedAt: number | null;
 }
 export type ResourceEdit =
-  | { readonly op: 'create'; readonly fields: ResourceFields; readonly config: MysqlSettings }
+  | {
+      readonly op: 'create';
+      readonly kind: ResourceType;
+      readonly fields: ResourceFields;
+      readonly config: ResourceSettings;
+    }
   | {
       readonly op: 'update';
+      readonly kind: ResourceType;
       readonly id: string;
       readonly revision: number;
       readonly fields: ResourceFields;
-      readonly config: MysqlSettings;
+      readonly config: ResourceSettings;
+    }
+  | {
+      readonly op: 'productionWindow';
+      readonly id: string;
+      readonly revision: number;
+      readonly open: boolean;
     }
   | { readonly op: 'delete'; readonly id: string; readonly revision: number };
-export type ResourceAction = 'replace' | 'clear' | 'check';
+// Older callers created MySQL resources before the kind discriminator existed.
+export type ResourceEditInput =
+  | ResourceEdit
+  | (Omit<Extract<ResourceEdit, { op: 'create' }>, 'kind'> & { kind?: undefined })
+  | (Omit<Extract<ResourceEdit, { op: 'update' }>, 'kind'> & { kind?: undefined });
+export type ResourceAction = 'replace' | 'clear' | 'check' | 'viewResult' | 'history';
 export function record(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
@@ -99,20 +136,28 @@ function fieldsOf(v: unknown): ResourceFields {
     agentAccess: v.agentAccess,
   };
 }
-function configOf(v: unknown): MysqlSettings {
+function configOf(kind: ResourceType, v: unknown): ResourceSettings {
   if (
     !record(v) ||
     !text(v.host, 253) ||
-    !text(v.database, 128) ||
+    !text(v.database, 256) ||
     !text(v.user, 256) ||
     typeof v.port !== 'number' ||
     !Number.isInteger(v.port) ||
-    v.port < 1 ||
+    (kind === 'custom' ? v.port !== 0 : v.port < 1) ||
     v.port > 65535 ||
     typeof v.developmentPlaintext !== 'boolean' ||
     !(v.ca === undefined || text(v.ca, 65536))
   )
     throw new TypeError('Invalid resource connection');
+  const objects: unknown = v.objects;
+  if (
+    objects !== undefined &&
+    (!Array.isArray(objects) ||
+      objects.length > 128 ||
+      !objects.every((s: unknown) => text(s, 260)))
+  )
+    throw new TypeError('Invalid resource scope');
   const tables = v.tables;
   if (
     tables !== undefined &&
@@ -127,6 +172,9 @@ function configOf(v: unknown): MysqlSettings {
   if (v.allowWrites !== undefined && typeof v.allowWrites !== 'boolean')
     throw new TypeError('Invalid resource write scope');
   return {
+    ...(Array.isArray(objects)
+      ? { objects: objects.filter((s: unknown): s is string => typeof s === 'string') }
+      : {}),
     ...(Array.isArray(tables)
       ? { tables: tables.filter((s: unknown): s is string => typeof s === 'string') }
       : {}),
@@ -141,17 +189,22 @@ function configOf(v: unknown): MysqlSettings {
 }
 export function resourceEdit(raw: unknown): ResourceEdit {
   if (!record(raw)) throw new TypeError('Invalid resource edit');
+  const kind: unknown = raw.kind === undefined ? 'mysql' : raw.kind;
+  if (!isResourceType(kind)) throw new TypeError('Invalid resource kind');
   if (raw.op === 'create')
-    return { op: raw.op, fields: fieldsOf(raw.fields), config: configOf(raw.config) };
+    return { op: raw.op, kind, fields: fieldsOf(raw.fields), config: configOf(kind, raw.config) };
   if (uuid(raw.id) && revision(raw.revision)) {
+    if (raw.op === 'productionWindow' && typeof raw.open === 'boolean')
+      return { op: raw.op, id: raw.id, revision: raw.revision, open: raw.open };
     if (raw.op === 'delete') return { op: raw.op, id: raw.id, revision: raw.revision };
     if (raw.op === 'update')
       return {
         op: raw.op,
+        kind,
         id: raw.id,
         revision: raw.revision,
         fields: fieldsOf(raw.fields),
-        config: configOf(raw.config),
+        config: configOf(kind, raw.config),
       };
   }
   throw new TypeError('Invalid resource operation');
@@ -164,7 +217,7 @@ export function resourceRows(json: string): ResourceRow[] {
       !record(v) ||
       !uuid(v.id) ||
       !revision(v.revision) ||
-      v.kind !== 'mysql' ||
+      !isResourceType(v.kind) ||
       typeof v.hasSecret !== 'boolean' ||
       !(v.lastCheck === null || text(v.lastCheck, 100)) ||
       !(v.checkedAt === null || typeof v.checkedAt === 'number')
@@ -174,9 +227,14 @@ export function resourceRows(json: string): ResourceRow[] {
       id: v.id,
       revision: v.revision,
       kind: v.kind,
+      ...(typeof v.expiresInMs === 'number' && Number.isFinite(v.expiresInMs)
+        ? { expiresInMs: v.expiresInMs }
+        : {}),
+      ...(uuid(v.localResult) ? { localResult: v.localResult } : {}),
+      productionWindowOpen: v.productionWindowOpen === true,
       hasSecret: v.hasSecret,
       fields: fieldsOf(v.fields),
-      config: configOf(v.config),
+      config: configOf(v.kind, v.config),
       lastCheck: v.lastCheck,
       checkedAt: v.checkedAt,
     };

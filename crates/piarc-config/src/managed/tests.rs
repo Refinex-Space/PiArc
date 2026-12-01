@@ -26,6 +26,27 @@ fn raw_text(location: &str, text: &str) -> RawSource {
 }
 
 #[test]
+fn organization_environment_restrictions_are_strictest_and_invalid_values_deny() {
+    let user_facing_policy =
+        json!({"disableEnvironmentDisclosure":false,"disableEnvironmentTransfers":false});
+    let stricter =
+        json!({"disableEnvironmentDisclosure":true,"disableEnvironmentTransfers":"invalid"});
+    let managed = Managed::build(
+        vec![
+            text(
+                Family::Piarc,
+                Channel::Policy,
+                "policy",
+                &user_facing_policy,
+            ),
+            text(Family::Piarc, Channel::File, "site", &stricter),
+        ],
+        None,
+    );
+    assert_eq!(managed.value["disableEnvironmentDisclosure"], true);
+    assert_eq!(managed.value["disableEnvironmentTransfers"], true);
+}
+#[test]
 fn higher_documents_win_scalars_lists_concatenate_and_locks_take_the_strictest() {
     let managed = Managed::build(
         vec![

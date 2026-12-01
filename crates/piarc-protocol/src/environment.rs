@@ -14,6 +14,31 @@ use serde_json::Value;
     rename_all_fields = "camelCase"
 )]
 pub enum DatabaseOperation {
+    KeyInfo {
+        object: String,
+    },
+    SearchIndex {
+        object: String,
+        field: String,
+        term: String,
+        limit: u16,
+    },
+    ReadObject {
+        object: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+    },
+    PutObject {
+        object: String,
+        content: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+    },
+    RemoveObject {
+        object: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+    },
     Count {
         table: String,
     },
@@ -42,11 +67,50 @@ pub enum DatabaseOperation {
     },
 }
 
+/// A one-value destination, with no model-provided business value.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum CopyDestination {
+    Insert {
+        table: String,
+        field: String,
+    },
+    PutObject {
+        object: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        document: Option<String>,
+    },
+}
+
+/// A previously read local result. SQL sources identify exactly one row and column.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct EvidenceSource {
+    pub resource_id: String,
+    pub operation_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub row: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+}
+
 /// Operations of the current session's environment tool.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum EnvironmentInput {
     List,
+    Analyze {
+        resource_id: String,
+        operation_id: String,
+        fields: Vec<String>,
+        limit: u16,
+        purpose: String,
+    },
+    Copy {
+        resource_id: String,
+        source: EvidenceSource,
+        destination: CopyDestination,
+    },
     Check {
         resource_id: String,
     },
@@ -66,6 +130,7 @@ pub enum EnvironmentInput {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub enum InspectKind {
+    Objects,
     Tables,
     Columns,
     Indexes,
@@ -91,3 +156,27 @@ pub struct EnvironmentCallResult {
 
 request!(/// Execute the current session's already-evaluated environment tool (Host → Core).
 EnvironmentCall,"environment/call",EnvironmentCallParams,EnvironmentCallResult);
+
+/// Prepare the recipient on a settings Host or evaluate just the approved rows.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct AnalysisRequest {
+    pub provider: String,
+    pub model: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows: Option<Vec<Value>>,
+}
+/// No free-form model output is returned to Core.
+#[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AnalysisReceipt {
+    pub endpoint: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verdict: Option<String>,
+}
+request!(/// Isolated environment assertion (Core to settings Host).
+ModelsEnvironmentAnalysis,"models/environmentAnalysis",AnalysisRequest,AnalysisReceipt);

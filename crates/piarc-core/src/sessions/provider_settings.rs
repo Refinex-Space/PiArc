@@ -74,42 +74,7 @@ impl Hub {
         &self,
         inbound: Arc<dyn piarc_host::InboundHandler>,
     ) -> Result<HostSupervisor> {
-        let launch = self
-            .ctx
-            .config
-            .launch
-            .as_ref()
-            .ok_or_else(|| Error::Internal {
-                reason: "no Agent Host configured".into(),
-            })?;
-        let dir = self.ctx.storage.dirs().data().to_owned();
-        let root = dir.join("agent-host").join("settings");
-        std::fs::create_dir_all(&root).map_err(io_error)?;
-        let tune = self.ctx.config.tune_host.clone();
-        // Sign-in and provider checks go through the proxy too (ADR-0082).
-        let proxy = self.ctx.proxy.env(&dir);
-        let (host, mut events) =
-            crate::agent_host::start_for(launch, root, dir, inbound, &|config| {
-                // Catalog discovery for settings is local. A preference change refreshes workspaces.
-                config.allow_model_network = None;
-                config.extra_env.extend(proxy.iter().cloned());
-                if let Some(tune) = &tune {
-                    tune(config);
-                }
-            })?;
-        let result = tokio::select! {
-            event=events.recv()=>match event{
-                Some(HostEvent::Connected{..})=>Ok(()),
-                Some(HostEvent::HandshakeRejected{error,..})=>Err(Error::feature(&error)),
-                _=>Err(Error::Feature{kind:piarc_protocol::ErrorKind::HostUnavailable,retryable:true,message:"settings Agent Host failed to start".into(),details:None}),
-            },
-            ()=self.ctx.cancel.cancelled()=>Err(Error::ShuttingDown),
-        };
-        if let Err(error) = result {
-            host.shutdown().await;
-            return Err(error);
-        }
-        Ok(host)
+        start_settings_host(&self.ctx, inbound).await
     }
 
     /// The provider settings as saved, an interrupted change resolved first, and the sign-in
@@ -369,4 +334,40 @@ async fn discover(host: &HostSupervisor, settings: &Settings, request: Discover)
         .await
         .map_err(host_error)?;
     Ok(json!(result))
+}
+
+pub(super) async fn start_settings_host(
+    ctx: &super::Ctx,
+    inbound: Arc<dyn piarc_host::InboundHandler>,
+) -> Result<HostSupervisor> {
+    let launch = ctx.config.launch.as_ref().ok_or_else(|| Error::Internal {
+        reason: "no Agent Host configured".into(),
+    })?;
+    let dir = ctx.storage.dirs().data().to_owned();
+    let root = dir.join("agent-host").join("settings");
+    std::fs::create_dir_all(&root).map_err(io_error)?;
+    let tune = ctx.config.tune_host.clone();
+    // Sign-in and provider checks go through the proxy too (ADR-0082).
+    let proxy = ctx.proxy.env(&dir);
+    let (host, mut events) = crate::agent_host::start_for(launch, root, dir, inbound, &|config| {
+        // Catalog discovery for settings is local. A preference change refreshes workspaces.
+        config.allow_model_network = None;
+        config.extra_env.extend(proxy.iter().cloned());
+        if let Some(tune) = &tune {
+            tune(config);
+        }
+    })?;
+    let result = tokio::select! {
+        event=events.recv()=>match event{
+            Some(HostEvent::Connected{..})=>Ok(()),
+            Some(HostEvent::HandshakeRejected{error,..})=>Err(Error::feature(&error)),
+            _=>Err(Error::Feature{kind:piarc_protocol::ErrorKind::HostUnavailable,retryable:true,message:"settings Agent Host failed to start".into(),details:None}),
+        },
+        ()=ctx.cancel.cancelled()=>Err(Error::ShuttingDown),
+    };
+    if let Err(error) = result {
+        host.shutdown().await;
+        return Err(error);
+    }
+    Ok(host)
 }

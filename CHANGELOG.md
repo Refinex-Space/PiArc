@@ -8,6 +8,8 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Changed
 
+- Expand an environment in Settings to see its resources, edit one by name, or open its action menu.
+- Manage Oracle, Redis, Elasticsearch, HTTP, Nacos and metadata-only resources alongside MySQL. Review scoped writes, view read results locally, and approve selected data for analysis or transfer.
 - Git Changes defaults to uncommitted changes when the session has no saved comparison. Choose All changes to review the entire branch.
 - Git column dividers, the session rail and the browser console now show a thin line while keeping a wider drag target.
 

@@ -145,7 +145,9 @@ async function runStatement(
   let connection: oracledb.Connection | undefined;
   let mayHaveCommitted = false;
   try {
+    const strictTls = { sslAllowWeakDNMatch: false, useEzTLS: false };
     connection = await oracledb.getConnection({
+      ...strictTls,
       user: target.user,
       password,
       connectString: descriptor,
@@ -194,8 +196,11 @@ async function runStatement(
     const code = typeof e === 'object' && e !== null && 'code' in e ? String(e.code) : '';
     if (['ORA-01017', 'ORA-28000', 'ORA-28001'].includes(code)) throw new Fault('AuthFailed');
     if (['ORA-01031', 'ORA-00942'].includes(code)) throw new Fault('PermissionDenied');
-    if (['NJS-503', 'NJS-507', 'ORA-29024'].includes(code) && target.transport === 'verified')
-      throw new Fault('TlsFailed');
+    if (
+      ['NJS-505', 'NJS-506', 'NJS-507', 'NJS-508', 'ORA-29024'].includes(code) &&
+      target.transport === 'verified'
+    )
+      throw new Fault('TlsFailed', code);
     throw new Fault(
       mayHaveCommitted ? 'OutcomeUnknown' : 'OperationFailed',
       code || (e instanceof Error ? e.name : undefined),

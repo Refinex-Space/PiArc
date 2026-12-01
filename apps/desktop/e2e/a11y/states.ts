@@ -453,9 +453,8 @@ export const A11Y_STATES = [
     note: 'Create or edit a workspace environment',
   },
   {
-    id: 'dialog:environment-resources',
-    area: 'dialog',
-    source: 'settings/EnvironmentResources.tsx',
+    id: 'state:environment-resources',
+    area: 'state',
     note: 'Resource list for a single environment',
   },
   {
@@ -463,6 +462,11 @@ export const A11Y_STATES = [
     area: 'dialog',
     source: 'settings/EnvironmentResources.tsx',
     note: 'Create or edit resource metadata',
+  },
+  {
+    id: 'state:environment-resource-history',
+    area: 'state',
+    note: 'Non-secret operation receipts for one resource',
   },
   {
     id: 'dialog:mcp-add',

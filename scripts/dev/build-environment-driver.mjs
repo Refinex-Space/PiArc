@@ -24,18 +24,37 @@ export async function buildEnvironmentDriver() {
             path: path.join(repoRoot, 'packages/environment-driver/src/oracle-socket.ts'),
           }));
           build.onLoad(
-            { filter: /oracledb[\\/]lib[\\/]thin[\\/]sqlnet[\\/](ntTcp|networkSession)\.js$/ },
+            {
+              filter:
+                /oracledb[\\/]lib[\\/]thin[\\/]sqlnet[\\/](ntTcp|navNodes|networkSession)\.js$/,
+            },
             async ({ path: file }) => {
               const code = await readFile(file, 'utf8');
               const [marker, replacement] = file.endsWith('ntTcp.js')
                 ? [
                     'net.connect(address.port, address.host,',
-                    'require("piarc:oracle-socket").connect(address.port, address.host,',
+                    'require("piarc:oracle-socket").connect(address.port, address.host, address.hostname,',
                   ]
-                : ['const MAX_REDIRECTS = 2;', 'const MAX_REDIRECTS = 0;'];
+                : file.endsWith('navNodes.js')
+                  ? [
+                      'addresses = await dnsPromises.lookup(this.host, options);',
+                      'addresses = require("piarc:oracle-socket").addresses(this.host);',
+                    ]
+                  : ['const MAX_REDIRECTS = 2;', 'const MAX_REDIRECTS = 0;'];
               if (!marker || !replacement || code.split(marker).length !== 2)
                 throw new Error('Review Oracle Thin networking after upgrade');
-              return { contents: code.replace(marker, replacement), loader: 'js' };
+              let contents = code.replace(marker, replacement);
+              if (file.endsWith('ntTcp.js')) {
+                // PiArc accepts only a CA certificate. Thin normally also installs its wallet
+                // as a client private key, which rejects a certificate-only trust anchor.
+                const clientIdentity = /cert: this\.atts\.wallet,\n\s*key: this\.atts\.wallet,/gu;
+                if ([...contents.matchAll(clientIdentity)].length !== 2)
+                  throw new Error(
+                    'Review Oracle Thin wallet handling for connection and renegotiation',
+                  );
+                contents = contents.replace(clientIdentity, '');
+              }
+              return { contents, loader: 'js' };
             },
           );
         },

@@ -365,6 +365,44 @@
       "required": ["cwd"],
       "type": "object"
     },
+    "AnalysisReceipt": {
+      "additionalProperties": false,
+      "description": "No free-form model output is returned to Core.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["endpoint"],
+      "type": "object"
+    },
+    "AnalysisRequest": {
+      "additionalProperties": false,
+      "description": "Prepare the recipient on a settings Host or evaluate just the approved rows.",
+      "properties": {
+        "model": {
+          "type": "string"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": ["string", "null"]
+        },
+        "recipient": {
+          "type": ["string", "null"]
+        },
+        "rows": {
+          "items": true,
+          "type": ["array", "null"]
+        }
+      },
+      "required": ["provider", "model"],
+      "type": "object"
+    },
     "AnswerStatus": {
       "description": "Result of answering the approval ledger.",
       "oneOf": [
@@ -2637,6 +2675,43 @@
       ],
       "type": "object"
     },
+    "CopyDestination": {
+      "description": "A one-value destination, with no model-provided business value.",
+      "oneOf": [
+        {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "insert",
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "table", "field"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "document": {
+              "type": ["string", "null"]
+            },
+            "kind": {
+              "const": "putObject",
+              "type": "string"
+            },
+            "object": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object"],
+          "type": "object"
+        }
+      ]
+    },
     "CoreWelcome": {
       "description": "Result of `host/hello` (`core/welcome`).",
       "properties": {
@@ -2758,6 +2833,95 @@
     "DatabaseOperation": {
       "description": "A prepared operation. Identifiers are validated against the resource scope by Core;\nonly scalar values are bound as parameters.",
       "oneOf": [
+        {
+          "properties": {
+            "kind": {
+              "const": "keyInfo",
+              "type": "string"
+            },
+            "object": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "field": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "searchIndex",
+              "type": "string"
+            },
+            "limit": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "object": {
+              "type": "string"
+            },
+            "term": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object", "field", "term", "limit"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "document": {
+              "type": ["string", "null"]
+            },
+            "kind": {
+              "const": "readObject",
+              "type": "string"
+            },
+            "object": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "content": {
+              "type": "string"
+            },
+            "document": {
+              "type": ["string", "null"]
+            },
+            "kind": {
+              "const": "putObject",
+              "type": "string"
+            },
+            "object": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object", "content"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "document": {
+              "type": ["string", "null"]
+            },
+            "kind": {
+              "const": "removeObject",
+              "type": "string"
+            },
+            "object": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "object"],
+          "type": "object"
+        },
         {
           "properties": {
             "kind": {
@@ -3615,6 +3779,56 @@
         },
         {
           "properties": {
+            "fields": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "limit": {
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "op": {
+              "const": "analyze",
+              "type": "string"
+            },
+            "operationId": {
+              "type": "string"
+            },
+            "purpose": {
+              "type": "string"
+            },
+            "resourceId": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "resourceId", "operationId", "fields", "limit", "purpose"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "destination": {
+              "$ref": "#/$defs/CopyDestination"
+            },
+            "op": {
+              "const": "copy",
+              "type": "string"
+            },
+            "resourceId": {
+              "type": "string"
+            },
+            "source": {
+              "$ref": "#/$defs/EvidenceSource"
+            }
+          },
+          "required": ["op", "resourceId", "source", "destination"],
+          "type": "object"
+        },
+        {
+          "properties": {
             "op": {
               "const": "check",
               "type": "string"
@@ -3881,6 +4095,28 @@
         "result": false
       },
       "required": ["jsonrpc", "id", "error"],
+      "type": "object"
+    },
+    "EvidenceSource": {
+      "additionalProperties": false,
+      "description": "A previously read local result. SQL sources identify exactly one row and column.",
+      "properties": {
+        "field": {
+          "type": ["string", "null"]
+        },
+        "operationId": {
+          "type": "string"
+        },
+        "resourceId": {
+          "type": "string"
+        },
+        "row": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["resourceId", "operationId"],
       "type": "object"
     },
     "ExecKillParams": {
@@ -10379,7 +10615,7 @@
     },
     "InspectKind": {
       "description": "Metadata available through inspection.",
-      "enum": ["tables", "columns", "indexes", "routines"],
+      "enum": ["objects", "tables", "columns", "indexes", "routines"],
       "type": "string"
     },
     "Item": {
@@ -13709,6 +13945,43 @@
         }
       },
       "required": ["models"],
+      "type": "object"
+    },
+    "ModelsEnvironmentAnalysisRequest": {
+      "description": "Request for `models/environmentAnalysis`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "models/environmentAnalysis",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AnalysisRequest"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "ModelsEnvironmentAnalysisResponse": {
+      "description": "Successful response to `models/environmentAnalysis`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/AnalysisReceipt"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
     "ModelsListParams": {
@@ -23253,6 +23526,12 @@
     },
     {
       "$ref": "#/$defs/FsForgetReadsResponse"
+    },
+    {
+      "$ref": "#/$defs/ModelsEnvironmentAnalysisRequest"
+    },
+    {
+      "$ref": "#/$defs/ModelsEnvironmentAnalysisResponse"
     },
     {
       "$ref": "#/$defs/EnvironmentCallRequest"

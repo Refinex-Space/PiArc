@@ -1,5 +1,5 @@
-import { IconButton } from '../app/IconButton.js';
-import { TrashIcon } from '../shell/icons.js';
+import { RowMenu } from './ConnectionList.js';
+import { ChevronRightIcon, PlusIcon } from '../shell/icons.js';
 import { Dialog } from '../shell/Dialog.js';
 import { EnvironmentResources } from './EnvironmentResources.js';
 // Environment metadata stays in Core. Keying the catalog by workspace discards unfinished
@@ -12,6 +12,7 @@ import {
   type CatalogSnapshot,
   type DetachedOwner,
   type EnvironmentEdit,
+  type EnvironmentOwner,
   type EnvironmentFields,
   type EnvironmentRow,
 } from '../../shared/environments.js';
@@ -121,22 +122,7 @@ function Catalog({ path }: { readonly path: string }) {
     });
   }, [load]);
   const catalog = snapshot?.catalog;
-  const [selected, setSelected] = useState<string>();
-  const selectedRow =
-    catalog?.status === 'ready' ? catalog.environments.find((r) => r.id === selected) : undefined;
-  const target = useMemo(
-    () =>
-      snapshot && catalog?.status === 'ready' && catalog.owner && selectedRow
-        ? {
-            workspace: path,
-            fingerprint: snapshot.fingerprint,
-            owner: catalog.owner,
-            environment: selectedRow.id,
-            environmentRevision: selectedRow.revision,
-          }
-        : undefined,
-    [snapshot, catalog, selectedRow, path],
-  );
+  const owner = catalog?.status === 'ready' ? catalog.owner : null;
   async function apply(edit: EnvironmentEdit) {
     if (!snapshot || busy) return;
     setBusy(true);
@@ -163,7 +149,7 @@ function Catalog({ path }: { readonly path: string }) {
     }
   }
   return (
-    <div data-testid="environments-settings">
+    <div className="environment-catalog" data-testid="environments-settings">
       {error && !draft && (
         <p role="alert" className="error-text">
           {t('settings.saveFailed', { reason: error })}
@@ -182,54 +168,28 @@ function Catalog({ path }: { readonly path: string }) {
                 setDraft('new');
               }}
             >
+              <PlusIcon size={16} />
               {t('env.create')}
             </Button>
           }
         >
           {!catalog.environments.length && <p className="muted">{t('env.empty')}</p>}
-          {catalog.environments.map((row) => (
-            <SettingsItem
-              key={row.id}
-              name={row.name}
-              detail={[
-                t(`env.kind.${row.kind}`),
-                row.isDefault ? t('env.default') : undefined,
-                !row.enabled ? t('env.disabled') : undefined,
-                row.description,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-            >
-              <Button
-                size="small"
-                disabled={busy}
-                onClick={() => {
-                  setSelected(row.id);
-                  setDraft(undefined);
-                }}
-              >
-                {t('env.resource.list')}
-              </Button>
-              <Button
-                size="small"
-                disabled={busy}
-                onClick={() => {
+          {snapshot &&
+            owner &&
+            catalog.environments.map((row) => (
+              <EnvironmentGroup
+                key={row.id}
+                row={row}
+                path={path}
+                fingerprint={snapshot.fingerprint}
+                owner={owner}
+                busy={busy}
+                onEdit={() => {
                   setDraft(row);
                 }}
-              >
-                {t('env.edit')}
-              </Button>
-              <IconButton
-                size="sm"
-                className="settings-remove"
-                label={t('env.removeNamed', { name: row.name })}
-                disabled={busy}
-                onClick={() => void apply({ op: 'delete', id: row.id, revision: row.revision })}
-              >
-                <TrashIcon />
-              </IconButton>
-            </SettingsItem>
-          ))}
+                onRemove={() => void apply({ op: 'delete', id: row.id, revision: row.revision })}
+              />
+            ))}
         </SettingsSection>
       )}
       {snapshot && catalog?.status !== 'unknownWorkspace' && (
@@ -270,17 +230,6 @@ function Catalog({ path }: { readonly path: string }) {
           ))}
         </SettingsSection>
       )}
-      {target && selectedRow && !draft && (
-        <EnvironmentResources
-          key={selectedRow.id}
-          target={target}
-          title={selectedRow.name}
-          onClose={() => {
-            setSelected(undefined);
-          }}
-          allowPlain={['local', 'development', 'test'].includes(selectedRow.kind)}
-        />
-      )}
       {draft && (
         <Editor
           key={draft === 'new' ? 'new' : draft.id}
@@ -294,6 +243,121 @@ function Catalog({ path }: { readonly path: string }) {
         />
       )}
     </div>
+  );
+}
+
+function EnvironmentGroup({
+  row,
+  path,
+  fingerprint,
+  owner,
+  busy,
+  onEdit,
+  onRemove,
+}: {
+  readonly row: EnvironmentRow;
+  readonly path: string;
+  readonly fingerprint: string;
+  readonly owner: EnvironmentOwner;
+  readonly busy: boolean;
+  readonly onEdit: () => void;
+  readonly onRemove: () => void;
+}) {
+  const { t } = useApp();
+  const [expanded, setExpanded] = useState(false);
+  const [creating, setCreating] = useState(false);
+  const id = useId();
+  const target = useMemo(
+    () => ({
+      workspace: path,
+      fingerprint,
+      owner,
+      environment: row.id,
+      environmentRevision: row.revision,
+    }),
+    [path, fingerprint, owner, row.id, row.revision],
+  );
+  const detail = [
+    row.isDefault ? t('env.default') : undefined,
+    !row.enabled ? t('env.disabled') : undefined,
+    row.description,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  return (
+    <section className="environment-group" aria-labelledby={id + '-name'}>
+      <div className="settings-item environment-group-head">
+        <h4>
+          <button
+            type="button"
+            className="environment-disclosure"
+            aria-expanded={expanded}
+            aria-controls={id + '-resources'}
+            aria-describedby={detail ? id + '-meta ' + id + '-detail' : id + '-meta'}
+            onClick={() => {
+              setExpanded((v) => !v);
+            }}
+          >
+            <ChevronRightIcon size={16} />
+            <span className="environment-group-name" id={id + '-name'}>
+              {row.name}
+            </span>
+          </button>
+          <span className="environment-group-kind" id={id + '-meta'}>
+            {t(`env.kind.${row.kind}`)}
+          </span>
+          {detail && (
+            <span className="environment-group-meta" id={id + '-detail'}>
+              {detail}
+            </span>
+          )}
+        </h4>
+        <div className="settings-item-actions">
+          {expanded && (
+            <Button
+              size="small"
+              variant="ghost"
+              disabled={busy}
+              onClick={() => {
+                setCreating(true);
+              }}
+            >
+              <PlusIcon size={16} />
+              {t('env.resource.add')}
+            </Button>
+          )}
+          <RowMenu
+            label={t('env.group.more', { name: row.name })}
+            testId={'environment-more-' + row.id}
+            disabled={busy}
+            items={[
+              { id: 'edit', label: t('env.edit'), run: onEdit },
+              {
+                id: 'delete',
+                label: t('env.removeNamed', { name: row.name }),
+                danger: true,
+                run: onRemove,
+              },
+            ]}
+          />
+        </div>
+      </div>
+      <div id={id + '-resources'} hidden={!expanded}>
+        {expanded && (
+          <EnvironmentResources
+            key={row.revision}
+            target={target}
+            title={row.name}
+            creating={creating}
+            onFinishCreate={() => {
+              setCreating(false);
+            }}
+            production={row.kind === 'production'}
+            allowPlain={['local', 'development', 'test'].includes(row.kind)}
+          />
+        )}
+      </div>
+    </section>
   );
 }
 

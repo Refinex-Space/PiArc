@@ -748,7 +748,7 @@ fn open_state(
         model_preferences: Arc::new(std::sync::Mutex::new(crate::providers::preferences(&data))),
         logins: Arc::default(),
         provider_writer: tokio::sync::Mutex::new(()),
-        environment_writer: tokio::sync::Mutex::new(()),
+        environment_writer: Default::default(),
         tool_io,
         config: config.sessions.clone(),
         snapshots,

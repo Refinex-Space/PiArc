@@ -49,7 +49,7 @@ impl Hub {
             if trusted && let Some(e)=environments.iter().find(|e|Some(&e.id)==selected.as_ref() && e.fields.enabled) {
                 let scope=piarc_store::environment_resources::ResourceScope{path:&path,identity:&stamp,owner:&owner,environment:&e.id,revision:e.revision};
                 if let Some(rows)=s.resources(&scope)? {
-                    resources=rows.iter().filter(|r|r.fields.enabled && r.fields.agent_access && r.secret_id.is_some()).map(|r|json!({"id":r.id,"alias":r.fields.alias,"resourceType":r.kind,"environment":e.id})).collect();
+                    resources=rows.iter().filter(|r|r.fields.enabled && r.fields.agent_access && (r.secret_id.is_some() || r.kind=="custom")).map(|r|json!({"id":r.id,"alias":r.fields.alias,"resourceType":r.kind,"environment":e.id})).collect();
                 }
             }
             let choices:Vec<_>=environments.into_iter().filter(|e|e.fields.enabled).map(|e|json!({"id":e.id,"name":e.fields.name,"kind":e.fields.kind,"revision":e.revision})).collect();

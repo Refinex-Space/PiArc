@@ -5,6 +5,7 @@ import path from 'node:path';
 import { InMemoryCredentialStore } from '@earendil-works/pi-ai';
 import { assert, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { analyzeEnvironment } from './environment-analysis.js';
 import { SessionRegistry } from '../runtime/session-registry.js';
 import { supportedEfforts } from './catalog.js';
 import { openWorkspace } from '../runtime/workspace.js';
@@ -43,6 +44,65 @@ afterEach(async () => {
 });
 
 describe('the workspace model runtime', () => {
+  it('isolated analysis sends selected fields to one confirmed endpoint and returns only a verdict', async () => {
+    const store = new InMemoryCredentialStore();
+    const { modelRuntime } = await openWorkspace(dir, dir, store);
+    await saveCredential(modelRuntime, store, 'relay', bound, false);
+    const target = { provider: 'relay', model: 'chat' };
+    const { endpoint } = await analyzeEnvironment(modelRuntime, target);
+    const requests: string[] = [];
+    let output = 'PASS';
+    vi.stubGlobal('fetch', async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const req = new Request(input, init);
+      expect(new URL(req.url).origin + new URL(req.url).pathname).toBe(baseUrl + '/v1/messages');
+      expect(req.redirect).toBe('error');
+      requests.push(await req.text());
+      const events = [
+        {
+          type: 'message_start',
+          message: {
+            type: 'message',
+            role: 'assistant',
+            id: 'fixture',
+            model: 'chat',
+            content: [],
+            usage: { input_tokens: 1, output_tokens: 0 },
+          },
+        },
+        { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } },
+        { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: output } },
+        { type: 'content_block_stop', index: 0 },
+        { type: 'message_delta', delta: { stop_reason: 'end_turn' }, usage: { output_tokens: 1 } },
+        { type: 'message_stop' },
+      ];
+      return new Response(
+        events.map((e) => 'event: ' + e.type + '\ndata: ' + JSON.stringify(e) + '\n\n').join(''),
+        { headers: { 'content-type': 'text/event-stream' } },
+      );
+    });
+    const selected = {
+      ...target,
+      recipient: endpoint,
+      purpose: 'Is the item ready?',
+      rows: [{ status: 'fixture-ready' }],
+    };
+    await expect(
+      analyzeEnvironment(modelRuntime, { ...selected, recipient: 'https://other.example.test' }),
+    ).rejects.toThrow();
+    expect(requests).toHaveLength(0);
+    await expect(analyzeEnvironment(modelRuntime, selected)).resolves.toEqual({
+      endpoint,
+      verdict: 'PASS',
+    });
+    expect(requests[0]).toContain('fixture-ready');
+    expect(requests[0]).not.toContain('"tools":[');
+    output = 'Business data must stay out of the verdict.';
+    await expect(analyzeEnvironment(modelRuntime, selected)).resolves.toEqual({
+      endpoint,
+      verdict: 'INCONCLUSIVE',
+    });
+  });
+
   it('removes Anthropic OAuth and rejects direct login before prompting, including after a reload', async () => {
     const workspace = await openWorkspace(dir, dir, new InMemoryCredentialStore());
     await workspace.reload(false);

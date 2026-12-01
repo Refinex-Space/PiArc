@@ -22,7 +22,8 @@ function scalar(v: unknown): v is Scalar {
 function target(v: unknown): v is DriverTarget {
   return (
     record(v) &&
-    (v.engine === 'mysql' || v.engine === 'oracle') &&
+    typeof v.engine === 'string' &&
+    ['mysql', 'oracle', 'redis', 'elasticsearch', 'http', 'nacos'].includes(v.engine) &&
     text(v.host, 253) &&
     /^[A-Za-z0-9:.-]+$/u.test(v.host) &&
     text(v.ip, 46) &&
@@ -31,8 +32,10 @@ function target(v: unknown): v is DriverTarget {
     typeof v.port === 'number' &&
     v.port > 0 &&
     v.port <= 65535 &&
-    text(v.database, 128) &&
-    text(v.user, 128) &&
+    (text(v.database, 256) ||
+      (v.database === '' && (v.engine === 'elasticsearch' || v.engine === 'nacos'))) &&
+    (text(v.user, 128) ||
+      (v.user === '' && (v.engine === 'http' || v.engine === 'elasticsearch'))) &&
     (v.transport === 'verified' || v.transport === 'developmentPlaintext') &&
     (v.ca === undefined || v.ca === '' || text(v.ca, 65536))
   );
@@ -41,6 +44,10 @@ function operation(v: unknown): v is DriverOperation {
   return (
     record(v) &&
     text(v.kind, 32) &&
+    (v.object === undefined || text(v.object, 260)) &&
+    (v.content === undefined ||
+      (typeof v.content === 'string' && Buffer.byteLength(v.content) <= 16384)) &&
+    (v.document === undefined || text(v.document, 128)) &&
     (v.table === undefined || text(v.table, 64)) &&
     (v.fields === undefined ||
       (Array.isArray(v.fields) &&
@@ -84,6 +91,14 @@ async function run() {
   if (input.target.engine === 'oracle') {
     const { runOracle } = await import('./oracle.js');
     return runOracle(input.target, input.operation, input.password);
+  }
+  if (input.target.engine === 'redis') {
+    const { runRedis } = await import('./key-value.js');
+    return runRedis(input.target, input.operation, input.password);
+  }
+  if (input.target.engine !== 'mysql') {
+    const { runHttpResource } = await import('./http-resources.js');
+    return runHttpResource(input.target, input.operation, input.password);
   }
   return runMysql(input.target, input.operation, input.password);
 }

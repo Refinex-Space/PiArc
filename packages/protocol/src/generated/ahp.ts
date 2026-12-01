@@ -235,6 +235,8 @@ export type AhpMessage =
   | FsChangesResponse
   | FsForgetReadsRequest
   | FsForgetReadsResponse
+  | ModelsEnvironmentAnalysisRequest
+  | ModelsEnvironmentAnalysisResponse
   | EnvironmentCallRequest
   | EnvironmentCallResponse
   | WebFetchRequest
@@ -1074,6 +1076,20 @@ export type EnvironmentInput =
       op: 'list';
     }
   | {
+      fields: string[];
+      limit: number;
+      op: 'analyze';
+      operationId: string;
+      purpose: string;
+      resourceId: string;
+    }
+  | {
+      destination: CopyDestination;
+      op: 'copy';
+      resourceId: string;
+      source: EvidenceSource;
+    }
+  | {
       op: 'check';
       resourceId: string;
     }
@@ -1089,14 +1105,55 @@ export type EnvironmentInput =
       resourceId: string;
     };
 /**
+ * A one-value destination, with no model-provided business value.
+ */
+export type CopyDestination =
+  | {
+      field: string;
+      kind: 'insert';
+      table: string;
+    }
+  | {
+      document?: string | null;
+      kind: 'putObject';
+      object: string;
+    };
+/**
  * Metadata available through inspection.
  */
-export type InspectKind = 'tables' | 'columns' | 'indexes' | 'routines';
+export type InspectKind = 'objects' | 'tables' | 'columns' | 'indexes' | 'routines';
 /**
  * A prepared operation. Identifiers are validated against the resource scope by Core;
  * only scalar values are bound as parameters.
  */
 export type DatabaseOperation =
+  | {
+      kind: 'keyInfo';
+      object: string;
+    }
+  | {
+      field: string;
+      kind: 'searchIndex';
+      limit: number;
+      object: string;
+      term: string;
+    }
+  | {
+      document?: string | null;
+      kind: 'readObject';
+      object: string;
+    }
+  | {
+      content: string;
+      document?: string | null;
+      kind: 'putObject';
+      object: string;
+    }
+  | {
+      document?: string | null;
+      kind: 'removeObject';
+      object: string;
+    }
   | {
       kind: 'count';
       table: string;
@@ -8561,6 +8618,41 @@ export interface FsForgetReadsResult {
   files: number;
 }
 /**
+ * Request for `models/environmentAnalysis`.
+ */
+export interface ModelsEnvironmentAnalysisRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'models/environmentAnalysis';
+  params: AnalysisRequest;
+}
+/**
+ * Prepare the recipient on a settings Host or evaluate just the approved rows.
+ */
+export interface AnalysisRequest {
+  model: string;
+  provider: string;
+  purpose?: string | null;
+  recipient?: string | null;
+  rows?: unknown[] | null;
+}
+/**
+ * Successful response to `models/environmentAnalysis`.
+ */
+export interface ModelsEnvironmentAnalysisResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: AnalysisReceipt;
+}
+/**
+ * No free-form model output is returned to Core.
+ */
+export interface AnalysisReceipt {
+  endpoint: string;
+  verdict?: string | null;
+}
+/**
  * Request for `environment/call`.
  */
 export interface EnvironmentCallRequest {
@@ -8576,6 +8668,15 @@ export interface EnvironmentCallParams {
   input: EnvironmentInput;
   sessionId: string;
   toolCallId: string;
+}
+/**
+ * A previously read local result. SQL sources identify exactly one row and column.
+ */
+export interface EvidenceSource {
+  field?: string | null;
+  operationId: string;
+  resourceId: string;
+  row?: number | null;
 }
 /**
  * Successful response to `environment/call`.

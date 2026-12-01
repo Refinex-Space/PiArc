@@ -176,7 +176,7 @@ pub(crate) struct Ctx {
     /// The provider sign-in in progress (T29).
     pub logins: Arc<login::Logins>,
     pub provider_writer: tokio::sync::Mutex<()>,
-    pub environment_writer: tokio::sync::Mutex<()>,
+    pub environment_writer: tokio::sync::Mutex<environment_resources::ResourceAccess>,
     pub tool_io: ToolIo,
     pub config: SessionsConfig,
     pub snapshots: Snapshots,

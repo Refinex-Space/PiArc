@@ -394,7 +394,7 @@ agent-host/
 
 ### 5.4 凭据与登录
 
-[环境与凭证](addenda/environments.md)的授权绑定 Core 登记的工作区 UUID 与目录身份。首次保存环境密钥时，保险箱连同条目原子升级到 v2；环境密钥仅在 Core 内使用。工作区身份及降级规则见 ADR-0118、0119。MySQL 和 Oracle 使用内置 Node 的独立短时驱动进程；只有 Core 可以向它提交一次已授权操作与所需凭据（ADR-0120）。业务结果进入会话前单独裁决披露范围；带外发 hooks 或第三方扩展的普通会话只接收允许披露的摘要，原始字段的隔离分析与本地查看遵循 ADR-0121。
+[环境与凭证](addenda/environments.md)的授权绑定 Core 登记的工作区 UUID 与目录身份。首次保存环境密钥时，保险箱连同条目原子升级到 v2；环境密钥仅在 Core 内使用。工作区身份及降级规则见 ADR-0118、0119。MySQL、Oracle、Redis、Elasticsearch、HTTP 和 Nacos 共用内置 Node 的短时驱动进程。Core 核对类型、目标地址、操作范围和审批后，每次只传入本次所需的凭据。自定义资源只维护非秘密元数据（ADR-0120、环境与凭证设计增补）。业务结果进入会话前单独裁决披露范围；带外发 hooks 或第三方扩展的普通会话只接收允许披露的摘要，原始字段的隔离分析与本地查看遵循 ADR-0121。
 
 - `ModelRuntime.create({ credentials })` 注入 PiArc 的 `CredentialStore`：读取来自 Core（凭据保险箱，第 9.1 节），写入经 AHP 交给 Core 持久化。Agent Host 启动时向 Core 一次性取回凭据放在内存中，写操作先更新内存、再异步回写 Core。
 - T08 落地（S5，ADR-0021）：Pi 1.5.2 的这个注入点是 pi-ai 的异步 `CredentialStore`（`read`、`list`、`modify`、`delete`），同步的 `AuthStorageBackend.withLock` 只属于 coding-agent 的 `auth.json` 后端，PiArc 不使用，风险 R11 在此不出现。适配层 `agent-host/src/runtime/credentials.ts`：启动时 `secrets/getAll`，读从内存返回；`modify`、`delete` 按 provider 串行，在 Core 的键锁（`secrets/lock`，锁 `provider/<id>` 与 `oauth/<id>`）内运行，先改内存再 `secrets/set`/`secrets/delete`，Core 存好后才完成；写回或取回失败时拒绝，pi-ai 让该次模型请求失败，会话以 `turn/completed` 的 `failed` 报出，不回退到明文或环境变量。其他 Agent Host 的写入经 `secrets/changed` 推送，按 `revision` 丢弃过期通知。pi-ai 在 `modify` 内刷新 OAuth（剩余不到 5 分钟），两个 Agent Host 同时刷新时第二个在锁内看到新 token，不再刷新。

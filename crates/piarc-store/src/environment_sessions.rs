@@ -142,6 +142,24 @@ pub struct Operation<'a> {
     pub now: i64,
 }
 impl Store {
+    /// Recent operation receipts for exactly one resource. Neither arguments nor business values are returned.
+    ///
+    /// # Errors
+    /// Reading the journal failed.
+    pub fn environment_history(
+        &self,
+        workspace: &str,
+        environment: &str,
+        resource: &str,
+    ) -> Result<Vec<serde_json::Value>> {
+        let mut query=self.conn.prepare("SELECT id,operation,decision,status,created_at,duration_ms,affected_rows FROM environment_operations WHERE workspace_id=?1 AND environment_id=?2 AND resource_id=?3 ORDER BY created_at DESC,rowid DESC LIMIT 30").map_err(db)?;
+        let rows=query.query_map(params![workspace,environment,resource],|r|Ok(serde_json::json!({
+            "id":r.get::<_,String>(0)?,"operation":r.get::<_,String>(1)?,"decision":r.get::<_,String>(2)?,
+            "status":r.get::<_,String>(3)?,"time":r.get::<_,i64>(4)?,"duration":r.get::<_,Option<i64>>(5)?,"affected":r.get::<_,Option<i64>>(6)?
+        }))).map_err(db)?;
+        rows.collect::<rusqlite::Result<_>>().map_err(db)
+    }
+
     /// Reserve the call id before asking for consent or submitting it to a driver.
     ///
     /// # Errors

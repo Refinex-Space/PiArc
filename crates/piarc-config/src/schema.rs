@@ -554,6 +554,14 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
     // permission rules only from managed settings; take the MCP allowlist only from managed
     // settings.
     Field {
+        name: "disableEnvironmentDisclosure",
+        shape: Shape::Bool,
+    },
+    Field {
+        name: "disableEnvironmentTransfers",
+        shape: Shape::Bool,
+    },
+    Field {
         name: "allowManagedHooksOnly",
         shape: Shape::Bool,
     },
