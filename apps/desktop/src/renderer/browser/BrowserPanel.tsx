@@ -32,7 +32,7 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
   const siteButton = useCallback(() => root.current?.querySelector('.browser-site'), []);
   // The session's workspace: the Chrome import goes into its partition (B5.1).
   const workspace = useSession(sessionId)?.workspace;
-  const { state, failure } = useBrowserState(sessionId);
+  const { state, failure, retry } = useBrowserState(sessionId);
   const [findOn, setFindOn] = useState(false);
   const [deviceOn, setDeviceOn] = useState(false);
   const [consoleOn, setConsoleOn] = useState(false);
@@ -224,8 +224,15 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
     return failure === undefined ? (
       <div className="browser-panel" data-testid="browser-loading" />
     ) : (
-      <div className="browser-panel browser-card" data-testid="browser-unavailable">
-        <p>{reason(failure)}</p>
+      <div className="browser-panel browser-unavailable" data-testid="browser-unavailable">
+        <div className="browser-start-intro">
+          <h2>{t('browser.unavailable.title')}</h2>
+          <Button onClick={retry}>{t('browser.error.retry')}</Button>
+          <details>
+            <summary>{t('browser.unavailable.details')}</summary>
+            <p>{reason(failure)}</p>
+          </details>
+        </div>
       </div>
     );
   }
@@ -397,6 +404,9 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
           {capture.surface}
           {tab === undefined || tab.url === '' ? (
             <StartPage
+              focusAddress={() => {
+                setFocusAddress((n) => n + 1);
+              }}
               sessionId={sessionId}
               services={state.services}
               call={call}

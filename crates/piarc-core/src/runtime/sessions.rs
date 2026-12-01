@@ -720,14 +720,16 @@ impl CoreRuntime {
     ) -> Result<()> {
         crate::sessions::check_session_id(&id)?;
         self.ensure_running()?;
-        let storage = self.storage()?;
+        let services = self.services()?;
         self.shared.handle.spawn(async move {
-            let result = storage
+            let draft = services.sessions.draft_workspace(&id);
+            let result = services.storage
                 .run(move |db| {
                     let record = db.session(&id)?;
                     Ok::<_, piarc_store::Error>(serde_json::json!({
                         "title":record.as_ref().and_then(|r|r.title()),
-                        "workspace":record.as_ref().and_then(|r|r.workspace_path.as_deref()),
+                        "workspace":record.as_ref().and_then(|r|r.workspace_path.as_deref())
+                            .map(str::to_owned).or_else(|| draft.as_deref().map(crate::sessions::path_text)),
                     }))
                 })
                 .await

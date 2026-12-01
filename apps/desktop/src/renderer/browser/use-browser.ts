@@ -25,9 +25,11 @@ function isState(value: unknown, sessionId: string): value is BrowserSessionStat
 export function useBrowserState(sessionId: string): {
   readonly state: BrowserSessionState | undefined;
   readonly failure: unknown;
+  readonly retry: () => void;
 } {
   const [state, setState] = useState<BrowserSessionState | undefined>(undefined);
   const [failure, setFailure] = useState<unknown>(undefined);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     const take = (next: BrowserSessionState) => {
@@ -50,8 +52,15 @@ export function useBrowserState(sessionId: string): {
       alive = false;
       stop();
     };
-  }, [sessionId]);
-  return { state, failure };
+  }, [sessionId, attempt]);
+  return {
+    state,
+    failure,
+    retry: () => {
+      setFailure(undefined);
+      setAttempt((n) => n + 1);
+    },
+  };
 }
 
 /** Sends `request` for the session; failures go to `onError`. */

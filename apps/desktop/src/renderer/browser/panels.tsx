@@ -8,5 +8,6 @@ registerPanel({
   title: 'tiles.preview',
   order: 70,
   when: ({ sessionId }) => sessionId !== undefined,
-  render: ({ sessionId }) => (sessionId ? <BrowserPanel sessionId={sessionId} /> : null),
+  render: ({ sessionId }) =>
+    sessionId ? <BrowserPanel key={sessionId} sessionId={sessionId} /> : null,
 });

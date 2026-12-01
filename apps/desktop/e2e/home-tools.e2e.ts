@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 import type { BrowserWindow } from 'electron';
 
+import { prefer } from './t19.js';
 import { expect, makeWorkspace, openFolder, row, startSession, test } from './sessions.js';
 
 function git(cwd: string, ...args: string[]): void {
@@ -59,6 +60,24 @@ test('the new-session view opens files and a terminal before the first message',
   await row(page, id).getByTestId('session-title').click();
   await expect(page.getByTestId('conversation')).toHaveAttribute('data-session-id', id);
   await expect(page.getByTestId('session-row')).toHaveCount(1);
+});
+
+test('the browser opens the project preview before the first message', async ({
+  app,
+  page,
+  workspaces,
+}, info) => {
+  const ws = await makeWorkspace(workspaces, 'Preview project', {});
+  await prefer(page, { key: 'language', value: 'zh-CN' });
+  await openFolder(page, app, ws);
+  await page.getByTestId('tool-preview').click();
+  await expect(page.getByTestId('browser-start')).toBeVisible();
+  await expect(page.getByRole('heading', { name: '预览网页' })).toBeVisible();
+  await page.getByRole('button', { name: '输入网址' }).click();
+  await expect(page.getByTestId('browser-address')).toBeFocused();
+  await expect(page.getByTestId('browser-open-html')).toBeEnabled();
+  await expect(page.getByTestId('session-row')).toHaveCount(0);
+  await page.getByTestId('tile-preview').screenshot({ path: info.outputPath('preview-start.png') });
 });
 
 test('in a worktree the tools wait for the first message', async ({ app, page, workspaces }) => {

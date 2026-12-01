@@ -12,6 +12,13 @@ use super::{Hub, check_session_id, session_not_found};
 use crate::error::{Error, Result};
 
 impl Hub {
+    /// Drafts have a workspace before the first message creates their indexed session file.
+    pub(crate) fn draft_workspace(&self, id: &str) -> Option<PathBuf> {
+        self.live(id)
+            .filter(|session| session.is_draft())
+            .map(|session| session.workspace)
+    }
+
     /// Creates a draft session in `workspace`, working in the workspace itself.
     pub async fn create_draft_session(&self, workspace: PathBuf) -> Result<Value> {
         self.create_session_as(workspace, None, None, None, None, true)

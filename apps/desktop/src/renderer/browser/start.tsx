@@ -11,7 +11,7 @@ import type { MessageId } from '../../shared/i18n/index.js';
 import { useT } from '../app/app-context.js';
 import { Button } from '../app/Button.js';
 import { attachSnippet } from '../composer/snippets.js';
-import { GlobeIcon } from '../shell/icons.js';
+import { FileCodeCornerIcon, GlobeIcon } from '../shell/icons.js';
 import { revealBidi } from '../transcript/reveal.js';
 import {
   issuePlace,
@@ -43,6 +43,7 @@ const FAILURE: Record<NonNullable<DevServerState['failure']>, MessageId> = {
 
 export interface StartPageProps {
   readonly sessionId: string;
+  readonly focusAddress: () => void;
   readonly services: BrowserServices | undefined;
   /** A panel request; failures are reported by the panel. */
   readonly call: (request: BrowserRequest) => void;
@@ -72,7 +73,14 @@ function useStartPage(sessionId: string, services: BrowserServices | undefined) 
   return page;
 }
 
-export function StartPage({ sessionId, services, call, open, report }: StartPageProps) {
+export function StartPage({
+  sessionId,
+  services,
+  call,
+  open,
+  report,
+  focusAddress,
+}: StartPageProps) {
   const t = useT();
   const page = useStartPage(sessionId, services);
   const rows = serverRows(page.launch?.configs ?? [], services);
@@ -80,18 +88,27 @@ export function StartPage({ sessionId, services, call, open, report }: StartPage
   const issues = page.launch?.issues ?? [];
   return (
     <div className="browser-card browser-start" data-testid="browser-start">
-      <GlobeIcon size={20} />
-      <p className="browser-card-title">{t('browser.start.title')}</p>
-      <p>{t('browser.start.hint')}</p>
-      <Button
-        size="small"
-        data-testid="browser-open-html"
-        onClick={() => {
-          call({ op: 'openHtmlFile' });
-        }}
-      >
-        {t('browser.start.openHtml')}
-      </Button>
+      <div className="browser-start-intro">
+        <span className="browser-start-symbol" aria-hidden="true">
+          <GlobeIcon size={20} />
+        </span>
+        <h2>{t('browser.start.title')}</h2>
+        <p>{t('browser.start.hint')}</p>
+        <div className="browser-start-actions">
+          <Button onClick={focusAddress} variant="primary">
+            {t('browser.start.enterAddress')}
+          </Button>
+          <Button
+            data-testid="browser-open-html"
+            onClick={() => {
+              call({ op: 'openHtmlFile' });
+            }}
+          >
+            <FileCodeCornerIcon />
+            {t('browser.start.openHtml')}
+          </Button>
+        </div>
+      </div>
       {local.length > 0 && (
         <section className="browser-start-section" data-testid="browser-start-services">
           <h2 className="browser-start-heading">{t('browser.start.services')}</h2>
