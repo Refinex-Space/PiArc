@@ -1,7 +1,5 @@
-# Nightly (docs/engineering/testing.md section 2.1, ADR-0112): the checks that need packages
-# or every build target, too slow or too broad for every pull request. Runs every night on main
-# and on demand (Actions -> Nightly -> Run workflow) on any branch, which a release does on the
-# commit it will tag (docs/engineering/release.md section 5.1).
+# Manual desktop diagnostics (ADR-0123). Run the full suite from Actions when investigating
+# a platform, packaging or runtime issue. Normal releases use the tag workflow.
 #
 #   desktop L4         the whole L4 suite, dev form and packaged app, four shards per platform;
 #   desktop release    the release package's fuses, runtime probes and layout, and the
@@ -25,7 +23,7 @@ concurrency:
 jobs:
   desktop-l4:
     # The whole L4 suite (docs/engineering/testing.md, L4): both forms, about 700 tests on one
-    # worker, so each platform runs it in four shards. Pull requests run the smoke set only.
+    # worker, so each platform runs it in four shards. The smoke subset can be run separately during local development.
     name: desktop L4 (${{ matrix.os }}, ${{ matrix.shard }}/4)
     strategy:
       fail-fast: false
