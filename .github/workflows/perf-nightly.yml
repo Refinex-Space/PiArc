@@ -18,18 +18,20 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}
-  cancel-in-progress: false
+  # Superseded release candidates can stop. Each historical reference SHA keeps its evidence.
+  group: perf-${{ github.ref }}-${{ startsWith(github.ref, 'refs/heads/perf/reference-') && github.sha || 'current' }}
+  cancel-in-progress: ${{ startsWith(github.ref, 'refs/heads/chore/release-') }}
 
 jobs:
   perf:
-    name: performance (${{ matrix.os }})
+    name: measure ${{ matrix.lane }} (${{ matrix.os }})
     strategy:
       fail-fast: false
       matrix:
         os: [macos-latest, windows-latest]
+        lane: [nightly, long]
     runs-on: ${{ matrix.os }}
-    # Hosted jobs stop at 6 hours: the full measurement takes about one, the long run one more.
+    # Each measurement has its own hosted runner; the hour-long session cannot load the other probe.
     timeout-minutes: 240
     env:
       CARGO_TERM_COLOR: always
@@ -68,24 +70,26 @@ jobs:
         run: npm run package:desktop -- --flavor development
 
       - name: Build the release installer (macOS DMG)
-        if: runner.os == 'macOS'
+        if: matrix.lane == 'nightly' && runner.os == 'macOS'
         run: npm run package:desktop -- --flavor release --arch arm64 --make
 
       - name: Build the release installer (Windows Velopack)
-        if: runner.os == 'Windows'
+        if: matrix.lane == 'nightly' && runner.os == 'Windows'
         run: |
           npm run package:desktop -- --flavor release --arch x64
           node scripts/release/pack-windows.mjs --arch x64 --flavor release --versions 0.0.1
 
       - name: Install the pinned test-only speech synthesizer
+        if: matrix.lane == 'nightly'
         run: npm ci --ignore-scripts --prefix scripts/perf/voice-fixture
 
       - name: Full measurement
+        if: matrix.lane == 'nightly'
         run: node scripts/perf/run.mjs --lane nightly
 
       # Keep the short measurements available while the independent hour-long probe runs.
       - name: Upload the full measurement report
-        if: always()
+        if: ${{ !cancelled() && matrix.lane == 'nightly' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: perf-measurements-${{ matrix.os }}
@@ -93,15 +97,52 @@ jobs:
           if-no-files-found: error
 
       - name: Shortened long run (one hour)
-        if: always()
+        if: matrix.lane == 'long'
         env:
           PIARC_LONG_RUN_HOURS: '1'
         run: node scripts/perf/run.mjs --lane long
 
-      - name: Upload the performance reports
+      - name: Upload lane evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: perf-nightly-${{ matrix.os }}
+          name: perf-part-${{ matrix.os }}-${{ matrix.lane }}
           path: tmp/perf
-          if-no-files-found: ignore
+          if-no-files-found: error
+
+  reports:
+    name: performance (${{ matrix.os }})
+    needs: perf
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Collect reports for this platform
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: perf-part-${{ matrix.os }}-*
+          path: reports
+          merge-multiple: true
+      - name: Preserve the platform evidence archive
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: perf-nightly-${{ matrix.os }}
+          path: reports
+          if-no-files-found: error
+      - name: Require both measurements and their original verdicts
+        shell: bash
+        run: |
+          node --input-type=module - reports/nightly/report.json reports/long/report.json <<'NODE'
+          import { readFileSync } from 'node:fs';
+          for (const file of process.argv.slice(2)) {
+            const report = JSON.parse(readFileSync(file, 'utf8'));
+            if (report.recordOnly || report.errors.length || !report.verdicts.length ||
+                report.verdicts.some(v => v.regressed || v.overBudget)) {
+              throw new Error('Performance gate failed for ' + file);
+            }
+          }
+          NODE
