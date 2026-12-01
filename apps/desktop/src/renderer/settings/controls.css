@@ -141,91 +141,8 @@
   background-color: var(--piarc-surface-hover);
 }
 
-/* Browsers without customizable pickers keep their platform popup and disclosure indicator. */
-@supports (appearance: base-select) {
-  .settings-page select:where(:not([multiple]):not([size])),
-  .settings-page select:where(:not([multiple]):not([size]))::picker(select) {
-    appearance: base-select;
-  }
-
-  .settings-page select:where(:not([multiple]):not([size])) {
-    align-items: center;
-    gap: var(--piarc-space-2);
-  }
-
-  .settings-page select:where(:not([multiple]):not([size]))::picker-icon {
-    align-self: center;
-    flex: none;
-    width: 6px;
-    height: 6px;
-    margin-inline: auto 2px;
-    border: solid var(--piarc-text-secondary);
-    border-width: 0 1.5px 1.5px 0;
-    content: '';
-    transform: translateY(-1px) rotate(45deg);
-  }
-
-  .settings-page select:where(:not([multiple]):not([size]))::picker(select) {
-    position-area: block-end span-inline-start;
-    position-try-fallbacks:
-      flip-block,
-      flip-inline,
-      flip-block flip-inline;
-    justify-self: end;
-    width: max-content;
-    min-width: anchor-size(inline);
-    max-width: min(32rem, calc(100vw - var(--piarc-space-4)));
-    max-height: min(320px, 60dvh);
-    margin-block: var(--piarc-space-1);
-    padding: var(--piarc-space-1);
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border: 0;
-    border-radius: calc(var(--piarc-c-button-radius) + var(--piarc-space-1));
-    background: var(--piarc-surface-raised);
-    color: var(--piarc-text-primary);
-    box-shadow:
-      0 0 0 1px var(--piarc-segment-edge),
-      var(--piarc-shadow-overlay);
-    font: inherit;
-  }
-
-  .settings-page select.preference-select-ghost::picker(select) {
-    min-width: min(220px, calc(100vw - var(--piarc-space-4)));
-  }
-
-  .settings-page select:where(:not([multiple]):not([size])) option {
-    display: flex;
-    align-items: center;
-    gap: var(--piarc-space-2);
-    min-height: var(--piarc-c-button-height);
-    padding: var(--piarc-space-1) var(--piarc-space-3);
-    border-radius: var(--piarc-c-button-radius);
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-
-  .settings-page
-    select:where(:not([multiple]):not([size]))
-    option:is(:hover, :focus-visible):enabled {
-    background: var(--piarc-surface-hover);
-  }
-
-  .settings-page select:where(:not([multiple]):not([size])) option:focus-visible {
-    outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
-    outline-offset: calc(-1 * var(--piarc-c-focus-width));
-  }
-
-  :root[data-app][data-pointer-focus] .settings-page option:focus-visible {
-    outline: none;
-    background: var(--piarc-surface-hover);
-  }
-
-  .settings-page option::checkmark {
-    order: 1;
-    margin-inline-start: auto;
-    color: var(--piarc-text-accent);
-  }
+.settings-page select.preference-select-ghost::picker(select) {
+  min-width: min(220px, calc(100vw - var(--piarc-space-4)));
 }
 
 @media (forced-colors: active) {
@@ -242,13 +159,5 @@
 
   .settings-page select.input {
     border-color: ButtonText;
-  }
-  .settings-page select::picker(select) {
-    border: 1px solid ButtonText;
-  }
-
-  .settings-page select:where(:not([multiple]):not([size])) option:focus-visible {
-    outline: 2px solid Highlight;
-    outline-offset: -2px;
   }
 }

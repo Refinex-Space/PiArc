@@ -1318,7 +1318,6 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
   color: inherit;
   font: inherit;
   text-overflow: ellipsis;
-  appearance: none;
 }
 :root[data-app] .settings-scope-project > select::picker-icon {
   display: none;

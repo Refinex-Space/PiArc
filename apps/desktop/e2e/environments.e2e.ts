@@ -271,19 +271,29 @@ test('the workspace picker has one visible chevron and a single keyboard focus r
   await nav.click();
   const select = page.locator('.settings-scope-project > select');
   await expect(select).toBeVisible();
-  await expect(select).toHaveCSS('appearance', 'none');
+  await expect(select).toHaveCSS('appearance', 'base-select');
+  expect(await select.evaluate((el) => getComputedStyle(el, '::picker(select)').appearance)).toBe(
+    'base-select',
+  );
+  expect(await select.evaluate((el) => getComputedStyle(el, '::picker-icon').display)).toBe('none');
   await expect(select).toHaveCSS('border-top-width', '0px');
   const pill = page.locator('.settings-scope-project');
   const width = await pill.boundingBox();
   expect(width).not.toBeNull();
   expect((await select.boundingBox())?.width).toBeCloseTo(width?.width ?? 0, 0);
   await select.click();
-  await page.keyboard.press('Escape');
+  await select.locator('option:checked').click();
+  await expect(select).toBeFocused();
   await expect(pill).toHaveCSS('outline-style', 'none');
   await page.keyboard.press('Tab');
   await page.keyboard.press('Shift+Tab');
   await expect(select).toBeFocused();
   await expect(select).toHaveCSS('outline-style', 'none');
+  await expect(pill).toHaveCSS('outline-style', 'solid');
+  await select.press('Space');
+  await expect(select.locator('option:checked')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(select).toBeFocused();
   await expect(pill).toHaveCSS('outline-style', 'solid');
 });
 

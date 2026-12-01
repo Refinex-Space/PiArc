@@ -194,6 +194,102 @@ body,
   color: inherit;
 }
 
+/* Standard single-choice picker. Chromium keeps form and keyboard behavior and places the
+   list in the top layer, including when the trigger is inside a scrolling panel. */
+:where(:root[data-app]) select:where(:not([multiple]):is(:not([size]), [size='1'], [size='0'])) {
+  &,
+  &::picker(select) {
+    appearance: base-select;
+  }
+
+  align-items: center;
+  gap: var(--piarc-space-2);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--piarc-space-2);
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
+  background-color: var(--piarc-session-fill);
+
+  &::picker-icon {
+    align-self: center;
+    flex: none;
+    width: 6px;
+    height: 6px;
+    margin-inline: auto 2px;
+    border: solid var(--piarc-text-secondary);
+    border-width: 0 1.5px 1.5px 0;
+    content: '';
+    transform: translateY(-1px) rotate(45deg);
+  }
+
+  &::picker(select) {
+    position-area: block-end span-inline-start;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+    justify-self: end;
+    width: max-content;
+    min-width: anchor-size(inline);
+    max-width: min(32rem, calc(100vw - var(--piarc-space-4)));
+    max-height: min(320px, 60dvh);
+    margin-block: var(--piarc-space-1);
+    padding: var(--piarc-space-1);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border: 0;
+    border-radius: calc(var(--piarc-c-button-radius) + var(--piarc-space-1));
+    background: var(--piarc-surface-raised);
+    color: var(--piarc-text-primary);
+    box-shadow:
+      0 0 0 1px var(--piarc-segment-edge),
+      var(--piarc-shadow-overlay);
+    font: inherit;
+  }
+
+  option {
+    display: flex;
+    align-items: center;
+    gap: var(--piarc-space-2);
+    min-height: var(--piarc-c-button-height);
+    padding: var(--piarc-space-1) var(--piarc-space-3);
+    border-radius: var(--piarc-c-button-radius);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  option:is(:hover, :focus-visible):enabled {
+    background: var(--piarc-surface-hover);
+  }
+
+  option:focus-visible {
+    outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
+    outline-offset: calc(-1 * var(--piarc-c-focus-width));
+  }
+
+  option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--piarc-text-accent);
+  }
+
+  @media (forced-colors: active) {
+    &::picker(select) {
+      border: 1px solid ButtonText;
+    }
+
+    option:focus-visible:is(:root[data-app] *) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+}
+
+:root[data-app][data-pointer-focus] select:open option:focus-visible {
+  outline: none;
+}
+
 :root[data-app] code,
 :root[data-app] kbd {
   font-family: var(--piarc-font-mono);

@@ -172,6 +172,16 @@ test('a menu over the page hides it behind a still frame', async ({ app, page, w
   await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(false);
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(true);
+  // A select's top-layer picker must also stay above the native page, including on keyboard open.
+  await page.getByTestId('browser-device-toggle').click();
+  const preset = page.getByTestId('browser-device').getByRole('combobox').first();
+  await expect(preset).toHaveCSS('appearance', 'base-select');
+  await preset.focus();
+  await preset.press('Space');
+  await expect(preset.locator('option:checked')).toBeVisible();
+  await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(false);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(true);
 });
 
 /**

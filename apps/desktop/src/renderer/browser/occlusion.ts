@@ -25,6 +25,18 @@ export function covered(viewport: HTMLElement): boolean {
     }
     if (intersects(rect, overlay.getBoundingClientRect())) return true;
   }
+  // The picker is a pseudo-element. A narrow list can fit between grid points. Hit-test
+  // its option rows so options scrolled outside the picker's clip do not hide the page.
+  const picker = doc.activeElement?.closest('select:open');
+  if (picker) {
+    for (const option of picker.querySelectorAll('option')) {
+      const row = option.getBoundingClientRect();
+      if (!intersects(rect, row)) continue;
+      const x = (Math.max(rect.left, row.left) + Math.min(rect.right, row.right)) / 2;
+      const y = (Math.max(rect.top, row.top) + Math.min(rect.bottom, row.bottom)) / 2;
+      if (doc.elementFromPoint(x, y)?.closest('select') === picker) return true;
+    }
+  }
   for (let row = 0; row < GRID; row += 1) {
     for (let column = 0; column < GRID; column += 1) {
       const x = rect.left + INSET + ((rect.width - INSET * 2) * column) / (GRID - 1);
@@ -78,6 +90,9 @@ export function watchCover(viewport: HTMLElement, onChange: (covered: boolean) =
   });
   view?.addEventListener('resize', schedule);
   doc.addEventListener('scroll', schedule, true);
+  // Opening or closing a select moves focus between the trigger and an option without a mutation.
+  doc.addEventListener('focusin', schedule, true);
+  doc.addEventListener('focusout', schedule, true);
   doc.addEventListener('pointerover', schedule, true);
   const stopOverlays = onOverlaysChange(schedule);
   schedule();
@@ -86,6 +101,8 @@ export function watchCover(viewport: HTMLElement, onChange: (covered: boolean) =
     observer.disconnect();
     view?.removeEventListener('resize', schedule);
     doc.removeEventListener('scroll', schedule, true);
+    doc.removeEventListener('focusin', schedule, true);
+    doc.removeEventListener('focusout', schedule, true);
     doc.removeEventListener('pointerover', schedule, true);
     if (frame !== 0) view?.cancelAnimationFrame(frame);
   };
