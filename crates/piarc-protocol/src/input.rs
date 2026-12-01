@@ -64,6 +64,10 @@ pub enum AttachmentKind {
     Image,
     /// A PDF: the text of its pages follows the user's text.
     Pdf,
+    /// UTF-8 text, source code or a delimited table.
+    Text,
+    /// A locally decoded Office file with a read-only text representation.
+    Document,
 }
 
 /// An attachment Core stored for a session.
@@ -81,4 +85,7 @@ pub struct InputAttachment {
     /// How many pages a PDF has.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_count: Option<u64>,
+    /// Bounded excerpt of a text document for the first request and its attachment card.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub excerpt: Option<String>,
 }

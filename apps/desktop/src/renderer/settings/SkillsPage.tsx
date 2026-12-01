@@ -293,7 +293,16 @@ export function SkillsPage() {
         {(tab === 'plugins' || tab === 'extensions') && (
           <PackageDetail id={item} packages={packages} workspace={chosen} onGone={back} />
         )}
-        {skill !== undefined && chosen !== null && <SkillDetail skill={skill} workspace={chosen} />}
+        {skill !== undefined && chosen !== null && (
+          <SkillDetail
+            skill={skill}
+            workspace={chosen}
+            onChanged={() => {
+              setRevision((v) => v + 1);
+              loadCommands();
+            }}
+          />
+        )}
         {prompt !== undefined && <PromptDetail prompt={prompt} />}
       </div>
     );

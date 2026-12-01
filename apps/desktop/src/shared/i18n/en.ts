@@ -999,6 +999,7 @@ export const en = {
   'transcript.user.resend': 'Resend',
   'transcript.attachment.image': 'Image {name}, {size}',
   'transcript.attachment.pages': '{pages, plural, one {# page} other {# pages}}',
+  'transcript.attachment.file': 'File {name}, {size}',
   'transcript.attachment.pdf':
     '{pages, plural, one {PDF {name}, # page} other {PDF {name}, # pages}}',
   'transcript.mention': 'File {path}',
@@ -1139,7 +1140,7 @@ export const en = {
   'composer.attachment.remove': 'Remove {name}',
   'composer.browserContext': '{host} · {count, plural, one {# item} other {# items}}',
   'composer.attachment.type':
-    '{name} cannot be attached: only PNG, JPEG, GIF, WebP images and PDFs can.',
+    '{name} cannot be attached. Choose an image, PDF, Word document, spreadsheet, presentation, or text file.',
   'composer.attachment.size': '{name} is too large: at most {limit} for this kind of file.',
   'composer.attachment.count': 'At most {count} attachments per message.',
   'composer.attachment.failed': '{name} could not be attached: {reason}',
@@ -3476,6 +3477,9 @@ export const en = {
   'dictation.notice.kept': 'Text you edited during dictation was kept.',
   'skills.more': 'More for {name}',
   'skills.revealMac': 'Show in Finder',
+  'skills.officeGroup': 'PiArc skills',
+  'skills.officeEnable': 'Enable skill',
+  'skills.officeDisable': 'Disable skill',
   'skills.revealWin': 'Show in File Explorer',
   'skills.view': 'View',
   'skills.view.installed': 'Installed',

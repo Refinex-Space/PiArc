@@ -29,6 +29,43 @@ use serde_json::{Map, Value, json};
 
 use super::{SessionIo, ToolIo, lock, policy};
 
+const OFFICE_SKILLS: &[(&str, &str)] = &[
+    (
+        "piarc-word",
+        include_str!("../../../../skills/piarc-word/SKILL.md"),
+    ),
+    (
+        "piarc-sheets",
+        include_str!("../../../../skills/piarc-sheets/SKILL.md"),
+    ),
+    (
+        "piarc-slides",
+        include_str!("../../../../skills/piarc-slides/SKILL.md"),
+    ),
+    (
+        "piarc-pdf",
+        include_str!("../../../../skills/piarc-pdf/SKILL.md"),
+    ),
+];
+
+fn add_office_skills(catalog: &mut Catalog, reader: Option<&Path>) {
+    if let Some(reader) = reader
+        && let Some(parent) = reader.parent()
+    {
+        for (name, text) in OFFICE_SKILLS {
+            if catalog.skill(name).is_some() {
+                continue;
+            }
+            let path = parent.join("document-skills").join(name).join("SKILL.md");
+            let body = text.replace("${PIARC_OFFICE_TOOL}", &reader.to_string_lossy());
+            match config::parse_skill(&path, ResourceSource::BuiltIn, &body) {
+                Ok(skill) => catalog.skills.push(skill),
+                Err(issue) => catalog.issues.push(issue),
+            }
+        }
+    }
+}
+
 /// A `/name` input after expansion.
 #[derive(Debug, Clone)]
 pub(crate) struct Expansion {
@@ -206,17 +243,34 @@ impl ToolIo {
         let settings = self.resource_settings(project).await?;
         // Extension packages in effect (T40): their skills and commands come last.
         let packages = settings.packages().active.clone();
+        let reader = self.config.document_reader.clone();
         let mut catalog = tokio::task::spawn_blocking(move || {
-            config::load(&ResourceDirs {
+            let mut catalog = config::load(&ResourceDirs {
                 cwd: &lookup,
                 data: Some(dirs.data()),
                 home: dirs.home(),
                 packages: &packages,
-            })
+            });
+            add_office_skills(&mut catalog, reader.as_deref());
+            catalog
         })
         .await
         .map_err(internal)?;
         config::apply_visibility(&mut catalog.skills, settings.get("/skillOverrides"));
+        if let Some(user) = settings
+            .layer(piarc_config::ids::USER)
+            .and_then(|layer| layer.get("skillOverrides"))
+        {
+            for skill in catalog
+                .skills
+                .iter_mut()
+                .filter(|s| s.info.source == ResourceSource::BuiltIn)
+            {
+                if user.get(&skill.info.name).is_some_and(|v| v == "off") {
+                    config::apply_visibility(std::slice::from_mut(skill), Some(user));
+                }
+            }
+        }
         let rules = policy::workspace_rules(&settings, project);
         let trusted = settings.trust().is_trusted();
         for skill in &mut catalog.skills {

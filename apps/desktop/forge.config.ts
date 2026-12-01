@@ -5,7 +5,7 @@
 // app.asar (packaging/agent-host-layout.mjs) and, on macOS, redoes the ad-hoc signatures in
 // layers (packaging/macos-sign.mjs); `make` adds the DMG and ZIP.
 import { existsSync } from 'node:fs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import electronChecksums from 'electron/checksums.json' with { type: 'json' };
@@ -82,6 +82,14 @@ async function finishPackage(outputPath: string, platform: string, arch: string)
     await resealElectron(app);
     await embedAppIntents(repoRoot, app, arch);
   }
+  await cp(path.join(repoRoot, 'skills'), path.join(resourcesDir, 'document-skills'), {
+    recursive: true,
+  });
+  const reader = 'piarc-document-reader-' + arch + (platform === 'win32' ? '.exe' : '');
+  await copyFile(
+    path.join(coreBuildDir(repoRoot, flavor), reader),
+    path.join(resourcesDir, reader),
+  );
   const agentHost = await copyAgentHostResources({ repoRoot, resourcesDir, platform, arch });
   const driverHash = (
     await readFile(path.join(coreBuildDir(repoRoot, flavor), 'environment-driver.sha256'), 'utf8')

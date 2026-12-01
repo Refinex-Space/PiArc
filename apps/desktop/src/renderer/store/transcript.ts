@@ -40,9 +40,10 @@ import type { PendingAttachment } from '../composer/attachments.js';
 
 /** An attachment as the user message shows it: a stored attachment or one being sent. */
 export interface AttachmentChip {
+  readonly excerpt?: string;
   readonly file?: Blob;
   readonly imageKey?: string;
-  readonly kind: 'image' | 'pdf';
+  readonly kind: InputAttachment['kind'];
   readonly name: string;
   readonly mimeType: string;
   readonly size: number;
@@ -285,7 +286,10 @@ function errorKindOf(value: unknown): TurnErrorKind {
 export function chipOf(value: unknown): AttachmentChip[] {
   if (
     !isRecord(value) ||
-    (value.kind !== 'image' && value.kind !== 'pdf') ||
+    (value.kind !== 'image' &&
+      value.kind !== 'pdf' &&
+      value.kind !== 'text' &&
+      value.kind !== 'document') ||
     typeof value.name !== 'string' ||
     typeof value.mimeType !== 'string'
   ) {
@@ -306,6 +310,7 @@ export function chipOf(value: unknown): AttachmentChip[] {
       name: value.name,
       mimeType: value.mimeType,
       size: size ?? 0,
+      ...(typeof value.excerpt === 'string' ? { excerpt: value.excerpt } : {}),
       ...(value.kind === 'image' && extension && typeof digest === 'string'
         ? { imageKey: digest + '.' + extension }
         : {}),
@@ -357,6 +362,7 @@ export function storedAttachmentOf(value: unknown): InputAttachment[] {
   return [
     {
       kind: chip.kind,
+      ...(typeof value.excerpt === 'string' ? { excerpt: value.excerpt } : {}),
       name: chip.name,
       mimeType: chip.mimeType,
       blob: { path, sha256, size },

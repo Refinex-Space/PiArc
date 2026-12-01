@@ -259,6 +259,15 @@ export function checkAppLayout({ app, platform, arch, flavor }) {
     devTools.length === 0,
     devTools.join(', '),
   );
+  const reader = path.join(
+    resources,
+    'piarc-document-reader-' + arch + (platform === 'win32' ? '.exe' : ''),
+  );
+  add('bundled Office reader', existsSync(reader), reader);
+  for (const name of ['piarc-word', 'piarc-pdf', 'piarc-sheets', 'piarc-slides']) {
+    const skill = path.join(resources, 'document-skills', name, 'SKILL.md');
+    add('bundled ' + name, existsSync(skill), skill);
+  }
   const core = path.join(resources, 'app.asar.unpacked', 'native', coreBinaryName(platform, arch));
   add('Core module in app.asar.unpacked/native/', existsSync(core), core);
   if (flavor !== undefined && existsSync(core)) {

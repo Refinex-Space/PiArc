@@ -230,6 +230,62 @@ async fn selected_inline_context_reaches_the_provider_apart_from_user_prose() {
     shutdown(core).await;
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_read_tool_can_get_an_attached_files_tail_after_restart() {
+    use piarc_testkit::{MockProvider, Scenario, ScenarioLibrary};
+    let mut env = Env::new("attached-read").await;
+    let (core, events) = env.start(env.config(&[]));
+    let id = open_session(&core, &env).await;
+    let text = "ordinary row\n".repeat(300) + "EXPECTED_TAIL";
+    let (done, rx) = reply();
+    core.store_attachment(
+        id.clone(),
+        "fixture.txt".into(),
+        "text/plain".into(),
+        text.into_bytes(),
+        done,
+    )
+    .expect("queued");
+    let stored = answer(rx).await.expect("stored");
+    let sent = input(
+        prompt_text("Review my file", "input"),
+        vec![],
+        json!([stored]),
+    );
+    let first = run(&core, &id, Op::Prompt(sent)).await.expect("prompt");
+    let turn = first["turnId"].as_str().expect("turn");
+    assert_eq!(
+        events.turn_completed(&id, turn).await["status"],
+        "completed"
+    );
+    assert!(!env.requests("input")[0].body.contains("EXPECTED_TAIL"));
+    shutdown(core).await;
+    let script = json!({"id":"input","steps":[{"tool_calls":[{"id":"read_tail","name":"Read",
+        "input":{"path":stored["blob"]["path"],"offset":301,"limit":1}}]},{"text":"Found the last row."}]});
+    let scenario = Scenario::from_json_str("read-attachment", &script.to_string()).expect("script");
+    env.mock = MockProvider::start(ScenarioLibrary::new().with(scenario).expect("library"))
+        .await
+        .expect("mock");
+    vision_models(&env);
+    let (core, events) = env.start(env.config(&[]));
+    let (done, rx) = reply();
+    core.resume_session(id.clone(), done).expect("queued");
+    answer(rx).await.expect("resumed");
+    let turn = crate::prompt(&core, &id, "Find the last row.").await;
+    assert_eq!(
+        events.turn_completed(&id, &turn).await["status"],
+        "completed"
+    );
+    let calls = env.requests("input");
+    assert_eq!(calls.len(), 2);
+    assert!(!calls[0].body.contains("EXPECTED_TAIL"));
+    assert!(
+        calls[1].body.contains("EXPECTED_TAIL"),
+        "Read returned the requested line"
+    );
+    shutdown(core).await;
+}
+
 async fn verify_attachment_lifetime(
     env: &Env,
     core: &piarc_core::CoreRuntime,
@@ -274,8 +330,8 @@ async fn attachments_must_be_this_sessions_and_of_an_accepted_type() {
     let (done, rx) = reply();
     core.store_attachment(
         id.clone(),
-        "notes.txt".into(),
-        "text/plain".into(),
+        "archive.zip".into(),
+        "application/zip".into(),
         b"hello".to_vec(),
         done,
     )

@@ -834,6 +834,7 @@ fn state_tool_io(
 ) -> ToolIo {
     ToolIo::with_notices(
         ToolIoConfig {
+            document_reader: config.sessions.document_reader.clone(),
             observer: config.tool_observer.clone(),
             home: config.home.clone(),
             command_env: config

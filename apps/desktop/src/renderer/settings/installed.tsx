@@ -182,9 +182,11 @@ export function SkillRows({
 
 export function SkillDetail({
   skill,
+  onChanged,
   workspace,
 }: {
   readonly skill: SkillInfo;
+  readonly onChanged: () => void;
   readonly workspace: string;
 }) {
   const { t, platform } = useApp();
@@ -234,15 +236,36 @@ export function SkillDetail({
         actions={
           <Button
             size="small"
-            data-testid="skill-reveal"
+            data-testid={skill.source === 'builtIn' ? 'office-skill-toggle' : 'skill-reveal'}
             onClick={() => {
               setError('');
+              if (skill.source === 'builtIn') {
+                void window.piarc
+                  .setPreference({
+                    key: 'officeSkill',
+                    name: skill.name,
+                    value: !skill.userInvocable,
+                  })
+                  .then(onChanged)
+                  .catch((e: unknown) => {
+                    setError(reason(e));
+                  });
+                return;
+              }
               window.piarc.revealSkill(workspace, skill.name).catch((e: unknown) => {
                 setError(reason(e));
               });
             }}
           >
-            {t(platform === 'win32' ? 'skills.revealWin' : 'skills.revealMac')}
+            {t(
+              skill.source === 'builtIn'
+                ? skill.userInvocable
+                  ? 'skills.officeDisable'
+                  : 'skills.officeEnable'
+                : platform === 'win32'
+                  ? 'skills.revealWin'
+                  : 'skills.revealMac',
+            )}
           </Button>
         }
       />

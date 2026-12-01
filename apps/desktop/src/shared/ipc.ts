@@ -91,6 +91,7 @@ export const IPC_CHANNELS = {
   sessionFork: 'piarc:session.fork',
   queueEdit: 'piarc:session.queueEdit',
   queueDelete: 'piarc:session.queueDelete',
+  attachmentPreview: 'piarc:session.attachmentPreview',
   attachmentStore: 'piarc:session.attachmentStore',
   markdownImage: 'piarc:files.markdownImage',
   sessionImage: 'piarc:files.sessionImage',
@@ -1109,6 +1110,7 @@ export interface PiarcApi {
    * Hands an attachment's bytes to Core, which stores them in the session's directory;
    * resolves with the attachment (`InputAttachment`) as JSON.
    */
+  previewOffice(mimeType: string, data: Uint8Array): Promise<string>;
   storeAttachment(id: string, name: string, mimeType: string, data: Uint8Array): Promise<string>;
   /**
    * Fuzzy-searches the files below `root` (inside a workspace) for an `@` mention; a newer

@@ -89,7 +89,20 @@ pub fn write(
     let top = pointer
         .strip_prefix('/')
         .and_then(|rest| rest.split('/').next());
-    if CLIENT_SWITCHES.contains(&pointer) {
+    if matches!(
+        pointer,
+        "/skillOverrides/piarc-word"
+            | "/skillOverrides/piarc-sheets"
+            | "/skillOverrides/piarc-slides"
+            | "/skillOverrides/piarc-pdf"
+    ) {
+        if value.as_ref().is_some_and(|v| v != "off") {
+            return Err(Error::InvalidArgument {
+                field: "value",
+                reason: "expected off or removal".into(),
+            });
+        }
+    } else if CLIENT_SWITCHES.contains(&pointer) {
         if value.as_ref().is_some_and(|v| !v.is_boolean()) {
             return Err(Error::InvalidArgument {
                 field: "value",

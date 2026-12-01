@@ -151,41 +151,67 @@ export function AttachmentChips({
   }
   return (
     <div className="attachment-chips" data-testid="attachment-chips">
-      {attachments.map((attachment, index) => (
-        <span
-          key={`${attachment.name}-${String(index)}`}
-          className={`attachment-chip is-${attachment.kind}`}
-          data-testid="attachment-chip"
-          data-kind={attachment.kind}
-        >
-          {attachment.kind === 'image' ? (
-            <AttachmentImage attachment={attachment} sessionId={sessionId} />
-          ) : (
-            <span className="attachment-chip-icon" aria-hidden="true">
-              <FileGlyph size={20} />
-            </span>
-          )}
-          <span className="attachment-chip-text" aria-hidden="true">
-            <span className="attachment-chip-name">{attachment.name}</span>
-            <span className="attachment-chip-size">
-              {attachment.kind === 'pdf'
-                ? t('transcript.attachment.pages', { pages: attachment.pageCount ?? 0 })
-                : formatSize(attachment.size)}
-            </span>
-          </span>
-          <span className="visually-hidden">
-            {attachment.kind === 'pdf'
-              ? t('transcript.attachment.pdf', {
-                  name: attachment.name,
-                  pages: attachment.pageCount ?? 0,
-                })
-              : t('transcript.attachment.image', {
+      {attachments.map((attachment, index) => {
+        if (attachment.excerpt && (attachment.kind === 'text' || attachment.kind === 'document')) {
+          return (
+            <details key={index} className="document-attachment-receipt">
+              <summary
+                className="attachment-chip"
+                data-testid="attachment-chip"
+                data-kind={attachment.kind}
+                aria-label={t('transcript.attachment.file', {
                   name: attachment.name,
                   size: formatSize(attachment.size),
                 })}
+              >
+                <FileGlyph size={16} />
+                <span className="attachment-chip-name">{attachment.name}</span>
+              </summary>
+              <pre>{attachment.excerpt}</pre>
+            </details>
+          );
+        }
+        return (
+          <span
+            key={`${attachment.name}-${String(index)}`}
+            className={`attachment-chip is-${attachment.kind}`}
+            data-testid="attachment-chip"
+            data-kind={attachment.kind}
+          >
+            {attachment.kind === 'image' ? (
+              <AttachmentImage attachment={attachment} sessionId={sessionId} />
+            ) : (
+              <span className="attachment-chip-icon" aria-hidden="true">
+                <FileGlyph size={20} />
+              </span>
+            )}
+            <span className="attachment-chip-text" aria-hidden="true">
+              <span className="attachment-chip-name">{attachment.name}</span>
+              <span className="attachment-chip-size">
+                {attachment.kind === 'pdf'
+                  ? t('transcript.attachment.pages', { pages: attachment.pageCount ?? 0 })
+                  : formatSize(attachment.size)}
+              </span>
+            </span>
+            <span className="visually-hidden">
+              {attachment.kind === 'pdf'
+                ? t('transcript.attachment.pdf', {
+                    name: attachment.name,
+                    pages: attachment.pageCount ?? 0,
+                  })
+                : t(
+                    attachment.kind === 'image'
+                      ? 'transcript.attachment.image'
+                      : 'transcript.attachment.file',
+                    {
+                      name: attachment.name,
+                      size: formatSize(attachment.size),
+                    },
+                  )}
+            </span>
           </span>
-        </span>
-      ))}
+        );
+      })}
     </div>
   );
 }

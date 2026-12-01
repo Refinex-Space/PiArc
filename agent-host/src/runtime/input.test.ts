@@ -110,6 +110,24 @@ describe('prepareInput', () => {
 });
 
 describe('pdfSection', () => {
+  it('bounds a dense page and explicitly identifies where to continue', () => {
+    const result = pdfSection(
+      pdf(2),
+      {
+        path: '/doc',
+        pageCount: 2,
+        pages: [
+          { number: 1, text: 'detail '.repeat(10000) },
+          { number: 2, text: 'Only in the original' },
+        ],
+      },
+      96,
+    );
+    expect(result).toContain('Page 1 continues beyond this excerpt');
+    expect(result).not.toContain('Only in the original');
+    expect(result.length).toBeLessThan(512);
+  });
+
   it('marks a page without text', () => {
     const section = pdfSection(pdf(1), {
       path: '/x',

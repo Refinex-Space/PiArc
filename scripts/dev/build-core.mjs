@@ -15,7 +15,7 @@
 // - Windows targets: the DLLs the module imports (`CORE_WINDOWS_DLLS`, libghostty-vt) are
 //   copied next to it from the artefact crates/piarc-ghostty-sys/build.rs verified.
 import { buildEnvironmentDriver } from './build-environment-driver.mjs';
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
@@ -30,7 +30,7 @@ import {
 } from '../../apps/desktop/core-binary.mjs';
 import { parseBuildFlavor } from '../../apps/desktop/fuses.mjs';
 import { ghosttyArtifact, hostTarget } from '../lib/ghostty-vt.mjs';
-import { isMain, repoRoot } from '../lib/repo.mjs';
+import { isMain, repoRoot, run } from '../lib/repo.mjs';
 
 /** @typedef {import('../../apps/desktop/fuses.mjs').BuildFlavor} BuildFlavor */
 
@@ -91,6 +91,33 @@ export async function buildCore({ flavor, target, declarationsDir }) {
     throw new Error('@napi-rs/cli produced no .node file');
   }
   await copyWindowsDlls(target, outputDir);
+  const workerPlatform = target
+    ? CORE_TARGETS[target]
+    : { platform: process.platform, arch: process.arch };
+  if (!workerPlatform) throw new Error('No platform for the requested Rust target');
+  const suffix = workerPlatform.platform === 'win32' ? '.exe' : '';
+  const args = [
+    'build',
+    '--locked',
+    '--release',
+    '-p',
+    'piarc-document-reader',
+    ...(target ? ['--target', target] : []),
+  ];
+  if ((await run('cargo', args)) !== 0) throw new Error('Failed to build the Office reader');
+  await copyFile(
+    path.resolve(
+      repoRoot,
+      process.env.CARGO_TARGET_DIR ?? 'target',
+      target ?? '',
+      'release',
+      'piarc-document-reader' + suffix,
+    ),
+    path.join(outputDir, 'piarc-document-reader-' + workerPlatform.arch + suffix),
+  );
+  await cp(path.join(repoRoot, 'skills'), path.join(outputDir, 'document-skills'), {
+    recursive: true,
+  });
   const raw = await readFile(path.join(outputDir, rawDeclarations), 'utf8');
   // Format as the committed file would be, wherever this copy goes (the drift check writes
   // to a temporary directory, outside the reach of the repository's Prettier config).

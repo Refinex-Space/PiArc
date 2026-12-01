@@ -50,11 +50,11 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
   await typeInComposer(page, '/');
   const popup = page.getByTestId('command-popup');
   await expect(popup).toBeVisible();
-  await expect(popup.getByTestId('command-group')).toHaveCount(3);
+  await expect(popup.getByTestId('command-group')).toHaveCount(4);
   const groups = await popup
     .getByTestId('command-group')
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-source')));
-  expect(groups).toEqual(['builtIn', 'projectPiarc', 'projectClaude']);
+  expect(groups).toEqual(['builtIn', 'projectPiarc', 'projectClaude', 'bundledSkills']);
   const component = popup.locator('[data-command="frontend:component"]');
   await expect(component.getByTestId('command-hint')).toHaveText(/\[name\]/u);
   await expect(popup.locator('[data-command="greet"]')).toHaveAttribute('data-kind', 'skill');
@@ -63,7 +63,7 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
 
   // Fuzzy: `fc` finds frontend:component; Enter puts it in the input for its arguments.
   await page.keyboard.type('fc');
-  await expect(popup.getByRole('option')).toHaveCount(1);
+  await expect(popup.getByRole('option')).toHaveCount(4);
   await expect(popup.getByRole('option').first()).toHaveAttribute(
     'data-command',
     'frontend:component',

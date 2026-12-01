@@ -497,6 +497,10 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.queueDelete, id, itemId)
       .then((value: unknown) => expectString(value)),
+  previewOffice: (mime, data) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.attachmentPreview, mime, data)
+      .then((value: unknown) => expectString(value)),
   storeAttachment: (id, name, mimeType, data) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.attachmentStore, id, name, mimeType, data)

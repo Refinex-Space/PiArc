@@ -73,6 +73,10 @@ export function startCore(
     ...dirs,
     agentHost: agentHostOptions(location),
     speechDir: speechDir(location),
+    documentReader: path.join(
+      location.isPackaged ? location.resourcesPath : path.dirname(modulePath),
+      `piarc-document-reader-${location.arch}${location.platform === 'win32' ? '.exe' : ''}`,
+    ),
   };
   const onEvents = (batches: Parameters<typeof router.forward>[0]) => {
     router.forward(batches);

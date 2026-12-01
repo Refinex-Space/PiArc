@@ -105,6 +105,8 @@ pub struct ToolIoConfig {
     /// The user's home directory for Claude Code's user files (`CoreConfig::home`); `None`
     /// reads none of them.
     pub home: Option<PathBuf>,
+    /// Application-owned executable and its sibling bundled skills.
+    pub document_reader: Option<PathBuf>,
     /// Where commands get their environment.
     pub command_env: CommandEnv,
     /// Timeouts and output budgets of commands.
@@ -151,6 +153,7 @@ impl ToolIoConfig {
             web: WebConfig::default(),
             sandbox: SandboxConfig::default(),
             managed: crate::managed::ManagedSettings::none(),
+            document_reader: None,
             gh_program: None,
         }
     }

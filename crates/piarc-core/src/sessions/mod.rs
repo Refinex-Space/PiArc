@@ -122,6 +122,8 @@ pub type HostTuning = Arc<dyn Fn(&mut HostConfig) + Send + Sync>;
 pub struct SessionsConfig {
     /// How Agent Hosts start; without it workspaces cannot open.
     pub launch: Option<AgentHostLaunch>,
+    /// Absolute path of the document reader supplied by the trusted application host.
+    pub document_reader: Option<PathBuf>,
     /// Idle time after which a workspace's Agent Host is stopped.
     pub idle_timeout: Duration,
     /// The clock of the idle timer.
@@ -146,6 +148,7 @@ impl Default for SessionsConfig {
     fn default() -> Self {
         Self {
             launch: None,
+            document_reader: None,
             idle_timeout: DEFAULT_IDLE_TIMEOUT,
             clock: Arc::new(crate::clock::SystemClock),
             tune_host: None,
@@ -456,8 +459,13 @@ impl Hub {
             return Err(session_not_found(&id));
         }
         let dir = self.attachments_dir(&id);
+        let extracted = if attachments::office_extension(&mime_type).is_some() {
+            Some(self.decode_office(&mime_type, &bytes).await?)
+        } else {
+            None
+        };
         let stored = tokio::task::spawn_blocking(move || {
-            attachments::store(&dir, &name, &mime_type, &bytes)
+            attachments::store_decoded(&dir, &name, &mime_type, &bytes, extracted.as_deref())
         })
         .await
         .map_err(|e| Error::Internal {
@@ -466,6 +474,27 @@ impl Hub {
         serde_json::to_value(stored).map_err(|e| Error::Internal {
             reason: format!("cannot encode the attachment: {e}"),
         })
+    }
+
+    async fn decode_office(&self, mime: &str, bytes: &[u8]) -> Result<String> {
+        let extension = attachments::office_extension(mime).ok_or(Error::InvalidArgument {
+            field: "mimeType",
+            reason: "unsupported Office format".into(),
+        })?;
+        let reader = self
+            .ctx
+            .config
+            .document_reader
+            .as_deref()
+            .ok_or_else(|| Error::Internal {
+                reason: "Office reader unavailable".into(),
+            })?;
+        attachments::extract_office(reader, extension, bytes, &self.ctx.cancel).await
+    }
+
+    pub(crate) async fn preview_office(&self, mime: &str, bytes: &[u8]) -> Result<Value> {
+        let text = self.decode_office(mime, bytes).await?;
+        Ok(serde_json::json!({"excerpt":text.chars().take(640).collect::<String>()}))
     }
 
     /// Searches the files below `root` (a directory inside a workspace Core knows) for an `@`

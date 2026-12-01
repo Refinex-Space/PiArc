@@ -167,6 +167,10 @@ export const SOURCE_ORDER: readonly string[] = [
   'mcp',
 ];
 
+export function commandGroup(c: PaletteCommand): string {
+  return c.kind === 'skill' && c.source === 'builtIn' ? 'bundledSkills' : c.source;
+}
+
 function rank(source: string): number {
   const at = SOURCE_ORDER.indexOf(source);
   return at === -1 ? SOURCE_ORDER.length : at;
@@ -187,6 +191,8 @@ export function filterCommands(
   ]);
   return ranked
     .map((command, order) => ({ command, order }))
-    .sort((a, b) => rank(a.command.source) - rank(b.command.source) || a.order - b.order)
+    .sort(
+      (a, b) => rank(commandGroup(a.command)) - rank(commandGroup(b.command)) || a.order - b.order,
+    )
     .map((entry) => entry.command);
 }

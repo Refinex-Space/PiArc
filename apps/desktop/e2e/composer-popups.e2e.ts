@@ -80,7 +80,9 @@ test('the / palette: sticky group headings, pointer rows, descriptions beside th
   // A later group starts with a hairline; scrolled into it, its heading stays at the top.
   await expect(popup.locator('.command-section').nth(1)).toHaveCSS('border-top-style', 'solid');
   await popup.evaluate((el) => {
-    el.scrollTop = el.scrollHeight;
+    const row = el.querySelector('[data-command="skill-12"]');
+    if (!row) throw new Error('Missing skill row');
+    el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top;
   });
   const stuck = await popup.evaluate((el) => {
     const top = el.getBoundingClientRect().top;
@@ -91,14 +93,15 @@ test('the / palette: sticky group headings, pointer rows, descriptions beside th
   expect(stuck).toBe(true);
   // The stuck heading covers the list's top edge: nothing scrolled shows above it.
   const covered = await popup.evaluate((el) => {
-    const label = [...el.querySelectorAll('.command-group-label')].at(-1);
+    const label = el.querySelector('[data-source="projectClaude"] .command-group-label');
     return (label?.getBoundingClientRect().top ?? Infinity) - el.getBoundingClientRect().top;
   });
   expect(covered).toBeLessThanOrEqual(0.5);
   // Stuck, the heading ends in a hairline.
-  await expect(
-    popup.locator('.command-section').last().locator('.command-group-label'),
-  ).not.toHaveCSS('border-bottom-color', 'rgba(0, 0, 0, 0)');
+  await expect(popup.locator('[data-source="projectClaude"] .command-group-label')).not.toHaveCSS(
+    'border-bottom-color',
+    'rgba(0, 0, 0, 0)',
+  );
   await page.mouse.move(0, 0);
   await popup.hover();
   await page.screenshot({ path: info.outputPath('palette-scrolled.png') });

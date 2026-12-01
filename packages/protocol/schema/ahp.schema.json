@@ -811,6 +811,16 @@
           "const": "pdf",
           "description": "A PDF: the text of its pages follows the user's text.",
           "type": "string"
+        },
+        {
+          "const": "text",
+          "description": "UTF-8 text, source code or a delimited table.",
+          "type": "string"
+        },
+        {
+          "const": "document",
+          "description": "A locally decoded Office file with a read-only text representation.",
+          "type": "string"
         }
       ]
     },
@@ -10548,6 +10558,10 @@
         "blob": {
           "$ref": "#/$defs/BlobRef",
           "description": "Where Core stored it: below `<data>/sessions/<session id>/attachments/`."
+        },
+        "excerpt": {
+          "description": "Bounded excerpt of a text document for the first request and its attachment card.",
+          "type": ["string", "null"]
         },
         "kind": {
           "$ref": "#/$defs/AttachmentKind",

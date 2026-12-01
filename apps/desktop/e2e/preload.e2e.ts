@@ -106,6 +106,7 @@ const PIARC_API_SNAPSHOT = [
   'prepareDiagnostics',
   'prepareToolWindow',
   'previewModelSwitch',
+  'previewOffice',
   'projectFileAction',
   'projectFilePreview',
   'projectFiles',

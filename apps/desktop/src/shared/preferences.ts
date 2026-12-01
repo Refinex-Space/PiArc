@@ -586,6 +586,7 @@ function onboardingCompleted(file: Record<string, unknown>): boolean {
 
 /** One change the renderer asks for: a JSON Pointer in the settings file and its value. */
 export type PreferenceChange =
+  | { readonly key: 'officeSkill'; readonly name: string; readonly value: boolean }
   | { readonly key: 'terminal.defaultProfile'; readonly value: TerminalProfileId | 'system' }
   | { readonly key: 'terminal.cursorStyle'; readonly value: TerminalCursor }
   | { readonly key: 'language'; readonly value: LanguagePreference }
@@ -664,6 +665,12 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
   }
   const { key, value } = change;
   switch (key) {
+    case 'officeSkill':
+      return typeof change.name === 'string' &&
+        ['piarc-word', 'piarc-pdf', 'piarc-slides', 'piarc-sheets'].includes(change.name) &&
+        typeof value === 'boolean'
+        ? { pointer: '/skillOverrides/' + change.name, value: value ? null : 'off' }
+        : undefined;
     case 'terminal.defaultProfile':
       return value === 'system' || isTerminalProfileId(value)
         ? { pointer: '/terminal/defaultProfile', value }

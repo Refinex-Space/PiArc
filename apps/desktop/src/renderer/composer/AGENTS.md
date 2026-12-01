@@ -15,3 +15,5 @@ ProseMirror 处理编辑、候选面板和键盘意图。新会话与正式会�
 - 运行中草稿为空时发送位显示停止，有草稿时显示发送；两者互换后 `SWAP_GUARD_MS`（500 ms）内落在新按钮上的点击被忽略，防止连点把刚写的消息当成停止。运行中的占位文字说明 Enter 插话、Mod+Enter 排队。会话提示（`shell/NoticeBar.tsx`）在输入卡片上方。
 - 运行中 Enter 为 steer，Mod+Enter 为 follow-up，Esc 停止。排队项以 `session/queueChanged` 为准。编辑已排队的文本会清除原提及区间并保留附件。回合运行中，排队的 follow-up 悬停时有“立即发送”（与发送键同一图标，参考版的 Send now）：`SessionInput.sendNow` 先删排队项，再以同样的文字、提及与已存附件作为 steer 发出，在当前步骤之后进入本回合；steer 被拒时重新作为 follow-up 排回队尾（没有 reorder 的 IPC），一次只处理一条。插话项本来就在当前回合，不提供。
 - 语音输入（ADR-0094，设计增补 3.2–3.5）：`dictation/plugin.ts` 的插件以 widget 显示 partial（不进文档、不进撤销历史），final 与待精修文字是插件拥有的片段，经 `tr.mapping` 跟随编辑；用户事务碰到的片段标为 touched，之后的结果不再写入；取消只删未被碰过的片段与 partial，一个撤销步。`dictation/controller.ts` 订阅本窗口路由（`dictation/bus.ts` 一处订阅，多处共享），按会话与序号过滤，输入法合成中排队到 `compositionend`。Enter、发送键与 Mod+Enter 在听写中先 `stopForSend`（至多 `SEND_WAIT_MS`）再提交；Esc 停止并保留；卸载前先把 partial 写成文字再保存草稿；打开设置（`#/settings`）停止。听写中发送位保持"发送"，不切成停止。
+
+- ADR-0126 的文本、Office 和 PDF 附件在选择、拖入、粘贴时显示单行文件名标签，长名称省略并可悬停查看全名；正式发送走 `storeAttachment`。模型得到有界摘录和会话副本路径，显示时保留原始文件名。新增格式应先改 Core 返回的格式表。

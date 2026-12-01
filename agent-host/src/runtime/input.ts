@@ -27,6 +27,8 @@ export const INPUT_ENTRY = 'piarc.input';
 
 /** The most pages of an attached PDF whose text the model receives with the message. */
 export const MAX_PDF_PAGES = 20;
+/** Shared by the PDFs of one submission, regardless of the provider's tokenization. */
+const PDF_INPUT_CHARS = 32_768;
 
 /** The user's input as Core sent it. */
 export interface UserInput {
@@ -95,15 +97,30 @@ export async function prepareInput(
 ): Promise<PreparedInput> {
   const images: ImageContent[] = [];
   let sections = '';
+  const pdfCount = input.attachments.filter((a) => a.kind === 'pdf').length;
+  const pdfBudget = Math.floor(PDF_INPUT_CHARS / Math.max(pdfCount, 1));
   for (const attachment of input.attachments) {
     if (attachment.kind === 'image') {
       const bytes = await reader.readBlob(attachment.blob);
       images.push({ type: 'image', data: bytes.toString('base64'), mimeType: attachment.mimeType });
+    } else if (attachment.kind === 'text' || attachment.kind === 'document') {
+      const original = modelPath(attachment.blob.path);
+      const readable = attachment.kind === 'text' ? original : original + '.v1.txt';
+      const manifest = {
+        name: attachment.name,
+        bytes: attachment.blob.size,
+        original,
+        readable,
+        excerpt: attachment.excerpt?.slice(0, 1280),
+      };
+      sections +=
+        '\n\nAttached file (use Read on readable with offset and limit for further content):\n' +
+        JSON.stringify(manifest);
     } else {
       const count = Math.max(1, attachment.pageCount ?? 1);
       const last = Math.min(count, MAX_PDF_PAGES);
       const result = await reader.pdf(attachment.blob.path, `1-${String(last)}`);
-      sections += pdfSection(attachment, result);
+      sections += pdfSection(attachment, result, pdfBudget);
     }
   }
   return prepareReferences(input, sections, images);
@@ -142,17 +159,31 @@ export function withText(prepared: PreparedInput, text: string): PreparedInput {
 }
 
 /** A PDF's pages as the model reads them after the user's text. */
-export function pdfSection(attachment: InputAttachment, result: FsPdfResult): string {
+export function pdfSection(
+  attachment: InputAttachment,
+  result: FsPdfResult,
+  budget = PDF_INPUT_CHARS,
+): string {
   const where = modelPath(attachment.blob.path);
   const lines = [
     '',
     '',
     `<attachment name="${quoted(attachment.name)}" type="application/pdf" pages="${String(result.pageCount)}" path="${quoted(where)}">`,
   ];
+  let remaining = budget;
+  let shown = 0;
   for (const page of result.pages) {
-    lines.push(`[Page ${String(page.number)}]`, page.text === '' ? '(no text)' : page.text, '');
+    if (!remaining) break;
+    let text = page.text.slice(0, remaining);
+    if (text.length < page.text.length && /[\uD800-\uDBFF]$/u.test(text)) text = text.slice(0, -1);
+    lines.push(`[Page ${String(page.number)}]`, page.text === '' ? '(no text)' : text, '');
+    remaining -= text.length;
+    if (text.length < page.text.length) {
+      lines.push(`Page ${String(page.number)} continues beyond this excerpt.`);
+      break;
+    }
+    shown++;
   }
-  const shown = result.pages.length;
   if (result.pageCount > shown) {
     lines.push(
       `Pages ${String(shown + 1)}-${String(result.pageCount)} are not included above. Read them from the path above with the Read tool and its pages parameter.`,
@@ -256,7 +287,10 @@ function mentionOf(value: unknown): InputMention[] {
 function attachmentOf(value: unknown): InputAttachment[] {
   if (
     !isObject(value) ||
-    (value.kind !== 'image' && value.kind !== 'pdf') ||
+    (value.kind !== 'image' &&
+      value.kind !== 'pdf' &&
+      value.kind !== 'text' &&
+      value.kind !== 'document') ||
     typeof value.name !== 'string' ||
     typeof value.mimeType !== 'string' ||
     !isObject(value.blob) ||
@@ -270,6 +304,7 @@ function attachmentOf(value: unknown): InputAttachment[] {
   return [
     {
       kind: value.kind,
+      ...(typeof value.excerpt === 'string' ? { excerpt: value.excerpt } : {}),
       name: value.name,
       mimeType: value.mimeType,
       blob,

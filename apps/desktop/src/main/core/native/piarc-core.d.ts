@@ -434,6 +434,8 @@ export declare class CoreRuntime {
    * reopened session (`SessionRewound` JSON).
    */
   switchBranch(id: string, entryId: string): Promise<string>;
+  /** Extracts a short Office preview from supplied bytes without opening any user path. */
+  previewOffice(mime: string, data: Uint8Array): Promise<string>;
   /**
    * Stores an attachment (image or PDF bytes) for an open session; resolves with the
    * attachment to put in an input (`{ kind, name, mimeType, blob, pageCount? }`). The bytes
@@ -828,6 +830,8 @@ export interface CoreOptions {
    * `target/speech-assets/<platform>-<arch>`, ADR-0094); absent: dictation reports them missing.
    */
   speechDir?: string;
+  /** Trusted application-owned Office reader executable. */
+  documentReader?: string;
   /**
    * The app's version (`app.getVersion()`), for in-app updates (ADR-0111); absent:
    * `0.0.0`.

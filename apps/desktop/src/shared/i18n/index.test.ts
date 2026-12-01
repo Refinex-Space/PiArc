@@ -192,6 +192,7 @@ describe('i18n', () => {
             database: 'test',
             user: 'reader',
             access: 'off',
+            description: 'Read-only reporting',
           }),
         ).not.toThrow();
       }

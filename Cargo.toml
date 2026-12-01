@@ -3,6 +3,7 @@ resolver = "3"
 members = [
     "crates/piarc-protocol",
     "crates/piarc-core",
+    "crates/piarc-document-reader",
     "crates/piarc-host",
     "crates/piarc-policy",
     "crates/piarc-hooks",
@@ -39,6 +40,7 @@ publish = false
 # crates. Which workspace crate may depend on which is governed by
 # crates/deps-rules.json (checked by scripts/ci/check-crate-deps.mjs).
 [workspace.dependencies]
+office_oxide = { version = "=0.1.17", default-features = false }
 piarc-protocol    = { path = "crates/piarc-protocol" }
 piarc-core        = { path = "crates/piarc-core" }
 piarc-host        = { path = "crates/piarc-host" }

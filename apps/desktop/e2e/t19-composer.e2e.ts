@@ -207,7 +207,7 @@ test('the / palette lists Core’s commands; an input method composition trigger
   await typeInComposer(page, '/');
   const palette = page.getByTestId('command-popup');
   // Keep the exact order of Core's built-in commands, including side chat and subtask.
-  await expect(palette.getByRole('option')).toHaveCount(10);
+  await expect(palette.getByRole('option')).toHaveCount(14);
   await expect(palette.locator('[data-command]')).toHaveText([
     /\/btw/u,
     /\/compact/u,
@@ -219,6 +219,10 @@ test('the / palette lists Core’s commands; an input method composition trigger
     /\/output-style/u,
     /\/memory/u,
     /\/help/u,
+    /\/piarc-word/u,
+    /\/piarc-sheets/u,
+    /\/piarc-slides/u,
+    /\/piarc-pdf/u,
   ]);
   await page.keyboard.press('ArrowUp');
   const lastOption = palette.getByRole('option').last();
@@ -226,7 +230,11 @@ test('the / palette lists Core’s commands; an input method composition trigger
   await expect(lastOption).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath('command-palette.png') });
   await page.keyboard.type('hl');
-  await expect(palette.locator('[data-command]')).toHaveText([/\/help/u]);
+  await expect(palette.locator('[data-command]')).toHaveText([
+    /\/help/u,
+    /\/piarc-sheets/u,
+    /\/piarc-word/u,
+  ]);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('help-commands')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -272,11 +280,11 @@ test('images and PDFs by drop and paste reach the model; refused files say why',
   // Not accepted: another type, and an image over Core's limit.
   const big = Buffer.alloc(6 * 1024 * 1024, 1).toString('base64');
   await giveFiles(page, 'drop', [
-    { name: 'notes.txt', type: 'text/plain', base64: Buffer.from('x').toString('base64') },
+    { name: 'archive.zip', type: 'application/zip', base64: Buffer.from('x').toString('base64') },
     { name: 'huge.png', type: 'image/png', base64: big },
   ]);
   const problems = page.getByTestId('composer-problems');
-  await expect(problems).toContainText('notes.txt cannot be attached');
+  await expect(problems).toContainText('archive.zip cannot be attached');
   await expect(problems).toContainText('huge.png is too large');
   await expect(page.getByTestId('pending-attachment')).toHaveCount(2);
   await page.screenshot({ path: testInfo.outputPath('attachments-pending.png') });

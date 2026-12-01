@@ -1040,6 +1040,21 @@ impl CoreRuntime {
         })
     }
 
+    /// Previews user-selected Office bytes without persisting a draft.
+    ///
+    /// # Errors
+    /// Returns an input or conversion error for unreadable files.
+    pub fn preview_office(
+        &self,
+        mime: String,
+        bytes: Vec<u8>,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(done, move |hub| async move {
+            hub.preview_office(&mime, &bytes).await
+        })
+    }
+
     /// Stores an attachment for open session `id` and answers with its description (ADR-0030).
     ///
     /// # Errors

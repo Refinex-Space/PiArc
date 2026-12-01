@@ -100,3 +100,5 @@
 ## 易错点
 
 - 当前用户无权访问的 PATH 条目（Windows 的 PATH 常有 `C:\Windows\system32\config\systemprofile\…`）不取消自动允许（W1）：macOS 的 `tool_io/exec/utility.rs` `first_on_path` 跳过工作区外的这类条目，其余无法检查的条目和工作区内的条目一律改为询问；Windows 由 Git Bash 解析（`probe_git_programs`），bash 自己跳过它们。
+
+- ADR-0126 的文档技能从应用拥有的资源注册。用户级 `skillOverrides` 关掉内置技能后，显式调用和模型调用共用目录裁决。摄入进程只收到已核准格式和用户选择的字节，原文件目录不加入 scope。

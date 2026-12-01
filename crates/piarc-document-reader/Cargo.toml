@@ -1,0 +1,17 @@
+[package]
+name = "piarc-document-reader"
+description = "Bounded stdin/stdout helper for conversation Office attachments."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+office_oxide.workspace = true
+lopdf.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

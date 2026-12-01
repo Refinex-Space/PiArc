@@ -29,6 +29,8 @@ pub struct CoreOptions {
     /// Voice dictation's bundled assets (`Resources/speech`, or the source tree's
     /// `target/speech-assets/<platform>-<arch>`, ADR-0094); absent: dictation reports them missing.
     pub speech_dir: Option<String>,
+    /// Trusted application-owned Office reader executable.
+    pub document_reader: Option<String>,
     /// The app's version (`app.getVersion()`), for in-app updates (ADR-0111); absent:
     /// `0.0.0`.
     pub app_version: Option<String>,
@@ -105,6 +107,7 @@ pub(crate) fn config_of(options: CoreOptions) -> piarc_core::Result<piarc_core::
     if let Some(ms) = options.idle_timeout_ms {
         config.sessions.idle_timeout = Duration::from_millis(u64::from(ms));
     }
+    config.sessions.document_reader = options.document_reader.map(PathBuf::from);
     config.speech.dir = options.speech_dir.map(PathBuf::from);
     if let Some(version) = options.app_version {
         config.updates.current = version;

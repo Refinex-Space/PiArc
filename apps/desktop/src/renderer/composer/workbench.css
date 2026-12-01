@@ -432,6 +432,20 @@
     opacity: 1;
   }
 }
+.composer-attachments .attachment-chip:is(.is-text, .is-document, .is-pdf) {
+  min-width: 0;
+  max-width: min(100%, 26ch);
+  height: var(--piarc-session-composer-row);
+  padding-inline: var(--piarc-space-2) var(--piarc-space-1);
+  border-radius: var(--piarc-session-radius);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+}
+.composer-attachments :is(.is-text, .is-document, .is-pdf) > .attachment-remove {
+  position: static;
+  flex: none;
+  box-shadow: none;
+  background: transparent;
+}
 /* The action row inside the card: + and the permission mode with its status at the start; the
    model with its effort and the context ring before the microphone and send. */
 .composer-box > :is(.composer-lead, .composer-trail) {
@@ -1091,4 +1105,27 @@
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }
+}
+
+.document-attachment-receipt {
+  min-width: 0;
+  max-width: 100%;
+}
+.document-attachment-receipt summary {
+  cursor: pointer;
+  list-style: none;
+}
+.document-attachment-receipt summary::-webkit-details-marker {
+  display: none;
+}
+.document-attachment-receipt pre {
+  max-height: 10lh;
+  overflow: auto;
+  margin: var(--piarc-space-1) 0;
+  padding: var(--piarc-space-2);
+  background: var(--piarc-session-fill);
+  border-radius: var(--piarc-radius-md);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
 }

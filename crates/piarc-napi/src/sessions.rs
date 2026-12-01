@@ -778,6 +778,20 @@ impl CoreRuntime {
         self.op(env, "CoreRuntime.switchBranch", id, op)
     }
 
+    /// Extracts a short Office preview from supplied bytes without opening any user path.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn preview_office<'env>(
+        &self,
+        env: &'env Env,
+        mime: String,
+        data: Uint8Array,
+    ) -> napi::Result<Object<'env>> {
+        let bytes = data.to_vec();
+        self.queue(env, "CoreRuntime.previewOffice", |core, done| {
+            core.preview_office(mime, bytes, done)
+        })
+    }
+
     /// Stores an attachment (image or PDF bytes) for an open session; resolves with the
     /// attachment to put in an input (`{ kind, name, mimeType, blob, pageCount? }`). The bytes
     /// are copied; the caller's buffer is not kept.

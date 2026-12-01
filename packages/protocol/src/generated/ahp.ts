@@ -397,7 +397,7 @@ export type TurnId = string;
 /**
  * What an attachment is.
  */
-export type AttachmentKind = 'image' | 'pdf';
+export type AttachmentKind = 'image' | 'pdf' | 'text' | 'document';
 /**
  * How a queued input is delivered.
  */
@@ -3310,6 +3310,10 @@ export interface InputAttachment {
    * Where Core stored it: below `<data>/sessions/<session id>/attachments/`.
    */
   blob: BlobRef;
+  /**
+   * Bounded excerpt of a text document for the first request and its attachment card.
+   */
+  excerpt?: string | null;
   /**
    * What it is.
    */

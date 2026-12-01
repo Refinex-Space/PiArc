@@ -65,6 +65,7 @@ export type SessionCore = Pick<
   | 'forkSession'
   | 'editQueueItem'
   | 'deleteQueueItem'
+  | 'previewOffice'
   | 'storeAttachment'
   | 'searchFiles'
   | 'cancelFileSearch'
@@ -704,6 +705,16 @@ export function registerSessionHandlers(
   registerHandler(IPC_CHANNELS.queueDelete, (_event, [id, itemId]) =>
     core.deleteQueueItem(sessionId(id), token(itemId, 'itemId')),
   );
+  registerHandler(IPC_CHANNELS.attachmentPreview, (_event, [mime, data]) => {
+    if (
+      typeof mime !== 'string' ||
+      mime.length > 128 ||
+      !(data instanceof Uint8Array) ||
+      data.byteLength > MAX_ATTACHMENT_IPC_BYTES
+    )
+      throw new TypeError('invalid Office preview');
+    return core.previewOffice(mime, data);
+  });
   registerHandler(IPC_CHANNELS.attachmentStore, (_event, [id, name, mimeType, data]) => {
     if (typeof name !== 'string' || name.length > 1024) {
       throw new TypeError('name must be a string of at most 1024 characters');

@@ -183,6 +183,7 @@ export function inputFields(
     ) {
       return {
         kind,
+        ...(typeof value.excerpt === 'string' ? { excerpt: value.excerpt } : {}),
         name: value.name,
         mimeType: value.mimeType,
         blob: { path: blob.path, sha256: blob.sha256, size: blob.size },
@@ -219,8 +220,10 @@ function isCount(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
-function attachmentKind(value: unknown): 'image' | 'pdf' | undefined {
-  return value === 'image' || value === 'pdf' ? value : undefined;
+function attachmentKind(value: unknown): InputAttachment['kind'] | undefined {
+  return value === 'image' || value === 'pdf' || value === 'text' || value === 'document'
+    ? value
+    : undefined;
 }
 
 /** `policy/review`'s params (T46): Core's call, environment, policy and reviewer model. */

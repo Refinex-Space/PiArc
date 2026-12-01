@@ -3,13 +3,15 @@
 // checks dropped and pasted files against it at once, so the user sees why a file was refused
 // before anything is sent. Core checks again when it stores the file.
 
-export type AttachmentKind = 'image' | 'pdf';
+import type { AttachmentKind } from '@piarc/protocol';
+export type { AttachmentKind } from '@piarc/protocol';
 
 export interface AttachmentLimits {
   readonly maxCount: number;
   readonly kinds: readonly {
     readonly kind: AttachmentKind;
     readonly mimeTypes: readonly string[];
+    readonly extensions?: Readonly<Record<string, string>>;
     readonly maxBytes: number;
   }[];
 }
@@ -75,7 +77,14 @@ export function checkFiles(
   const accepted: PendingAttachment[] = [];
   const problems: AttachmentProblem[] = [];
   for (const file of files) {
-    const mimeType = mimeTypeOf(file);
+    const ext = (file.name.split('.').pop() ?? '').toLowerCase();
+    const canonical = limits.kinds.find((k) => k.extensions && Object.hasOwn(k.extensions, ext))
+      ?.extensions?.[ext];
+    const mimeType =
+      canonical ??
+      (file.type.startsWith('text/') && limits.kinds.some((k) => k.kind === 'text')
+        ? 'text/plain'
+        : mimeTypeOf(file));
     const kind = limits.kinds.find((entry) => entry.mimeTypes.includes(mimeType));
     if (kind === undefined) {
       problems.push({ reason: 'type', name: file.name });
@@ -126,6 +135,15 @@ export function parseComposerInfo(text: string): ComposerInfo {
                 kind,
                 mimeTypes: entry.mimeTypes.filter((t): t is string => typeof t === 'string'),
                 maxBytes: entry.maxBytes,
+                ...(isRecord(entry.extensions)
+                  ? {
+                      extensions: Object.fromEntries(
+                        Object.entries(entry.extensions).filter(
+                          (pair): pair is [string, string] => typeof pair[1] === 'string',
+                        ),
+                      ),
+                    }
+                  : {}),
               },
             ]
           : [];
@@ -142,5 +160,7 @@ export function parseComposerInfo(text: string): ComposerInfo {
 }
 
 function kindOf(value: unknown): AttachmentKind | undefined {
-  return value === 'image' || value === 'pdf' ? value : undefined;
+  return value === 'image' || value === 'pdf' || value === 'text' || value === 'document'
+    ? value
+    : undefined;
 }

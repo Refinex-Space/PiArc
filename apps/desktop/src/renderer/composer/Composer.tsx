@@ -27,7 +27,6 @@ import {
   CloseGlyph,
   CommandIcon,
   FileCodeCornerIcon,
-  FileGlyph,
   GearIcon,
   SkillIcon,
   PaperclipIcon,
@@ -54,6 +53,7 @@ import {
   CLOSED_COMMANDS,
   closeCommands,
   commandKey,
+  commandGroup,
   commandPlugin,
   filterCommands,
   moveCommands,
@@ -180,8 +180,9 @@ function paletteSections(choices: readonly PaletteCommand[]) {
   }[] = [];
   choices.forEach((choice, index) => {
     const last = sections.at(-1);
-    if (last?.source === choice.source) last.choices.push(choice);
-    else sections.push({ source: choice.source, start: index, choices: [choice] });
+    const source = commandGroup(choice);
+    if (last?.source === source) last.choices.push(choice);
+    else sections.push({ source, start: index, choices: [choice] });
   });
   return sections;
 }
@@ -1103,16 +1104,14 @@ export function Composer({
                 data-testid="pending-attachment"
                 data-kind={attachment.kind}
               >
-                {attachment.kind === 'image' ? (
-                  <AttachmentImage attachment={attachment} />
-                ) : (
-                  <span className="attachment-chip-icon" aria-hidden="true">
-                    <FileGlyph size={20} />
-                  </span>
-                )}
+                {attachment.kind === 'image' ? <AttachmentImage attachment={attachment} /> : null}
                 <span className="attachment-chip-text">
-                  <span className="attachment-chip-name">{attachment.name}</span>
-                  <span className="attachment-chip-size">{formatSize(attachment.size)}</span>
+                  <span className="attachment-chip-name" title={attachment.name}>
+                    {attachment.name}
+                  </span>
+                  {attachment.kind === 'image' ? (
+                    <span className="attachment-chip-size">{formatSize(attachment.size)}</span>
+                  ) : null}
                 </span>
                 <button
                   type="button"
@@ -1162,7 +1161,12 @@ export function Composer({
           hidden
           aria-label={t('composer.attach')}
           data-testid="composer-file-input"
-          accept={(limits?.kinds ?? []).flatMap((kind) => kind.mimeTypes).join(',')}
+          accept={(limits?.kinds ?? [])
+            .flatMap((kind) => [
+              ...kind.mimeTypes,
+              ...Object.keys(kind.extensions ?? {}).map((ext) => '.' + ext),
+            ])
+            .join(',')}
           multiple
           onChange={(event) => {
             addFiles([...(event.currentTarget.files ?? [])]);
@@ -1257,6 +1261,7 @@ const SOURCE_LABELS: Readonly<Record<string, MessageId>> = {
   user: 'composer.commands.source.user',
   userClaude: 'composer.commands.source.userClaude',
   userPi: 'composer.commands.source.userPi',
+  bundledSkills: 'skills.officeGroup',
   plugin: 'composer.commands.source.plugin',
   mcp: 'composer.commands.source.mcp',
 };
