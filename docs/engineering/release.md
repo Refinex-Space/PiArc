@@ -4,7 +4,7 @@
 - 相关：[ADR-0018](../adr/0018-unsigned-distribution.md)（不做平台签名）、[ADR-0024](../adr/0024-release-manifest-format.md)（发布清单）、[ADR-0111](../adr/0111-in-app-updates.md)（应用内更新与产物命名）；架构第 13 章
 - 工具：`scripts/release/`（版本、更新日志、产物整理、清单签名）、`.github/workflows/release.yml`
 
-一次发布是一个 `v<版本>` 标签。标签推送后，Release 工作流在四个目标上构建发布版、按 ADR-0111 的名字整理产物、生成更新说明、在受保护的 `release` 环境里签名清单，最后建一个**草稿** Release。维护者装机冒烟后手动发布。应用只从"最新正式版"检查更新，所以草稿和预发布版不会推给用户。
+一次发布是一个 `v<版本>` 标签。标签推送后，Release 工作流在四个目标上构建发布版、按 ADR-0111 的名字整理产物、生成更新说明、在受保护的 `release` 环境里签名清单，最后建一个**草稿** Release。维护者审阅草稿后手动发布。应用只从"最新正式版"检查更新，所以草稿和预发布版不会推给用户。
 
 ## 1. 原则
 
@@ -12,7 +12,7 @@
 - **构建只在 CI。** 发布产物只来自 Release 工作流，本机构建的包不上传。
 - **签名私钥只在 `release` 环境。** 工作流的其他作业、PR 与 fork 都拿不到它。
 - **两份更新日志同步。** 英文与简体中文列出相同的版本、相同的条目，应用按界面语言显示其中一份。
-- **先草稿，后发布。** 发布前在两个平台上各装一次草稿里的安装包。
+- **先草稿，后发布。** 维护者核对草稿、下载列表与发布说明；安装、升级或签名链路有改动时，在受影响平台定向验收。
 
 ## 2. 版本号
 
@@ -106,6 +106,9 @@ git push origin v1.1.0
 ### 5.4 审阅草稿
 
 - [ ] 草稿的文件是第 9 节的 13 个，名字带正确版本号；正文的两种语言、下载表与校验命令正确。
+
+涉及安装、更新、签名或平台行为的改动，可选取对应的检查：
+
 - [ ] 本机校验：下载 `piarc-release-manifest.json` 与 `.minisig`，`minisign -Vm piarc-release-manifest.json -p scripts/release/piarc-release.pub`。
 - [ ] macOS（开着 Gatekeeper 的机器，`spctl --status` 为 `assessments enabled`）：DMG 拖进"应用程序"，首次打开按 README 的放行步骤，引导页连上模型，跑一轮会话；"设置 → 关于"显示新版本。
 - [ ] Windows 11：运行 Setup，SmartScreen 选"仍要运行"，同样跑一轮会话并看"关于"页。
@@ -201,7 +204,9 @@ node scripts/release/release-manifest.mjs verify --pub scripts/release/test-keys
 - 已经升级的用户不会被降级：应用只提示更高的版本。尽快修复并发下一个补丁版本，它会提示给所有人。
 - 产物本身有害（被篡改、带恶意代码）时，再删除这个 Release 的全部文件，并按安全事件处理；标签保留，版本号不再使用。
 
-## 11. 首次发布 1.0.0 步骤
+## 11. 首次发布 1.0.0 的历史步骤
+
+后续版本统一按第 5 节操作。本节保留首次初始化的记录。
 
 按顺序完成。标"GitHub"的在网页上操作，标"本机"的在仓库根目录运行。
 
@@ -229,7 +234,7 @@ node scripts/release/release-manifest.mjs verify --pub scripts/release/test-keys
 
    开 PR。
 7. **GitHub：合入 PR**（合并方式选 merge commit，保留历史），确认 `main` 上的 CI 全绿。
-8. **GitHub：演练**：GitHub 只允许手动运行默认分支上已有的工作流，首次发布时 `main` 还没有 `release.yml`，所以演练放在合入之后：Actions → **Release** → **Run workflow**，分支选 `main`（或 `gh workflow run release.yml --ref main`）。完成后下载工件 `release-1.0.0`，核对 13 个文件（演练的签名是测试密钥）。有问题就开修复 PR，合入后再演练。以后的版本 `main` 上已有工作流，按第 5.2 节在合入前演练。同一时间在 `main` 上手动运行 **Nightly**（`gh workflow run nightly.yml --ref main`），全部通过后再打标签（第 5.1 节）。
+8. **GitHub：演练**：GitHub 只允许手动运行默认分支上已有的工作流，首次发布时 `main` 还没有 `release.yml`，所以演练放在合入之后：Actions → **Release** → **Run workflow**，分支选 `main`（或 `gh workflow run release.yml --ref main`）。完成后下载工件 `release-1.0.0`，核对 13 个文件（演练的签名是测试密钥）。有问题就开修复 PR，合入后再演练。
 9. **本机：打标签**
 
    ```bash

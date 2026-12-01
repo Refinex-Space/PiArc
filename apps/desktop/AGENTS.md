@@ -2,6 +2,8 @@
 
 Electron 客户端：主进程只做平台集成与转发，渲染进程只做呈现，业务逻辑在 Core 与 Agent Host（ADR-0013）。transcript 与 composer 的库选型见 ADR-0022。
 
+桌面改动优先运行受影响的 Playwright 用例，在本地实际操作对应界面。完整双平台矩阵用于专项诊断。正式版遵循[仓库发版约定](../../AGENTS.md#接到发版请求时)，四目标安装包由正式标签统一构建。
+
 ## 命令
 
 在仓库根目录执行。新机器或 `npm ci --ignore-scripts` 之后先下载 Electron 二进制：`node node_modules/electron/install.js`。

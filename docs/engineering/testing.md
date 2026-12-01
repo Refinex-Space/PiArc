@@ -14,7 +14,7 @@
 | L4 客户端 | Playwright 驱动 Electron 应用（开发形态与打包产物）；关键组件视觉快照；录制事件流驱动渲染进程（假 Core） | `apps/desktop/e2e/*.e2e.ts`；见第 9 节 | 先 `npm run package:desktop -- --flavor development`，再 `npm run test:e2e -w @piarc/desktop`；冒烟集加 `PIARC_L4_SET=smoke` | 本地定向或手动专项 | T03、T19 |
 | 安全回归 | 第 10.1 节每条威胁的对策（威胁映射 `tests/security/threats.yaml`，第 16 节）；XSS 载荷集在全部渲染面、preload 畸形参数与越权调用、外部导航拦截（架构第 10.3 节）；发布构建的运行时探测 | Electron 层：L4 的 `csp`、`navigation`、`external-links`、`preload`、`permissions`、`app-instance`、`t45-*` 用例；纯函数（来源校验、外链白名单、CSP、资源路径）：`apps/desktop/src/main/**/*.test.ts`；载荷集 `src/shared/xss-payloads.ts`（T09 起，T45 扩充）；打包产物：`scripts/ci/check-release-runtime.mjs`、`check-app-layout.mjs` | 映射与纯函数由 `npm run verify` 运行（第 16 步检查映射）；Electron 层在 L4 冒烟集；打包产物检查在 Nightly 与 Release 工作流 | 本地定向或手动专项 | T03 起，T45 |
 | 性能 | 架构第 11 章的预算，两个平台分别测量：PR 冒烟、Nightly 完整测量、长跑；绝对预算与相对基线两道判定 | 框架 `scripts/perf/`（指标表 `metrics.mjs`、门禁 `gate.mjs`、入口 `run.mjs`、探针 `probe-*.mjs`、长跑 `long-run.mjs`），已有基准在 `scripts/bench/` 与 `e2e/t19.bench.ts` 作为探针；基线 `scripts/perf/baselines/`；见第 15 节与 `performance.md` | `node scripts/perf/run.mjs --lane pr\|nightly\|long`；第 11 章覆盖检查与门禁单测随 `npm test` | 手动（PR 档冒烟在 `nightly.yml`，完整测量在 `perf-nightly.yml`）/ 本机（8 小时长跑） | T04、T09、T10、T44 |
-| 多服务商 | 部分 L2 场景对真实服务商运行 | 与 L2 场景共用，按标记筛选 | 手动或每晚，需要密钥与预算（第 8 节） | 本地定向或手动专项 | R2 起 |
+| 多服务商 | 部分 L2 场景对真实服务商运行 | 与 L2 场景共用，按标记筛选 | 手动，需要密钥与预算（第 8 节） | 本地定向或手动专项 | R2 起 |
 
 ## 2. 质量门禁
 
@@ -135,7 +135,7 @@
 - 默认测试套件（verify 与 CI 的 PR 流水线）从不调用真实模型服务商。
 - 调用会产生费用的服务前先征得用户同意，并说明预计调用次数；测试只用最便宜够用的模型。
 - 密钥只从环境变量或凭据库读取，不写入仓库、日志与测试证据；输出中遮蔽密钥。
-- 每晚的多服务商场景只在配置了密钥时运行，没有密钥时整体跳过并在输出中注明，不算通过。
+- 手动选择的多服务商场景只在配置了密钥时运行，没有密钥时整体跳过并在输出中注明，不算通过。
 
 ## 9. L4 客户端（Electron）
 
@@ -152,7 +152,7 @@ Playwright 配置在 `apps/desktop/playwright.config.ts`，两个 project 跑同
 
 打包形态用开发构建，是因为 Playwright 要用 `--inspect` 连接主进程，而发布构建关闭了 `EnableNodeCliInspectArguments`。两者只差这一个 fuse（`apps/desktop/fuses.mjs`），发布构建的 fuse 由 `npm run check:fuses` 校验。
 
-PR 的 CI 只跑冒烟集：`PIARC_L4_SET=smoke npm run test:e2e -w @piarc/desktop -- --project dev`，文件列表是配置里的 `SMOKE`，包括安全边界和核心会话流程。全量（两个 project）在 Nightly 运行（第 2.1 节）。
+需要桌面冒烟时在本地运行：`PIARC_L4_SET=smoke npm run test:e2e -w @piarc/desktop -- --project dev`，文件列表是配置里的 `SMOKE`，包括安全边界和核心会话流程。完整双形态套件可手动选择 Nightly（第 2.1 节）。
 
 ### 9.2 夹具
 

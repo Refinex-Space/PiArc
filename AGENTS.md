@@ -9,6 +9,12 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 - 提交前运行与本次改动直接相关的测试或构建，PR 附验证结果。普通 PR 跑一次 Quick check；完整 verify、Nightly、L3 与性能长测按需使用。正式标签一次并行出四个平台安装包，签名仍由维护者确认。见 ADR-0123、`docs/engineering/release.md` 与 `docs/engineering/testing.md` 第 2.1 节。用户授权后可以普通推送到指定远端和分支。
 - 项目说明写在各目录的 `AGENTS.md`（Claude Code 与 Codex 共用）；同目录的 `CLAUDE.md` 只有一行 `@AGENTS.md`，不往里写内容。新建子目录说明时两个文件一起建。
 
+## 接到发版请求时
+
+按 [ADR-0123](docs/adr/0123-agile-release.md) 和[发布规范第 5 节](docs/engineering/release.md#5-发布清单)执行。先找同一版本已有的 PR、标签和正式 Release 运行，已有运行就继续跟踪。默认顺序为本地定向验证、PR Quick check（依赖变化另做审计）、合并、打一次标签、四目标出包、维护者批准签名并公开草稿。
+
+专项测试保留结果、提交及影响说明。只有定位具体故障或维护者明确安排专项验收时，才手动启动完整桌面矩阵、L3、性能长测或演练。临时排查不自动成为下一版本的发布步骤。报进度时给出对应运行的链接，待 `release` 环境实际出现审批再通知维护者。
+
 ## 命令
 
 以下命令都在仓库根目录执行成功过。
@@ -19,7 +25,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `node scripts/dev/install-tools.mjs` | 把锁定版本的 cargo-deny、cargo-audit、ripgrep、fd、bindgen-cli 装进 `.tools/`（不做全局安装）；verify 第 11 步需要 cargo-deny，`npm run audit:deps` 需要 cargo-audit，Agent Host 行为对照测试（Pi 原生 grep/find）需要 ripgrep 与 fd，重新生成 libghostty-vt 绑定需要 bindgen |
 | `node scripts/dev/gen-ghostty-bindings.mjs [--check]` | 重新生成（或比对）`crates/piarc-ghostty-sys/src/bindings.rs`；只在升级 libghostty-vt 时需要 |
 | `npm run verify` | 手动全量诊断，运行 16 项并打印汇总表；需要完整证据时在干净提交上执行 |
-| `npm run verify -- --baseline` | 开工基线：上次全量通过之后只改了 `docs/` 时只查改动的文件，否则跑全量 |
+| `npm run verify -- --baseline` | 手动检查基线：上次全量通过之后只改了 `docs/` 时只查改动的文件，否则跑全量 |
 | `npm run gen:tokens` | 由 `design/tokens/` 生成渲染进程的 CSS 自定义属性与共享的 TS 常量；改令牌后运行并提交（verify 第 14 步检查漂移、对比度与品牌，ADR-0029） |
 | `node scripts/ci/check-i18n.mjs` | verify 第 15 步：中英文目录键与占位符一致、ICU 有效、只用该语言有的复数类别、引用的键存在、渲染进程与主进程没有硬编码文字与不带 locale 的格式化（规则见 `docs/engineering/accessibility.md`） |
 | `node scripts/ci/check-threats.mjs [--results target/l2/results.json --doc check\|write]` | verify 第 16 步：第 10.1 节每条威胁在 `tests/security/threats.yaml` 有条目、每个对策都被映射、测试 ID 都存在、带威胁编号的测试都已映射；`--doc write` 重新生成 `docs/security/threat-coverage.md`（规则见 `testing.md` 第 16 节） |
@@ -52,9 +58,9 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `node scripts/release/release-manifest.mjs generate --version <v> --key <密钥> <产物…>` | 生成并签名发布清单（测试密钥在 `scripts/release/test-keys/`）；`verify --pub <公钥> <清单>` 校验 |
 | `node scripts/release/version.mjs set <版本>` 与 `check [--tag v<版本>]` | 发版改版本号：同时改 `apps/desktop/package.json` 与 lockfile，把两份 CHANGELOG 的 Unreleased 移进带日期的一节；`check` 核对标签、lockfile 与两份 CHANGELOG（规范见 `docs/engineering/release.md`） |
 | `node scripts/release/collect-artifacts.mjs --version <v> --from <构建工件> --out <目录>` 与 `release-notes.mjs --version <v> --notes <文件> [--body <文件>]` | Release 工作流的整理步骤：按 ADR-0111 的名字整理四个目标的产物；由两份 CHANGELOG 生成 `piarc-release-notes.json` 与 Release 正文 |
-| Actions → Release → Run workflow | 发布演练：`.github/workflows/release.yml` 在所选分支上构建四个目标、整理并用测试密钥签名，结果作为工件上传，不建 Release；推送 `v*` 标签才走正式签名（`release` 环境）并建草稿 |
+| Actions → Release → Run workflow | 按需排查打包时的演练：`.github/workflows/release.yml` 在所选分支上构建四个目标、整理并用测试密钥签名，结果作为工件上传，不建 Release；推送 `v*` 标签才走正式签名（`release` 环境）并建草稿 |
 | `npm run test:e2e -w @piarc/desktop` | L4：Playwright 驱动开发形态与打包产物（先打开发构建） |
-| `PIARC_L4_SET=smoke npm run test:e2e -w @piarc/desktop -- --project dev` 与 `node scripts/ci/changes.mjs --base <rev>` | PR 的 L4 冒烟集（安全边界与核心会话流程，列表在 `playwright.config.ts` 的 `SMOKE`）；CI 的变更范围判断（`docs`、`frontend`、`full`，见 `testing.md` 第 2.1 节） |
+| `PIARC_L4_SET=smoke npm run test:e2e -w @piarc/desktop -- --project dev` 与 `node scripts/ci/changes.mjs --base <rev>` | 本地或手动专项使用的 L4 冒烟集（安全边界与核心会话流程，列表在 `playwright.config.ts` 的 `SMOKE`）；CI 的变更范围判断（`docs`、`frontend`、`full`，见 `testing.md` 第 2.1 节） |
 | `npm run check:fuses` | 发布构建产物的 fuse 与 `apps/desktop/fuses.mjs` 比对 |
 | `npm run bench:s2 -- --form packaged` | S2 基准：事件吞吐、主进程事件循环延迟、同步调用、大批次、空闲内存（先打开发构建） |
 | `npm run bench:s7 -- --form packaged` | S7 基准：终端中 `cat` 大文件（`--megabytes`、`--repeat`）与键入回显配对测量（先打开发构建）；`--headless` 只测没有页面拉帧的终端（T33-A13，结果在 `tmp/evidence/T33/bench/`） |
@@ -105,7 +111,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `cargo test -p piarc-core --lib market`、`--lib plugins::`、`cargo test -p piarc-testkit --test market` 与 `PIARC_EVIDENCE_TASK=market npx playwright test -c apps/desktop/playwright.config.ts market- --project dev` | Pi 包市场与卸载（ADR-0102）：目录同步、分类、搜索、详情、失败后退避；安装核对（名称、版本、完整性、锁文件来源）、代理与 407 不直连；L4 用 `piarc-mock-npm`（开发构建的 `PIARC_TEST_MARKET_REGISTRY`、`PIARC_TEST_MARKET_CA`）浏览、离线、安装、原生确认开启、卸载、审计与"在访达中显示"（截图在 `tmp/evidence/market/`） |
 | `node scripts/dev/fetch-speech-assets.mjs [--all]` 与 `PIARC_REQUIRE_SPEECH_MODELS=1 cargo test -p piarc-speech --features testing --test real_model -- --nocapture` | 语音输入（ADR-0094–0097）：按 `third-party/speech-assets.lock.json` 下载校验运行库与模型到 `target/speech-assets/`（`package:desktop` 也会做）；真实模型经生产管线的测试（不设变量时 NOT RUN） |
 | `cargo test -p piarc-speech`、`cargo test -p piarc-core --lib dictation`、`cargo test -p piarc-web --test download`、`cargo test -p piarc-sandbox --test devices` 与 `PIARC_EVIDENCE_TASK=voice npx playwright test -c apps/desktop/playwright.config.ts voice- --project dev` | 语音输入：纯模块、Core 的听写服务（窗口路由与单一 owner）、增强模型下载器（本地 HTTPS 与测试 CA）、两份 Seatbelt 配置拒绝麦克风（THR-18）；L4 用开发构建的 `PIARC_TEST_SPEECH_SOURCE` 以真实语音 WAV 代替麦克风（截图在 `tmp/evidence/voice/`） |
-| `node scripts/speech/eval.mjs` 与 `node scripts/perf/run.mjs --lane nightly --only voice-first-partial,voice-cold-load,voice-stop-to-final,voice-rtf,voice-active-footprint,voice-idle-footprint` | 语音质量评测（`scripts/speech/corpus.json` 用 macOS `say` 本地合成，CER/WER/MER、术语召回、否定词与数字等；未达 V-6.5 门槛时退出码 1 即发布阻塞）与性能探针（`scripts/perf/probe-voice.mjs`），都经 `piarc-speech` 的 `voice-bench` 示例 |
+| `node scripts/speech/eval.mjs` 与 `node scripts/perf/run.mjs --lane nightly --only voice-first-partial,voice-cold-load,voice-stop-to-final,voice-rtf,voice-active-footprint,voice-idle-footprint` | 语音质量评测（`scripts/speech/corpus.json` 用 macOS `say` 本地合成，CER/WER/MER、术语召回、否定词与数字等；未达 V-6.5 目标时返回 1 并记录差距，按 ADR-0123 处理专项结果）与性能探针（`scripts/perf/probe-voice.mjs`），都经 `piarc-speech` 的 `voice-bench` 示例 |
 
 ## 仓库结构
 
