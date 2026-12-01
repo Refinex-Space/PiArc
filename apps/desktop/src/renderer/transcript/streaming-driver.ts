@@ -4,6 +4,7 @@
 // message is still being revealed.
 import type { SessionTranscript } from '../store/transcript.js';
 import type { MarkdownClient } from './markdown/markdown-client.js';
+import { STREAMING } from './constants.js';
 import { revealLength, revealRate } from './pacer.js';
 
 /** `requestAnimationFrame` and its counterpart; tests pass a manual clock. */
@@ -39,15 +40,21 @@ export class StreamingDriver {
       for (const id of ids) {
         const row = transcript.row(id);
         const docKey = transcript.cacheKey(id);
-        if (
-          row?.kind === 'item' &&
-          row.item.type === 'agentMessage' &&
-          (row.item.status === 'inProgress' || row.endedAt !== undefined) &&
-          !this.revealing.has(docKey) &&
-          !this.streamed.has(docKey)
-        ) {
+        if (row?.kind !== 'item' || row.item.type !== 'agentMessage') continue;
+        const { status, text } = row.item;
+        if (!this.streamed.has(docKey) && (status === 'inProgress' || row.endedAt !== undefined)) {
           this.revealing.set(docKey, { transcript, rowId: id, visible: 0, target: 0, rate: 0 });
           this.streamed.add(docKey);
+        }
+        const revealing = this.revealing.get(docKey);
+        if (revealing?.visible === 0 && text.length > 0) {
+          // Start Markdown parsing as soon as content exists. Limit this first dispatch to
+          // a normal frame of text; subsequent paints follow the same burst pacing.
+          const visible = revealLength(text, 0, 1000 / 60, STREAMING.charsPerSecond);
+          const done = status !== 'inProgress' && visible === text.length;
+          revealing.visible = visible;
+          this.markdown.stream(docKey, text.slice(0, visible), done);
+          if (done) this.revealing.delete(docKey);
         }
       }
       if (this.revealing.size > 0) {
