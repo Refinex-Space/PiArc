@@ -17,7 +17,7 @@ Each version's entries are also the release notes shown in the app. How to write
 ### Changed
 
 - The `+`, `@` and `/` panels now match the input width. Browse actions, environments and skills in one list. Long names wrap and descriptions use the remaining space.
-- Streaming conversations keep their place more consistently while you scroll.
+- Replies start displaying as soon as their first text arrives, and streaming conversations keep their place more consistently while you scroll.
 - **Downgrade compatibility:** Saving your first environment credential upgrades the local vault to v2. After that, PiArc 1.0.0 cannot read any credentials in that vault, including existing provider and MCP logins. Users who do not save environment credentials keep the v1 vault.
 
 ### Fixed
