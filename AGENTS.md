@@ -6,7 +6,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 
 - 贡献流程（分支、提交、PR、发布）见 `CONTRIBUTING.md`；安全问题按 `SECURITY.md` 私下报告。
 - 架构设计是基线，ADR（`docs/adr/`）记录对基线的决策。实现与基线不符时分两种处理：补充型（不改变已定内容）直接决定并同步文档；变更型写状态为"提议"的 ADR，停下受影响的部分，等维护者确认。较大的功能先在 `docs/architecture/addenda/` 写设计增补。
-- 提交前运行与改动相关的检查，合并前 `npm run verify` 全部通过。CI 分层（PR 按变更范围验证、L4 全量与打包在 Nightly）与"测什么、放在哪一层"的规则见 `docs/engineering/testing.md` 第 2.1、5.1 节（ADR-0112）：开发中只跑与改动相关的最小检查，不为普通功能反复跑全量 L4 或发布流水线，新测试要有独立的回归价值。用户授权后，可以普通推送到指定的远端和分支。
+- 提交前运行与本次改动直接相关的测试或构建，PR 附验证结果。普通 PR 跑一次 Quick check；完整 verify、Nightly、L3 与性能长测按需使用。正式标签一次并行出四个平台安装包，签名仍由维护者确认。见 ADR-0123、`docs/engineering/release.md` 与 `docs/engineering/testing.md` 第 2.1 节。用户授权后可以普通推送到指定远端和分支。
 - 项目说明写在各目录的 `AGENTS.md`（Claude Code 与 Codex 共用）；同目录的 `CLAUDE.md` 只有一行 `@AGENTS.md`，不往里写内容。新建子目录说明时两个文件一起建。
 
 ## 命令
@@ -18,7 +18,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `npm ci --ignore-scripts` | 按 lockfile 安装 npm 依赖（CI 同款） |
 | `node scripts/dev/install-tools.mjs` | 把锁定版本的 cargo-deny、cargo-audit、ripgrep、fd、bindgen-cli 装进 `.tools/`（不做全局安装）；verify 第 11 步需要 cargo-deny，`npm run audit:deps` 需要 cargo-audit，Agent Host 行为对照测试（Pi 原生 grep/find）需要 ripgrep 与 fd，重新生成 libghostty-vt 绑定需要 bindgen |
 | `node scripts/dev/gen-ghostty-bindings.mjs [--check]` | 重新生成（或比对）`crates/piarc-ghostty-sys/src/bindings.rs`；只在升级 libghostty-vt 时需要 |
-| `npm run verify` | 全部 16 项检查，结束时打印汇总表；收尾跑一次（先提交代码），全部通过且工作区干净时记下提交 |
+| `npm run verify` | 手动全量诊断，运行 16 项并打印汇总表；需要完整证据时在干净提交上执行 |
 | `npm run verify -- --baseline` | 开工基线：上次全量通过之后只改了 `docs/` 时只查改动的文件，否则跑全量 |
 | `npm run gen:tokens` | 由 `design/tokens/` 生成渲染进程的 CSS 自定义属性与共享的 TS 常量；改令牌后运行并提交（verify 第 14 步检查漂移、对比度与品牌，ADR-0029） |
 | `node scripts/ci/check-i18n.mjs` | verify 第 15 步：中英文目录键与占位符一致、ICU 有效、只用该语言有的复数类别、引用的键存在、渲染进程与主进程没有硬编码文字与不带 locale 的格式化（规则见 `docs/engineering/accessibility.md`） |

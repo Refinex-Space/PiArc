@@ -6,18 +6,6 @@ name: Dependency security
 # shows up without a code change. Locally: npm run audit:deps.
 
 on:
-  push:
-    paths:
-      - 'package.json'
-      - 'package-lock.json'
-      - '**/package.json'
-      - 'Cargo.toml'
-      - 'Cargo.lock'
-      - 'deny.toml'
-      - 'tests/security/audit-exceptions.yaml'
-      - 'scripts/ci/audit-deps.mjs'
-      - 'scripts/lib/audit.mjs'
-      - '.github/workflows/deps-security.yml'
   pull_request:
     paths:
       - 'package.json'

@@ -9,8 +9,6 @@ name: L3 Nightly
 # record them in tests/l3-allowlist.yaml (entries carry a Claude Code version range).
 
 on:
-  schedule:
-    - cron: '30 18 * * *' # 02:30 Beijing time
   workflow_dispatch:
 
 permissions:

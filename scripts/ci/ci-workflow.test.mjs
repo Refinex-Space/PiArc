@@ -1,79 +1,49 @@
-// The CI workflow's contract with the main ruleset (ADR-0112): the required checks always
-// report, pass only when the change was classified and the work it needs passed, and the work
-// follows the change's scope.
+// ADR-0123: fast PR feedback, opt-in diagnostics and a single tag-to-draft path.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { parse } from 'yaml';
-
 import { isRecord, repoRoot } from '../lib/repo.mjs';
 
-/** @returns {Promise<Record<string, unknown>>} */
-async function workflow() {
+/** @param {string} name */
+async function workflow(name) {
   /** @type {unknown} */
-  const doc = parse(await readFile(path.join(repoRoot, '.github', 'workflows', 'ci.yml'), 'utf8'));
-  if (!isRecord(doc)) throw new Error('ci.yml is not a mapping');
-  return doc;
+  const doc = parse(await readFile(path.join(repoRoot, '.github/workflows', name), 'utf8'));
+  if (!isRecord(doc) || !isRecord(doc.on) || !isRecord(doc.jobs))
+    throw new Error('Invalid workflow: ' + name);
+  return { triggers: doc.on, jobs: doc.jobs, permissions: doc.permissions };
 }
-
-/**
- * @param {Record<string, unknown>} doc
- * @param {string} name
- * @returns {Record<string, unknown>}
- */
-function job(doc, name) {
-  const found = isRecord(doc.jobs) ? doc.jobs[name] : undefined;
-  if (!isRecord(found)) throw new Error(`ci.yml has no job ${name}`);
-  return found;
-}
-
-/** @param {Record<string, unknown>} found */
-function runs(found) {
-  const steps = Array.isArray(found.steps) ? found.steps : [];
-  return steps.flatMap((step) =>
-    isRecord(step) && typeof step.run === 'string' ? [step.run] : [],
+it('runs one read-only quick check for a PR, without a second push build', async () => {
+  const { triggers, jobs, permissions } = await workflow('ci.yml');
+  expect(Object.keys(triggers).sort()).toEqual(['pull_request', 'workflow_dispatch']);
+  expect(permissions).toEqual({ contents: 'read' });
+  expect(Object.keys(jobs)).toEqual(['quick']);
+  const job = jobs.quick;
+  if (!isRecord(job) || !Array.isArray(job.steps)) throw new Error('Missing quick check');
+  expect(job['runs-on']).toBe('ubuntu-latest');
+  const steps = job.steps.filter(isRecord);
+  expect(steps.some((s) => s.run === 'npm run typecheck')).toBe(true);
+  expect(steps.some((s) => typeof s.run === 'string' && s.run.includes('vitest run'))).toBe(true);
+  expect(JSON.stringify(steps)).not.toMatch(
+    /npm run verify|package:desktop|playwright test|cargo test/,
   );
-}
-
-describe('CI workflow', () => {
-  it('reports the required checks on every run, from jobs that need the classification', async () => {
-    const doc = await workflow();
-    /** @type {[string, string][]} */
-    const gates = [
-      ['verify', 'verify-run'],
-      ['desktop', 'desktop-smoke'],
-    ];
-    for (const [name, covers] of gates) {
-      const gate = job(doc, name);
-      expect(gate.if, name).toBe('${{ always() }}');
-      expect(gate.needs, name).toEqual(['changes', covers]);
-      const script = runs(gate).join('\n');
-      expect(script, name).toContain('test "$CHANGES" = success');
-      // Skipped passes only for prose.
-      expect(script, name).toContain('test "$SCOPE" = docs && test "$RESULT" = skipped');
-    }
-    expect(job(doc, 'verify').name).toBe('verify (${{ matrix.os }})');
-    expect(job(doc, 'desktop').name).toBe('desktop L4 (${{ matrix.os }})');
-  });
-
-  it('runs verify and the L4 smoke for any change but prose, verify in the change’s scope', async () => {
-    const doc = await workflow();
-    const verify = job(doc, 'verify-run');
-    const smoke = job(doc, 'desktop-smoke');
-    for (const found of [verify, smoke]) {
-      expect(found.needs).toBe('changes');
-      expect(found.if).toBe("${{ needs.changes.outputs.scope != 'docs' }}");
-    }
-    expect(runs(verify)).toContain('npm run verify -- --scope ${{ env.SCOPE }}');
-    expect(smoke.env).toMatchObject({ PIARC_L4_SET: 'smoke' });
-    expect(runs(smoke)).toContain('npm run test:e2e -w @piarc/desktop -- --project dev');
-  });
-
-  it('classifies pull requests against their base and checks main in full', async () => {
-    const doc = await workflow();
-    expect(doc.on).toMatchObject({ push: { branches: ['main'] } });
-    const changes = job(doc, 'changes');
-    expect(runs(changes)).toContain('node scripts/ci/changes.mjs --base "$BASE"');
-  });
+});
+it.each(['nightly.yml', 'perf-nightly.yml', 'l3-nightly.yml'])(
+  'keeps %s available on demand',
+  async (file) => {
+    const { triggers, jobs } = await workflow(file);
+    expect(Object.keys(triggers)).toEqual(['workflow_dispatch']);
+    expect(Object.keys(jobs).length).toBeGreaterThan(0);
+  },
+);
+it('builds four release targets, then uses protected signing for tag pushes', async () => {
+  const { triggers, jobs } = await workflow('release.yml');
+  expect(triggers.push).toEqual({ tags: ['v*'] });
+  expect(JSON.stringify(jobs.check)).not.toContain('check-references');
+  for (const name of ['package-macos', 'package-windows'])
+    expect(JSON.stringify(jobs[name])).toMatch(/x64[\s\S]*arm64|arm64[\s\S]*x64/);
+  expect(jobs.publish).toMatchObject({ environment: 'release' });
+  expect(JSON.stringify(jobs.publish)).toContain('assemble');
+  expect(JSON.stringify(jobs.publish)).toContain("github.event_name == 'push'");
+  expect(JSON.stringify(jobs.publish)).toContain('--draft');
 });

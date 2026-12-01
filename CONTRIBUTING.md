@@ -72,14 +72,7 @@ Add or update tests with every behavior change, and write a failing test before 
 
 Tests never call a real model provider: the model side is always the mock provider in `crates/piarc-testkit`. The full testing guide is [`docs/engineering/testing.md`](docs/engineering/testing.md).
 
-Before you open a pull request, run the checks CI runs:
-
-```bash
-node scripts/dev/install-tools.mjs   # once
-npm run verify
-```
-
-`verify` runs formatting, linting, type checks, unit tests, Rust tests, protocol drift, dependency rules, every L2 scenario, design tokens, i18n and the threat map, and prints a summary. L4 runs in CI on both platforms; for UI changes, run the relevant specs locally after `npm run package:desktop -- --flavor development`.
+Run the tests and build that exercise the change. For a UI change, exercise the relevant desktop journey locally. Record the commands, results and any untested platform in the pull request. The Quick check runs once per pull request. Full verification, desktop matrices and long benchmarks are available for targeted investigations.
 
 ### Commits
 
@@ -97,9 +90,9 @@ Keep each commit focused, and explain *why* in the body when it is not obvious.
 
 1. Fork the repository and create a branch from `main`.
 2. Make your change with tests, and update the docs it affects (the `AGENTS.md` of the directory, the architecture or an ADR when a decision changed).
-3. Run `npm run verify`.
+3. Run the focused checks for your change.
 4. Open a pull request and fill in the template: what changed, how you tested it, and the checklist on sources, dependencies and security countermeasures.
-5. A maintainer reviews it. CI must pass on macOS and Windows before it is merged.
+5. A maintainer reviews it. The PR Quick check and any dependency audit triggered by the change must pass.
 
 ## Changelog and releases
 

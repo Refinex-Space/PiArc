@@ -136,5 +136,6 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0120](0120-environment-database-worker.md) | MySQL 与 Oracle 的受控驱动进程 | 已接受 |
 | [0121](0121-environment-result-disclosure.md) | 环境业务数据进入会话前的披露边界 | 已接受 |
 | [0122](0122-composer-add-panel.md) | 输入器加号、文件与命令候选面板和输入框等宽 | 已接受 |
+| [0123](0123-agile-release.md) | 本地定向验证、一次轻量 PR 检查与单次标签发布 | 已接受（修订 0112） |
 | [0100](0100-two-tier-composer-and-context-tray.md) | 两层输入卡片（编辑区在上、模式与模型等在卡片内的操作行）与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏 | 已接受（修订 0073 的 composer 范围） |
 | [0079](0079-turn-work-grouping.md) | 回合过程的合并与收起：思考并入工具组、运行中展开、之后收起，思考默认折叠 | 已接受（取代 0078 第 6 条一项） |
