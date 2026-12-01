@@ -297,17 +297,13 @@
   flex: none;
   flex-direction: column;
   min-height: 0;
-  border-top: 1px solid var(--piarc-border-subtle);
   background: var(--piarc-surface-panel);
 }
 .browser-console-resize {
-  position: absolute;
-  top: -3px;
+  top: 0;
   right: 0;
   left: 0;
-  height: 6px;
-  cursor: row-resize;
-  touch-action: none;
+  height: 1px;
 }
 .browser-console-bar {
   display: flex;

@@ -141,7 +141,6 @@
   flex: none;
   flex-direction: column;
   min-height: 0;
-  border-inline-end: 1px solid var(--piarc-border-subtle);
 }
 
 .git-files-scroll {
@@ -309,20 +308,10 @@
   white-space: nowrap;
 }
 
-:root[data-app] .git-files-divider {
-  position: absolute;
-  top: 0;
-  inset-inline-end: -3px;
-  z-index: 1;
-  width: 6px;
-  height: 100%;
-  cursor: col-resize;
-}
-
-:root[data-app] .git-files-divider:hover,
-:root[data-app] .git-files-divider:focus-visible {
-  outline: none;
-  background: var(--piarc-border-focus);
+.git-files-divider {
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 1px;
 }
 
 /* File sections and diffs */
@@ -733,23 +722,18 @@
   flex: none;
   flex-direction: column;
   min-height: 0;
-  border-inline-end: 1px solid var(--piarc-border-subtle);
 }
 
 .git-commit[data-columns='1'] .git-commit-column {
   flex: 1;
-  border-inline-end: 0;
 }
 
-/* Between the Commit view's two columns. The `:root[data-app]` prefix outweighs the file
-   column's absolute divider above; without it the handle sat at the body's right edge, past
-   the tool. */
-:root[data-app] .git-commit-body > .git-files-divider {
+/* The Commit divider is a flex sibling; Changes overlays it on the file column's edge. */
+.git-commit-body > .git-files-divider {
   position: relative;
   inset: auto;
   flex: none;
-  width: 6px;
-  margin-inline: -3px;
+  margin-inline-start: -1px;
 }
 
 .git-commit-detail {

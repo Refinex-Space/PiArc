@@ -227,6 +227,10 @@ test('B1.4.3 the console drawer lists, filters, clears and adds to the message',
     await expect(page.getByTestId('browser-tab')).toHaveText(['Logs']);
     await moreMenu(page, 'Console');
     const drawer = page.getByTestId('browser-console');
+    const divider = drawer.getByRole('separator');
+    await divider.press('ArrowUp');
+    await expect(divider).toHaveCSS('height', '1px');
+    await expect(divider).toHaveAttribute('aria-valuenow', '196');
     await expect(drawer.getByTestId('browser-console-entry')).toHaveCount(3);
     await expect(drawer).toContainText('hello from the page');
     await expect(drawer).toContainText('Uncaught TypeError: boom');

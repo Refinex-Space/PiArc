@@ -174,6 +174,9 @@ export function ConsoleDrawer({
   }, []);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
     drag.current = { y: event.clientY, height };
   };
@@ -181,9 +184,6 @@ export function ConsoleDrawer({
     const start = drag.current;
     if (start === undefined) return;
     resize(start.height + (start.y - event.clientY));
-  };
-  const onPointerUp = () => {
-    drag.current = undefined;
   };
   const onSeparatorKey = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'ArrowUp') resize(height + CONSOLE_HEIGHT.step);
@@ -212,7 +212,8 @@ export function ConsoleDrawer({
       data-testid="browser-console"
     >
       <div
-        className="browser-console-resize"
+        className="tile-divider browser-console-resize"
+        data-axis="y"
         role="separator"
         aria-orientation="horizontal"
         aria-label={t('browser.console.resize')}
@@ -222,8 +223,9 @@ export function ConsoleDrawer({
         tabIndex={0}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        onLostPointerCapture={() => {
+          drag.current = undefined;
+        }}
         onKeyDown={onSeparatorKey}
       />
       <div className="browser-console-bar">

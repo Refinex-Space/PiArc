@@ -110,7 +110,7 @@ test('a pull request is opened with a generated description and merged after the
     const tile = document.querySelector('.tool-tile-body');
     return {
       column: box('.git-commit-column')?.right ?? 0,
-      divider: (box('[data-testid=git-commit-divider]')?.left ?? 0) + 3,
+      divider: box('[data-testid=git-commit-divider]')?.right ?? 0,
       overflow: tile === null ? 0 : tile.scrollWidth - tile.clientWidth,
     };
   });

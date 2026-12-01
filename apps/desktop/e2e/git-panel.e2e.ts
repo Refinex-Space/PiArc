@@ -116,6 +116,42 @@ test('the Changes view shows the branch, uncommitted and one commit, with go to 
   await screenshots(page, info, 'git-changes-commit-split');
 });
 
+test('Git column dividers stay thin while dragging from either side of the line', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { ws } = await openSession(app, page, workspaces, 'git-dividers', 'git-start', 'Start.');
+  await makeRepository(ws);
+  await idle(page);
+  await openGit(page);
+  await page.getByTestId('tile-maximize-changes').click();
+
+  for (const view of ['files', 'commit'] as const) {
+    if (view === 'commit') await page.getByTestId('git-view-commit').click();
+    const divider = page.getByTestId(`git-${view}-divider`);
+    await divider.hover();
+    await expect(divider).toHaveCSS('width', '1px');
+    const initial = Number(await divider.getAttribute('aria-valuenow'));
+    for (const offset of [-3, 3]) {
+      const box = await divider.boundingBox();
+      if (!box) throw new Error('Git column divider is missing');
+      const x = box.x + offset;
+      const y = box.y + box.height / 2;
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(x + 32, y);
+      await expect(divider).toHaveAttribute('aria-valuenow', String(initial + 32));
+      await expect(divider).toHaveCSS('width', '1px');
+      await page.mouse.up();
+      await divider.dblclick();
+      await expect(divider).toHaveAttribute('aria-valuenow', String(initial));
+    }
+    await divider.press('ArrowRight');
+    await expect(divider).toHaveAttribute('aria-valuenow', String(initial + 16));
+  }
+});
+
 test('the Commit view stages, writes the message in the interface language, commits and switches branches', async ({
   app,
   page,

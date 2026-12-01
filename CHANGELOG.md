@@ -9,6 +9,7 @@ Each version's entries are also the release notes shown in the app. How to write
 ### Changed
 
 - Git Changes defaults to uncommitted changes when the session has no saved comparison. Choose All changes to review the entire branch.
+- Git column dividers, the session rail and the browser console now show a thin line while keeping a wider drag target.
 
 ## [1.1.0] - 2026-12-01
 

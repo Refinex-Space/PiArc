@@ -41,9 +41,14 @@
   position: absolute;
   inset: 0 auto 0 0;
   z-index: 1;
-  width: 4px;
+  width: 1px;
+  touch-action: none;
   background: transparent;
   transition: background-color var(--piarc-motion-fast) var(--piarc-motion-easing);
+}
+/* The docked rail clips its outer edge, so keep the full grip reachable from inside. */
+.workbench-rail > .rail-sheet > .resizer::after {
+  inset-inline-end: -6px;
 }
 /* The edge shows only while it is used: hovered (after a beat), focused or dragged. */
 .workbench-rail > .rail-sheet > .resizer:hover {

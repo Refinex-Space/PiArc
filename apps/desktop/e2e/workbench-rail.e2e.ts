@@ -120,6 +120,9 @@ test('the rail slides in and out, and a held card lifts while the others make ro
   await page.getByTestId('usage-ring').click();
   const rail = page.getByTestId('panel-area-rail');
   await expect(rail).toHaveAttribute('data-state', 'open');
+  const divider = rail.getByRole('separator');
+  await divider.hover();
+  await expect(divider).toHaveCSS('width', '1px');
   const full = await rail.evaluate((el) => el.getBoundingClientRect().width);
   expect(full).toBeGreaterThan(200);
   await page.screenshot({ path: info.outputPath('rail-light.png') });

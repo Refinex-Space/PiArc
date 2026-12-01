@@ -366,14 +366,17 @@ export function Divider({
 }) {
   const t = useT();
   const clamp = (w: number) => Math.round(Math.min(bounds.max, Math.max(bounds.min, w)));
-  const start = useRef<{ x: number; width: number } | undefined>(undefined);
+  const start = useRef<{ pointer: number; x: number; width: number } | undefined>(undefined);
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    event.currentTarget.focus({ preventScroll: true });
     event.currentTarget.setPointerCapture(event.pointerId);
-    start.current = { x: event.clientX, width };
+    start.current = { pointer: event.pointerId, x: event.clientX, width };
   };
   const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const from = start.current;
-    if (from === undefined) return;
+    if (from?.pointer !== event.pointerId) return;
     const next = from.width + event.clientX - from.x;
     if (onHide !== undefined && bounds.hideBelow !== undefined && next < bounds.hideBelow) {
       start.current = undefined;
@@ -384,7 +387,8 @@ export function Divider({
   };
   return (
     <div
-      className="git-files-divider"
+      className="tile-divider git-files-divider"
+      data-axis="x"
       role="separator"
       aria-orientation="vertical"
       aria-label={label ?? t('git.files.resize')}
@@ -396,7 +400,7 @@ export function Divider({
       data-tooltip={t('git.files.resizeHint')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
-      onPointerUp={() => {
+      onLostPointerCapture={() => {
         start.current = undefined;
       }}
       onDoubleClick={() => {
