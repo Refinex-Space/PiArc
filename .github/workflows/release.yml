@@ -36,6 +36,9 @@ jobs:
         with:
           node-version-file: .nvmrc
 
+      - name: Check the hosted performance reference coverage before packaging
+        run: node scripts/release/check-references.mjs
+
       # A tag must name the version of apps/desktop/package.json; a dry run checks the
       # version and changelogs of the ref only.
       - name: Check the version, the lockfile and both changelogs
