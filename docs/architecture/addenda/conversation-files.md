@@ -23,7 +23,7 @@ Core 保管原件与会话内只读文本副本。Word（DOC、DOCX）、PowerPo
 
 ## 文档操作技能
 
-四个第一方 skill 通过现有资源目录、`Skill` 工具和斜杠命令提供。其标识为 `piarc-word`、`piarc-slides`、`piarc-sheets`、`piarc-pdf`。桌面安装带上它们；用户在“技能与插件”详情里停用或重新启用，对应 `skillOverrides`。技能不增加允许规则，创建与编辑仍使用原有 Shell 审批。用户加文件与准许自动执行脚本是两件事。文档程序的摄入模式只收格式与 stdin，显式的 author 模式才处理写输出的配方。
+四个第一方 skill 通过现有资源目录、`Skill` 工具和斜杠命令提供。其标识为 `piarc-word`、`piarc-slides`、`piarc-sheets`、`piarc-pdf`。桌面安装带上它们；用户可在“技能与插件”列表右侧停用或重新启用技能。用户设置 `disabledSkills` 按名称记录暂停，恢复后重新应用原有 `skillOverrides`、frontmatter、权限和托管限制；旧版本保存的 Office 停用开关仍可从列表恢复。技能不增加允许规则，创建与编辑仍使用原有 Shell 审批。用户加文件与准许自动执行脚本是两件事。文档程序的摄入模式只收格式与 stdin，显式的 author 模式才处理写输出的配方。
 
 调研时把两个仓库克隆到本地只读的 `reference/`。Anthropic skills 的 `e4bb5d9` 提供 DOCX、PDF、PPTX、XLSX 指引及配套脚本，强调保留文档结构、表格公式核验、幻灯片与文档的视觉检查。四个目录各自的 LICENSE.txt 在此提交均为 Apache License 2.0。OpenAI skills 的 `49f948f` 公开目录包含 PDF skill（Apache License 2.0）。本机 Codex Documents 插件的文档工作流另包含版式渲染、逐页检查和定点修改；该插件和公开 skills 仓库分别记录。PiArc 的技能正文、配方与集成代码在本项目独立编写，没有分发上述参考仓库的技能、脚本、字体或预览资产。[OpenAI skills](https://github.com/openai/skills/tree/49f948f) · [Anthropic skills](https://github.com/anthropics/skills/tree/e4bb5d9)
 

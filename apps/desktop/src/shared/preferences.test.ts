@@ -10,6 +10,23 @@ import {
 } from './preferences.js';
 
 describe('preferences', () => {
+  it('pauses skills without overwriting visibility and recognizes saved Office switches', () => {
+    const prefs = preferencesFrom({
+      disabledSkills: { 'review:docs': true, other: false },
+      skillOverrides: { 'review:docs': 'user-invocable-only', 'piarc-word': 'off' },
+    });
+    expect(prefs.skillPauses).toEqual({ 'review:docs': 'paused', 'piarc-word': 'officeOff' });
+    expect(pointerOf({ key: 'skillEnabled', name: 'review:docs', value: false })).toEqual({
+      pointer: '/disabledSkills/review:docs',
+      value: true,
+    });
+    expect(pointerOf({ key: 'skillEnabled', name: 'review:docs', value: true })).toEqual({
+      pointer: '/disabledSkills/review:docs',
+      value: null,
+    });
+    expect(pointerOf({ key: 'skillEnabled', name: 'other/path', value: true })).toBeUndefined();
+  });
+
   it('reads valid values and falls back to defaults', () => {
     expect(preferencesFrom(undefined)).toEqual(DEFAULT_PREFERENCES);
     const prefs = preferencesFrom({

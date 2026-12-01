@@ -185,19 +185,27 @@ export function SkillsPage() {
       live = false;
     };
   }, [chosen]);
-  useEffect(() => {
+  const skillRequest = useRef(0);
+  const loadSkills = useCallback(async () => {
     if (chosen === null) return;
-    setSkills(undefined);
-    window.piarc
-      .listSkills(chosen)
-      .then((raw) => {
+    const request = ++skillRequest.current;
+    try {
+      const view = parseSkills(await window.piarc.listSkills(chosen));
+      if (request === skillRequest.current) {
         setSkillsError('');
-        setSkills(parseSkills(raw));
-      })
-      .catch((e: unknown) => {
+        setSkills(view);
+      }
+    } catch (e) {
+      if (request === skillRequest.current)
         setSkillsError(t('skills.failed', { reason: reason(e) }));
-      });
-  }, [chosen, t, revision]);
+    }
+  }, [chosen, t]);
+  useEffect(() => {
+    void loadSkills();
+    return () => {
+      skillRequest.current++;
+    };
+  }, [loadSkills, revision]);
 
   const toList = useCallback(
     (tab: InstalledTab) => {
@@ -222,6 +230,7 @@ export function SkillsPage() {
           value={chosen}
           data-testid="skills-workspace"
           onChange={(e) => {
+            setSkills(undefined);
             setChosen(e.currentTarget.value);
           }}
         >
@@ -293,16 +302,7 @@ export function SkillsPage() {
         {(tab === 'plugins' || tab === 'extensions') && (
           <PackageDetail id={item} packages={packages} workspace={chosen} onGone={back} />
         )}
-        {skill !== undefined && chosen !== null && (
-          <SkillDetail
-            skill={skill}
-            workspace={chosen}
-            onChanged={() => {
-              setRevision((v) => v + 1);
-              loadCommands();
-            }}
-          />
-        )}
+        {skill !== undefined && chosen !== null && <SkillDetail skill={skill} workspace={chosen} />}
         {prompt !== undefined && <PromptDetail prompt={prompt} />}
       </div>
     );
@@ -360,12 +360,22 @@ export function SkillsPage() {
         ) : (
           <>
             {tab === 'skills' &&
+              chosen !== null &&
               (skillsError !== '' ? (
                 <p className="catalog-notice is-danger" role="alert">
                   {skillsError}
                 </p>
               ) : skills === undefined ? null : (
-                <SkillRows view={skills} query={query} onOpen={open} />
+                <SkillRows
+                  view={skills}
+                  query={query}
+                  onOpen={open}
+                  workspace={chosen}
+                  onChanged={async () => {
+                    await loadSkills();
+                    loadCommands();
+                  }}
+                />
               ))}
             {(tab === 'plugins' || tab === 'extensions') && <PackageNotices packages={packages} />}
             {tab === 'plugins' && (

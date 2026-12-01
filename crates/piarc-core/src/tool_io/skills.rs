@@ -48,6 +48,28 @@ const OFFICE_SKILLS: &[(&str, &str)] = &[
     ),
 ];
 
+fn apply_skill_pauses(catalog: &mut Catalog, settings: &Settings) {
+    let managed = settings.layer(piarc_config::ids::ENTERPRISE);
+    let user = settings
+        .layer(piarc_config::ids::USER)
+        .and_then(|v| v.get("disabledSkills"));
+    for skill in &mut catalog.skills {
+        let name = &skill.info.name;
+        let user_pause = user.and_then(|v| v.get(name)).filter(|_| {
+            !piarc_config::managed::locked(managed, &format!("/skillOverrides/{name}"))
+        });
+        let pause = managed
+            .and_then(|v| v.get("disabledSkills"))
+            .and_then(|v| v.get(name))
+            .or(user_pause);
+        if pause == Some(&Value::Bool(true)) {
+            skill.info.visibility = piarc_protocol::skills::SkillVisibility::Off;
+            skill.info.model_invocable = false;
+            skill.info.user_invocable = false;
+        }
+    }
+}
+
 fn add_office_skills(catalog: &mut Catalog, reader: Option<&Path>) {
     if let Some(reader) = reader
         && let Some(parent) = reader.parent()
@@ -266,11 +288,17 @@ impl ToolIo {
                 .iter_mut()
                 .filter(|s| s.info.source == ResourceSource::BuiltIn)
             {
-                if user.get(&skill.info.name).is_some_and(|v| v == "off") {
+                if user.get(&skill.info.name).is_some_and(|v| v == "off")
+                    && !piarc_config::managed::locked(
+                        settings.layer(piarc_config::ids::ENTERPRISE),
+                        &format!("/skillOverrides/{}", skill.info.name),
+                    )
+                {
                     config::apply_visibility(std::slice::from_mut(skill), Some(user));
                 }
             }
         }
+        apply_skill_pauses(&mut catalog, &settings);
         let rules = policy::workspace_rules(&settings, project);
         let trusted = settings.trust().is_trusted();
         for skill in &mut catalog.skills {

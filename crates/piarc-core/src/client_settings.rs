@@ -89,7 +89,21 @@ pub fn write(
     let top = pointer
         .strip_prefix('/')
         .and_then(|rest| rest.split('/').next());
-    if matches!(
+    if let Some(name) = pointer.strip_prefix("/disabledSkills/") {
+        if !piarc_config::skills::valid_name(name) || value.as_ref().is_some_and(|v| v != true) {
+            return Err(Error::InvalidArgument {
+                field: "skill",
+                reason: "expected a valid skill name and true or removal".into(),
+            });
+        }
+        let visibility = format!("/skillOverrides/{name}");
+        if piarc_config::managed::locked(Some(&managed.snapshot().managed.value), &visibility) {
+            return Err(piarc_config::WriteError::Managed {
+                pointer: visibility,
+            }
+            .into());
+        }
+    } else if matches!(
         pointer,
         "/skillOverrides/piarc-word"
             | "/skillOverrides/piarc-sheets"

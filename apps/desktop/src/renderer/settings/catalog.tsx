@@ -151,6 +151,7 @@ export function CatalogRow({
   note,
   description,
   trailing,
+  quickActions = false,
   openLabel,
   onOpen,
   testId,
@@ -161,6 +162,7 @@ export function CatalogRow({
   readonly note?: ReactNode;
   readonly description?: ReactNode;
   readonly trailing?: ReactNode;
+  readonly quickActions?: boolean;
   /** The accessible name of the open button. */
   readonly openLabel: string;
   readonly onOpen?: (() => void) | undefined;
@@ -172,7 +174,12 @@ export function CatalogRow({
     Object.entries(data ?? {}).map(([key, value]) => [`data-${key}`, value]),
   );
   return (
-    <li className="catalog-row" data-testid={testId} {...attributes}>
+    <li
+      className="catalog-row"
+      data-quick-actions={quickActions || undefined}
+      data-testid={testId}
+      {...attributes}
+    >
       <KindTile kind={kind} />
       <div className="catalog-row-text">
         <div className="catalog-row-title">
@@ -199,7 +206,7 @@ export function CatalogRow({
       </div>
       <div className="catalog-row-trailing">
         {trailing}
-        {onOpen !== undefined && (
+        {onOpen !== undefined && !quickActions && (
           <span className="catalog-row-chevron" aria-hidden="true">
             <ChevronRightIcon />
           </span>

@@ -52,7 +52,11 @@ export function isAccentColor(value: unknown): value is string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value);
 }
 
+const OFFICE_SKILLS = ['piarc-word', 'piarc-pdf', 'piarc-slides', 'piarc-sheets'];
+
 export interface Preferences {
+  /** Personal pauses and the Office switches saved by earlier releases. */
+  readonly skillPauses: Readonly<Record<string, 'paused' | 'officeOff'>>;
   readonly terminal: {
     readonly defaultProfile: TerminalProfileId | 'system';
     readonly cursorStyle: TerminalCursor;
@@ -315,6 +319,7 @@ export const AUTO_MODE_ENTRY_CHARS = 500;
 export const AUTO_MODE_LIST_ENTRIES = 100;
 
 export const DEFAULT_PREFERENCES: Preferences = {
+  skillPauses: {},
   terminal: { defaultProfile: 'system', cursorStyle: 'auto' },
   language: 'system',
   appearance: {
@@ -420,6 +425,18 @@ export function preferencesFrom(settings: unknown): Preferences {
   const terminal = isRecord(file.terminal) ? file.terminal : {};
   const defaults = DEFAULT_PREFERENCES.appearance;
   return {
+    skillPauses: {
+      ...Object.fromEntries(
+        OFFICE_SKILLS.filter(
+          (name) => isRecord(file.skillOverrides) && file.skillOverrides[name] === 'off',
+        ).map((name) => [name, 'officeOff' as const]),
+      ),
+      ...Object.fromEntries(
+        Object.entries(isRecord(file.disabledSkills) ? file.disabledSkills : {})
+          .filter(([, off]) => off === true)
+          .map(([name]) => [name, 'paused' as const]),
+      ),
+    },
     language: oneOf(LANGUAGES, file.language, DEFAULT_PREFERENCES.language),
     terminal: {
       defaultProfile: isTerminalProfileId(terminal.defaultProfile)
@@ -586,6 +603,7 @@ function onboardingCompleted(file: Record<string, unknown>): boolean {
 
 /** One change the renderer asks for: a JSON Pointer in the settings file and its value. */
 export type PreferenceChange =
+  | { readonly key: 'skillEnabled'; readonly name: string; readonly value: boolean }
   | { readonly key: 'officeSkill'; readonly name: string; readonly value: boolean }
   | { readonly key: 'terminal.defaultProfile'; readonly value: TerminalProfileId | 'system' }
   | { readonly key: 'terminal.cursorStyle'; readonly value: TerminalCursor }
@@ -665,9 +683,15 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
   }
   const { key, value } = change;
   switch (key) {
+    case 'skillEnabled':
+      return typeof change.name === 'string' &&
+        /^(?![.:])[\p{L}\p{N}_.:-]{1,64}$/u.test(change.name) &&
+        typeof value === 'boolean'
+        ? { pointer: '/disabledSkills/' + change.name, value: value ? null : true }
+        : undefined;
     case 'officeSkill':
       return typeof change.name === 'string' &&
-        ['piarc-word', 'piarc-pdf', 'piarc-slides', 'piarc-sheets'].includes(change.name) &&
+        OFFICE_SKILLS.includes(change.name) &&
         typeof value === 'boolean'
         ? { pointer: '/skillOverrides/' + change.name, value: value ? null : 'off' }
         : undefined;

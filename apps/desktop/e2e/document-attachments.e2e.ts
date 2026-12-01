@@ -113,7 +113,7 @@ test('built-in Office skills can be disabled and enabled in Settings', async ({
   app,
   page,
   workspaces,
-}) => {
+}, info) => {
   const { ws } = await openSession(
     app,
     page,
@@ -121,16 +121,19 @@ test('built-in Office skills can be disabled and enabled in Settings', async ({
     '内置文档技能',
     't37-chat#office',
     'Hello',
+    {
+      '.claude/skills/project-review/SKILL.md':
+        '---\ndescription: Project review steps\ndisable-model-invocation: true\n---\nReview the selected changes.',
+    },
   );
   await idle(page);
   const settings = await openSettings(page);
   await settings.getByTestId('settings-nav-skills').click();
   const row = settings.locator('[data-name="piarc-word"]');
-  await row.getByTestId('skill-row-open').click();
-  const toggle = settings.getByTestId('office-skill-toggle');
-  await expect(toggle).toHaveText('Disable skill');
+  const toggle = row.getByRole('switch');
+  await expect(toggle).toBeChecked();
   await toggle.click();
-  await expect(toggle).toHaveText('Enable skill');
+  await expect(toggle).not.toBeChecked();
   const available = () =>
     page.evaluate(async (workspace) => {
       const result = JSON.parse(await window.piarc.listCommands(workspace, null)) as {
@@ -140,7 +143,47 @@ test('built-in Office skills can be disabled and enabled in Settings', async ({
     }, ws);
   expect(await available()).toBe(false);
   await toggle.click();
-  await expect(toggle).toHaveText('Disable skill');
+  await expect(toggle).toBeChecked();
   expect(await available()).toBe(true);
+  const project = settings.locator('[data-name="project-review"]');
+  const projectSwitch = project.getByRole('switch');
+  await projectSwitch.click();
+  await expect(projectSwitch).not.toBeChecked();
+  await projectSwitch.click();
+  await expect(projectSwitch).toBeChecked();
+  const resolved = await page.evaluate(async (workspace) => {
+    const result = JSON.parse(await window.piarc.listSkills(workspace)) as {
+      skills: { name: string; modelInvocable: boolean; userInvocable: boolean }[];
+    };
+    return result.skills.find((s) => s.name === 'project-review');
+  }, ws);
+  expect(resolved).toMatchObject({ modelInvocable: false, userInvocable: true });
+  await project.hover();
+  await project.getByTestId('skill-more').click();
+  const menu = settings.getByRole('menu');
+  await expect(
+    menu.getByRole('menuitem', {
+      name: process.platform === 'win32' ? 'Show in File Explorer' : 'Show in Finder',
+    }),
+  ).toBeVisible();
+  const opaqueAndClickable = await menu.evaluate((el) => {
+    const swatch = document.createElement('canvas').getContext('2d');
+    if (!swatch) throw new Error('Missing canvas');
+    swatch.fillStyle = getComputedStyle(el).backgroundColor;
+    swatch.fillRect(0, 0, 1, 1);
+    return (
+      swatch.getImageData(0, 0, 1, 1).data[3] === 255 &&
+      [...el.querySelectorAll('[role="menuitem"]')].every((item) => {
+        const r = item.getBoundingClientRect();
+        return [0.15, 0.5, 0.85].every((x) =>
+          item.contains(document.elementFromPoint(r.left + r.width * x, r.top + r.height / 2)),
+        );
+      })
+    );
+  });
+  expect(opaqueAndClickable).toBe(true);
+  await settings.screenshot({ path: info.outputPath('skill-row-menu.png') });
+  await menu.getByRole('menuitem', { name: 'Details', exact: true }).click();
+  await expect(settings.getByTestId('skill-detail')).toHaveAttribute('data-name', 'project-review');
   await closeSettings(page);
 });

@@ -7,6 +7,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useApp } from '../app/app-context.js';
+import { RowMenu } from './ConnectionList.js';
 import { Button } from '../app/Button.js';
 import { parseCommandsList, type CommandsList } from '../composer/commands-list.js';
 import { sourceLabel } from '../composer/Composer.js';
@@ -112,19 +113,85 @@ function whoStarts(t: Translate, skill: SkillInfo): string {
       : t('skills.who.none');
 }
 
+function SkillSwitch({
+  skill,
+  busy,
+  onChange,
+}: {
+  readonly skill: SkillInfo;
+  readonly busy: boolean;
+  readonly onChange: (legacy: boolean, enabled: boolean) => void;
+}) {
+  const { t, preferences } = useApp();
+  const overrideLock = useIsManaged('/skillOverrides/' + skill.name);
+  const pauseLock = useIsManaged('/disabledSkills/' + skill.name);
+  const managed = overrideLock || pauseLock;
+  const pause = Object.hasOwn(preferences.skillPauses, skill.name)
+    ? preferences.skillPauses[skill.name]
+    : undefined;
+  const legacy = skill.source === 'builtIn' && pause === 'officeOff';
+  const enabled = skill.visibility !== 'off';
+  const configured = !enabled && pause !== 'paused' && !legacy;
+  return (
+    <>
+      {managed && <ManagedBadge />}
+      <input
+        type="checkbox"
+        role="switch"
+        className="preference-switch"
+        aria-label={t('skills.enabledNamed', { name: skill.name })}
+        checked={enabled}
+        title={configured ? t('skills.offByConfig') : undefined}
+        disabled={busy || managed || configured}
+        data-testid="skill-switch"
+        onChange={(event) => {
+          onChange(legacy, event.currentTarget.checked);
+        }}
+      />
+    </>
+  );
+}
+
 export function SkillRows({
   view,
   query,
   onOpen,
+  workspace,
+  onChanged,
 }: {
   readonly view: SkillsView;
+  readonly workspace: string;
+  readonly onChanged: () => Promise<void>;
   readonly query: string;
   readonly onOpen: (name: string) => void;
 }) {
-  const { t } = useApp();
+  const { t, platform } = useApp();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const toggle = async (name: string, legacy: boolean, enabled: boolean) => {
+    setBusy(true);
+    setError('');
+    try {
+      await window.piarc.setPreference({
+        key: legacy ? 'officeSkill' : 'skillEnabled',
+        name,
+        value: enabled,
+      });
+      await onChanged();
+    } catch (e) {
+      setError(reason(e));
+    } finally {
+      setBusy(false);
+    }
+  };
   const shown = view.skills.filter((s) => matches(query, s.name, s.description));
   return (
     <>
+      {error && (
+        <p className="catalog-notice is-danger" role="alert">
+          {error}
+        </p>
+      )}
       {view.issues.length > 0 && (
         <ul className="catalog-warnings" data-testid="skill-issues">
           {view.issues.map((issue) => (
@@ -148,8 +215,9 @@ export function SkillRows({
               <CatalogRow
                 key={skill.name}
                 kind="skill"
+                quickActions
                 testId="skill-row"
-                data={{ name: skill.name }}
+                data={{ name: skill.name, enabled: String(skill.visibility !== 'off') }}
                 title={skill.name}
                 note={
                   warnings > 0 ? (
@@ -167,9 +235,48 @@ export function SkillRows({
                   onOpen(skill.name);
                 }}
                 trailing={
-                  <span className="catalog-row-meta" data-testid="skill-source">
-                    {shortSource(t, skill.source, skill.plugin)}
-                  </span>
+                  <>
+                    <span className="catalog-row-meta" data-testid="skill-source">
+                      {shortSource(t, skill.source, skill.plugin)}
+                    </span>
+                    <span className="catalog-row-more">
+                      <RowMenu
+                        label={t('catalog.actions', { name: skill.name })}
+                        testId="skill-more"
+                        disabled={false}
+                        items={[
+                          {
+                            id: 'reveal',
+                            label: t(
+                              platform === 'win32' ? 'skills.revealWin' : 'skills.revealMac',
+                            ),
+                            run: () => {
+                              setError('');
+                              void window.piarc
+                                .revealSkill(workspace, skill.name)
+                                .catch((e: unknown) => {
+                                  setError(reason(e));
+                                });
+                            },
+                          },
+                          {
+                            id: 'details',
+                            label: t('catalog.details'),
+                            run: () => {
+                              onOpen(skill.name);
+                            },
+                          },
+                        ]}
+                      />
+                    </span>
+                    <SkillSwitch
+                      skill={skill}
+                      busy={busy}
+                      onChange={(legacy, enabled) => {
+                        void toggle(skill.name, legacy, enabled);
+                      }}
+                    />
+                  </>
                 }
               />
             );
@@ -182,11 +289,9 @@ export function SkillRows({
 
 export function SkillDetail({
   skill,
-  onChanged,
   workspace,
 }: {
   readonly skill: SkillInfo;
-  readonly onChanged: () => void;
   readonly workspace: string;
 }) {
   const { t, platform } = useApp();
@@ -236,36 +341,15 @@ export function SkillDetail({
         actions={
           <Button
             size="small"
-            data-testid={skill.source === 'builtIn' ? 'office-skill-toggle' : 'skill-reveal'}
+            data-testid="skill-reveal"
             onClick={() => {
               setError('');
-              if (skill.source === 'builtIn') {
-                void window.piarc
-                  .setPreference({
-                    key: 'officeSkill',
-                    name: skill.name,
-                    value: !skill.userInvocable,
-                  })
-                  .then(onChanged)
-                  .catch((e: unknown) => {
-                    setError(reason(e));
-                  });
-                return;
-              }
               window.piarc.revealSkill(workspace, skill.name).catch((e: unknown) => {
                 setError(reason(e));
               });
             }}
           >
-            {t(
-              skill.source === 'builtIn'
-                ? skill.userInvocable
-                  ? 'skills.officeDisable'
-                  : 'skills.officeEnable'
-                : platform === 'win32'
-                  ? 'skills.revealWin'
-                  : 'skills.revealMac',
-            )}
+            {t(platform === 'win32' ? 'skills.revealWin' : 'skills.revealMac')}
           </Button>
         }
       />

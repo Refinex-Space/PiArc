@@ -131,7 +131,11 @@ test('packages install off, turn on only after the native confirmation, and list
   await expect(demo.getByTestId('package-type')).toHaveText('Claude Code plugin');
   await expect(demo.getByTestId('package-state')).toHaveText('Off');
   // The package's page: what it brings and what PiArc does not support.
-  await demo.getByTestId('package-row-open').click();
+  await demo.hover();
+  await demo.getByTestId('package-more').click();
+  const quickMenu = settings.getByRole('menu');
+  await expect(quickMenu.getByTestId('menu-update')).toBeVisible();
+  await quickMenu.getByTestId('menu-details').click();
   const page1 = settings.getByTestId('package-detail');
   await expect(page1.getByTestId('package-components')).toContainText('Commands');
   await expect(page1.getByTestId('package-components')).toContainText('demo:hello');

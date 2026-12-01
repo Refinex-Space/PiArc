@@ -617,6 +617,11 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
         name: "outputStyle",
         shape: Shape::String,
     },
+    // User switches, separate from the configured user/model invocation mode.
+    Field {
+        name: "disabledSkills",
+        shape: Shape::MapOf(&Shape::Bool),
+    },
     // Claude Code's key (T37): skill name → `on`, `name-only`, `user-invocable-only`, `off`.
     Field {
         name: "skillOverrides",

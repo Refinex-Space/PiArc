@@ -514,3 +514,37 @@
   width: 14px;
   height: 14px;
 }
+
+/* Skill and package rows reserve their actions so names stay put on hover. */
+.catalog-row[data-quick-actions]::after {
+  display: none;
+}
+.catalog-row[data-quick-actions]:is(:hover, :focus-within, :has([aria-expanded='true'])) {
+  background: var(--piarc-session-ghost-hover);
+}
+/* Each row's controls sit above its full-row link. Lift the open row above its siblings
+   so their controls cannot paint through the menu or intercept pointer events. */
+.catalog-row[data-quick-actions]:has(.catalog-row-more [aria-expanded='true']) {
+  z-index: 2;
+}
+.catalog-row[data-quick-actions] .catalog-tile {
+  width: var(--piarc-size-row-height);
+  height: var(--piarc-size-row-height);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: 50%;
+}
+.catalog-row[data-enabled='false'] :is(.catalog-tile, .catalog-row-name, .catalog-row-description) {
+  color: var(--piarc-text-secondary);
+}
+.catalog-row-more {
+  display: inline-flex;
+}
+@media (hover: hover) {
+  .catalog-row-more {
+    opacity: 0;
+  }
+  .catalog-row:is(:hover, :focus-within) .catalog-row-more,
+  .catalog-row-more:has([aria-expanded='true']) {
+    opacity: 1;
+  }
+}

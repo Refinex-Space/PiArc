@@ -15,6 +15,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useApp } from '../app/app-context.js';
 import { ManagedBadge, pointerToken, useIsManaged } from './managed.js';
+import { RowMenu } from './ConnectionList.js';
 import { Button } from '../app/Button.js';
 import { reason } from '../shell/errors.js';
 import { Dialog } from '../shell/Dialog.js';
@@ -392,8 +393,13 @@ export function PackageRows({
           <CatalogRow
             key={pkg.id}
             kind="package"
+            quickActions
             testId="package-row"
-            data={{ id: pkg.id, active: pkg.active ? 'true' : undefined }}
+            data={{
+              id: pkg.id,
+              enabled: String(pkg.enabled),
+              active: pkg.active ? 'true' : undefined,
+            }}
             title={pkg.id}
             note={
               pending > 0 && pkg.enabled ? (
@@ -418,6 +424,34 @@ export function PackageRows({
               <>
                 <span className="catalog-row-meta" data-testid="package-state">
                   {packageState(t, pkg)}
+                </span>
+                <span className="catalog-row-more">
+                  <RowMenu
+                    label={t('catalog.actions', { name: pkg.id })}
+                    testId="package-more"
+                    disabled={packages.busy}
+                    items={[
+                      {
+                        id: 'details',
+                        label: t('catalog.details'),
+                        run: () => {
+                          onOpen(pkg.id);
+                        },
+                      },
+                      {
+                        id: 'update',
+                        label: t('plugins.update'),
+                        run: () => {
+                          packages.act(pkg.id, () =>
+                            window.piarc.updatePackage(
+                              pkg.id,
+                              pkg.scope === 'project' ? workspace : null,
+                            ),
+                          );
+                        },
+                      },
+                    ]}
+                  />
                 </span>
                 <PackageSwitch pkg={pkg} packages={packages} workspace={workspace} />
               </>
