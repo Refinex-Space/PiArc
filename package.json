@@ -32,6 +32,9 @@
     "perf:m3": "node scripts/perf/m3-memory.mjs",
     "l3": "node scripts/l3/run.mjs"
   },
+  "overrides": {
+    "cross-spawn": "7.1.2"
+  },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@napi-rs/cli": "3.10.12",
