@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import electronChecksums from 'electron/checksums.json' with { type: 'json' };
 import { MakerZIP } from '@electron-forge/maker-zip';
 import { AutoUnpackNativesPlugin } from '@electron-forge/plugin-auto-unpack-natives';
 import { FusesPlugin } from '@electron-forge/plugin-fuses';
@@ -135,6 +136,9 @@ async function writeMicrophonePurposes(resourcesDir: string): Promise<void> {
 const config: ForgeConfig = {
   outDir: path.join('out', flavor),
   packagerConfig: {
+    // npm verifies the Electron package from the lockfile. Forge can use its official
+    // digests even when GitHub serves an expired redirect for SHASUMS256.txt.
+    download: { checksums: electronChecksums },
     // Required by OnlyLoadAppFromAsar and ASAR integrity validation. The DLLs the Windows
     // Core module imports stay out of the archive like the module itself (the plugin below
     // adds the .node pattern): the system loader cannot read from app.asar.
