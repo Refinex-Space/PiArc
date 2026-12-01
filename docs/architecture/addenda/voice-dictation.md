@@ -202,6 +202,8 @@ piarc-sherpa-sys (patch of sherpa-onnx-sys): libloading → Resources/speech/run
 
 识别参数：X-ASR 480 ms，`modeling_unit = "bpe"`，`bpe_vocab` 为构建期由 `bpe.model` 导出的 `bpe.vocab`；热词非空时 `modified_beam_search`、`max_active_paths 4`、`hotwords_score 1.5`，否则 `greedy_search`；ONNX Runtime 2 线程；`debug = false`。
 
+构建时生成小型 `encoder.graph.onnx`。大张量通过 ONNX external_data 从同目录的原始 `encoder.int8.onnx` 读取。图描述与原始编码器分别锁定大小和 SHA-256，首次加载时一起验证。这样可以避免解析模型时将整份权重复制进临时堆内存。
+
 事件经 `DictationSink` trait 交给 Core：`level` 用不阻塞的投递（队列满即丢并计数），文本、状态、终态用阻塞投递（引擎线程不是运行时线程）。
 
 ### 4.4 协议（`piarc-protocol::dictation`）
