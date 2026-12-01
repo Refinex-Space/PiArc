@@ -4,9 +4,19 @@
 // in parts (`readTaskOutput`) so the window never holds a whole log. Stopping goes through
 // `stopTask`, the same Core entry as KillShell.
 import type { BackgroundTask, TaskStatus } from '@piarc/protocol';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useContext,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 
 import type { MessageId } from '../../shared/i18n/index.js';
+import { documentWindow, useSurfaceDocument } from '../app/surface-document.js';
 import { useT } from '../app/app-context.js';
 import { useSession, useSessions, useTasks } from '../store/hooks.js';
 import { durationParts, taskDuration, tasksOfSession } from '../store/tasks.js';
@@ -46,19 +56,45 @@ const KIND_MESSAGE: Record<BackgroundTask['kind'], MessageId> = {
   devServer: 'bgTasks.kind.devServer',
 };
 
-/** The time now, every second while `active`. */
-function useNow(active: boolean): number {
+const TaskTime = createContext(0);
+
+/** One timer per visible task surface. Only unfinished duration labels subscribe to it. */
+function TaskTimes({
+  active,
+  children,
+}: {
+  readonly active: boolean;
+  readonly children: ReactNode;
+}) {
+  const doc = useSurfaceDocument();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
-    if (!active) return undefined;
-    const timer = setInterval(() => {
+    if (!active) return;
+    const view = documentWindow(doc);
+    let timer: number | undefined;
+    const tick = () => {
       setNow(Date.now());
-    }, 1000);
-    return () => {
-      clearInterval(timer);
     };
-  }, [active]);
-  return now;
+    const sync = () => {
+      view.clearInterval(timer);
+      if (doc.visibilityState === 'visible') {
+        tick();
+        timer = view.setInterval(tick, 1000);
+      }
+    };
+    sync();
+    doc.addEventListener('visibilitychange', sync);
+    return () => {
+      view.clearInterval(timer);
+      doc.removeEventListener('visibilitychange', sync);
+    };
+  }, [doc, active]);
+  return <TaskTime.Provider value={now}>{children}</TaskTime.Provider>;
+}
+
+function LiveDuration({ task }: { readonly task: BackgroundTask }) {
+  const t = useT();
+  return t('bgTasks.duration', durationParts(taskDuration(task, useContext(TaskTime))));
 }
 
 function StopButton({ task }: { readonly task: BackgroundTask }) {
@@ -119,7 +155,7 @@ function OpenTerminalButton({ task }: { readonly task: BackgroundTask }) {
   );
 }
 
-function TaskSummary({ task, now }: { readonly task: BackgroundTask; readonly now: number }) {
+function TaskSummary({ task }: { readonly task: BackgroundTask }) {
   const t = useT();
   const code =
     task.exitCode === undefined || task.status === 'running'
@@ -145,7 +181,11 @@ function TaskSummary({ task, now }: { readonly task: BackgroundTask; readonly no
         {code === undefined ? '' : ` · ${code}`}
       </span>
       <span className="bg-task-duration">
-        {t('bgTasks.duration', durationParts(taskDuration(task, now)))}
+        {task.endedAt == null ? (
+          <LiveDuration task={task} />
+        ) : (
+          t('bgTasks.duration', durationParts(taskDuration(task, task.endedAt)))
+        )}
       </span>
     </div>
   );
@@ -156,40 +196,47 @@ export function TasksCard({ sessionId }: { readonly sessionId: string }) {
   const t = useT();
   const all = useTasks();
   const tasks = useMemo(() => tasksOfSession(all, sessionId), [all, sessionId]);
-  const now = useNow(tasks.some((task) => task.status === 'running'));
+  const active = tasks.some((task) => task.status === 'running');
   return (
-    <div className="bg-tasks-card" data-testid="bg-tasks-card">
-      {tasks.length === 0 ? (
-        <p className="muted">{t('bgTasks.empty')}</p>
-      ) : (
-        <ul className="bg-task-list">
-          {tasks.map((task) => (
-            <li key={task.taskId} className="bg-task" data-testid="bg-task" data-task={task.taskId}>
-              <div className="bg-card-heading">
-                <TaskSummary task={task} now={now} />
-                <StopButton task={task} />
-              </div>
-              {task.status === 'running' && (task.tail ?? []).length > 0 ? (
-                <pre className="bg-task-tail">
-                  {(task.tail ?? []).slice(-CARD_LINES).join('\n')}
-                </pre>
-              ) : null}
-              <OpenTerminalButton task={task} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <Button
-        size="small"
-        variant="ghost"
-        className="bg-card-all"
-        onClick={() => {
-          showPanel('background-tasks');
-        }}
-      >
-        {t('bgTasks.openPanel')}
-      </Button>
-    </div>
+    <TaskTimes active={active}>
+      <div className="bg-tasks-card" data-testid="bg-tasks-card">
+        {tasks.length === 0 ? (
+          <p className="muted">{t('bgTasks.empty')}</p>
+        ) : (
+          <ul className="bg-task-list">
+            {tasks.map((task) => (
+              <li
+                key={task.taskId}
+                className="bg-task"
+                data-testid="bg-task"
+                data-task={task.taskId}
+              >
+                <div className="bg-card-heading">
+                  <TaskSummary task={task} />
+                  <StopButton task={task} />
+                </div>
+                {task.status === 'running' && (task.tail ?? []).length > 0 ? (
+                  <pre className="bg-task-tail">
+                    {(task.tail ?? []).slice(-CARD_LINES).join('\n')}
+                  </pre>
+                ) : null}
+                <OpenTerminalButton task={task} />
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button
+          size="small"
+          variant="ghost"
+          className="bg-card-all"
+          onClick={() => {
+            showPanel('background-tasks');
+          }}
+        >
+          {t('bgTasks.openPanel')}
+        </Button>
+      </div>
+    </TaskTimes>
   );
 }
 
@@ -352,7 +399,7 @@ export function TasksPanel({ sessionId }: { readonly sessionId: string | undefin
     order.sort((a, b) => Number(b === sessionId) - Number(a === sessionId));
     return order.map((id) => ({ id, tasks: bySession.get(id) ?? [] }));
   }, [all, workspace, sessionId]);
-  const now = useNow(groups.some((group) => group.tasks.some((task) => task.status === 'running')));
+  const active = groups.some((group) => group.tasks.some((task) => task.status === 'running'));
   if (groups.length === 0) {
     return (
       <div className="bg-tasks-panel" data-testid="bg-tasks-panel">
@@ -361,22 +408,24 @@ export function TasksPanel({ sessionId }: { readonly sessionId: string | undefin
     );
   }
   return (
-    <div className="bg-tasks-panel" data-testid="bg-tasks-panel">
-      {groups.map((group) => {
-        const title = sessions.find((s) => s.id === group.id)?.title ?? group.id;
-        return (
-          <section key={group.id} className="bg-task-group">
-            <h2 className="bg-task-group-title">{t('bgTasks.otherSession', { title })}</h2>
-            <SessionTaskList tasks={group.tasks} now={now} />
-          </section>
-        );
-      })}
-    </div>
+    <TaskTimes active={active}>
+      <div className="bg-tasks-panel" data-testid="bg-tasks-panel">
+        {groups.map((group) => {
+          const title = sessions.find((s) => s.id === group.id)?.title ?? group.id;
+          return (
+            <section key={group.id} className="bg-task-group">
+              <h2 className="bg-task-group-title">{t('bgTasks.otherSession', { title })}</h2>
+              <SessionTaskList tasks={group.tasks} />
+            </section>
+          );
+        })}
+      </div>
+    </TaskTimes>
   );
 }
 
 /** Keep finished output reachable while the active jobs remain the first rows in a group. */
-function SessionTaskList({ tasks, now }: { tasks: readonly BackgroundTask[]; now: number }) {
+function SessionTaskList({ tasks }: { tasks: readonly BackgroundTask[] }) {
   const t = useT();
   const [open, setOpen] = useState<string>();
   const [showFinished, setShowFinished] = useState<boolean>();
@@ -393,7 +442,7 @@ function SessionTaskList({ tasks, now }: { tasks: readonly BackgroundTask[]; now
           data-testid="bg-panel-task"
           data-task={task.taskId}
         >
-          <TaskSummary task={task} now={now} />
+          <TaskSummary task={task} />
           <div className="bg-task-actions">
             <Button
               size="small"

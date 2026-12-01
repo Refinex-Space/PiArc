@@ -9,7 +9,7 @@ import {
   type Range,
   type Virtualizer,
 } from '@tanstack/react-virtual';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../app/app-context.js';
 import { LOCATED_MS, VIRTUAL_LIST } from './constants.js';
@@ -130,6 +130,8 @@ export function TranscriptList({
   const keepRef = useRef(keep);
   keepRef.current = keep;
 
+  // TanStack keys its measurement cache by this function as well as the row count.
+  const getItemKey = useCallback((index: number) => ids[index] ?? index, [ids]);
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: ids.length,
     getScrollElement: () => scroller,
@@ -137,7 +139,7 @@ export function TranscriptList({
       const id = ids[index] ?? '';
       return heights.estimate(transcript.row(id), transcript.cacheKey(id), width);
     },
-    getItemKey: (index) => ids[index] ?? index,
+    getItemKey,
     paddingStart: VIRTUAL_LIST.paddingStartPx,
     paddingEnd: VIRTUAL_LIST.paddingEndPx,
     // ScrollFollow already pins a growing reply before paint. Preserve a visible history
