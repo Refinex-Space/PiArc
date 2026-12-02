@@ -23,8 +23,6 @@
 //   successful manual one also re-enables it.
 import { randomUUID } from 'node:crypto';
 
-import type { AgentMessage } from '@earendil-works/pi-agent-core';
-
 import {
   convertToLlm,
   prepareBranchEntries,
@@ -50,6 +48,14 @@ import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject } from '../runtime/items.js';
 import type { CoreIo } from '../tools/core-io.js';
 import {
+  branchFileFacts,
+  compactedFileFacts,
+  legacySummaryMessages,
+  priorFileFacts,
+  recordedFileFacts,
+  type FileFacts,
+} from './compaction-file-facts.js';
+import {
   autoCompactThreshold,
   effectiveWindow,
   piReserveTokens,
@@ -60,6 +66,7 @@ import type { SessionHooks } from './hooks.js';
 import { currentPlan } from './plan-mode.js';
 import {
   fileLists,
+  LEGACY_FILE_HISTORY,
   SUMMARY_SYSTEM,
   summaryPrompt,
   type SummaryRequest,
@@ -73,6 +80,7 @@ import {
 } from './reinjection.js';
 import {
   REMINDER_ENTRY,
+  reminderKeys,
   reminderMessage,
   type ReminderMessage,
   type Reminders,
@@ -130,28 +138,8 @@ function parseSettings(value: unknown): ContextSettings | undefined {
   };
 }
 
-/** Read and modified files of the summarized messages, with those of the previous compaction. */
-function fileOperations(
-  event: SessionBeforeCompactEvent,
-  canonical: (tool: string) => string,
-): { readFiles: string[]; modifiedFiles: string[] } {
-  const read = new Set<string>();
-  const modified = new Set<string>();
-  const previous = event.branchEntries.findLast((entry) => entry.type === 'compaction');
-  if (previous?.type === 'compaction' && isObject(previous.details)) {
-    const { readFiles, modifiedFiles } = previous.details;
-    if (Array.isArray(readFiles)) for (const f of readFiles) if (typeof f === 'string') read.add(f);
-    if (Array.isArray(modifiedFiles))
-      for (const f of modifiedFiles) if (typeof f === 'string') modified.add(f);
-  }
-  const { messagesToSummarize, turnPrefixMessages } = event.preparation;
-  const now = messageFiles([...messagesToSummarize, ...turnPrefixMessages], canonical);
-  for (const f of now.readFiles) read.add(f);
-  for (const f of now.modifiedFiles) modified.add(f);
-  return {
-    readFiles: [...read].filter((f) => !modified.has(f)).sort(),
-    modifiedFiles: [...modified].sort(),
-  };
+function fileFactsText(facts: FileFacts): string {
+  return fileLists(facts.readFiles, facts.modifiedFiles, facts.incompleteFileHistory);
 }
 
 /** PiArc's summary request (prompts/compaction.ts) on `session`'s model: the summary text and
@@ -195,56 +183,44 @@ async function requestSummary(session: AgentSession, request: SummaryRequest, si
   return { text: contentText(response.content).trim(), usage: response.usage };
 }
 
-/** Files read and modified by the canonical file tools in `messages`. */
-function messageFiles(
-  messages: readonly AgentMessage[],
-  canonical: (tool: string) => string,
-): { readFiles: string[]; modifiedFiles: string[] } {
-  const read = new Set<string>();
-  const modified = new Set<string>();
-  for (const message of messages) {
-    if (message.role !== 'assistant') continue;
-    for (const part of message.content) {
-      if (part.type !== 'toolCall' || typeof part.arguments.path !== 'string') continue;
-      const tool = canonical(part.name);
-      if (tool === 'Read') read.add(part.arguments.path);
-      else if (tool === 'Write' || tool === 'Edit') modified.add(part.arguments.path);
-    }
-  }
-  return {
-    readFiles: [...read].filter((f) => !modified.has(f)).sort(),
-    modifiedFiles: [...modified].sort(),
-  };
-}
-
 /** PiArc's summary of `event.preparation` on `session`'s model. */
 async function summarize(
   session: AgentSession,
   event: SessionBeforeCompactEvent,
   instructions: { focus?: string; hookInstructions?: string },
   canonical: (tool: string) => string,
+  cwd: string,
 ) {
-  const { preparation } = event;
-  const transcript = serializeConversation(convertToLlm(preparation.messagesToSummarize));
+  const { preparation, branchEntries } = event;
+  const qualify = (entry: Parameters<typeof priorFileFacts>[0]) =>
+    `${LEGACY_FILE_HISTORY}\n\n${entry.summary}`;
+  const visible = (messages: typeof preparation.messagesToSummarize) =>
+    legacySummaryMessages(messages, branchEntries, qualify) ?? messages;
+  const transcript = serializeConversation(convertToLlm(visible(preparation.messagesToSummarize)));
   const prefix =
     preparation.isSplitTurn && preparation.turnPrefixMessages.length > 0
-      ? serializeConversation(convertToLlm(preparation.turnPrefixMessages))
+      ? serializeConversation(convertToLlm(visible(preparation.turnPrefixMessages)))
       : undefined;
+  const previous = branchEntries.findLast((entry) => entry.type === 'compaction');
+  const previousSummary =
+    previous !== undefined && recordedFileFacts(previous) === undefined
+      ? qualify(previous)
+      : preparation.previousSummary;
+  const files = compactedFileFacts(branchEntries, preparation.firstKeptEntryId, canonical, cwd);
+  const confirmed = fileFactsText(files);
   const { text, usage } = await requestSummary(
     session,
     {
       transcript,
+      fileFacts: confirmed,
       ...(prefix === undefined ? {} : { turnStart: prefix }),
-      ...(preparation.previousSummary === undefined
-        ? {}
-        : { previousSummary: preparation.previousSummary }),
+      ...(previousSummary === undefined ? {} : { previousSummary }),
       ...instructions,
     },
     event.signal,
   );
-  const files = fileOperations(event, canonical);
   return {
-    summary: text + fileLists(files.readFiles, files.modifiedFiles),
+    summary: text + confirmed,
     firstKeptEntryId: preparation.firstKeptEntryId,
     tokensBefore: preparation.tokensBefore,
     usage,
@@ -266,6 +242,7 @@ export class SessionCompaction {
   #lastFailure: string | undefined;
   #after: number | undefined;
   #note: CompactionNote | undefined;
+  #noLegacyFileHistory = false;
 
   constructor(options: SessionCompactionOptions) {
     this.#o = options;
@@ -461,17 +438,64 @@ export class SessionCompaction {
     const budget = this.limits().autoCompactThreshold;
     const { messages } = prepareBranchEntries(entries, budget > 0 ? budget : undefined);
     if (messages.length === 0) throw new Error('There is nothing to summarize from there');
-    const transcript = serializeConversation(convertToLlm(messages));
-    const { text, usage } = await requestSummary(session, { transcript }, signal);
-    const files = messageFiles(messages, this.#o.canonical);
+    const branch = this.#o.manager.getBranch();
+    const visible =
+      legacySummaryMessages(
+        messages,
+        branch,
+        (entry) => `${LEGACY_FILE_HISTORY}\n\n${entry.summary}`,
+      ) ?? messages;
+    const transcript = serializeConversation(convertToLlm(visible));
+    const files = branchFileFacts(branch, entries, messages, this.#o.canonical, this.#o.cwd);
+    const confirmed = fileFactsText(files);
+    const { text, usage } = await requestSummary(
+      session,
+      { transcript, fileFacts: confirmed },
+      signal,
+    );
     return {
-      summary: text + fileLists(files.readFiles, files.modifiedFiles),
+      summary: text + confirmed,
       details: files,
       usage,
     };
   }
 
   extension: ExtensionFactory = (pi) => {
+    pi.on('before_agent_start', () => {
+      if (this.#noLegacyFileHistory) return;
+      const { manager, canonical, cwd, reminders } = this.#o;
+      const projection = manager.buildSessionProjection();
+      const legacy = projection.entries.flatMap(({ sourceEntry, messages }) =>
+        messages.length > 0 &&
+        (sourceEntry.type === 'compaction' || sourceEntry.type === 'branch_summary') &&
+        recordedFileFacts(sourceEntry) === undefined
+          ? [sourceEntry]
+          : [],
+      );
+      // The registry reopens the runtime on branch changes. New summaries always carry facts.
+      if (legacy.length === 0) {
+        this.#noLegacyFileHistory = true;
+        return;
+      }
+      const sent = new Set(
+        projection.messages.flatMap((message) =>
+          message.role === 'custom' && message.customType === REMINDER_ENTRY
+            ? reminderKeys(message.details)
+            : [],
+        ),
+      );
+      const branch = manager.getBranch();
+      for (const sourceEntry of legacy) {
+        const key = `restore:file-history:${sourceEntry.id}`;
+        if (sent.has(key)) continue;
+        const facts = priorFileFacts(sourceEntry, branch, canonical, cwd);
+        reminders.enqueue(key, {
+          type: 'contextRestore',
+          source: 'compaction',
+          text: LEGACY_FILE_HISTORY + fileFactsText(facts),
+        });
+      }
+    });
     this.#server.install(
       pi,
       () => {
@@ -508,6 +532,7 @@ export class SessionCompaction {
               : { hookInstructions }),
           },
           this.#o.canonical,
+          this.#o.cwd,
         );
         return { compaction };
       } catch (error) {

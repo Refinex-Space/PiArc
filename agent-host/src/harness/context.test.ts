@@ -3,7 +3,11 @@
 import path from 'node:path';
 import os from 'node:os';
 
-import { SessionManager, SettingsManager } from '@earendil-works/pi-coding-agent';
+import {
+  SessionManager,
+  SettingsManager,
+  type ExtensionAPI,
+} from '@earendil-works/pi-coding-agent';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import { describe, expect, it } from 'vitest';
 
@@ -195,7 +199,9 @@ describe('summary prompt', () => {
     expect(prompt).toContain('Instructions from PreCompact hooks: Mention the ticket.');
     expect(prompt).toContain('<previous-summary>\nEarlier.\n</previous-summary>');
     expect(fileLists([], [])).toBe('');
-    expect(fileLists(['a'], ['b'])).toContain('Files modified in the summarized part:\n- b');
+    expect(fileLists(['a'], ['b'])).toContain(
+      'Files with successful writes or edits in the summarized part:\n- b',
+    );
   });
 });
 
@@ -241,9 +247,43 @@ describe('circuit breaker', () => {
       appended: () => undefined,
       log: () => undefined,
     });
-    return { breaker, published, applied: () => applied };
+    return { breaker, manager, reminders, published, applied: () => applied };
   }
   const failed = { reason: 'threshold', aborted: false };
+
+  it('adds a legacy history notice without rewriting or repeating the saved summary', async () => {
+    const { breaker, manager, reminders } = compaction();
+    const id = manager.appendMessage({ role: 'user', content: 'Continue.', timestamp: 1 });
+    const savedSummary = 'Saved summary with a claimed edit to unknown.txt.';
+    manager.appendCompaction(savedSummary, id, 10, { modifiedFiles: ['unknown.txt'] });
+    let beforeStart: (() => void) | undefined;
+    await breaker.extension({
+      on: (event: string, handler: () => void) => {
+        if (event === 'before_agent_start') beforeStart = handler;
+      },
+    } as unknown as ExtensionAPI);
+    expect(beforeStart).toBeDefined();
+    beforeStart?.();
+    const reminder = reminders.take();
+    expect(reminder?.content).toContain('Earlier notes may report attempted file operations');
+    expect(reminder?.content).toContain(
+      'Some file operations in this history lack a matching success result.',
+    );
+    expect(reminder?.content).not.toContain('unknown.txt');
+    expect(manager.buildSessionProjection().messages[0]).toMatchObject({
+      role: 'compactionSummary',
+      summary: savedSummary,
+    });
+    if (reminder === undefined) throw new Error('Expected a legacy history notice');
+    manager.appendCustomMessageEntry(
+      reminder.customType,
+      reminder.content,
+      false,
+      reminder.details,
+    );
+    beforeStart?.();
+    expect(reminders.take()).toBeUndefined();
+  });
 
   it('stops after three failed automatic compactions in a row and a manual one resets it', () => {
     const { breaker, published, applied } = compaction();

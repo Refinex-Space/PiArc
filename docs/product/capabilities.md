@@ -92,7 +92,7 @@
 | CAP-CONFIG-DIAG-001 | 配置诊断：每个配置文件的加载状态与生效、覆盖、忽略的键（基础） | FR-EX-05、ARCH-6.14 | T24 | `config-merge-order`<br>`config-untrusted-project` | 已实现 |
 | CAP-CTX-CACHE-001 | reminder 追加与压缩前后保持 Anthropic 缓存断点布局 | ARCH-6.6.1、ARCH-6.15 | T27 | `ctx-cache-breakpoints` | 已实现 |
 | CAP-CTX-CHANGED-001 | 读过的文件被外部修改后，下一次模型请求带修改提醒 | ARCH-6.6.3 | T27 | `ctx-file-modified`<br>`ctx-reminders` | 已实现 |
-| CAP-CTX-COMPACT-001 | 自动压缩与手动 `/compact`，熔断与压缩后恢复关键上下文 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-focus`<br>`ctx-compact-threshold`<br>`ctx-compact-window-cap`<br>`subagent-compaction` | 已实现 |
+| CAP-CTX-COMPACT-001 | 自动压缩与手动 `/compact`，熔断与压缩后恢复关键上下文 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-file-facts`<br>`ctx-compact-focus`<br>`ctx-compact-hook-file-facts`<br>`ctx-compact-threshold`<br>`ctx-compact-window-cap`<br>`subagent-compaction` | 已实现 |
 | CAP-CTX-COMPACT-002 | 连续 3 次自动压缩失败或无效后停止自动压缩并提示，手动 `/compact` 仍可用 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-breaker` | 已实现 |
 | CAP-CTX-COMPACT-003 | 压缩后按上限重注入 memory、计划、任务清单、skill 正文与最近文件 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-restore` | 已实现 |
 | CAP-CTX-REMINDER-001 | 动态信息经 system reminder 送达，不破坏缓存 | ARCH-6.6.3 | T27 | `ctx-reminders`<br>`subagent-background` | 已实现 |
@@ -102,7 +102,7 @@
 | CAP-HOOK-NOTIFY-001 | Notification hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-archive-during-hook`<br>`hooks-notification` | 已实现 |
 | CAP-HOOK-PERM-001 | PermissionRequest hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-permission-request` | 已实现 |
 | CAP-HOOK-POST-001 | PostToolUse 与 PostToolUseFailure hooks（可改写输出、追加上下文） | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-post-tool-use` | 已实现 |
-| CAP-HOOK-PRE-001 | PreToolUse hook 参与权限裁决 | FR-HN-05、ARCH-6.3.2、ARCH-6.2.3 | T25 | `hooks-pre-tool-use` | 已实现 |
+| CAP-HOOK-PRE-001 | PreToolUse hook 参与权限裁决 | FR-HN-05、ARCH-6.3.2、ARCH-6.2.3 | T25 | `ctx-compact-hook-file-facts`<br>`hooks-pre-tool-use` | 已实现 |
 | CAP-HOOK-PROMPT-001 | UserPromptSubmit hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-session-start-order`<br>`hooks-user-prompt-submit` | 已实现 |
 | CAP-HOOK-SESSION-001 | SessionStart 与 SessionEnd hooks | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-session-end`<br>`hooks-session-start`<br>`hooks-session-start-order` | 已实现 |
 | CAP-HOOK-STOP-001 | Stop hook（block 时续跑一轮，带防循环计数） | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-stop`<br>`hooks-stop-limit` | 已实现 |
@@ -122,7 +122,7 @@
 | CAP-PROVIDER-OAUTH-001 | 服务商的 OAuth 与设备码登录（不含 Anthropic 订阅登录） | FR-MD-02、ARCH-5.4 | T29 | `login-authorization-code`<br>`login-device-code` | 已实现 |
 | CAP-REWIND-BASH-001 | 只被命令改动的文件不进快照，回退预览与 Changes 视图不列出，回退时保留 | FR-RV-03、ARCH-6.9 | T28 | `rewind-bash-only` | 已实现 |
 | CAP-REWIND-CODE-001 | 只恢复代码：文件回到所选回合开始前（新建的删除），对话不动，agent 改文件前重新读取，可撤销 | FR-RV-03、ARCH-6.9 | T28 | `rewind-code-only` | 已实现 |
-| CAP-REWIND-SUMMARIZE-001 | 从此处摘要：所选回合及之后的对话写成分支摘要（自写的分节摘要提示），文件不动 | FR-RV-03、ARCH-6.9、ARCH-6.6.4 | T28 | `rewind-summarize` | 已实现 |
+| CAP-REWIND-SUMMARIZE-001 | 从此处摘要：所选回合及之后的对话写成分支摘要（自写的分节摘要提示），文件不动 | FR-RV-03、ARCH-6.9、ARCH-6.6.4 | T28 | `rewind-summarize`<br>`rewind-summarize-file-facts` | 已实现 |
 | CAP-RV-CHANGES-001 | 会话改动按文件给出统一 diff，大 diff 降级 | FR-RV-01、ARCH-7.7 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-RV-DISCARD-001 | 按文件或按 hunk 丢弃改动 | FR-RV-02 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-SESSION-FORK-001 | 从某条消息分出会话分支并在分支间切换 | FR-WS-07、ARCH-6.9 | T28 | `rewind-branch-from-message`<br>`rewind-code-and-conversation` | 已实现 |

@@ -89,3 +89,7 @@ T27 的摘要提示另与 Pi 1.5.2 自带的摘要提示（`node_modules/@earend
 ADR-0128 调整 Browser 指引，说明临时站点存储、显式交还、默认 Space 和可核对的页面断言。2026-12-02 在本机运行 `node scripts/dev/check-prompt-originality.mjs`，3,533 个参考文件，连续 10 词匹配窗口为 0。
 
 合并上述 Windows 与 macOS 改动后复测：参考文件 3,533 份，PiArc 词数 11,374，连续 10 词匹配窗口为 0。
+
+## 压缩摘要的文件操作事实（H03）
+
+摘要请求和已确认文件操作清单依据 PiArc 工具的实际成功回执，旧摘要的历史提示也纳入比对。2026-12-03 执行 `node scripts/dev/check-prompt-originality.mjs`，参考提交为 `963e0013184ecc1521289a0fc7d5da4bb6e45356`，扫描 3,533 份文本，PiArc 词数 11,494，匹配窗口为 0。

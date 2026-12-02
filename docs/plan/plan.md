@@ -14,7 +14,7 @@
 |---|---|---|---|---|
 | [H01 工程任务集和独立评分](tasks/H01-outcome-eval-fixtures.md) | 无 | 冻结题目、初态、正反对照、离线评分和重评入口 | GPT-6.2 Astra · XHigh | 已验收（macOS 离线） |
 | [H02 冻结优化前的配对基线](tasks/H02-paired-baseline.md) | H01 | 配对试验清单、预算、手动运行入口、可重放的基线记录 | GPT-6.2 Astra · Max | 已交付（部分待验） |
-| [H03 让摘要记住真实文件操作](tasks/H03-compaction-file-facts.md) | H01 | 失败、拒绝和中断后的编辑不进入已修改清单 | GPT-6.2 Sol · XHigh | 待执行 |
+| [H03 让摘要记住真实文件操作](tasks/H03-compaction-file-facts.md) | H01 | 失败、拒绝和中断后的编辑不进入已修改清单 | GPT-6.2 Sol · XHigh | 已验收（macOS） |
 | [H04 按当前窗口恢复上下文](tasks/H04-context-restoration-budget.md) | H03 | 同时考虑输入、工具、保留历史、输出余量的恢复预算 | GPT-6.2 Astra · Max | 待执行 |
 | [H05 建立可复核的验证记录](tasks/H05-verification-evidence.md) | H01、H03 | Core 可追溯的前台、后台、浏览器检查结果及失效语义 | GPT-6.2 Astra · Max | 待执行 |
 | [H06 故障恢复与投递对账](tasks/H06-recovery-and-reconciliation.md) | H05 | 重试边界、停手条件、跨中断/重启的副作用记录 | GPT-6.2 Astra · Max | 待执行 |
@@ -58,3 +58,4 @@
 
 - **H01** 基线 `c96793d2`。12 道工程题、50 个对照、每轮 174 项断言，两轮均得 13 个预期通过、37 个预期失败。三类损坏输入均判 invalid。监督者另跑自检、独立重评、6 项 Vitest 与严格 mock L2 `exec-exit-code-meaning`。Windows 原生留 H15，真实模型留 H02。[夹具、复现命令与局限](../research/harness-eval-fixtures.md)。
 - **H02** 固定 `c96793d2` 的旧构建，冻结与重放入口、硬预算，以及每组三题共 13 条可独立重评的断言均已核实。本地 DeepSeek-R1 7B 两批各 3 个实际会话，分别通过 1/3 与 0/3，合计 6 次请求、0 元。11 项正常产品诊断通过。Claude Code 2.1.318 的 Messages 与 Codex 0.172.0 的 Responses 均在零费端点实际跑通。真实商业模型对照及其他原生平台待验。[基线口径与逐题索引](../research/harness-eval-baseline.md)。
+- **H03** 在 `216be6fd` 的真实普通/分支摘要中复现拒绝编辑被列入后续请求。修复后按调用、实际目标和成功回执归集，旧资料证据不足时附加提示。3 个新正常入口及重启、切点、hook 改写用例已验证。完整 L2 271 通过、3 个 Windows 专项按平台跳过，能力 215/215；监督者用项目固定 Node 24.22.2 跑整个 Agent Host 406/406，另复跑离线评分器与产品诊断。原生 Windows 待 H15。运行记录 `tmp/evidence/harness/H03/summary.md`。

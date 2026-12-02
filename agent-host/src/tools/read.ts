@@ -8,6 +8,8 @@
 // - `.pdf` files return the text of their pages (`pages` parameter, Core's `fs/pdf`), `.ipynb`
 //   files their cells with output summaries (`documents.ts`);
 // - images keep Pi's handling; for a model without image input only the explanation remains.
+import path from 'node:path';
+
 import {
   defineTool,
   createReadToolDefinition,
@@ -40,6 +42,7 @@ const readSchema = Type.Object({
 });
 
 type ReadResult = Awaited<ReturnType<(typeof template)['execute']>>;
+type ReadDetails = ReadToolDetails & { fileOperationPath?: string };
 
 /** What the path lookup found: the file, or why it is not readable. */
 interface Lookup {
@@ -53,7 +56,7 @@ export function createReadTool({
   presentation,
   autoResizeImages = true,
 }: ToolSetup): ToolDefinition {
-  return defineTool<typeof readSchema, ReadToolDetails | undefined>({
+  return defineTool<typeof readSchema, ReadDetails | undefined>({
     ...presentationOf(presentation),
     parameters: readSchema,
     ...(template.constrainedSampling === undefined
@@ -62,17 +65,21 @@ export function createReadTool({
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       const origin: Origin = { tool: 'Read', toolCallId };
       const range = readRange(params);
-      const lookup = await find(io, resolveToolPath(params.path, ctx.cwd), origin, range);
+      const resolved = resolveToolPath(params.path, ctx.cwd);
+      const lookup = await find(io, resolved, origin, range);
+      const fileOperationPath =
+        lookup.path === resolved ? params.path : path.relative(ctx.cwd, lookup.path);
       if (lookup.stat?.unchanged === true) {
-        return text(
+        const result = text(
           `${params.path} is unchanged since your last Read of it with the same range: that ` +
             'result still holds, so it is not repeated here.',
         );
+        return { ...result, details: { fileOperationPath } };
       }
       const finish = async (result: ReadResult) => {
         signal?.throwIfAborted();
         if (lookup.stat?.kind === 'file') await io.stat(lookup.path, origin, false, range, true);
-        return result;
+        return { ...result, details: { ...result.details, fileOperationPath } };
       };
       const document = lookup.stat?.kind === 'file' ? documentKind(lookup.path) : undefined;
       if (document === 'pdf') {

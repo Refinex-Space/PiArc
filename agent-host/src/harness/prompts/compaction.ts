@@ -26,7 +26,8 @@ const GUIDES: Record<(typeof SUMMARY_HEADINGS)[number], string> = {
   'User requirements and constraints':
     'Preferences, limits and instructions the user gave, close to their wording where it matters.',
   'Key decisions': 'Each choice that was made and why.',
-  'Files changed': 'Every file created, edited or deleted, and what changed in it.',
+  'Files changed':
+    'Use confirmed results for Read, Write and Edit. Record attempts without a successful result under Open items. For other changes, cite what the transcript shows.',
   'Errors and fixes':
     'Errors that came up, with the exact message when it matters, and how each was resolved or that it is still open.',
   'Open items': 'Work that remains, in the order it should happen.',
@@ -43,6 +44,8 @@ export interface SummaryRequest {
   readonly turnStart?: string;
   /** The summary of the part compacted before. */
   readonly previousSummary?: string;
+  /** File operations confirmed by the session's tool results. */
+  readonly fileFacts?: string;
   /** What the user asked the summary to focus on (`/compact <focus>`). */
   readonly focus?: string;
   /** Plain stdout of PreCompact hooks. */
@@ -57,6 +60,11 @@ export function summaryPrompt(request: SummaryRequest): string {
   }
   if (request.previousSummary !== undefined) {
     parts.push(`<previous-summary>\n${request.previousSummary}\n</previous-summary>`);
+  }
+  if (request.fileFacts) {
+    parts.push(
+      `<confirmed-file-operations>\n${request.fileFacts.trim()}\n</confirmed-file-operations>`,
+    );
   }
   const lines = [
     'Summarize the session above for the agent that will continue it. Use exactly these Markdown headings, in this order, and write "None." under a heading with nothing to report:',
@@ -84,13 +92,22 @@ export function summaryPrompt(request: SummaryRequest): string {
   return parts.join('\n\n');
 }
 
-/** The file lists appended to a summary. */
-export function fileLists(read: readonly string[], modified: readonly string[]): string {
+export const LEGACY_FILE_HISTORY =
+  'Earlier notes may report attempted file operations as completed. Use confirmed tool results to verify those claims.';
+
+/** The confirmed file operations appended to a summary. */
+export function fileLists(
+  read: readonly string[],
+  modified: readonly string[],
+  incomplete = false,
+): string {
   const block = (title: string, paths: readonly string[]): string[] =>
     paths.length === 0 ? [] : [`${title}\n${paths.map((path) => `- ${path}`).join('\n')}`];
   const blocks = [
     ...block('Files read in the summarized part:', read),
-    ...block('Files modified in the summarized part:', modified),
+    ...block('Files with successful writes or edits in the summarized part:', modified),
   ];
+  if (incomplete)
+    blocks.push('Some file operations in this history lack a matching success result.');
   return blocks.length === 0 ? '' : `\n\n${blocks.join('\n\n')}`;
 }

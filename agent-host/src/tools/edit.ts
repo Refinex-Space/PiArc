@@ -39,7 +39,10 @@ const editSchema = Type.Object({
 });
 
 /** Pi's details plus the change Core made. */
-export type FileChangeDetails = Partial<EditToolDetails> & { fileDiff?: FileDiff };
+export type FileChangeDetails = Partial<EditToolDetails> & {
+  fileDiff?: FileDiff;
+  fileOperationPath?: string;
+};
 
 export function createEditTool({ io, presentation }: ToolSetup): ToolDefinition {
   return defineTool<typeof editSchema, FileChangeDetails | undefined>({
@@ -66,7 +69,10 @@ export function createEditTool({ io, presentation }: ToolSetup): ToolDefinition 
                 text: `Replaced ${String(count)} occurrence(s) in ${params.path}.`,
               },
             ],
-            details: fileDiff === undefined ? undefined : { fileDiff },
+            details: {
+              ...(fileDiff === undefined ? {} : { fileDiff }),
+              fileOperationPath: params.path,
+            },
           };
         }
         const change: { diff?: FileDiff } = {};
@@ -86,6 +92,7 @@ export function createEditTool({ io, presentation }: ToolSetup): ToolDefinition 
           const details: FileChangeDetails = {
             ...restored.details,
             ...(change.diff === undefined ? {} : { fileDiff: change.diff }),
+            fileOperationPath: params.path,
           };
           return { ...restored, details };
         } catch (error) {

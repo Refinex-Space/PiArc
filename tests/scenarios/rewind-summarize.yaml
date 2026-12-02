@@ -42,7 +42,7 @@ expect:
         - First request.
         - The following is a summary of a branch that this conversation came back from
         - 'Summary: made.txt holds the new content.'
-        - 'Files modified in the summarized part:'
+        - 'Files with successful writes or edits in the summarized part:'
         - Go on.
       not_contains: [Create made.txt., Third request.]
   files:

@@ -18,7 +18,7 @@ function render() {
       contents: `
         import { assembleSystem } from './agent-host/src/harness/prompts/system.ts';
         import * as notice from './agent-host/src/harness/prompts/notices.ts';
-        import { SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
+        import { LEGACY_FILE_HISTORY, SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
         import { CANONICAL_TOOLS, DEFAULT_PROFILE, conservativeProfile } from './agent-host/src/tools/profile.ts';
         import * as web from './agent-host/src/harness/prompts/web-fetch.ts';
         import * as sub from './agent-host/src/harness/prompts/subagents.ts';
@@ -52,7 +52,7 @@ function render() {
           notice.restoredSkill('', ''), notice.restoredFile('', ''), notice.omittedFiles(['']),
           notice.cutNote(0), SUMMARY_SYSTEM,
           summaryPrompt({ transcript: '', turnStart: '', previousSummary: '', focus: '',
-            hookInstructions: '' }), fileLists([''], ['']),
+            hookInstructions: '', fileFacts: ' ' }), fileLists([''], [''], true), LEGACY_FILE_HISTORY,
           // T29: the task list nudge of the conservative profile and WebFetch's extraction.
           notice.startListNotice(0), web.EXTRACT_SYSTEM, web.extractionPrompt('', '', '', true),
           web.crossHostRedirect('', '', 301),
