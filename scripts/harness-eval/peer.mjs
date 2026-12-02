@@ -72,6 +72,20 @@ export async function runPeer(side, ws, provider, signal, result) {
     DISABLE_AUTOUPDATER: '1',
     CLAUDE_CODE_DISABLE_TERMINAL_TITLE: '1',
   };
+  if (side.product === 'codex') {
+    // reqwest can pick the macOS system proxy for localhost even with NO_PROXY=*. Keep its
+    // proxy and model endpoint on the same evaluator-owned port. No CONNECT tunnel is allowed.
+    Object.assign(env, {
+      HTTP_PROXY: provider.url,
+      HTTPS_PROXY: provider.url,
+      ALL_PROXY: provider.url,
+      http_proxy: provider.url,
+      https_proxy: provider.url,
+      all_proxy: provider.url,
+      NO_PROXY: '',
+      no_proxy: '',
+    });
+  }
   try {
     const version = spawnSync('/usr/bin/sandbox-exec', ['-p', sandbox, '--', exe, '--version'], {
       env,

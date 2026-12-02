@@ -152,7 +152,22 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
         res.end();
         return;
       }
-      const kind = wire(req.url ?? '', side.product);
+      let target = req.url ?? '';
+      if (target.startsWith('http://')) {
+        const absolute = new URL(target);
+        if (
+          absolute.origin !== 'http://127.0.0.1:' + String(req.socket.localPort) ||
+          absolute.username ||
+          absolute.password ||
+          absolute.hash
+        ) {
+          res.writeHead(404);
+          res.end();
+          return;
+        }
+        target = absolute.pathname + absolute.search;
+      }
+      const kind = wire(target, side.product);
       if (!kind) {
         if (req.url?.startsWith('/aux/')) deny('auxiliary-request-budget');
         else {
@@ -364,6 +379,7 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
       }
     });
   });
+  server.on('connect', (_request, socket) => socket.destroy());
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const a = server.address();

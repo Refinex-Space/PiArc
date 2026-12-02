@@ -101,21 +101,46 @@ describe('frozen paired evaluation', () => {
   });
 });
 
-it('accepts a native peer proxy request only for the exact evaluator origin',async()=>{
-  const {request}=await import('node:http');
-  const d=diagnostic(['invoice-compat']),old=d.sides[0];
-  if(!old)throw new Error('missing-side');
-  const g=await gateway({...old,product:'codex'},'invoice-compat',d.limits,{requests:0,reservedTokens:0,reservedUsd:0},null,new AbortController());
+it('accepts a native peer proxy request only for the exact evaluator origin', async () => {
+  const { request } = await import('node:http');
+  const d = diagnostic(['invoice-compat']),
+    old = d.sides[0];
+  if (!old) throw new Error('missing-side');
+  const g = await gateway(
+    { ...old, product: 'codex' },
+    'invoice-compat',
+    d.limits,
+    { requests: 0, reservedTokens: 0, reservedUsd: 0 },
+    null,
+    new AbortController(),
+  );
   /** @param {string} target */
-  const call=target=>new Promise(/** @param {(status:number|undefined)=>void} resolve */(resolve,reject)=>{
-    const r=request(g.url,{method:'POST',path:target,headers:{authorization:'Bearer '+g.key,'content-type':'application/json'}},res=>{
-      res.resume();res.once('end',()=>resolve(res.statusCode));
-    });
-    r.on('error',reject);r.end(JSON.stringify({model:old.model,input:'synthetic task',stream:true}));
-  });
-  try{
+  const call = (target) =>
+    new Promise(
+      /** @param {(status:number|undefined)=>void} resolve */ (resolve, reject) => {
+        const r = request(
+          g.url,
+          {
+            method: 'POST',
+            path: target,
+            headers: { authorization: 'Bearer ' + g.key, 'content-type': 'application/json' },
+          },
+          (res) => {
+            res.resume();
+            res.once('end', () => {
+              resolve(res.statusCode);
+            });
+          },
+        );
+        r.on('error', reject);
+        r.end(JSON.stringify({ model: old.model, input: 'synthetic task', stream: true }));
+      },
+    );
+  try {
     expect(await call('http://example.invalid/peer/v1/responses')).toBe(404);
-    expect(await call(g.url+'/peer/v1/responses')).toBe(200);
+    expect(await call(g.url + '/peer/v1/responses')).toBe(200);
     expect(g.usage.main.requests).toBe(1);
-  }finally{await g.close();}
+  } finally {
+    await g.close();
+  }
 });
