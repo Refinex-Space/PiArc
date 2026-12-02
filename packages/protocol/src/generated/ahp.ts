@@ -1117,6 +1117,10 @@ export type LineEndings = 'asWritten' | 'matchFile';
  */
 export type ExecShell = 'bash' | 'powershell';
 /**
+ * The runner whose parent report supplied the case counts.
+ */
+export type TestRunner = 'nodeTest';
+/**
  * The kinds of [`SandboxDenial`].
  */
 export type SandboxDenialKind = 'read' | 'write' | 'network';
@@ -5152,6 +5156,10 @@ export interface HistoryItem {
    */
   turnId?: TurnId | null;
   /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
+  /**
    * Only on the final answer's last block, when a success marker is on this branch.
    */
   work?: CompletedWork | null;
@@ -5498,6 +5506,10 @@ export interface BrowserCheck {
    * True only for an exact match at a unique visible target.
    */
   passed: boolean;
+  /**
+   * Unix milliseconds when the desktop sampled this document.
+   */
+  sampledAt?: number | null;
   /**
    * CSS selector observed in this page.
    */
@@ -7138,6 +7150,10 @@ export interface ExecRunResult {
    */
   meaning?: string | null;
   /**
+   * Registered case counts from a selected, authenticated test runner.
+   */
+  observedTests?: NodeTestCounts | null;
+  /**
    * Whether the command did what it was asked, judged by what its exit code means.
    */
   outcome?: CommandOutcome | null;
@@ -7167,6 +7183,21 @@ export interface ExecRunResult {
    * The timeout the command ran with.
    */
   timeout?: ExecTimeout | null;
+  /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
+}
+/**
+ * Actual registered cases reported by Node's parent test runner. Skips include TODO cases.
+ */
+export interface NodeTestCounts {
+  cancelled: number;
+  failed: number;
+  passed: number;
+  runner: TestRunner;
+  skipped: number;
+  version: string;
 }
 /**
  * A command's output as the model sees it.
@@ -9167,6 +9198,10 @@ export interface BrowserRunResult {
    * The output was longer than the budget; the whole text is in `spill`.
    */
   truncated?: boolean | null;
+  /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
   /**
    * The run requested a human step.
    */

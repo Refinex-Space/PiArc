@@ -60,6 +60,9 @@ pub struct HistoryParams {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
+    /// Opaque Core reference, checked against the owner and call at read-back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_id: Option<String>,
     /// The Pi entry the item comes from (for a tool call: the assistant message's entry).
     pub entry_id: String,
     /// The enclosing turn, or its first user entry in session files without PiArc turn IDs.

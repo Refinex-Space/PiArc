@@ -71,7 +71,9 @@ mod spill;
 mod state;
 #[cfg(test)]
 mod testing;
+mod verification;
 mod walk;
+pub use verification::verification_files;
 pub mod watch;
 mod write;
 

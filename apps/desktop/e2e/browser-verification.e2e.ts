@@ -221,8 +221,10 @@ test('keeps page measurements separate from a successful script exit', async ({
   app,
   page,
   workspaces,
-}) => {
-  await openSession(
+  appForm,
+  userDataDir,
+}, info) => {
+  const { id } = await openSession(
     app,
     page,
     workspaces,
@@ -232,12 +234,47 @@ test('keeps page measurements separate from a successful script exit', async ({
   );
   await idle(page);
   const card = page.getByTestId('browser-card');
-  const row = card.getByTestId('browser-verification');
-  if (!(await row.first().isVisible())) await card.getByRole('button').first().click();
-  await expect(row).toHaveCount(3);
-  await expect(row.nth(0)).toContainText('Check passed');
-  await expect(row.nth(1)).toContainText('Check failed');
-  await expect(row.nth(2)).toContainText('0 matches');
+  const assertions = card.getByTestId('browser-verification');
+  if (!(await assertions.first().isVisible())) await card.getByRole('button').first().click();
+  await expect(assertions).toHaveCount(3);
+  await expect(assertions.nth(0)).toContainText('Check passed');
+  await expect(assertions.nth(1)).toContainText('Check failed');
+  await expect(assertions.nth(2)).toContainText('0 matches');
+  const read = async (view: typeof page) => {
+    const raw: unknown = JSON.parse(
+      await view.evaluate((session) => window.piarc.transcriptWindow(session, null, 50), id),
+    );
+    if (
+      typeof raw !== 'object' ||
+      raw === null ||
+      !('verification' in raw) ||
+      !Array.isArray(raw.verification)
+    ) {
+      throw new Error('The transcript has no Core verification records');
+    }
+    return raw.verification as unknown[];
+  };
+  const before = await read(page);
+  expect(before).toMatchObject([
+    {
+      kind: 'browser',
+      status: 'failed',
+      applicability: 'observationOnly',
+      checks: [{ passed: true }, { passed: false }, { passed: false }],
+    },
+  ]);
+  await writeFile(
+    info.outputPath('core-browser-verification.json'),
+    JSON.stringify(before, null, 2),
+  );
+  await app.close();
+  const next = await relaunch(appForm, userDataDir);
+  try {
+    await row(next.page, id).getByTestId('session-title').click();
+    expect(await read(next.page)).toEqual(before);
+  } finally {
+    await next.app.close();
+  }
 });
 
 test('two sibling agents of the same type wait and resume their own pages', async ({

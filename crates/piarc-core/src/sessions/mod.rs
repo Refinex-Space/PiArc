@@ -648,16 +648,14 @@ impl Hub {
         let supervisor = workspace.acquire().await?;
         let window = supervisor
             .call::<SessionHistory>(HistoryParams {
-                session_id: SessionId(id),
+                session_id: SessionId(id.clone()),
                 cwd: cwd.to_string_lossy().into_owned(),
                 start,
                 limit,
             })
             .await
             .map_err(host_error)?;
-        serde_json::to_value(window).map_err(|e| Error::Internal {
-            reason: format!("cannot encode the window: {e}"),
-        })
+        self.ctx.tool_io.verified_window(&id, &id, window).await
     }
 
     /// Clears the unread flag of a session (the client showed it).

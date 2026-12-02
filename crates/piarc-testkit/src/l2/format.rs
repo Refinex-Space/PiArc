@@ -211,6 +211,9 @@ impl TaskLimitsSpec {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WorkspaceSpec {
+    /// Put the known runtime in the synthetic user toolchain (a distinct installation path).
+    #[serde(default)]
+    pub fixture_node: bool,
     /// Relative path (forward slashes) to content.
     #[serde(default)]
     pub files: BTreeMap<String, String>,

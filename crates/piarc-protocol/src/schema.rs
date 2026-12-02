@@ -60,16 +60,9 @@ pub fn export_schema() -> Vec<(&'static str, Value)> {
     generator.subschema_for::<crate::market::MarketInstallRequest>();
     generator.subschema_for::<crate::market::MarketEvent>();
     generator.subschema_for::<crate::usage::UsageReport>();
+    generator.subschema_for::<crate::verification::TranscriptWindow>();
     git_types(&mut generator);
-    generator.subschema_for::<crate::browser::BrowserClientEvent>();
-    generator.subschema_for::<crate::browser::BrowserRunAnswer>();
-    generator.subschema_for::<crate::browser::BrowserSiteRequest>();
-    generator.subschema_for::<crate::browser::BrowserSiteDecision>();
-    generator.subschema_for::<crate::browser::BrowserFilesRequest>();
-    generator.subschema_for::<crate::browser::BrowserFilesResult>();
-    generator.subschema_for::<crate::browser::BrowserStateUpdate>();
-    // A `browserState` reminder's text (the Agent Host reads it).
-    generator.subschema_for::<crate::browser::BrowserStateSummary>();
+    browser_types(&mut generator);
     generator.subschema_for::<crate::dev_server::LaunchView>();
     generator.subschema_for::<crate::dev_server::DevServerStart>();
     let definitions = generator.take_definitions(true);
@@ -128,6 +121,18 @@ fn sort_keys(value: Value) -> Value {
 }
 
 /// The Git panel types the desktop client reads (ADR-0084).
+fn browser_types(generator: &mut schemars::SchemaGenerator) {
+    generator.subschema_for::<crate::browser::BrowserClientEvent>();
+    generator.subschema_for::<crate::browser::BrowserRunAnswer>();
+    generator.subschema_for::<crate::browser::BrowserSiteRequest>();
+    generator.subschema_for::<crate::browser::BrowserSiteDecision>();
+    generator.subschema_for::<crate::browser::BrowserFilesRequest>();
+    generator.subschema_for::<crate::browser::BrowserFilesResult>();
+    generator.subschema_for::<crate::browser::BrowserStateUpdate>();
+    // A `browserState` reminder's text (the Agent Host reads it).
+    generator.subschema_for::<crate::browser::BrowserStateSummary>();
+}
+
 fn git_types(generator: &mut schemars::SchemaGenerator) {
     // In-app updates (ADR-0111) ride along: the export function is at its length limit.
     generator.subschema_for::<crate::updates::UpdateStatus>();

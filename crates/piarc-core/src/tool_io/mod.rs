@@ -53,6 +53,7 @@ mod skills;
 pub(crate) mod subagents;
 mod tasks;
 mod terminals;
+mod verification;
 mod web;
 mod web_search;
 mod worktree_hooks;
@@ -128,6 +129,8 @@ pub struct ToolIoConfig {
     /// The `gh` program to run instead of the one on the command `PATH` (tests only: L4 and
     /// session tests must never reach the machine's own `gh` and the user's GitHub account).
     pub gh_program: Option<PathBuf>,
+    /// Application runtime used as the trust anchor for supported test reports.
+    pub verification_node: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for ToolIoConfig {
@@ -159,6 +162,7 @@ impl ToolIoConfig {
             document_reader: None,
             computer_dir: None,
             gh_program: None,
+            verification_node: None,
         }
     }
 }
@@ -251,6 +255,7 @@ pub struct SandboxSettings {
 #[derive(Clone)]
 pub struct ToolIo {
     pub(crate) computer: Arc<crate::computer::Desktop>,
+    verification_binaries: verification::node::BinaryCache,
     sessions: Arc<Mutex<HashMap<String, Arc<SessionIo>>>>,
     config: Arc<ToolIoConfig>,
     /// One file is written by one request at a time, whichever session sends it.
@@ -305,6 +310,7 @@ impl ToolIo {
             notices.clone(),
         );
         Self {
+            verification_binaries: Default::default(),
             sessions: Arc::default(),
             computer: Arc::new(crate::computer::Desktop::new(
                 config.computer_dir.clone(),
@@ -975,8 +981,10 @@ impl ToolIo {
         let session = self.session(&p.session_id.0)?;
         let mut launch = exec::launch_dir(&session, p.cwd.as_deref())?;
         let mut sandboxed = session.sandbox.forced.is_some();
+        let mut declared = None;
         if self.policy.is_some() {
             let claimed = policy::claim_command(&session, &p, &peer, &launch.dir)?;
+            declared = claimed.verification_inputs;
             launch.pinned = claimed.pinned;
             sandboxed |= claimed.sandboxed;
         }
@@ -1014,12 +1022,25 @@ impl ToolIo {
         let request_id = p.request_id.clone();
         let session_id = p.session_id.0.clone();
         let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
-        let place = self.place(&p.session_id.0, &session);
+        let mut place = self.place(&p.session_id.0, &session);
         let cwd_before = lock(&session.shell_cwd).clone();
-        let result = self
-            .exec
-            .run(&session, p, launch, wrap, peer, token, place)
-            .await;
+        let result = async {
+            let attempt = self
+                .command_observation(&session, &p, &launch.dir, sandboxed, declared.as_ref())
+                .await?;
+            place.attempt = attempt.clone();
+            let mut result = self
+                .exec
+                .run(&session, p, launch, wrap, peer, token, place)
+                .await;
+            if let Some(a) = attempt {
+                a.returned(&mut result)
+                    .await
+                    .map_err(|e| e.to_error_object())?;
+            }
+            result
+        }
+        .await;
         watcher.abort();
         lock(&session.running).remove(&request_id);
         let mut result = result?;

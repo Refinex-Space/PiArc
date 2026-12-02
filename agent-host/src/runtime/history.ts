@@ -74,6 +74,8 @@ export function projectHistory(
   summaries = false,
 ): HistoryItem[] {
   const results = new Map<string, ToolResult>();
+  const awaiting = new Map<string, string>();
+  const references = new Map<string, Map<string, string>>();
   const declined = new Set<string>();
   // The Auto mode reviewer's decisions (T46).
   const reviews = new Map<string, ToolReview>();
@@ -105,7 +107,23 @@ export function projectHistory(
       const review = parseReview(entry.data);
       if (review !== undefined) reviews.set(entry.data.toolCallId, review);
     }
+    if (entry.type === 'message' && entry.message.role === 'user') awaiting.clear();
+    if (entry.type === 'message' && entry.message.role === 'assistant') {
+      awaiting.clear();
+      for (const part of entry.message.content) {
+        if (part.type === 'toolCall') awaiting.set(part.id, entry.id);
+      }
+    }
     if (entry.type === 'message' && entry.message.role === 'toolResult') {
+      const id = entry.message.toolCallId;
+      const owner = awaiting.get(id);
+      awaiting.delete(id);
+      const details = entry.message.details;
+      if (owner !== undefined && isObject(details) && typeof details.verificationId === 'string') {
+        const refs = references.get(owner) ?? new Map<string, string>();
+        refs.set(id, details.verificationId);
+        references.set(owner, refs);
+      }
       results.set(entry.message.toolCallId, {
         text: contentText(entry.message.content),
         isError: entry.message.isError,
@@ -253,7 +271,10 @@ export function projectHistory(
       );
     }
   }
-  return items;
+  return items.map((row) => {
+    const reference = references.get(row.entryId)?.get(row.item.itemId);
+    return reference === undefined ? row : { ...row, verificationId: reference };
+  });
 }
 
 function assistantItems(

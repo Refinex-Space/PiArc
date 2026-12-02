@@ -1,0 +1,6 @@
+id: verification-stop
+steps:
+  - tool_calls:
+      - {id: blocked, name: Bash, input: {command: 'echo denominator'}}
+      - {id: stopped, name: Bash, input: {command: 'sleep 30', run_in_background: true}}
+  - text: Finished the turn.

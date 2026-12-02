@@ -182,7 +182,7 @@ function detailsOf(result: BrowserRunResult, description: string | undefined): B
 }
 
 export function createBrowserTool(presentation: ToolPresentation, io: CoreIo): ToolDefinition {
-  return defineTool<typeof browserSchema, { browser: BrowserDetails }>({
+  return defineTool<typeof browserSchema, { browser: BrowserDetails; verificationId?: string }>({
     ...presentationOf(presentation),
     parameters: browserSchema,
     async execute(toolCallId, params, signal) {
@@ -215,7 +215,10 @@ export function createBrowserTool(presentation: ToolPresentation, io: CoreIo): T
       }
       return {
         content: browserContent(result, randomBytes(6).toString('hex')),
-        details: { browser: detailsOf(result, description) },
+        details: {
+          browser: detailsOf(result, description),
+          ...(result.verificationId == null ? {} : { verificationId: result.verificationId }),
+        },
         isError: result.error != null || result.checks?.some((check) => !check.passed) === true,
       };
     },

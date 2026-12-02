@@ -23,6 +23,7 @@ mod support;
 mod tasks;
 mod titles;
 mod turns;
+mod verification;
 mod workspaces;
 
 use piarc_core::composer::UserInput;

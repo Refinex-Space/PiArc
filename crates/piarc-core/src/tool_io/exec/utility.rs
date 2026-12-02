@@ -41,6 +41,55 @@ impl Exec {
         }
     }
 
+    /// Resolve the project command again when the user installs a different tool or shim.
+    pub(in crate::tool_io) async fn verification_node(
+        &self,
+        scope: &piarc_fs::Scope,
+    ) -> Option<PathBuf> {
+        #[cfg(not(windows))]
+        {
+            self.programs().await.resolve(scope, "node")
+        }
+        #[cfg(windows)]
+        {
+            let base = self.base_env().await;
+            let (_, path) = base
+                .inherited
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case("PATH"))?;
+            if base.custom_resolution || std::env::split_paths(path).any(|p| !p.is_absolute()) {
+                return None;
+            }
+            let shell = self.shells().bash.as_ref()?;
+            git_root(shell)?;
+            let spec = CommandSpec {
+                program: shell.clone(),
+                args: ["--noprofile", "--norc", "-c", "builtin type -P -- node"]
+                    .map(OsString::from)
+                    .into(),
+                cwd: scope.root().to_owned(),
+                env: base.inherited.clone(),
+                launcher: None,
+                timeout: Some(Duration::from_secs(5)),
+                kill_grace: Duration::from_millis(100),
+            };
+            let bytes = self.probe_stdout(spec).await?;
+            let path = PathBuf::from(piarc_exec::shells::msys_to_windows(
+                std::str::from_utf8(&bytes).ok()?,
+            )?);
+            let path = if path.extension().is_none() {
+                path.with_extension("exe")
+            } else {
+                path
+            };
+            let physical = piarc_git::strip_verbatim(path.canonicalize().ok()?);
+            scope
+                .check(&piarc_fs::display(&physical), piarc_fs::Access::Read)
+                .is_err()
+                .then_some(physical)
+        }
+    }
+
     /// Ask Git Bash which listed programs resolve to Git's own executables, from a clean
     /// directory. Git's launcher puts its own directories first on the Windows PATH. `None`
     /// when bash did not answer (failed to start, timed out): the caller asks again later.
@@ -95,6 +144,23 @@ impl Exec {
             timeout: Some(Duration::from_secs(10)),
             kill_grace: Duration::from_millis(100),
         };
+        let bytes = self.probe_stdout(spec).await?;
+        let found = String::from_utf8_lossy(&bytes)
+            .lines()
+            .filter_map(|line| {
+                let (dir, name) = line.split_once(' ')?;
+                let program = root.join(dir).join("bin").join(format!("{name}.exe"));
+                let canonical = piarc_git::strip_verbatim(program.canonicalize().ok()?);
+                (canonical == program).then(|| (name.to_owned(), program))
+            })
+            .collect();
+        Some(found)
+    }
+}
+
+#[cfg(windows)]
+impl Exec {
+    async fn probe_stdout(&self, spec: CommandSpec) -> Option<Vec<u8>> {
         let (tx, mut rx) = mpsc::channel::<OutputChunk>(8);
         let read = async {
             let mut bytes = Vec::new();
@@ -112,16 +178,7 @@ impl Exec {
         if !result.is_ok_and(|r| r.status.success() && !r.timed_out && !r.killed) {
             return None;
         }
-        let found = String::from_utf8_lossy(&bytes)
-            .lines()
-            .filter_map(|line| {
-                let (dir, name) = line.split_once(' ')?;
-                let program = root.join(dir).join("bin").join(format!("{name}.exe"));
-                let canonical = piarc_git::strip_verbatim(program.canonicalize().ok()?);
-                (canonical == program).then(|| (name.to_owned(), program))
-            })
-            .collect();
-        Some(found)
+        Some(bytes)
     }
 }
 

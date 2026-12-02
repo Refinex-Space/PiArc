@@ -42,6 +42,13 @@ const powerShellSchema = Type.Object(commandParameters);
 // Claude Code's name, so hooks see the same `tool_input`; Core asks the user about every such
 // call and ignores it while the sandbox is off.
 const bashSchema = Type.Object({
+  verification_inputs: Type.Optional(
+    Type.Array(Type.String({ maxLength: 256 }), {
+      maxItems: 16,
+      description:
+        'For a Node check, name checkout inputs relative to the command directory whose revisions matter. For registered case counts use node --test --test-reporter=tap with one test file.',
+    }),
+  ),
   ...commandParameters,
   dangerouslyDisableSandbox: Type.Optional(
     Type.Boolean({
@@ -68,6 +75,7 @@ export const LIVE_UPDATE_MS = 100;
 
 /** The details of a command tool's result. */
 export interface ShellToolDetails {
+  readonly verificationId?: string;
   readonly commandExecution: CommandExecutionInfo;
 }
 
@@ -150,11 +158,18 @@ export function shellResult(
   terminal = false,
 ): AgentToolResult<ShellToolDetails | undefined> & { isError: boolean } {
   const execution = executionInfo(result);
+  const details =
+    execution === undefined
+      ? undefined
+      : {
+          commandExecution: execution,
+          ...(result.verificationId === undefined ? {} : { verificationId: result.verificationId }),
+        };
   if (result.task !== undefined && !aborted) {
     // It runs on as a background task (T32): nothing failed.
     return {
       content: [{ type: 'text', text: taskText(result, terminal) }],
-      details: execution === undefined ? undefined : { commandExecution: execution },
+      details,
       isError: false,
     };
   }
@@ -164,10 +179,27 @@ export function shellResult(
     result.timedOut ||
     (result.outcome === undefined ? result.exitCode !== 0 : result.outcome === 'failure');
   const note = sandboxNote(result.sandbox, failed && !aborted && !result.killed);
-  const text = modelText(result, aborted);
+  const counts = result.observedTests;
+  const evidence =
+    result.verificationId && counts
+      ? '\n\nNode ' +
+        counts.version +
+        ' registered cases (' +
+        result.verificationId +
+        '): ' +
+        String(counts.passed) +
+        ' passed, ' +
+        String(counts.failed) +
+        ' failed, ' +
+        String(counts.skipped) +
+        ' skipped, ' +
+        String(counts.cancelled) +
+        ' cancelled.'
+      : '';
+  const text = modelText(result, aborted) + evidence;
   return {
     content: [{ type: 'text', text: note.length === 0 ? text : `${text}\n\n${note}` }],
-    details: execution === undefined ? undefined : { commandExecution: execution },
+    details,
     isError: failed,
   };
 }

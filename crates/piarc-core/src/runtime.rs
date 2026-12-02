@@ -848,6 +848,11 @@ fn state_tool_io(
             sandbox: config.sandbox.clone(),
             managed: storage.dirs().managed().clone(),
             gh_program: config.gh_program.clone(),
+            verification_node: config
+                .sessions
+                .launch
+                .as_ref()
+                .and_then(crate::agent_host::AgentHostLaunch::node),
             ..ToolIoConfig::new(data)
         },
         Some(events.clone()),

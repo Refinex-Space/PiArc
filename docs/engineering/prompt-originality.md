@@ -97,3 +97,7 @@ ADR-0128 调整 Browser 指引，说明临时站点存储、显式交还、默�
 ## 压缩恢复的状态引用（H04）
 
 权限模式、已有错误回执和批准计划条目的简短引用已纳入检查。2026-12-03 执行 `node scripts/dev/check-prompt-originality.mjs`，同一参考提交的 3,533 份文本与 PiArc 的 11,505 词比对，连续 10 词匹配窗口为 0。
+
+## 可核查的 Node 测试观测（H05）
+
+Bash 的 `verification_inputs` 说明和模型可见的用例计数依据 PiArc 的 Core 执行记录自写。2026-12-03 运行 `node scripts/dev/check-prompt-originality.mjs`，比对 3,533 份参考文本与 PiArc 的 11,563 词，连续 10 词匹配窗口为 0。

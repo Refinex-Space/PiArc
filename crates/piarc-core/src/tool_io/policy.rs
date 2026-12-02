@@ -803,6 +803,9 @@ pub(crate) struct ReadDeny {
 }
 
 impl ReadDeny {
+    pub(super) fn restricted_evidence(&self, path: &Path) -> bool {
+        assess::restricted_evidence(&self.rules, &self.places, path)
+    }
     pub(crate) fn denies(&self, path: &Path) -> bool {
         assess::read_denied(&self.rules, &self.places, path)
     }

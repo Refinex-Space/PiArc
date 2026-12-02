@@ -29,6 +29,7 @@ impl ToolIo {
             .as_ref()
             .map_or_else(|| session_id.to_owned(), |link| link.root_id.clone());
         Place {
+            attempt: None,
             tasks: self.tasks.clone(),
             session_id: session_id.to_owned(),
             output_dir: self.session_dir(&owner).join("tasks"),
@@ -92,6 +93,8 @@ impl ToolIo {
             timeout: Some(timeout),
         };
         let judge = Judge {
+            attempt: None,
+            report: None,
             shell: ExecShell::Bash,
             command: p.command.clone(),
         };

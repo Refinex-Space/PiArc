@@ -92,7 +92,10 @@ impl Env {
         let (auth, oauth_file) = login::oauth_setup(spec, &mocks, root).await?;
         let gate = Arc::new(Gate::new(spec.expect.tool_batches.clone()));
         let home = root.join("home 家");
-        let command_env = command_env(&home)?;
+        let command_env = command_env(
+            &home,
+            spec.workspace.fixture_node.then_some(config.node.as_path()),
+        )?;
         Ok(Self {
             workspace,
             data,

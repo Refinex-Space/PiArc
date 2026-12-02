@@ -78,7 +78,9 @@ impl Scope {
         })
     }
 
-    pub(crate) fn root_identity(&self) -> (u64, u64) {
+    /// The device and file index of the checkout originally admitted by this scope.
+    #[must_use]
+    pub fn root_identity(&self) -> (u64, u64) {
         self.root_binding.identity()
     }
 

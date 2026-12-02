@@ -98,6 +98,7 @@ pub mod trust;
 pub mod turn;
 pub mod updates;
 pub mod usage;
+pub mod verification;
 mod version;
 pub mod web;
 

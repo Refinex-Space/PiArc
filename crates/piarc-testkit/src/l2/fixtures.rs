@@ -28,7 +28,10 @@ pub const INTERNAL_PROBES: [(&str, &str); 4] = [
 /// directory of the run, whose `.bash_profile` puts `<home>/bin` with the program
 /// `l2-login-tool` on `PATH` and sets `LC_TIME`). Only OS tool paths come from the test
 /// process; all private variables here are synthetic, even when an isolation assertion fails.
-pub(super) fn command_env(home: &Path) -> Result<piarc_core::tool_io::CommandEnv, String> {
+pub(super) fn command_env(
+    home: &Path,
+    fixture_node: Option<&Path>,
+) -> Result<piarc_core::tool_io::CommandEnv, String> {
     let bin = home.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     let mut base: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
@@ -62,6 +65,19 @@ pub(super) fn command_env(home: &Path) -> Result<piarc_core::tool_io::CommandEnv
     if cfg!(windows) {
         base.push(("USERPROFILE".into(), home.as_os_str().to_owned()));
     }
+    if let Some(node) = fixture_node {
+        install_fixture_node(node, &bin)?;
+        if cfg!(windows)
+            && let Some((_, path)) = base
+                .iter_mut()
+                .find(|(k, _)| k.eq_ignore_ascii_case("PATH"))
+        {
+            *path = std::env::join_paths(
+                std::iter::once(bin.clone()).chain(std::env::split_paths(path)),
+            )
+            .map_err(|e| e.to_string())?;
+        }
+    }
     if cfg!(unix) {
         let tool = bin.join("l2-login-tool");
         std::fs::write(&tool, "#!/bin/sh\necho 'login PATH works'\n")
@@ -76,6 +92,24 @@ pub(super) fn command_env(home: &Path) -> Result<piarc_core::tool_io::CommandEnv
         base.push(("SHELL".into(), "/bin/bash".into()));
     }
     Ok(piarc_core::tool_io::CommandEnv::LoginShell { base })
+}
+
+/// Materialize the selected host build under the isolated user's executable search path.
+fn install_fixture_node(node: &Path, bin: &Path) -> Result<(), String> {
+    let actual = std::process::Command::new(node)
+        .args(["-p", "process.execPath"])
+        .output()
+        .map_err(|e| e.to_string())?;
+    if !actual.status.success() {
+        return Err("the fixture Node could not identify itself".into());
+    }
+    let path = std::str::from_utf8(&actual.stdout)
+        .map_err(|e| e.to_string())?
+        .trim();
+    let target = bin.join(if cfg!(windows) { "node.exe" } else { "node" });
+    std::fs::copy(path, &target)
+        .map(drop)
+        .map_err(|e| e.to_string())
 }
 
 #[cfg(unix)]

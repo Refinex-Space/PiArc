@@ -465,6 +465,15 @@ impl TaskManager {
 
     /// The command of task `task_id` ended.
     pub(crate) fn ended(&self, task_id: &str, ended: Ended) {
+        self.ended_with(task_id, ended, |_| {});
+    }
+
+    pub(crate) fn ended_with(
+        &self,
+        task_id: &str,
+        ended: Ended,
+        before_publish: impl FnOnce(&BackgroundTask),
+    ) {
         let (task, notice, end) = {
             let mut state = lock(&self.inner.state);
             let Some(entry) = state.tasks.get_mut(task_id) else {
@@ -494,6 +503,7 @@ impl TaskManager {
             });
             (entry.task.clone(), notice, end)
         };
+        before_publish(&task);
         if let Some(end) = end {
             self.monitor_ended(task_id, end);
         }

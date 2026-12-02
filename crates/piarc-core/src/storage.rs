@@ -40,6 +40,7 @@ impl Storage {
     /// The store's errors (a failed migration leaves the previous schema).
     pub fn open(dirs: DataDirs) -> Result<Self> {
         let store = Store::open(&dirs.database(), now_ms())?;
+        store.interrupt_verification()?;
         Ok(Self {
             store: Arc::new(Mutex::new(Some(store))),
             dirs,

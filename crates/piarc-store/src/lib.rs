@@ -47,6 +47,7 @@ pub mod search;
 mod store;
 pub mod time;
 mod usage;
+mod verification;
 pub mod worktrees;
 
 pub use background_tasks::TaskRow;

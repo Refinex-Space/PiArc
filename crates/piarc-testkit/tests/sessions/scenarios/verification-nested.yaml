@@ -1,0 +1,7 @@
+id: verification-nested
+steps:
+  - tool_calls:
+      - id: outer
+        name: Agent
+        input: {description: Run nested check, prompt: 'Delegate one check. [[piarc-scenario:verification-middle]]'}
+  - text: Observations ready.

@@ -438,6 +438,18 @@
         }
       ]
     },
+    "Applicability": {
+      "description": "Which recorded inputs were observable again at read-back.",
+      "enum": [
+        "inputsMatch",
+        "changedDuringRun",
+        "stale",
+        "scopeUnknown",
+        "observationOnly",
+        "notApplicable"
+      ],
+      "type": "string"
+    },
     "ApprovalAnswer": {
       "description": "Answer bound to the request as displayed.",
       "properties": {
@@ -1212,6 +1224,12 @@
           "description": "True only for an exact match at a unique visible target.",
           "type": "boolean"
         },
+        "sampledAt": {
+          "description": "Unix milliseconds when the desktop sampled this document.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
         "selector": {
           "description": "CSS selector observed in this page.",
           "type": "string"
@@ -1681,6 +1699,10 @@
           "description": "The output was longer than the budget; the whole text is in `spill`.",
           "type": ["boolean", "null"]
         },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
+        },
         "waitingForUser": {
           "description": "The run requested a human step.",
           "type": "boolean"
@@ -1909,6 +1931,11 @@
     },
     "Capability": {
       "description": "A named optional protocol feature, for example `planMode`.\n\nCapabilities are open strings rather than an enum: a peer must accept capability names\nit does not know, because that is how newer minor versions announce additions.",
+      "type": "string"
+    },
+    "CaseOutcome": {
+      "description": "Case-level conclusion, restricted to the cases observed by the named runner.",
+      "enum": ["passed", "failed", "noCases", "interrupted", "unknown"],
       "type": "string"
     },
     "CatalogModel": {
@@ -4963,6 +4990,17 @@
           "description": "What a non-zero exit code of a successful command means (`no matches`).",
           "type": ["string", "null"]
         },
+        "observedTests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeTestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Registered case counts from a selected, authenticated test runner."
+        },
         "outcome": {
           "anyOf": [
             {
@@ -5026,6 +5064,10 @@
             }
           ],
           "description": "The timeout the command ran with."
+        },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
         }
       },
       "required": ["killed"],
@@ -10334,6 +10376,10 @@
           ],
           "description": "The enclosing turn, or its first user entry in session files without PiArc turn IDs."
         },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
+        },
         "work": {
           "anyOf": [
             {
@@ -15034,6 +15080,40 @@
       "description": "Acknowledges a successful provider operation.",
       "type": "object"
     },
+    "NodeTestCounts": {
+      "additionalProperties": false,
+      "description": "Actual registered cases reported by Node's parent test runner. Skips include TODO cases.",
+      "properties": {
+        "cancelled": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "runner": {
+          "$ref": "#/$defs/TestRunner"
+        },
+        "skipped": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": ["runner", "version", "passed", "failed", "skipped", "cancelled"],
+      "type": "object"
+    },
     "Notification": {
       "description": "A notification (no `id`, no response) whose method is not interpreted.",
       "properties": {
@@ -15454,6 +15534,34 @@
         }
       },
       "required": ["packages"],
+      "type": "object"
+    },
+    "PageObservation": {
+      "description": "One immutable page observation. Its index selects the existing session-private BrowserCheck.\nThe digest binds its selector, expectation, actual text, bounded origin and viewport.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "sampledAt": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["index", "passed", "digest", "width"],
       "type": "object"
     },
     "PdfPage": {
@@ -22379,6 +22487,11 @@
         }
       ]
     },
+    "TestRunner": {
+      "description": "The runner whose parent report supplied the case counts.",
+      "enum": ["nodeTest"],
+      "type": "string"
+    },
     "TextStage": {
       "description": "How settled a piece of recognized text is.",
       "oneOf": [
@@ -22509,6 +22622,56 @@
         }
       },
       "required": ["verdict", "reason", "model"],
+      "type": "object"
+    },
+    "TranscriptWindow": {
+      "description": "Only Core produces this desktop response. The Host's HistoryWindow has no evidence field.",
+      "properties": {
+        "branches": {
+          "description": "The branch points on the current branch (capability `checkpoints`, T28).",
+          "items": {
+            "$ref": "#/$defs/BranchPoint"
+          },
+          "type": ["array", "null"]
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HarnessState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plan and task list at the head of the branch (T26)."
+        },
+        "items": {
+          "description": "The items, in conversation order.",
+          "items": {
+            "$ref": "#/$defs/HistoryItem"
+          },
+          "type": "array"
+        },
+        "start": {
+          "description": "Index of the first returned item.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "description": "How many items the history has.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verification": {
+          "items": {
+            "$ref": "#/$defs/VerificationEvidence"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["start", "total", "items", "verification"],
       "type": "object"
     },
     "TrustGetParams": {
@@ -23374,6 +23537,150 @@
       },
       "required": ["requests", "input", "output", "cacheRead", "cacheWrite", "reasoning"],
       "type": "object"
+    },
+    "VerificationEvidence": {
+      "description": "Session-private, bounded read-back. No command arguments, output, page text or image.",
+      "properties": {
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        },
+        "attemptId": {
+          "type": "string"
+        },
+        "checkoutId": {
+          "type": ["string", "null"]
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/PageObservation"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "type": ["string", "null"]
+        },
+        "endedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "environmentDigest": {
+          "type": ["string", "null"]
+        },
+        "exitCode": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "gitCommit": {
+          "description": "Actual HEAD when the associated input scope could be sampled in a committed repository.",
+          "type": ["string", "null"]
+        },
+        "inputDigest": {
+          "type": ["string", "null"]
+        },
+        "inputPaths": {
+          "description": "The complete scope of inputsMatch: selected project files and manifest presence.\nExternal services, undeclared dependencies and other checkout files remain unobserved.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/VerificationKind"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "rootSessionId": {
+          "type": "string"
+        },
+        "rootTurnId": {
+          "type": ["string", "null"]
+        },
+        "sandboxed": {
+          "description": "Whether this particular command was actually sent through the sandbox launcher.",
+          "type": ["boolean", "null"]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "signal": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "startedAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/VerificationStatus"
+        },
+        "targetDigest": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": ["string", "null"]
+        },
+        "testStatus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaseOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeTestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolCallId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "waitingForUser": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attemptId",
+        "rootSessionId",
+        "sessionId",
+        "toolCallId",
+        "kind",
+        "status",
+        "applicability",
+        "startedAt",
+        "platform",
+        "targetDigest"
+      ],
+      "type": "object"
+    },
+    "VerificationKind": {
+      "description": "The observation source.",
+      "enum": ["command", "browser"],
+      "type": "string"
+    },
+    "VerificationStatus": {
+      "description": "A Core attempt's terminal or provisional state. A successful command only proves its exit.",
+      "enum": [
+        "notRun",
+        "running",
+        "succeeded",
+        "failed",
+        "interrupted",
+        "unknown",
+        "waitingForUser"
+      ],
+      "type": "string"
     },
     "WebContentFormat": {
       "description": "How `content` was produced.",

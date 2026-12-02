@@ -266,6 +266,22 @@ pub(super) fn read_denied(rules: &RuleSet, places: &Places, path: &Path) -> bool
     )
 }
 
+/// An internal fingerprint never consumes an interactive read approval.
+pub(super) fn restricted_evidence(rules: &RuleSet, places: &Places, path: &Path) -> bool {
+    let paths = [posix(path)];
+    rules.invalid_for("Read").is_some()
+        || [Behavior::Ask, Behavior::Deny].into_iter().any(|behavior| {
+            rules
+                .find(
+                    behavior,
+                    "Read",
+                    Subject::Paths(&paths),
+                    Some(&places.context()),
+                )
+                .is_some()
+        })
+}
+
 /// A path as a rule names it: `./rel` under the session's directory, `~/rel` under home,
 /// `//abs` elsewhere, with pattern characters escaped.
 fn path_rule(path: &Path, places: &Places) -> String {

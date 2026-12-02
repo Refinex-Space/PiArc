@@ -1,0 +1,7 @@
+id: verification-parent
+steps:
+  - tool_calls:
+      - id: delegate-check
+        name: Agent
+        input: {description: Run the check, prompt: 'Run the requested check. [[piarc-scenario:verification-child]]'}
+  - text: The child observed a command.

@@ -665,6 +665,7 @@ async fn a_subagents_writes_belong_to_its_main_sessions_turn() {
     let root = f.io.session(S).expect("main");
     let ws = f.root.join("ws 工作区");
     let link = crate::tool_io::subagents::Link {
+        root_turn: None,
         root_id: S.into(),
         root,
         parent_id: S.into(),

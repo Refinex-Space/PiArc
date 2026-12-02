@@ -613,6 +613,11 @@ impl Store {
             )
             .optional()
             .map_err(Error::sqlite("cannot read sessions"))?;
+        tx.execute(
+            "DELETE FROM verification_evidence WHERE root_session=?1 OR session=?1",
+            [id],
+        )
+        .map_err(Error::sqlite("cannot remove verification records"))?;
         tx.execute("DELETE FROM computer_operations WHERE session_id=?1", [id])
             .map_err(Error::sqlite("cannot remove desktop receipts"))?;
         tx.execute(

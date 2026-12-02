@@ -1,0 +1,14 @@
+id: verification
+steps:
+  - text: 'All checks passed.'
+  - tool_calls:
+      - id: evidence-echo
+        name: Bash
+        input: { command: 'echo "All checks passed."' }
+  - tool_calls:
+      - id: evidence-bg
+        name: Bash
+        input:
+          command: 'while [ ! -f release ]; do sleep 0.05; done; node audit.mjs'
+          run_in_background: true
+  - text: 'All checks passed.'

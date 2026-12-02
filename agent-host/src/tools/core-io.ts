@@ -25,6 +25,7 @@ import type {
   TaskStarted,
   TaskStatus,
   CommandOutcome,
+  NodeTestCounts,
   CommandOutput,
   CwdReset,
   DirEntry,
@@ -159,6 +160,8 @@ export class ExecOutputRouter {
 
 /** How a command ended, as Core reports it (`exec/run`'s result, validated). */
 export interface CommandResult {
+  readonly verificationId?: string;
+  readonly observedTests?: NodeTestCounts;
   readonly exitCode: number | undefined;
   readonly signal: number | undefined;
   /** `exec/kill`, an interruption or the connection's end stopped it. */
@@ -910,7 +913,30 @@ function parseRunResult(result: unknown): CommandResult | undefined {
   }
   const timeout = isRecord(result.timeout) ? result.timeout : {};
   const outcome = result.outcome;
+  const counts = result.observedTests;
+  const tests: NodeTestCounts | undefined =
+    isRecord(counts) &&
+    counts.runner === 'nodeTest' &&
+    typeof counts.version === 'string' &&
+    typeof counts.passed === 'number' &&
+    typeof counts.failed === 'number' &&
+    typeof counts.skipped === 'number' &&
+    typeof counts.cancelled === 'number' &&
+    [counts.passed, counts.failed, counts.skipped, counts.cancelled].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+      ? {
+          runner: counts.runner,
+          version: counts.version,
+          passed: counts.passed,
+          failed: counts.failed,
+          skipped: counts.skipped,
+          cancelled: counts.cancelled,
+        }
+      : undefined;
   return {
+    ...(typeof result.verificationId === 'string' ? { verificationId: result.verificationId } : {}),
+    ...(tests === undefined ? {} : { observedTests: tests }),
     exitCode: integer(result.exitCode),
     signal: integer(result.signal),
     killed: result.killed,
@@ -1153,6 +1179,7 @@ export function parseBrowserRun(v: unknown): BrowserRunResult | undefined {
   if (v.spill != null && typeof v.spill !== 'string') return undefined;
   return {
     output: v.output,
+    ...(typeof v.verificationId === 'string' ? { verificationId: v.verificationId } : {}),
     ...(checks.length ? { checks } : {}),
     ...(v.waitingForUser === true ? { waitingForUser: true } : {}),
     ...(v.truncated === true ? { truncated: true } : {}),

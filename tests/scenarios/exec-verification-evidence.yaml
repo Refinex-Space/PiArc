@@ -1,0 +1,30 @@
+id: exec-verification-evidence
+description: A real Node test runner reports registered cases to the next provider request. A file that only prints success has zero cases (H05).
+capabilities: [CAP-EXEC-EXITCODE-001, CAP-TOOL-BASH-002]
+workspace:
+  fixture_node: true
+  files:
+    selected.test.cjs: "const test=require('node:test'); test('registered',()=>require('node:assert/strict').equal(2+2,4));\n"
+    empty.test.cjs: "console.log('PASS 99/99');\n"
+  run_files:
+    'data 数据/settings.json': '{"permissions":{"allow":["Bash"]}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: real-suite, name: Bash, input: {command: 'node --test --test-reporter=tap selected.test.cjs'}}
+      - tool_calls:
+          - {id: empty-suite, name: Bash, input: {command: 'node --test --test-reporter=tap empty.test.cjs'}}
+      - text: The selected test ran.
+actions:
+  - prompt: {text: Run both project checks., turn: checked}
+expect:
+  events:
+    - {method: turn/completed, turn: checked, params: {status: completed}}
+  requests:
+    - index: 2
+      tool_results:
+        - {id: real-suite, is_error: false, contains: '1 passed, 0 failed, 0 skipped, 0 cancelled.'}
+        - {id: empty-suite, is_error: false, contains: '0 passed, 0 failed, 0 skipped, 0 cancelled.'}
+  request_counts: {main: 3}

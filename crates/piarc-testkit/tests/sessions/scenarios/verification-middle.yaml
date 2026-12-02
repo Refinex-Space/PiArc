@@ -1,0 +1,7 @@
+id: verification-middle
+steps:
+  - tool_calls:
+      - id: inner
+        name: Agent
+        input: {description: Check the fixture, prompt: 'Run the fixture. [[piarc-scenario:verification-leaf]]'}
+  - text: Child completed.

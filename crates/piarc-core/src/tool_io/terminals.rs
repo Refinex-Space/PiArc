@@ -165,6 +165,8 @@ impl ToolIo {
             .await
             .map_err(|e| e.to_error_object())?;
         Ok(ExecRunResult {
+            verification_id: None,
+            observed_tests: None,
             exit_code: None,
             signal: None,
             killed: false,

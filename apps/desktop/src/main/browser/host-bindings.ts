@@ -309,6 +309,7 @@ export class HostBindings {
         )
           throw new BadRequest('Page changed during verification; observe again');
         const check = {
+          sampledAt: Date.now(),
           selector,
           expected,
           actual: result.actual,
