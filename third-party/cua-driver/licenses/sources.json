@@ -1,0 +1,167 @@
+[
+  {
+    "packages": [
+      "include_dir@0.7.4",
+      "include_dir_macros@0.7.4"
+    ],
+    "files": [
+      {
+        "file": "include_dir-9369f62987b3.txt",
+        "url": "https://raw.githubusercontent.com/Michael-F-Bryan/include_dir/d742c6fffce99ee89da91b934e7ce6fb2a82680c/LICENSE",
+        "sha256": "9369f62987b3a116111f2edfdc4cc72633e44ddc94d5d0c68659cf537b76a31f"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "uniffi@0.31.0",
+      "uniffi_core@0.31.0",
+      "uniffi_internal_macros@0.31.0",
+      "uniffi_macros@0.31.0",
+      "uniffi_meta@0.31.0",
+      "uniffi_pipeline@0.31.0"
+    ],
+    "files": [
+      {
+        "file": "uniffi-rs-1f256ecad192.txt",
+        "url": "https://raw.githubusercontent.com/mozilla/uniffi-rs/309762f55db3f0548194a9ceba3027fa64b18a93/LICENSE",
+        "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "jsonschema-regex@0.46.10"
+    ],
+    "files": [
+      {
+        "file": "jsonschema-117829c3ca21.txt",
+        "url": "https://raw.githubusercontent.com/Stranger6667/jsonschema/ecaeceac2340908a8fbf71404442296bd1536520/LICENSE",
+        "sha256": "117829c3ca21efb132d81a44b55363d395ab8eea18526873bc828da4c0e5f038"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "uuid-simd@0.8.0",
+      "vsimd@0.8.0"
+    ],
+    "files": [
+      {
+        "file": "simd-71674605ec4c.txt",
+        "url": "https://raw.githubusercontent.com/Nugine/simd/d74c030d9dc4f3cae02146d1f497ff62726ef09a/LICENSE",
+        "sha256": "71674605ec4c087fe9eb534e3e4f9e26eb2e4aabcd76a29fd156c6a844d44b3d"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "rquickjs-core@0.14.0",
+      "rquickjs-sys@0.14.0"
+    ],
+    "files": [
+      {
+        "file": "rquickjs-976ad3d07927.txt",
+        "url": "https://raw.githubusercontent.com/DelSkayn/rquickjs/d7ef5eeae702fea24c03643064de454f1c1dd4b0/LICENSE",
+        "sha256": "976ad3d07927343ab99b31510625acba89eac8e0e517c712925620ddeda91b70"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "clipboard-win@5.4.3"
+    ],
+    "files": [
+      {
+        "file": "clipboard-win-c9bff7573892.txt",
+        "url": "https://raw.githubusercontent.com/DoumanAsh/clipboard-win/ed27008ae5d1f10cfbb266de039f0fb35fd05a56/LICENSE",
+        "sha256": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "block2@0.5.1",
+      "objc-sys@0.3.5",
+      "objc2@0.5.2"
+    ],
+    "files": [
+      {
+        "file": "objc2-e353f37b12ae.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/4fc083f1c6d6784577e38b0ee8dbd344481e2fd2/LICENSE.txt",
+        "sha256": "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "objc2-encode@4.1.0"
+    ],
+    "files": [
+      {
+        "file": "objc2-7f976f7e9cb2.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/8d214f5477365ffcbcbb7de058c86ed9a518efb7/LICENSE.md",
+        "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "objc2@0.6.4"
+    ],
+    "files": [
+      {
+        "file": "objc2-7f976f7e9cb2.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/8852b424193ca41602281b3d7540d7c8ed51e49a/LICENSE.md",
+        "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "objc2-app-kit@0.3.2",
+      "objc2-cloud-kit@0.3.2",
+      "objc2-core-data@0.3.2",
+      "objc2-core-foundation@0.3.2",
+      "objc2-core-graphics@0.3.2",
+      "objc2-core-image@0.3.2",
+      "objc2-core-text@0.3.2",
+      "objc2-core-video@0.3.2",
+      "objc2-foundation@0.3.2",
+      "objc2-quartz-core@0.3.2"
+    ],
+    "files": [
+      {
+        "file": "objc2-7f976f7e9cb2.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/7b1abfd750a2cacaea71d6a56ecfb83cb7de560b/LICENSE.md",
+        "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "block2@0.6.2"
+    ],
+    "files": [
+      {
+        "file": "objc2-7f976f7e9cb2.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/b4167b582b2f75f9a1be75495c41b765344fd03c/LICENSE.md",
+        "sha256": "7f976f7e9cb2d87df7230606feb932c3f21ac0e664045a775b600046ff850c54"
+      }
+    ]
+  },
+  {
+    "packages": [
+      "objc2-app-kit@0.2.2",
+      "objc2-foundation@0.2.2",
+      "objc2-quartz-core@0.2.2"
+    ],
+    "files": [
+      {
+        "file": "objc2-e353f37b12ae.txt",
+        "url": "https://raw.githubusercontent.com/madsmtm/objc2/e282618be4c3a3b9542957e0c8540e9588472ce8/LICENSE.txt",
+        "sha256": "e353f37b12aefbb9f9b29490e837cfee05d9bda70804b3562839a3285c1df1e5"
+      }
+    ]
+  }
+]

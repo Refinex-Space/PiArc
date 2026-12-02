@@ -43,6 +43,17 @@ pub enum InputMention {
         /// Exclusive end.
         end: u64,
     },
+    /// A local desktop app selected by the user; it identifies a target without granting control.
+    Application {
+        /// Stable id from the local app catalog.
+        application: String,
+        /// Name shown in the chip.
+        label: String,
+        /// Inclusive UTF-16 offset.
+        start: u64,
+        /// Exclusive UTF-16 offset.
+        end: u64,
+    },
     /// A resource from the active environment.
     Resource {
         /// Stable resource id.

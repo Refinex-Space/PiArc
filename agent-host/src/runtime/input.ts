@@ -137,7 +137,11 @@ export function prepareReferences(
     ...(selected ? [`/${selected.name}\n${input.text}`] : []),
     ...(referenceContext ? [referenceContext] : []),
     ...input.mentions.flatMap((m) =>
-      'resource' in m ? [`@${m.label} [resource ${m.resource}]`] : [],
+      'resource' in m
+        ? [`@${m.label} [resource ${m.resource}]`]
+        : 'application' in m
+          ? [`@${m.label} [local app ${m.application}]`]
+          : [],
     ),
   ];
   return {

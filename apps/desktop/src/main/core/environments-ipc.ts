@@ -106,7 +106,12 @@ export function registerEnvironmentHandlers(
     const language = translator();
     const accepted = await confirm.ask(
       BrowserWindow.fromWebContents(event.sender),
-      { message: language.t('env.confirmWrite'), detail: facts.detail },
+      {
+        message: language.t(
+          facts.tool === 'ComputerControl' ? 'computer.confirmAction' : 'env.confirmWrite',
+        ),
+        detail: facts.detail,
+      },
       [language.t('env.confirmOnce'), language.t('env.cancel')],
     );
     verify(event);

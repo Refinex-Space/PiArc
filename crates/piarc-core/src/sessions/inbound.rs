@@ -214,8 +214,9 @@ impl WorkspaceInbound {
 }
 
 impl WorkspaceInbound {
-    fn environment_call(
+    fn native_call(
         &self,
+        computer: bool,
         params: Map<String, Value>,
         peer: Peer,
     ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
@@ -232,7 +233,15 @@ impl WorkspaceInbound {
                 ))
             });
         };
-        Box::pin(async move { super::environment_runtime::invoke(&ctx, params, peer).await })
+        Box::pin(async move {
+            if computer {
+                ctx.tool_io
+                    .computer_run(Value::Object(params), peer, Some(&ctx))
+                    .await
+            } else {
+                super::environment_runtime::invoke(&ctx, params, peer).await
+            }
+        })
     }
 }
 
@@ -290,8 +299,8 @@ impl InboundHandler for WorkspaceInbound {
             let io = self.tool_io.clone();
             return Box::pin(async move { io.dispatch(&method, params, peer).await });
         }
-        if method == "environment/call" {
-            return self.environment_call(params, peer);
+        if matches!(method.as_str(), "environment/call" | "computer/run") {
+            return self.native_call(method == "computer/run", params, peer);
         }
         if ToolIo::handles(&method) {
             let session = params

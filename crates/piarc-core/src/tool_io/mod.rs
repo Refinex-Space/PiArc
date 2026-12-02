@@ -34,6 +34,7 @@ mod auto_memory;
 mod browser;
 mod browser_state;
 mod checkpoints;
+mod computer;
 mod context;
 mod dev_servers;
 mod exec;
@@ -107,6 +108,8 @@ pub struct ToolIoConfig {
     pub home: Option<PathBuf>,
     /// Application-owned executable and its sibling bundled skills.
     pub document_reader: Option<PathBuf>,
+    /// Private native desktop runtime directory supplied by the application host.
+    pub computer_dir: Option<PathBuf>,
     /// Where commands get their environment.
     pub command_env: CommandEnv,
     /// Timeouts and output budgets of commands.
@@ -154,6 +157,7 @@ impl ToolIoConfig {
             sandbox: SandboxConfig::default(),
             managed: crate::managed::ManagedSettings::none(),
             document_reader: None,
+            computer_dir: None,
             gh_program: None,
         }
     }
@@ -246,6 +250,7 @@ pub struct SandboxSettings {
 /// Answers `fs/*` and `exec/*` for the registered sessions. Cheap to clone.
 #[derive(Clone)]
 pub struct ToolIo {
+    pub(crate) computer: Arc<crate::computer::Desktop>,
     sessions: Arc<Mutex<HashMap<String, Arc<SessionIo>>>>,
     config: Arc<ToolIoConfig>,
     /// One file is written by one request at a time, whichever session sends it.
@@ -301,6 +306,11 @@ impl ToolIo {
         );
         Self {
             sessions: Arc::default(),
+            computer: Arc::new(crate::computer::Desktop::new(
+                config.computer_dir.clone(),
+                config.data_dir.clone(),
+                config.managed.clone(),
+            )),
             config: Arc::new(config),
             locks: Arc::default(),
             worktree_lifecycle: Arc::default(),
@@ -364,6 +374,7 @@ impl ToolIo {
                     | "mcp/cancelElicitation"
                     | "context/settings"
                     | "web/fetch"
+                    | "computer/run"
                     | "browser/run"
                     | "web/search"
                     | "web/searchBackend"
@@ -748,6 +759,7 @@ impl ToolIo {
 
     /// Forgets the session and terminates its running commands.
     pub fn close_session(&self, session_id: &str) {
+        self.computer.forget(session_id);
         self.clear_approvals(session_id, policy::Cleanup::Interrupted);
         // The hooks of the skills it invoked stop with it (T37).
         if let Some(hooks) = self.policy.as_ref().and_then(|p| p.hooks.as_ref()) {
@@ -766,6 +778,7 @@ impl ToolIo {
     /// pieces finishes them, and dropping the collected start would turn the next piece into a
     /// complete, truncated text.
     pub fn cancel_running(&self, session_id: &str) {
+        self.computer.interrupt(session_id);
         let children = self.attached(session_id);
         let sessions = lock(&self.sessions);
         for id in std::iter::once(session_id).chain(children.iter().map(String::as_str)) {
@@ -818,6 +831,7 @@ impl ToolIo {
             "mcp/elicit" => return self.elicit(parse(method, params)?, peer).await,
             "ui/ask" => return self.ask(parse(method, params)?, peer).await,
             "web/fetch" => return self.web_fetch(parse(method, params)?, peer).await,
+            "computer/run" => return self.computer_run(Value::Object(params), peer, None).await,
             "browser/run" => return self.browser_run(parse(method, params)?, peer).await,
             "web/search" => return self.web_search(parse(method, params)?, peer).await,
             "web/searchBackend" => return to_value(&self.search_backend().await),

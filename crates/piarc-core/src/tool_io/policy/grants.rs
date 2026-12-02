@@ -557,14 +557,25 @@ impl ToolIo {
         input: &Map<String, Value>,
         peer: &Peer,
     ) -> Result<(String, PathBuf, PermissionMode), ErrorObject> {
+        self.claim_native_tool("Environment", id, call, input, peer)
+    }
+
+    pub(crate) fn claim_native_tool(
+        &self,
+        tool: &str,
+        id: &str,
+        call: &str,
+        input: &Map<String, Value>,
+        peer: &Peer,
+    ) -> Result<(String, PathBuf, PermissionMode), ErrorObject> {
         let session = self.session(id)?;
         let mut state = lock(&session.policy);
         let grant = state
             .grants
             .get(call)
-            .filter(|g| g.belongs("Environment", peer) && &g.input == input)
+            .filter(|g| g.belongs(tool, peer) && &g.input == input)
             .ok_or_else(mismatch)?;
-        if grant.tool != "Environment" {
+        if grant.tool != tool {
             return Err(mismatch());
         }
         state.grants.remove(call);

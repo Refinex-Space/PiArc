@@ -613,6 +613,8 @@ impl Store {
             )
             .optional()
             .map_err(Error::sqlite("cannot read sessions"))?;
+        tx.execute("DELETE FROM computer_operations WHERE session_id=?1", [id])
+            .map_err(Error::sqlite("cannot remove desktop receipts"))?;
         tx.execute(
             "DELETE FROM usage_records WHERE session_id = ?1 AND ephemeral_workspace IS NOT NULL",
             [id],

@@ -2,6 +2,8 @@
 
 /** PiArc Core, loaded once in the Electron main process (ADR-0014). */
 export declare class CoreRuntime {
+  /** Main-window computer settings and local catalog. Never accepts a native input command. */
+  computerAdmin(requestJson: string): Promise<string>;
   /** Installs the main-process route resolver. Guest pages cannot call this export. */
   setBrowserProxyResolver(resolve: (url: string) => Promise<string[]>): void;
   /**
@@ -832,6 +834,8 @@ export interface CoreOptions {
   speechDir?: string;
   /** Trusted application-owned Office reader executable. */
   documentReader?: string;
+  /** Location of the private native desktop runtime. */
+  computerDir?: string;
   /**
    * The app's version (`app.getVersion()`), for in-app updates (ADR-0111); absent:
    * `0.0.0`.

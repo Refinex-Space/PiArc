@@ -51,8 +51,14 @@ async function hasVersion(binPath, version) {
 }
 
 async function main() {
+  const requested = new Set(process.argv.slice(2));
+  for (const name of requested) {
+    if (!TOOLS.some((tool) => tool.crate === name))
+      throw new Error(`Unknown developer tool: ${name}`);
+  }
   let failed = false;
   for (const tool of TOOLS) {
+    if (requested.size !== 0 && !requested.has(tool.crate)) continue;
     const binPath = localToolPath(tool.bin);
     if (await hasVersion(binPath, tool.version)) {
       console.log(`${tool.crate} ${tool.version} already installed in ${toolsRoot}`);

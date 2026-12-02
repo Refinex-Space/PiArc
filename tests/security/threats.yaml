@@ -716,3 +716,23 @@ threats:
           - rust:crates/piarc-web/tests/download.rs::a_direct_connection_to_a_local_address_is_refused
           - rust:crates/piarc-web/tests/download.rs::a_wrong_checksum_or_extra_bytes_remove_the_file
           - rust:crates/piarc-web/tests/download.rs::the_proxy_carries_the_download_through_connect
+  - id: THR-20
+    title: 桌面授权失效后继续输入
+    countermeasures:
+      - arch: 控制连接和窗口租约受 Core 撤销
+        measure: 停止可取消在途调用并切断排队输入，迟到的调用不能重新登记授权
+        type: automated
+        tests:
+          - rust:crates/piarc-core/src/computer/transport.rs::thr20_stop_cuts_queued_input_and_cannot_replay_a_lost_ack
+          - rust:crates/piarc-core/src/computer/mod.rs::thr20_cancelled_call_cannot_recreate_observation_or_consent
+          - rust:crates/piarc-core/src/computer/mod.rs::thr20_desktop_leases_are_scoped_and_stop_invalidates_all_pending_calls
+      - arch: 新观察及已消费的观察收回旧图像
+        measure: 同一窗口换代或执行操作时移除 Core 保留的坐标与图像依据
+        type: automated
+        tests:
+          - rust:crates/piarc-core/src/computer/mod.rs::thr20_image_expires_when_its_observation_is_replaced_or_claimed
+      - arch: 重启时对账未决输入并禁止重放
+        measure: 已预留及已开始投递的记录有不同的恢复状态，重复操作标识拒绝插入
+        type: automated
+        tests:
+          - rust:crates/piarc-store/tests/computer.rs::thr20_pending_input_is_reconciled_without_replay_or_a_fabricated_success

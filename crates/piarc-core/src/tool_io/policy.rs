@@ -394,6 +394,12 @@ impl ToolIo {
         to_value(&PolicyToolsResult {
             denied,
             environment_available,
+            computer_available: settings.trust().is_trusted()
+                && s.subagent.is_none()
+                && self.computer.ready(s.project())
+                && rules
+                    .whole_tool(piarc_policy::rules::Behavior::Deny, "Computer")
+                    .is_none(),
         })
     }
 
@@ -417,13 +423,15 @@ impl ToolIo {
                 .pending()
                 .find(|r| r.request_id == answer.request_id)
             {
-                if request.tool == environment::TOOL
+                if environment::native_card(&request.tool)
                     && answer.decision != ApprovalDecision::Deny
                     && !(native && answer.decision == ApprovalDecision::AllowOnce)
                 {
-                    return Err(denied("Environment changes need one native confirmation."));
+                    return Err(denied(
+                        "This operation requires one matching native confirmation.",
+                    ));
                 }
-                if native && request.tool != environment::TOOL {
+                if native && !environment::native_card(&request.tool) {
                     return Err(denied("The native confirmation does not match this card."));
                 }
                 if request.kind != ApprovalKind::Elicitation
@@ -928,6 +936,16 @@ fn reviewed(outcome: Outcome, reason: Option<String>) -> Ruling {
 
 /// Session `s`'s permission settings: its project's, with the layers its `ConfigChange` hooks
 /// kept at an earlier value (T41).
+pub(super) async fn computer_trusted(
+    io: &ToolIo,
+    session: &super::SessionIo,
+) -> Result<bool, ErrorObject> {
+    Ok(session_settings(io.services()?, session)
+        .await?
+        .trust()
+        .is_trusted())
+}
+
 async fn session_settings(
     services: &Services,
     s: &SessionIo,

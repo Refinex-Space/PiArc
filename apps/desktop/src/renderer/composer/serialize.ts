@@ -5,7 +5,14 @@
 import type { InputMention } from '@piarc/protocol';
 import type { Node } from 'prosemirror-model';
 
-import { commandOf, mentionOf, resourceMentionOf, snippetOf, type MentionData } from './schema.js';
+import {
+  applicationMentionOf,
+  commandOf,
+  mentionOf,
+  resourceMentionOf,
+  snippetOf,
+  type MentionData,
+} from './schema.js';
 
 export interface ComposerPayload {
   /** The text for the model; paragraphs joined by newlines, mentions as `@path`. */
@@ -39,6 +46,12 @@ export function serializeDoc(doc: Node): ComposerPayload {
           start,
           end: text.length,
         });
+      } else if (child.type.name === 'applicationMention') {
+        const app = applicationMentionOf(child);
+        mentions.push(app);
+        const start = text.length;
+        text += '@' + app.label;
+        spans.push({ application: app.id, label: app.label, start, end: text.length });
       } else if (child.type.name === 'resourceMention') {
         const resource = resourceMentionOf(child);
         mentions.push(resource);

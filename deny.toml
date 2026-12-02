@@ -39,6 +39,23 @@ confidence-threshold = 0.93
 unused-allowed-license = "allow"
 # Per-crate exceptions keep the global allowlist narrow.
 exceptions = [
+    # ADR-0127: reviewed components of the independently built Cua Driver.
+    # UniFFI is Mozilla's file-level MPL implementation. Ship notices and exact source locations.
+    { allow = ["MPL-2.0"], crate = "uniffi@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_core@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_macros@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_internal_macros@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_meta@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_pipeline@=0.31.0" },
+    # Bindings generation is checked as part of the upstream SDK test suite.
+    { allow = ["MPL-2.0"], crate = "uniffi_bindgen@=0.31.0" },
+    { allow = ["MPL-2.0"], crate = "uniffi_udl@=0.31.0" },
+    # Public CA trust-anchor data; the release notices include the data license.
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots@=1.0.10" },
+    # Windows clipboard backend dependencies; BSL here is the Boost Software License.
+    { allow = ["BSL-1.0"], crate = "clipboard-win@=5.4.3" },
+    { allow = ["BSL-1.0"], crate = "error-code@=3.3.2" },
+    { allow = ["BSL-1.0"], crate = "windows-win@=3.0.0" },
     # MIT-0 is MIT without the attribution clause (OSI approved, permissive).
     # borrow-or-share reaches the tree only through jsonschema (via fluent-uri)
     # in piarc-testkit, a test-only crate that is never shipped (T05).

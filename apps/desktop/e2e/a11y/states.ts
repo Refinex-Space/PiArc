@@ -95,6 +95,12 @@ export const A11Y_STATES = [
     note: 'Git (branches, push and pull, commits)',
   },
   {
+    id: 'settings:computer',
+    area: 'settings',
+    page: 'computer',
+    note: 'Native desktop permissions and connection',
+  },
+  {
     id: 'settings:browser',
     area: 'settings',
     page: 'browser',

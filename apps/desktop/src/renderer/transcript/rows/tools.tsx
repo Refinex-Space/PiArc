@@ -4,6 +4,7 @@
 // the file change (path, line counts, Core's structured diff). States, outcomes and exit codes
 // are Core's; nothing is judged here from an exit code or the output. Each is a step row
 // (ADR-0078): the verb in the secondary ink, the object in the primary ink, a caret at the end.
+import { ComputerControls } from './ComputerControls.js';
 import type { DiffHunk, Item, ItemStatus } from '@piarc/protocol';
 import { memo, type ReactNode } from 'react';
 
@@ -274,6 +275,8 @@ function CallAside({ item }: { readonly id: string; readonly item: Item }) {
     item.type === 'dynamicToolCall' && item.tool === 'Memory' && openMemory !== undefined
       ? memoryNoteOf(item)
       : null;
+  if (item.type === 'dynamicToolCall' && item.tool === 'Computer' && fileLinks?.sessionId)
+    return <ComputerControls sessionId={fileLinks.sessionId} />;
   if (!(target && openFile) && memory === null) return null;
   return (
     <>

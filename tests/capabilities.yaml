@@ -1293,6 +1293,13 @@ capabilities:
     task: T42
     status: active
 
+  - id: CAP-COMPUTER-OPTIN-001
+    title: '未显式启用并连接本机运行时的会话不向模型声明 Computer 工具'
+    milestone: M5
+    refs: [ARCH-8.1, ARCH-10.1]
+    task: ADR-0127
+    status: active
+
   # Built-in browser (off-plan, ADR-0088–0093, design addendum browser.md; accepted in T51)
   - id: CAP-BROWSER-TOOL-001
     title: '有桌面客户端且设置开启时模型请求里有 Browser 工具；没有客户端时没有'

@@ -125,6 +125,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "environment_sessions",
         sql: include_str!("sql/0020_environment_sessions.sql"),
     },
+    Migration {
+        version: 21,
+        name: "computer_operations",
+        sql: include_str!("sql/0021_computer_operations.sql"),
+    },
 ];
 
 /// The highest version in `migrations`.

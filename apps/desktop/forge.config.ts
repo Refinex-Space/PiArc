@@ -82,6 +82,12 @@ async function finishPackage(outputPath: string, platform: string, arch: string)
     await resealElectron(app);
     await embedAppIntents(repoRoot, app, arch);
   }
+  const computerStage = process.env.PIARC_COMPUTER_STAGE;
+  const computerDirectory = path.join(resourcesDir, 'computer');
+  if (flavor === 'release') {
+    if (!computerStage) throw new Error('Use package:desktop to build the native computer runtime');
+    await cp(computerStage, computerDirectory, { recursive: true, verbatimSymlinks: true });
+  }
   await cp(path.join(repoRoot, 'skills'), path.join(resourcesDir, 'document-skills'), {
     recursive: true,
   });
@@ -112,7 +118,7 @@ async function finishPackage(outputPath: string, platform: string, arch: string)
     // bytes, and Core loads them only when they hash to the lock file's values (ADR-0094).
     const speechRuntime = path.join(resourcesDir, SPEECH_DIR, 'runtime');
     const signed = await signResourcesAndBundle(path.join(outputPath, `${appName}.app`), {
-      keepSigned: [nodeDir, speechRuntime],
+      keepSigned: [nodeDir, speechRuntime, computerDirectory],
     });
     console.log(
       `ad-hoc signed ${String(signed.length)} Mach-O files in Resources; ` +

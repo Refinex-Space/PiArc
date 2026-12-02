@@ -1,0 +1,682 @@
+--- a/libs/cua-driver/rust/Cargo.toml
++++ b/libs/cua-driver/rust/Cargo.toml
+@@ -41,10 +41,10 @@
+ # resolution on the last compatible pair until zune-jpeg publishes its fix.
+ zune-core = "=0.5.1"
+ uniffi = "=0.31.0"
+-postcard = { version = "1", features = ["alloc"] }
++postcard = { version = "=1.2.0", default-features = false, features = ["alloc"] }
+ sha2 = "0.10"
+ ort = { version = "=2.0.0-rc.10", default-features = false, features = ["std", "load-dynamic"] }
+-serde_yaml = "0.9"
++serde_yaml = { package = "yaml_serde", version = "=0.10.7" }
+ libloading = "0.8"
+ zstd = "0.13"
+ chacha20poly1305 = { version = "0.11", features = ["rand_core", "zeroize"] }
+@@ -77,3 +77,6 @@
+ # every crate using a derive fails to build. Only the shipped artifacts strip.
+ [profile.release.build-override]
+ strip = "none"
++
++[patch.crates-io]
++askama_derive = { path = "vendor/askama_derive-0.14.0" }
+--- a/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml
++++ b/libs/cua-driver/rust/crates/cua-driver-core/Cargo.toml
+@@ -26,9 +26,13 @@
+ thiserror = { workspace = true }
+ tracing = { workspace = true }
+ async-trait = "0.1"
+-serde_yaml_ng = "0.10"
++serde_yaml_ng = { package = "yaml_serde", version = "=0.10.7" }
+ regex = { version = "1", optional = true }
+-regorus = { version = "0.10.1", optional = true }
++# Keep the rule engine. Unavailable optional OPA intrinsics must reject policies at load.
++regorus = { version = "=0.10.1", optional = true, default-features = false, features = [
++    "arc", "rvm", "base64", "base64url", "coverage", "glob", "graph", "hex", "http",
++    "jsonschema", "net", "opa-runtime", "regex", "cache", "semver", "std", "uuid", "urlquery",
++] }
+ # Used by the shared `image_utils` module — pure PNG/JPEG/resize/crosshair
+ # helpers extracted from `platform-{macos,windows,linux}/src/capture.rs` so
+ # all three platforms call the same code path.
+--- a/libs/cua-driver/rust/crates/cua-driver-core/src/policy.rs
++++ b/libs/cua-driver/rust/crates/cua-driver-core/src/policy.rs
+@@ -7,7 +7,7 @@
+ use std::sync::OnceLock;
+ 
+ use anyhow::Context;
+-use anyhow::{bail, Result};
++use anyhow::{Result, bail};
+ use serde_json::Value;
+ use sha2::{Digest, Sha256};
+ 
+@@ -283,12 +283,12 @@
+             PolicyDecision::Deny(reason) => {
+                 return Err(AuthorizationError::Denied(format!(
+                     "{name} policy: {reason}"
+-                )))
++                )));
+             }
+             PolicyDecision::Error(message) => {
+                 return Err(AuthorizationError::Evaluation(format!(
+                     "{name} policy: {message}"
+-                )))
++                )));
+             }
+         }
+     }
+@@ -757,6 +757,32 @@
+                 .add_policy_from_file(path)
+                 .with_context(|| format!("failed to load Rego policy {}", path.display()))?;
+         }
++        // A default-allow policy can conditionally reach a missing builtin only on a later input.
++        // Validate every parsed source, including imported rules, before accepting the policy.
++        for source in engine.get_policies()? {
++            use regorus::unstable::{Lexer, Token, TokenKind};
++            let mut lexer = Lexer::new(&source);
++            let mut previous_dot = false;
++            loop {
++                let Token(kind, span) = lexer.next_token()?;
++                if kind == TokenKind::Eof {
++                    break;
++                }
++                if !previous_dot
++                    && kind == TokenKind::Ident
++                    && matches!(span.text(), "time" | "yaml")
++                {
++                    let Token(next_kind, next) = lexer.clone().next_token()?;
++                    if next_kind == TokenKind::Symbol && matches!(next.text(), "." | "[") {
++                        bail!(
++                            "Rego namespace {} is unavailable in this driver build",
++                            span.text()
++                        );
++                    }
++                }
++                previous_dot = kind == TokenKind::Symbol && span.text() == ".";
++            }
++        }
+         engine.set_input_json(r#"{"server":"cua-driver","tool":"","arguments":{}}"#)?;
+         match engine
+             .eval_rule(REGO_ALLOW_RULE.to_owned())
+@@ -1108,6 +1134,47 @@
+ 
+     #[cfg(feature = "rego")]
+     #[test]
++    fn unsupported_intrinsics_cannot_turn_a_deny_rule_into_an_allow() {
++        let dir = tempdir().unwrap();
++        let path = dir.path().join("needs-optional-builtin.rego");
++        for builtin in ["time.now_ns()", r#"yaml.is_valid("a: b")"#] {
++            fs::write(&path, format!(
++                "package cua.policy\ndefault allow = true\nallow = false if {{ input.tool == \"click\"; {builtin} }}\n"
++            )).unwrap();
++            assert!(
++                PolicyEngine::load(&path).is_err(),
++                "must reject the entire policy: {builtin}"
++            );
++        }
++    }
++
++    #[cfg(feature = "rego")]
++    #[test]
++    fn optional_builtin_names_in_data_and_strings_are_not_policy_calls() {
++        let dir = tempdir().unwrap();
++        let path = dir.path().join("time-data.rego");
++        fs::write(
++            &path,
++            r#"package cua.policy
++default allow = false
++# time.now_ns() is not evaluated in a comment.
++allow if input.arguments.time == "yaml.is_valid()"
++"#,
++        )
++        .unwrap();
++        let policy = PolicyEngine::load(&path).unwrap().unwrap();
++        assert_eq!(
++            policy.evaluate("click", &serde_json::json!({"time":"yaml.is_valid()"})),
++            PolicyDecision::Allow
++        );
++        assert!(matches!(
++            policy.evaluate("click", &serde_json::json!({})),
++            PolicyDecision::Deny(_)
++        ));
++    }
++
++    #[cfg(feature = "rego")]
++    #[test]
+     fn rego_directory_loads_all_policy_files() {
+         let dir = tempdir().unwrap();
+         fs::write(
+@@ -1176,9 +1243,11 @@
+         let dir = tempdir().unwrap();
+         let missing = dir.path().join("missing.yaml");
+         let error = PolicyEngine::load(&missing).unwrap_err();
+-        assert!(error
+-            .to_string()
+-            .contains("configured permission policy path does not exist"));
++        assert!(
++            error
++                .to_string()
++                .contains("configured permission policy path does not exist")
++        );
+     }
+ 
+     #[test]
+--- a/libs/cua-driver/rust/crates/cua-driver/Cargo.toml
++++ b/libs/cua-driver/rust/crates/cua-driver/Cargo.toml
+@@ -17,10 +17,10 @@
+ anyhow = { workspace = true }
+ tracing = { workspace = true }
+ tracing-subscriber = { workspace = true }
+-cua-driver-core = { path = "../cua-driver-core" }
+-cua-driver-contract = { path = "../cua-driver-contract" }
+-cua-driver-sdk = { path = "../cua-driver-sdk" }
+-cursor-overlay = { path = "../cursor-overlay" }
++cua-driver-core = { version = "=0.68.0", path = "../cua-driver-core" }
++cua-driver-contract = { version = "=0.68.0", path = "../cua-driver-contract" }
++cua-driver-sdk = { version = "=0.68.0", path = "../cua-driver-sdk" }
++cursor-overlay = { version = "=0.68.0", path = "../cursor-overlay" }
+ async-trait = "0.1"
+ httparse = "1.10.1"
+ base64 = { workspace = true }
+@@ -33,10 +33,10 @@
+ # The switches shared by every Cua program (DO_NOT_TRACK, CUA_TELEMETRY,
+ # `[telemetry] enabled` in $CUA_HOME/config.toml). Only its config reader
+ # is used; no sender.
+-cua-telemetry = { path = "../../../../cua/crates/cua-telemetry", default-features = false }
++cua-telemetry = { version = "=0.31.5", path = "../../../../cua/crates/cua-telemetry", default-features = false }
+ # `connect --replace` switches an agent's `cua-driver` server through the
+ # step Cua Spaces' Set up runs (`AgentSetup::configure_mcp`).
+-cua-agent-setup = { path = "../../../../cua/crates/cua-agent-setup" }
++cua-agent-setup = { version = "=0.31.5", path = "../../../../cua/crates/cua-agent-setup" }
+ # Reads Codex's config.toml in `connect`. Already in the tree through
+ # cua-telemetry, at the same version.
+ toml_edit = "0.25"
+@@ -73,10 +73,10 @@
+ libc = "0.2"
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+-platform-macos = { path = "../platform-macos" }
++platform-macos = { version = "=0.68.0", path = "../platform-macos" }
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+-platform-windows = { path = "../platform-windows" }
++platform-windows = { version = "=0.68.0", path = "../platform-windows" }
+ windows = { version = "0.61", features = [
+     "Win32_Foundation",
+     "Win32_Security",
+@@ -84,7 +84,7 @@
+ ] }
+ 
+ [target.'cfg(target_os = "linux")'.dependencies]
+-platform-linux = { path = "../platform-linux" }
++platform-linux = { version = "=0.68.0", path = "../platform-linux" }
+ 
+ [features]
+ default = []
+@@ -107,7 +107,7 @@
+ [dev-dependencies]
+ # Shared integration-test harness (MCP/CLI transports, child reaping, paths,
+ # response accessors). Dev-only — never linked into the shipped driver.
+-cua-driver-testkit = { path = "../cua-driver-testkit" }
++cua-driver-testkit = { version = "=0.68.0", path = "../cua-driver-testkit" }
+ jsonschema = { version = "0.46", default-features = false }
+ tokio = { workspace = true, features = ["full"] }
+ base64 = { workspace = true }
+@@ -124,7 +124,7 @@
+ zbus = { version = "5", default-features = false, features = ["tokio"] }
+ 
+ [target.'cfg(target_os = "windows")'.dev-dependencies]
+-platform-windows = { path = "../platform-windows" }
++platform-windows = { version = "=0.68.0", path = "../platform-windows" }
+ windows = { version = "0.61", features = [
+     "Win32_UI_WindowsAndMessaging",
+     "Win32_Foundation",
+--- a/libs/cua-driver/rust/crates/cursor-overlay/Cargo.toml
++++ b/libs/cua-driver/rust/crates/cursor-overlay/Cargo.toml
+@@ -9,11 +9,11 @@
+ theme-authoring = []
+ 
+ [dependencies]
+-cua-driver-contract = { path = "../cua-driver-contract" }
++cua-driver-contract = { version = "=0.68.0", path = "../cua-driver-contract" }
+ # Motion math (paths, timing, effects geometry), shared with @trycua/cursor-motion.
+-cua-cursor-motion = { path = "../cua-cursor-motion", features = ["serde"] }
++cua-cursor-motion = { version = "=0.68.0", path = "../cua-cursor-motion", features = ["serde"] }
+ # Shared agent cursor lifecycle (idle timeout, fade, session end).
+-cua-driver-core = { path = "../cua-driver-core", default-features = false }
++cua-driver-core = { version = "=0.68.0", path = "../cua-driver-core", default-features = false }
+ serde = { workspace = true }
+ serde_json = { workspace = true }
+ anyhow = { workspace = true }
+@@ -25,4 +25,4 @@
+ 
+ tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
+ image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+-fontdue = { version = "0.9", default-features = false }
++skrifa = { version = "=0.50.0", default-features = false, features = ["std"] }
+--- a/libs/cua-driver/rust/crates/cursor-overlay/src/session_badge.rs
++++ b/libs/cua-driver/rust/crates/cursor-overlay/src/session_badge.rs
+@@ -8,14 +8,18 @@
+ //! isolation.
+ 
+ use crate::{
+-    badge_glyphs::{paint_badge_chip, BadgeChip, BadgeGlyph},
+     DeliveryModifier, TargetModifier,
++    badge_glyphs::{BadgeChip, BadgeGlyph, paint_badge_chip},
+ };
+-use fontdue::layout::{CoordinateSystem, Layout, LayoutSettings, TextStyle};
++use skrifa::{
++    FontRef, MetadataProvider,
++    instance::{LocationRef, Size},
++    outline::{DrawSettings, OutlinePen},
++};
+ use std::sync::OnceLock;
+ use tiny_skia::{
+-    Color, GradientStop, LinearGradient, Paint, Path, PathBuilder, Pixmap, PixmapPaint, Point,
+-    Rect, SpreadMode, Stroke, Transform,
++    Color, GradientStop, LinearGradient, Paint, Path, PathBuilder, Pixmap, Point, Rect, SpreadMode,
++    Stroke, Transform,
+ };
+ 
+ pub const MAX_SESSION_LABEL_CHARS: usize = 28;
+@@ -26,7 +30,6 @@
+ pub const BADGE_CHIP_GAP: f32 = 4.0;
+ pub const BADGE_CHIP_GROUP_GAP: f32 = 7.0;
+ 
+-const FONT_BYTES: &[u8] = include_bytes!("../assets/Inter.ttf");
+ const FONT_SIZE: f32 = 11.5;
+ const HORIZONTAL_PADDING: f32 = 10.0;
+ 
+@@ -77,19 +80,125 @@
+     }
+ }
+ 
+-fn font() -> Option<&'static fontdue::Font> {
+-    static FONT: OnceLock<Option<fontdue::Font>> = OnceLock::new();
++struct BadgeFont(Vec<FontRef<'static>>);
++
++impl BadgeFont {
++    fn face(&self, ch: char) -> (&FontRef<'static>, skrifa::GlyphId) {
++        self.0
++            .iter()
++            .find_map(|face| face.charmap().map(ch).map(|id| (face, id)))
++            .unwrap_or((&self.0[0], skrifa::GlyphId::new(0)))
++    }
++
++    #[cfg(test)]
++    fn lookup_glyph_index(&self, ch: char) -> u32 {
++        self.face(ch).1.to_u32()
++    }
++
++    fn ascent(&self, px: f32) -> f32 {
++        self.0[0]
++            .metrics(Size::new(px), LocationRef::default())
++            .ascent
++            .ceil()
++    }
++}
++
++/// Read fonts from the operating system. The driver does not contain or install font files.
++fn font() -> Option<&'static BadgeFont> {
++    use std::{io::Read, path::PathBuf};
++    static DATA: OnceLock<Vec<Vec<u8>>> = OnceLock::new();
++    static FONT: OnceLock<Option<BadgeFont>> = OnceLock::new();
+     FONT.get_or_init(|| {
+-        fontdue::Font::from_bytes(
+-            FONT_BYTES,
+-            fontdue::FontSettings {
+-                scale: 40.0,
+-                ..Default::default()
+-            },
+-        )
+-        .ok()
++        let bytes = DATA.get_or_init(|| {
++            #[cfg(target_os = "macos")]
++            let paths: Vec<PathBuf> = ["SFNS.ttf", "Apple Symbols.ttf"]
++                .into_iter()
++                .map(|name| PathBuf::from("/System/Library/Fonts").join(name))
++                .collect();
++            #[cfg(target_os = "windows")]
++            let paths: Vec<PathBuf> = {
++                #[link(name = "kernel32")]
++                extern "system" {
++                    fn GetWindowsDirectoryW(buffer: *mut u16, size: u32) -> u32;
++                }
++                let mut buffer = vec![0u16; 32768];
++                // The buffer has exactly the advertised capacity; the API returns UTF-16 length.
++                let len = unsafe { GetWindowsDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) }
++                    as usize;
++                if len == 0 || len >= buffer.len() {
++                    return Vec::new();
++                }
++                use std::os::windows::ffi::OsStringExt;
++                let fonts =
++                    PathBuf::from(std::ffi::OsString::from_wide(&buffer[..len])).join("Fonts");
++                ["segoeui.ttf", "seguisym.ttf"]
++                    .into_iter()
++                    .map(|name| fonts.join(name))
++                    .collect()
++            };
++            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
++            let paths: Vec<PathBuf> = [
++                "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
++                "/usr/share/fonts/dejavu/DejaVuSans.ttf",
++            ]
++            .into_iter()
++            .map(PathBuf::from)
++            .collect();
++            paths
++                .into_iter()
++                .filter_map(|p| {
++                    let mut bytes = Vec::new();
++                    let file = std::fs::File::open(p).ok()?;
++                    file.take(32 * 1024 * 1024 + 1)
++                        .read_to_end(&mut bytes)
++                        .ok()?;
++                    (bytes.len() <= 32 * 1024 * 1024).then_some(bytes)
++                })
++                .collect()
++        });
++        let faces: Vec<_> = bytes
++            .iter()
++            .filter_map(|b| FontRef::from_index(b, 0).ok())
++            .collect();
++        (!faces.is_empty()).then_some(BadgeFont(faces))
+     })
+     .as_ref()
++}
++
++struct Pen(PathBuilder);
++impl OutlinePen for Pen {
++    fn move_to(&mut self, x: f32, y: f32) {
++        self.0.move_to(x, -y);
++    }
++    fn line_to(&mut self, x: f32, y: f32) {
++        self.0.line_to(x, -y);
++    }
++    fn quad_to(&mut self, cx: f32, cy: f32, x: f32, y: f32) {
++        self.0.quad_to(cx, -cy, x, -y);
++    }
++    fn curve_to(&mut self, ax: f32, ay: f32, bx: f32, by: f32, x: f32, y: f32) {
++        self.0.cubic_to(ax, -ay, bx, -by, x, -y);
++    }
++    fn close(&mut self) {
++        self.0.close();
++    }
++}
++
++struct LabelGlyph {
++    path: Path,
++    pen_x: f32,
++    baseline: f32,
++    x: f32,
++    y: f32,
++    width: usize,
++    height: usize,
++}
++
++struct Layout(Vec<LabelGlyph>);
++impl Layout {
++    fn glyphs(&self) -> &[LabelGlyph] {
++        &self.0
++    }
+ }
+ 
+ #[derive(Debug, Clone, Copy)]
+@@ -100,11 +209,44 @@
+     height: f32,
+ }
+ 
+-fn text_layout(font: &fontdue::Font, text: &str, font_size: f32) -> Layout {
+-    let mut layout = Layout::new(CoordinateSystem::PositiveYDown);
+-    layout.reset(&LayoutSettings::default());
+-    layout.append(&[font], &TextStyle::new(text, font_size, 0));
+-    layout
++fn text_layout(font: &BadgeFont, text: &str, font_size: f32) -> Layout {
++    let size = Size::new(font_size);
++    let location = LocationRef::default();
++
++    let baseline = font.ascent(font_size);
++    let mut pen_x = 0.0f32;
++    let mut glyphs = Vec::new();
++    for ch in text.chars() {
++        let (face, id) = font.face(ch);
++        let outlines = face.outline_glyphs();
++        let metrics = face.glyph_metrics(size, location);
++        let start = pen_x.round();
++        pen_x += metrics.advance_width(id).unwrap_or_default();
++        let Some(outline) = outlines.get(id) else {
++            continue;
++        };
++        let mut pen = Pen(PathBuilder::new());
++        if outline
++            .draw(DrawSettings::unhinted(size, location), &mut pen)
++            .is_err()
++        {
++            continue;
++        }
++        let Some(path) = pen.0.finish() else { continue };
++        let Some(bounds) = path.compute_tight_bounds() else {
++            continue;
++        };
++        glyphs.push(LabelGlyph {
++            pen_x: start,
++            baseline,
++            x: start + bounds.left().floor(),
++            y: baseline + bounds.top().floor(),
++            width: (bounds.right().ceil() - bounds.left().floor()) as usize,
++            height: (bounds.bottom().ceil() - bounds.top().floor()) as usize,
++            path,
++        });
++    }
++    Layout(glyphs)
+ }
+ 
+ fn text_bounds(layout: &Layout) -> Option<TextBounds> {
+@@ -137,7 +279,7 @@
+ }
+ 
+ fn ellipsize_to_width(
+-    font: &fontdue::Font,
++    font: &BadgeFont,
+     label: &str,
+     font_size: f32,
+     max_width: f32,
+@@ -202,9 +344,11 @@
+ }
+ 
+ /// Height of a capital letter above the baseline at `font_size`.
+-fn cap_height(font: &fontdue::Font, font_size: f32) -> f32 {
+-    let metrics = font.metrics('H', font_size);
+-    metrics.height as f32 + metrics.ymin as f32
++fn cap_height(font: &BadgeFont, font_size: f32) -> f32 {
++    let (face, glyph) = font.face('H');
++    face.glyph_metrics(Size::new(font_size), LocationRef::default())
++        .bounds(glyph)
++        .map_or(font_size, |b| b.y_max.ceil())
+ }
+ 
+ fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {
+@@ -395,9 +539,7 @@
+     // symbols reach below the baseline) centre their own ink instead. Both
+     // snap to whole device pixels so the glyph rounding cannot shift them.
+     let baseline = y + badge_height * 0.5 + cap_height(font, font_size) * 0.5;
+-    let ascent = font
+-        .horizontal_line_metrics(font_size)
+-        .map_or(font_size * 0.8, |metrics| metrics.ascent);
++    let ascent = font.ascent(font_size);
+     let label = label_data.map(|(text, bounds)| {
+         let origin_y = if text.chars().any(char::is_lowercase) {
+             baseline - ascent
+@@ -553,29 +695,18 @@
+     if let Some(label) = &layout.label {
+         let label_opacity = (alpha_scale * layout.label_alpha).clamp(0.0, 1.0);
+         let text = text_layout(font, &label.text, FONT_SIZE * scale);
++        let mut paint = Paint::default();
++        paint.anti_alias = true;
++        paint.set_color_rgba8(255, 255, 255, (label_opacity * 255.0).round() as u8);
+         for glyph in text.glyphs() {
+-            let (metrics, bitmap) = font.rasterize_config(glyph.key);
+-            if metrics.width == 0 || metrics.height == 0 {
+-                continue;
+-            }
+-            let Some(mut glyph_pixmap) = Pixmap::new(metrics.width as u32, metrics.height as u32)
+-            else {
+-                continue;
+-            };
+-            for (pixel, coverage) in glyph_pixmap
+-                .data_mut()
+-                .chunks_exact_mut(4)
+-                .zip(bitmap.iter().copied())
+-            {
+-                let alpha = ((coverage as f32) * label_opacity) as u8;
+-                pixel.copy_from_slice(&[alpha, alpha, alpha, alpha]);
+-            }
+-            pixmap.draw_pixmap(
+-                (label.origin.0 + glyph.x).round() as i32,
+-                (label.origin.1 + glyph.y).round() as i32,
+-                glyph_pixmap.as_ref(),
+-                &PixmapPaint::default(),
+-                Transform::identity(),
++            pixmap.fill_path(
++                &glyph.path,
++                &paint,
++                tiny_skia::FillRule::Winding,
++                Transform::from_translate(
++                    (label.origin.0 + glyph.pen_x).round(),
++                    (label.origin.1 + glyph.baseline).round(),
++                ),
+                 None,
+             );
+         }
+--- a/libs/cua-driver/rust/crates/cursor-theme-cli/Cargo.toml
++++ b/libs/cua-driver/rust/crates/cursor-theme-cli/Cargo.toml
+@@ -18,7 +18,7 @@
+ serde_json.workspace = true
+ sha2.workspace = true
+ tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
+-zip = { version = "8.6", default-features = false, features = ["deflate"] }
++zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+ 
+ [dev-dependencies]
+ tempfile = "3"
+--- a/libs/cua-driver/rust/crates/platform-macos/Cargo.toml
++++ b/libs/cua-driver/rust/crates/platform-macos/Cargo.toml
+@@ -19,9 +19,9 @@
+ # Insertion-ordered map for the keyed per-session cursor render collection.
+ # IndexMap gives deterministic iteration order = stable cursor z-order frame
+ # to frame (a plain HashMap would flicker overlapping cursors).
+-cua-driver-core = { path = "../cua-driver-core" }
+-cua-driver-contract = { path = "../cua-driver-contract" }
+-cursor-overlay = { path = "../cursor-overlay" }
++cua-driver-core = { version = "=0.68.0", path = "../cua-driver-core" }
++cua-driver-contract = { version = "=0.68.0", path = "../cua-driver-contract" }
++cursor-overlay = { version = "=0.68.0", path = "../cursor-overlay" }
+ 
+ [target.'cfg(target_os = "macos")'.dependencies]
+ clipboard-rs = "0.3.5"
+@@ -77,7 +77,7 @@
+ 
+ [dev-dependencies]
+ tempfile = "3"
+-cua-cursor-motion = { path = "../cua-cursor-motion" }
++cua-cursor-motion = { version = "=0.68.0", path = "../cua-cursor-motion" }
+ 
+ [[test]]
+ name = "embedded_menu_restore"
+--- a/libs/cua-driver/rust/crates/platform-windows/Cargo.toml
++++ b/libs/cua-driver/rust/crates/platform-windows/Cargo.toml
+@@ -12,9 +12,9 @@
+ thiserror = { workspace = true }
+ tracing = { workspace = true }
+ async-trait = "0.1"
+-cua-driver-core = { path = "../cua-driver-core" }
+-cua-driver-contract = { path = "../cua-driver-contract" }
+-cursor-overlay = { path = "../cursor-overlay" }
++cua-driver-core = { version = "=0.68.0", path = "../cua-driver-core" }
++cua-driver-contract = { version = "=0.68.0", path = "../cua-driver-contract" }
++cursor-overlay = { version = "=0.68.0", path = "../cursor-overlay" }
+ zeroize = { workspace = true }
+ getrandom = { workspace = true }
+ # IndexMap gives the keyed cursor render collection deterministic
+@@ -25,7 +25,7 @@
+ 
+ [target.'cfg(target_os = "windows")'.dependencies]
+ clipboard-rs = "0.3.5"
+-cua-driver-core = { path = "../cua-driver-core", features = ["keyring"] }
++cua-driver-core = { version = "=0.68.0", path = "../cua-driver-core", features = ["keyring"] }
+ image = { workspace = true }
+ windows = { version = "0.61", features = [
+     "Win32_Foundation",
+--- a/libs/cua/crates/cua-agent-setup/Cargo.toml
++++ b/libs/cua/crates/cua-agent-setup/Cargo.toml
+@@ -25,10 +25,10 @@
+ # Reading a JWT `exp` (only to tell an expired sign-in copy).
+ base64.workspace = true
+ # Goose's YAML config (edited only when it has no comments to lose).
+-serde_yaml_ng = "0.10"
++serde_yaml_ng = { package = "yaml_serde", version = "=0.10.7" }
+ # The default skills, bundled into the binary.
+ include_dir = "0.7"
+-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
++time = { version = "=0.3.47", features = ["formatting", "macros"] }
+ 
+ [dev-dependencies]
+ tempfile.workspace = true
+--- a/libs/cua/crates/cua-agent-setup/src/fsutil.rs
++++ b/libs/cua/crates/cua-agent-setup/src/fsutil.rs
+@@ -73,7 +73,7 @@
+     if !target.is_file() {
+         return Ok(None);
+     }
+-    let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ");
++    let stamp = crate::state::backup_timestamp();
+     let name = target
+         .file_name()
+         .map(|n| n.to_string_lossy().to_string())
+--- a/libs/cua/crates/cua-agent-setup/src/lib.rs
++++ b/libs/cua/crates/cua-agent-setup/src/lib.rs
+@@ -1120,7 +1120,7 @@
+         } else {
+             if current.is_some() && !owned_unmodified {
+                 // Forced over foreign or edited content: keep it.
+-                let stamp = chrono::Utc::now().format("%Y%m%dT%H%M%SZ");
++                let stamp = crate::state::backup_timestamp();
+                 let bak = dest.with_file_name(format!("{}.cua-backup-{stamp}", s.name));
+                 if let Err(e) = std::fs::rename(dest, &bak) {
+                     o.change = Change::Failed;
+--- a/libs/cua/crates/cua-agent-setup/src/state.rs
++++ b/libs/cua/crates/cua-agent-setup/src/state.rs
+@@ -170,5 +170,18 @@
+ 
+ /// Now, RFC 3339.
+ pub fn now() -> String {
+-    chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
++    time::OffsetDateTime::now_utc()
++        .format(time::macros::format_description!(
++            "[year]-[month]-[day]T[hour]:[minute]:[second]Z"
++        ))
++        .expect("UTC components can be written to a string")
+ }
++
++/// UTC timestamp for a backup filename, with no path separators or colons.
++pub(crate) fn backup_timestamp() -> String {
++    time::OffsetDateTime::now_utc()
++        .format(time::macros::format_description!(
++            "[year][month][day]T[hour][minute][second]Z"
++        ))
++        .expect("UTC components can be written to a string")
++}
+--- a/libs/cua-driver/rust/vendor/askama_derive-0.14.0/Cargo.toml
++++ b/libs/cua-driver/rust/vendor/askama_derive-0.14.0/Cargo.toml
+@@ -66,7 +66,10 @@
+ proc-macro = true
+ 
+ [dependencies.basic-toml]
+-version = "0.1.1"
++package = "toml"
++version = "=1.1.3"
++default-features = false
++features = ["parse", "serde"]
+ optional = true
+ 
+ [dependencies.memchr]

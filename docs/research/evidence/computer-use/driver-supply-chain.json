@@ -1,0 +1,1337 @@
+{
+  "released": {
+    "driverVersion": "0.68.0",
+    "lockSha256": "1f5466eb75c594f9ce93d87c694a314c87c4054b4a7eff700c3feeeda8af801c",
+    "advisoryDatabase": {
+      "advisory-count": 1593,
+      "last-commit": "de4a3c7e9234de943aab02d2def9a317873c6dc4",
+      "last-updated": "2026-12-01T11:48:50+01:00"
+    },
+    "fullLockVulnerabilities": 21,
+    "targetPackageCounts": {
+      "aarch64-apple-darwin": 333,
+      "x86_64-apple-darwin": 335,
+      "aarch64-pc-windows-msvc": 321,
+      "x86_64-pc-windows-msvc": 323
+    },
+    "findings": [
+      {
+        "kind": "unmaintained",
+        "crate": "chrono",
+        "version": "0.4.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0543",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "chrono-tz",
+        "version": "0.10.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0555",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "ttf-parser",
+        "version": "0.21.1",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0192",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "unsafe-libyaml",
+        "version": "0.2.11",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2024-0449",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unsound",
+        "crate": "anyhow",
+        "version": "1.0.102",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0190",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "anyhow::Error::downcast_mut": [
+              "<1.0.103"
+            ]
+          }
+        },
+        "patched": [
+          ">=1.0.103"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0574",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::sorted_linked_list::FindMutView::pop": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0575",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::spsc::Spsc::peek": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0576",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::index_map::IndexMap::truncate": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0577",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::deque::Deque::clear": [
+              "<0.9.3"
+            ],
+            "heapless::history_buf::HistoryBuf::clear": [
+              "<0.9.3"
+            ],
+            "heapless::history_buf::HistoryBuf::write": [
+              "<0.9.4"
+            ],
+            "heapless::index_map::IndexMap::clear": [
+              "<0.9.3"
+            ],
+            "heapless::index_map::IndexMap::retain": [
+              "<0.9.4"
+            ],
+            "heapless::index_map::IndexMap::truncate": [
+              "<0.9.4"
+            ],
+            "heapless::vec::IntoIter::drop": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0578",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::sorted_linked_list::SortedLinkedList::zeroize": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0579",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::Deque::try_from": [
+              ">=0.9.2, <0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0580",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::arc_pool": [
+              "<0.9.4"
+            ],
+            "heapless::box_pool": [
+              "<0.9.4"
+            ],
+            "heapless::object_pool": [
+              "<0.9.4"
+            ],
+            "heapless::pool": [
+              "<0.8.0"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0581",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::deque::Deque::make_contiguous": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0582",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::index_map::IndexMap::insert": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "lru",
+        "version": "0.18.1",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0253",
+        "affected": null,
+        "patched": [
+          ">=0.18.2"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "rustix",
+        "version": "1.1.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0486",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "rustix::fs::fgetxattr": [
+              ">=1.0.0, <1.1.6"
+            ],
+            "rustix::fs::flistxattr": [
+              ">=1.0.0, <1.1.6"
+            ],
+            "rustix::fs::getxattr": [
+              ">=1.0.0, <1.1.6"
+            ],
+            "rustix::fs::lgetxattr": [
+              ">=1.0.0, <1.1.6"
+            ],
+            "rustix::fs::listxattr": [
+              ">=1.0.0, <1.1.6"
+            ],
+            "rustix::fs::llistxattr": [
+              ">=1.0.0, <1.1.6"
+            ]
+          }
+        },
+        "patched": [
+          ">=1.1.6"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "tokio",
+        "version": "1.52.1",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0386",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "tokio::io::unix::AsyncFd::new": [
+              ">=0.3.2"
+            ],
+            "tokio::io::unix::AsyncFd::try_new": [
+              ">=1.37.0"
+            ],
+            "tokio::io::unix::AsyncFd::try_with_interest": [
+              ">=1.37.0"
+            ],
+            "tokio::io::unix::AsyncFd::with_interest": [
+              ">=0.3.2"
+            ]
+          }
+        },
+        "patched": [
+          ">=1.51.6, <1.52.0",
+          ">=1.53.3"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0395",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::CCtx::set_parameter": [
+              ">=4.1.0, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0396",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::seekable::SeekTable::frame_decompressed_size": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::seekable::Seekable::decompress": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::seekable::Seekable::decompress_frame": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::seekable::Seekable::frame_decompressed_size": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::seekable::Seekable::offset_to_frame_index": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0397",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::OutBuffer::around_pos": [
+              ">=4.0.0, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0399",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::CCtx::init_using_cdict": [
+              ">=3.0.0, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::DCtx::init_using_ddict": [
+              ">=3.0.0, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0400",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::DCtx::decompress": [
+              ">=3.0.1, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::DCtx::decompress_using_ddict": [
+              ">=3.0.1, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::DCtx::decompress_using_dict": [
+              ">=3.0.1, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0401",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::train_from_buffer": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0402",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::CCtx::try_clone": [
+              ">=4.1.4, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0404",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::DCtx::try_clone": [
+              ">=4.1.4, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0405",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::seekable::SeekableCStream::compress_stream": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0406",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::CCtx::disable_dictionary": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::init": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::load_dictionary": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::ref_cdict": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::ref_prefix": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::reset": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::CCtx::set_parameter": [
+              "<7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "ctutils",
+        "version": "0.4.2",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0385",
+        "affected": null,
+        "patched": [
+          ">=0.4.4"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "rustls",
+        "version": "0.23.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0346",
+        "affected": null,
+        "patched": [
+          ">=0.23.46"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "rustls",
+        "version": "0.23.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0347",
+        "affected": null,
+        "patched": [
+          ">=0.23.46"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "rustls",
+        "version": "0.23.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0348",
+        "affected": null,
+        "patched": [
+          ">=0.23.46"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "rustls",
+        "version": "0.23.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0349",
+        "affected": null,
+        "patched": [
+          ">=0.23.46"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "url",
+        "version": "2.5.8",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0592",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "url::Url::origin": [
+              "<=2.5.8"
+            ],
+            "url::quirks::origin": [
+              "<=2.5.8"
+            ]
+          }
+        },
+        "patched": [
+          ">=2.5.9"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "zstd",
+        "version": "0.13.3",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0391",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd::stream::raw::Decoder::with_context": [
+              ">=0.13.2, <0.13.4",
+              ">=0.14.0, <0.14.3"
+            ],
+            "zstd::stream::raw::Encoder::with_context": [
+              ">=0.13.2, <0.13.4",
+              ">=0.14.0, <0.14.3"
+            ]
+          }
+        },
+        "patched": [
+          "^0.13.4",
+          ">=0.14.3"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0398",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::seekable::AdvancedSeekable::decompress": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ],
+            "zstd_safe::seekable::Seekable::decompress": [
+              ">=7.2.2, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "zstd-safe",
+        "version": "7.2.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0403",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "zstd_safe::DCtx::decompress_stream": [
+              ">=4.0.0, <7.4.0",
+              ">=8.0.0, <8.2.0"
+            ]
+          }
+        },
+        "patched": [
+          "^7.4.0",
+          ">=8.2.0"
+        ]
+      },
+      {
+        "kind": "vulnerability",
+        "crate": "zstd-sys",
+        "version": "2.0.16+zstd.1.5.7",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0410",
+        "affected": {
+          "arch": [
+            "wasm32"
+          ],
+          "os": [],
+          "functions": {}
+        },
+        "patched": [
+          ">=2.1.2"
+        ]
+      },
+      {
+        "kind": "yanked",
+        "crate": "chacha20",
+        "version": "0.10.1",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": null,
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "yanked",
+        "crate": "clipboard-win",
+        "version": "5.4.1",
+        "targets": [
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": null,
+        "affected": null,
+        "patched": []
+      }
+    ]
+  },
+  "compatibleRebuild": {
+    "driverVersion": "0.68.0",
+    "lockSha256": "7157dec633bb48ef6f7e29046d5bce50e9d2bb9ffa9d3ef924978bfa1167b6f6",
+    "advisoryDatabase": {
+      "advisory-count": 1593,
+      "last-commit": "de4a3c7e9234de943aab02d2def9a317873c6dc4",
+      "last-updated": "2026-12-01T11:48:50+01:00"
+    },
+    "fullLockVulnerabilities": 11,
+    "targetPackageCounts": {
+      "aarch64-apple-darwin": 333,
+      "x86_64-apple-darwin": 335,
+      "aarch64-pc-windows-msvc": 321,
+      "x86_64-pc-windows-msvc": 323
+    },
+    "findings": [
+      {
+        "kind": "unmaintained",
+        "crate": "chrono",
+        "version": "0.4.45",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0543",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "chrono-tz",
+        "version": "0.10.4",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0555",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "ttf-parser",
+        "version": "0.21.1",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0192",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unmaintained",
+        "crate": "unsafe-libyaml",
+        "version": "0.2.11",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2024-0449",
+        "affected": null,
+        "patched": []
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0574",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::sorted_linked_list::FindMutView::pop": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0575",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::spsc::Spsc::peek": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0576",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::index_map::IndexMap::truncate": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0577",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::deque::Deque::clear": [
+              "<0.9.3"
+            ],
+            "heapless::history_buf::HistoryBuf::clear": [
+              "<0.9.3"
+            ],
+            "heapless::history_buf::HistoryBuf::write": [
+              "<0.9.4"
+            ],
+            "heapless::index_map::IndexMap::clear": [
+              "<0.9.3"
+            ],
+            "heapless::index_map::IndexMap::retain": [
+              "<0.9.4"
+            ],
+            "heapless::index_map::IndexMap::truncate": [
+              "<0.9.4"
+            ],
+            "heapless::vec::IntoIter::drop": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0578",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::sorted_linked_list::SortedLinkedList::zeroize": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0579",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::Deque::try_from": [
+              ">=0.9.2, <0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0580",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::arc_pool": [
+              "<0.9.4"
+            ],
+            "heapless::box_pool": [
+              "<0.9.4"
+            ],
+            "heapless::object_pool": [
+              "<0.9.4"
+            ],
+            "heapless::pool": [
+              "<0.8.0"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0581",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::deque::Deque::make_contiguous": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      },
+      {
+        "kind": "unsound",
+        "crate": "heapless",
+        "version": "0.7.17",
+        "targets": [
+          "aarch64-apple-darwin",
+          "x86_64-apple-darwin",
+          "aarch64-pc-windows-msvc",
+          "x86_64-pc-windows-msvc"
+        ],
+        "advisory": "RUSTSEC-2026-0582",
+        "affected": {
+          "arch": [],
+          "os": [],
+          "functions": {
+            "heapless::index_map::IndexMap::insert": [
+              "<0.9.4"
+            ]
+          }
+        },
+        "patched": [
+          ">=0.9.4"
+        ]
+      }
+    ],
+    "updatedWithCargo": [
+      "ctutils",
+      "rustls@0.23.45",
+      "url",
+      "zstd",
+      "zstd-safe",
+      "zstd-sys",
+      "clipboard-win",
+      "chacha20@0.10.1",
+      "tokio",
+      "rustix@1.1.4",
+      "lru",
+      "anyhow"
+    ],
+    "arm64MacDevelopmentBuild": {
+      "privateWorkerVersion": "0.68.0",
+      "privatePipeOnly": true,
+      "distinctPid": true,
+      "shutdownVerified": true
+    }
+  },
+  "comparison": {
+    "upstreamTag": "cua-driver-rs-v0.70.7",
+    "commit": "55bb754db86b3b16e0dce707e51985d93461a42d",
+    "githubPrerelease": true,
+    "fullLockVulnerabilities": 21,
+    "comparedPackages": [
+      "ctutils",
+      "rustls",
+      "url",
+      "zstd",
+      "zstd-safe",
+      "zstd-sys"
+    ],
+    "sameVersionsAs0680": true
+  }
+}

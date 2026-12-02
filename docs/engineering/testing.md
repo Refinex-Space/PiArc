@@ -647,3 +647,25 @@ approvals:                        # 按工具调用 id 作答；没有点名的�
 - 新增 `window.piarc` 命令时，`t45-ipc-hardening.e2e.ts` 会自动用畸形参数调用它：参数要在主进程校验，非法时抛 `TypeError`；没有参数的命令加进该文件的 `NO_PARAMETERS`。
 - 新增外连写进 [`docs/security/egress.md`](../security/egress.md)，并让 `t45-egress.e2e.ts` 或 `egress.rs` 覆盖。
 - 依赖：`npm run audit:deps`（CI `deps-security.yml` 在依赖改动与每天运行）；例外只写进 `tests/security/audit-exceptions.yaml`，带理由、影响与复查日期。
+
+## 原生 Computer Use 专项验收
+
+[Spike 记录与真实平台矩阵](../research/computer-use.md)区分上游契约测试、私有 worker 实机检查、AppKit/Win32 夹具、PiArc 模型任务以及安装包验收。每项保留提交、驱动版本、平台、被测应用、动作、收据及独立结果。L0/L1 检查租约状态、拒绝、数据边界、序列化与协议反例。L2 使用脚本化 Driver 故障和严格 mock 服务商检验撤权、中断、迟到应答、重复投递与恢复。L3 比较同任务的工具路线。L4 在隔离数据目录的打包应用上使用真实窗口，目标与干扰窗口各自记录实际状态，再由测试程序核验。
+
+专项环境包括 macOS Retina、多显示器、Windows 11 两种架构和跨 DPI 移窗。覆盖点击、中文、按键、滚动、拖拽、用户与代理指针、目标关闭/重建、权限拒绝、接管、Helper 崩溃、敏感字段、提示注入和 GUI 副作用。窗口预览的字节须有像素、尺寸与目标匹配证据；高权限与普通账户分别验证。只允许夹具和测试账号。
+
+未授权动作、错窗输入、停止后新增输入、虚假验收成功任一例都阻断对应能力。缺少实测条件记为待验证。测试替身通过、返回输入事件或模型给出完成文本都不能代替 GUI 后置条件。专项不增加普通 PR 或发版的全量矩阵，沿用 ADR-0123。
+
+在 Windows 11 的独立测试账号中，从仓库根目录运行以下命令。x64 使用 `x64`，ARM64 将参数与目录名中的 `x64` 换成 `arm64`。需要仓库锁定的工具链、Python 3.11+ 和 Windows SDK；最终用户只需要安装包。
+
+```powershell
+npm ci --ignore-scripts
+node node_modules/electron/install.js
+npm run package:desktop -- --flavor release --arch x64
+node scripts/ci/check-app-layout.mjs --flavor release --arch x64
+py -3 docs/research/scripts/computer-use/windows_probe.py --package apps/desktop/out/release/PiArc-win32-x64
+```
+
+最后一条命令核对两份 PE 清单、目标架构、哈希、普通调用者不能运行服务与 worker。输出 `interactiveGui: notRun` 时只通过启动边界检查。上游 SDK 的 WinForms 双窗口探针单独使用锁定的 wheel，独立读取目标和干扰窗口的状态。
+
+正式包图形验收应在空数据目录的 PiArc 中启用电脑操控，选择系统计算器作为目标。在普通会话输入 `@Calculator` 并选择「电脑操控」候选，拒绝第一次控件读取后检查计算器未变化，再在新调用明确允许，验证选定数字的显示结果。双窗口、跨 DPI、UAC、停止和迟到响应分开记录。目标窗口变化应触发新观察；原生输入回执只说明送达，效果以目标窗口的实际状态为准。Windows 11 实机结果待维护者提供。

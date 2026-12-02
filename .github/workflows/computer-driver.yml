@@ -1,0 +1,69 @@
+name: Native computer driver
+
+on:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  worker:
+    name: Build and audit (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {
+              platform: darwin-arm64,
+              triple: aarch64-apple-darwin,
+              runner: macos-latest,
+              python: python3,
+            }
+          - {
+              platform: darwin-x64,
+              triple: x86_64-apple-darwin,
+              runner: macos-latest,
+              python: python3,
+            }
+          - {
+              platform: win32-x64,
+              triple: x86_64-pc-windows-msvc,
+              runner: windows-latest,
+              python: python,
+            }
+          - {
+              platform: win32-arm64,
+              triple: aarch64-pc-windows-msvc,
+              runner: windows-latest,
+              python: python,
+            }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Install the pinned Rust toolchain and target
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.triple }}
+      - name: Install the pinned dependency auditors
+        run: node scripts/dev/install-tools.mjs cargo-audit cargo-deny
+      - name: Build the target-specific worker, service and notices
+        run: ${{ matrix.python }} scripts/dev/build-computer-service.py --target ${{ matrix.platform }}
+      - name: Verify the limited entry points on the native Windows runner
+        if: runner.os == 'Windows' && ((runner.arch == 'X64' && matrix.platform == 'win32-x64') || (runner.arch == 'ARM64' && matrix.platform == 'win32-arm64'))
+        shell: pwsh
+        run: |
+          $receipts = @(Get-ChildItem target/computer-runtime/${{ matrix.platform }}/*/service.json)
+          if ($receipts.Count -ne 1) { throw "Expected one staged computer runtime" }
+          python docs/research/scripts/computer-use/windows_probe.py --package $receipts[0].Directory.FullName
+      - name: Preserve executable modes and signed bundle layout
+        run: ${{ matrix.python }} -c "import shutil; shutil.make_archive('target/cua-driver-${{ matrix.platform }}','gztar','target/computer-runtime','${{ matrix.platform }}')"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cua-driver-${{ matrix.platform }}
+          path: target/cua-driver-${{ matrix.platform }}.tar.gz
+          if-no-files-found: error

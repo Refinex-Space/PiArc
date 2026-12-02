@@ -1035,6 +1035,30 @@
     },
     {
       "kind": "request",
+      "method": "models/computerLocate",
+      "name": "models/computerLocate",
+      "schema": "ModelsComputerLocateRequest"
+    },
+    {
+      "kind": "response",
+      "method": "models/computerLocate",
+      "name": "models/computerLocate/result",
+      "schema": "ModelsComputerLocateResponse"
+    },
+    {
+      "kind": "request",
+      "method": "computer/run",
+      "name": "computer/run",
+      "schema": "ComputerRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "computer/run",
+      "name": "computer/run/result",
+      "schema": "ComputerRunResponse"
+    },
+    {
+      "kind": "request",
       "method": "browser/run",
       "name": "browser/run",
       "schema": "BrowserRunRequest"

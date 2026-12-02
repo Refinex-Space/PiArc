@@ -121,6 +121,20 @@ impl UserInput {
                         && !source.is_empty()
                         && matches_span(&units, *start, *end, &format!("/{command}")),
                 ),
+                InputMention::Application {
+                    application,
+                    label,
+                    start,
+                    end,
+                } => (
+                    *start,
+                    *end,
+                    application.len() == 64
+                        && application.bytes().all(|b| b.is_ascii_hexdigit())
+                        && !label.is_empty()
+                        && label.chars().count() <= 120
+                        && matches_span(&units, *start, *end, &format!("@{label}")),
+                ),
                 InputMention::Resource {
                     resource,
                     label,

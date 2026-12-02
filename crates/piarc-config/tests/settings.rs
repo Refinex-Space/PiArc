@@ -671,3 +671,32 @@ fn voice_dictation_settings_apply_from_the_user_file_only() {
         );
     }
 }
+
+#[test]
+fn desktop_control_requires_the_local_users_own_opt_in_even_in_a_trusted_project() {
+    let f = Fixture::new("computer-consent");
+    write(
+        &f.project(),
+        r#"{"computerUse":{"enabled":true,"cursor":false}}"#,
+    );
+    let settings = Settings::load(f.table(), TrustState::Trusted);
+    assert_eq!(settings.get("/computerUse/enabled"), None);
+    assert!(
+        settings
+            .diagnostics()
+            .iter()
+            .find(|p| p.layer == ids::PROJECT)
+            .unwrap()
+            .ignored
+            .iter()
+            .any(|k| k.pointer == "/computerUse/enabled"
+                && k.reason == IgnoreReason::ComputerConsent)
+    );
+    write(
+        &f.user(),
+        r#"{"computerUse":{"enabled":true,"cursor":true}}"#,
+    );
+    let settings = Settings::load(f.table(), TrustState::Trusted);
+    assert_eq!(settings.get("/computerUse/cursor"), Some(&json!(true)));
+    assert_eq!(settings.get("/computerUse/enabled"), Some(&json!(true)));
+}

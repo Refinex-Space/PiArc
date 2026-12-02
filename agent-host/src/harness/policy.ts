@@ -268,6 +268,7 @@ export function policyGate(
     // section 6.2.2). Asked before every run, so rule edits apply to the next request.
     const removed = new Set<string>();
     let environmentRegistered = false;
+    let computerRegistered = false;
     pi.on('before_agent_start', async () => {
       const active = pi.getActiveTools();
       const names = [...new Set([...active, ...removed])];
@@ -282,6 +283,7 @@ export function policyGate(
               ? {
                   denied: new Set<string>(value.denied),
                   environment: value.environmentAvailable === true,
+                  computer: value.computerAvailable === true,
                 }
               : undefined,
         );
@@ -290,14 +292,30 @@ export function policyGate(
           pi.registerTool(environmentTool(bridge, sessionId));
           environmentRegistered = true;
         }
+        if (result.computer && !computerRegistered) {
+          const { computerTool } = await import('./computer.js');
+          pi.registerTool(computerTool(bridge, sessionId));
+          computerRegistered = true;
+        }
         const original = nextActiveTools(active, removed, result.denied, canonical) ?? active;
-        const next = environmentRegistered ? original.filter((t) => t !== 'Environment') : original;
+        const next = original.filter(
+          (t) =>
+            (!environmentRegistered || t !== 'Environment') &&
+            (!computerRegistered || t !== 'Computer'),
+        );
+        if (result.computer && !result.denied.has('Computer')) next.push('Computer');
         if (result.environment && !result.denied.has('Environment')) next.push('Environment');
         if (next.length !== active.length || next.some((v, i) => active[i] !== v))
           pi.setActiveTools(next);
       } catch (error) {
-        if (environmentRegistered && active.includes('Environment'))
-          pi.setActiveTools(active.filter((t) => t !== 'Environment'));
+        if (environmentRegistered || computerRegistered)
+          pi.setActiveTools(
+            active.filter(
+              (t) =>
+                (!environmentRegistered || t !== 'Environment') &&
+                (!computerRegistered || t !== 'Computer'),
+            ),
+          );
         log(`policy/tools failed: ${describeError(error)}`);
       }
       return undefined;

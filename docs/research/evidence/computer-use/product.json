@@ -1,0 +1,155 @@
+{
+  "date": "2026-12-02",
+  "buildFlavor": "local release qualification, ad-hoc signed macOS bundles",
+  "macos": {
+    "arm64": {
+      "arch": "arm64",
+      "worker": "95752e5ab6e1e15349e96505a3202a7b14fd475ab763cb0c5dbf762ac8c15d58",
+      "service": "e261752cc4ce18b0472871787ec0c1627de1dc9969ff002c3531ea8786dadefc",
+      "diskImageVerified": true,
+      "mountedBundleSignature": true,
+      "zipWorkerVerified": true,
+      "installers": [
+        {
+          "name": "PiArc-1.1.0-arm64.dmg",
+          "bytes": 343414714,
+          "sha256": "d1b0d1134ed4fd22728ad79b4e3d153aa5c13b98f1924f8ce759a9b3d0379eb6"
+        },
+        {
+          "name": "PiArc-darwin-arm64-1.1.0.zip",
+          "bytes": 345268219,
+          "sha256": "22aa3b7f2b4bf3c81e7facbbb8697620202b39f7e56c7f92cfe935efc7bb53e6"
+        }
+      ],
+      "packageLayoutChecks": 45
+    },
+    "x64": {
+      "arch": "x64",
+      "worker": "fbd851d2b5c640f00ec8eb5927796183c2de2ccb47ee37b148acedbc9b73e6b8",
+      "service": "ef90a615f6fff2ad242e5b4562ae3fa0e6879fd5e3e27dfe63d373bb9f264e56",
+      "diskImageVerified": true,
+      "mountedBundleSignature": true,
+      "zipWorkerVerified": true,
+      "installers": [
+        {
+          "name": "PiArc-1.1.0-x64.dmg",
+          "bytes": 357311210,
+          "sha256": "9c3a12def323aa8f4391b1c2f73a8716e94e77c7c23f0b3c15e8e148b8ad3d1c"
+        },
+        {
+          "name": "PiArc-darwin-x64-1.1.0.zip",
+          "bytes": 359506231,
+          "sha256": "a64d66797799a0ef1cb2bd94f7b0e476053bccb3845bb676e75c92e673abf4bf"
+        }
+      ],
+      "packageLayoutChecks": 44
+    }
+  },
+  "nativeGui": {
+    "selfBuiltWorker": "selfbuilt.json",
+    "qualifiedFixtureRuns": 10,
+    "passed": 9,
+    "unattributedForegroundChange": 1,
+    "packageFirstRun": "Fresh release bundle launched on Apple Silicon. Native product consent accepted and persisted across restart.",
+    "packagedModelTask": "incomplete: original pairing expired during human selection; corrected release is waiting for the paired native host",
+    "intelPhysicalDesktop": "not run",
+    "localModel": {
+      "name": "qwen3:4b-instruct-2507-q4_K_M",
+      "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+      "endpointScope": "isolated loopback service",
+      "standaloneContractProbe": {
+        "status": 200,
+        "model": "qwen3:4b-instruct-2507-q4_K_M",
+        "call": "Computer",
+        "args": "{\"op\":\"applications\"}",
+        "usage": {
+          "prompt_tokens": 3048,
+          "prompt_tokens_details": {
+            "cached_tokens": 0
+          },
+          "completion_tokens": 19,
+          "total_tokens": 3067
+        }
+      },
+      "packagedTurnProven": false
+    },
+    "pairingRegression": {
+      "previousFailure": "pairingExpired after a human took longer than the 90-second host startup deadline",
+      "fixed": "startup deadline bounds authenticated peer arrival; verified native confirmation waits for a human, stops on cancellation and rejects invalid acknowledgements",
+      "slowHumanTestSeconds": 120,
+      "test": "authenticated_pair_survives_a_slow_human_selection"
+    },
+    "pairedProductHost": "updated permission host unchanged; OS-level human picker observed still open beyond the original launch deadline",
+    "modelCatalogDiagnostic": "a packaged workspace model enumeration timed out waiting for secrets/getAll; the system keychain call was observed pending"
+  },
+  "desktopUi": {
+    "egoBrowser": "local React components + isolated catalog fixture; default-off files, enabled app/file name collision, Enter chip selection, structured submission verified",
+    "electronL4": "debug form: default off, run host absent, catalog empty, passed",
+    "refreshPlacement": {
+      "navigationIcon": "display with pointer",
+      "section": "runtime and permissions, trailing header action",
+      "keyboardRefresh": "tested with ego-browser on actual React components and shipped stylesheet",
+      "gapToDividerCssPixels": 9,
+      "packagedElectronRegression": "failed on previous development package, passed on rebuilt package using keyboard activation"
+    }
+  },
+  "contractsAndRecovery": {
+    "l2": {
+      "passed": 268,
+      "failed": 0,
+      "skippedPlatform": 3,
+      "total": 271
+    },
+    "focusedVitest": 80,
+    "coreDesktopTests": 6,
+    "visionTransport": "Pi SDK OpenAI-compatible loopback; no image sent to changed receiver, one valid pixel reply, out-of-bounds rejected"
+  },
+  "windows": {
+    "x64": "Rust Core/NAPI clippy and private adapter/worker cargo check",
+    "arm64": "Rust Core/NAPI clippy and private adapter/worker cargo check",
+    "buildEnvironment": "macOS cross-target type checks with repository C placeholders; no Windows C linking or binary execution",
+    "interactiveWindows11": "not run",
+    "nativeInstallers": "not built here"
+  },
+  "dependencyGate": {
+    "driverRustsec": {
+      "edges": [
+        "normal",
+        "build"
+      ],
+      "driverVersion": "0.68.0",
+      "lockSha256": "a04ef148c3eff94101cc2ab8c2af403fced03e9e2bf6153244725cae3b3b0c54",
+      "advisoryDatabase": {
+        "advisory-count": 1594,
+        "last-commit": "8b46c1ad6c00f8bf237b4b12a64652364eb3b2e8",
+        "last-updated": "2026-12-01T18:08:24+01:00"
+      },
+      "fullLockVulnerabilities": 0,
+      "targetPackageCounts": {
+        "aarch64-apple-darwin": 336,
+        "x86_64-apple-darwin": 337,
+        "aarch64-pc-windows-msvc": 325,
+        "x86_64-pc-windows-msvc": 326
+      },
+      "findings": []
+    },
+    "productAudit": "blocked on development tool node-gyp → tar@7.5.23, GHSA-25mm-r35j-6hgm",
+    "published": false,
+    "piOverride": {
+      "dependent": "@earendil-works/pi-coding-agent@1.5.2",
+      "dependency": "minimatch",
+      "from": "11.0.3",
+      "to": "11.0.8",
+      "resolvedAfterNpmCi": "11.0.8",
+      "securityExceptionsAdded": 0
+    },
+    "npmProductionAudit": {
+      "info": 0,
+      "low": 2,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 2
+    }
+  }
+}

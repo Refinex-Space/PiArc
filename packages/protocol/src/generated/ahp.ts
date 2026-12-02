@@ -241,6 +241,10 @@ export type AhpMessage =
   | EnvironmentCallResponse
   | WebFetchRequest
   | WebFetchResponse
+  | ModelsComputerLocateRequest
+  | ModelsComputerLocateResponse
+  | ComputerRunRequest
+  | ComputerRunResponse
   | BrowserRunRequest
   | BrowserRunResponse
   | WebSearchRequest
@@ -443,6 +447,24 @@ export type InputMention =
       source: string;
       /**
        * Inclusive start.
+       */
+      start: number;
+    }
+  | {
+      /**
+       * Stable id from the local app catalog.
+       */
+      application: string;
+      /**
+       * Exclusive UTF-16 offset.
+       */
+      end: number;
+      /**
+       * Name shown in the chip.
+       */
+      label: string;
+      /**
+       * Inclusive UTF-16 offset.
        */
       start: number;
     }
@@ -1252,6 +1274,95 @@ export type DatabaseOperation =
  * How `content` was produced.
  */
 export type WebContentFormat = 'markdown' | 'text';
+/**
+ * Batch wrapper kept distinct from steps so batches cannot be nested.
+ */
+export type ComputerInput =
+  | ComputerStep
+  | {
+      batch: ComputerStep[];
+    };
+/**
+ * A model operation. A batch contains only individual steps.
+ */
+export type ComputerStep =
+  | {
+      op: 'applications';
+    }
+  | {
+      op: 'findApps';
+      query: string;
+    }
+  | {
+      app: string;
+      op: 'windows';
+    }
+  | {
+      app: string;
+      crop?: ComputerCrop | null;
+      image?: boolean | null;
+      op: 'observe';
+      query?: string | null;
+      window: string;
+    }
+  | {
+      app: string;
+      observation: string;
+      op: 'locate';
+      query: string;
+      window: string;
+    }
+  | {
+      app: string;
+      op: 'wait';
+      query: string;
+      timeoutMs: number;
+      window: string;
+    }
+  | {
+      action: ComputerAction;
+      app: string;
+      foreground?: boolean | null;
+      observation: string;
+      op: 'act';
+      window: string;
+    };
+/**
+ * Bounded native actions. Coordinates are pixels in the observation.
+ */
+export type ComputerAction =
+  | {
+      element: number;
+      kind: 'clickElement';
+    }
+  | {
+      kind: 'clickPoint';
+      x: number;
+      y: number;
+    }
+  | {
+      element: number;
+      kind: 'type';
+      text: string;
+    }
+  | {
+      key: string;
+      kind: 'key';
+    }
+  | {
+      amount: number;
+      direction: string;
+      kind: 'scroll';
+      x: number;
+      y: number;
+    }
+  | {
+      kind: 'drag';
+      toX: number;
+      toY: number;
+      x: number;
+      y: number;
+    };
 /**
  * Parameters of `web/searchBackend`: none.
  */
@@ -3644,6 +3755,10 @@ export interface PolicyToolsResponse {
  * The tools a deny rule without a specifier removes from the model's tool list.
  */
 export interface PolicyToolsResult {
+  /**
+   * A paired desktop is available to this trusted local main session.
+   */
+  computerAvailable?: boolean;
   /**
    * Canonical names to leave out of the next model request.
    */
@@ -8843,6 +8958,89 @@ export interface WebRedirect {
    * The absolute target URL.
    */
   url: string;
+}
+/**
+ * Request for `models/computerLocate`.
+ */
+export interface ModelsComputerLocateRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'models/computerLocate';
+  params: LocateRequest;
+}
+/**
+ * Only an isolated settings Host receives the ephemeral image after exact endpoint consent.
+ */
+export interface LocateRequest {
+  height?: number | null;
+  model: string;
+  png?: string | null;
+  provider: string;
+  query?: string | null;
+  recipient?: string | null;
+  width?: number | null;
+}
+/**
+ * Successful response to `models/computerLocate`.
+ */
+export interface ModelsComputerLocateResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: LocateReply;
+}
+/**
+ * No text produced by the vision model is released into the conversation.
+ */
+export interface LocateReply {
+  endpoint: string;
+  /**
+   * @minItems 2
+   * @maxItems 2
+   */
+  point?: [number, number] | null;
+}
+/**
+ * Request for `computer/run`.
+ */
+export interface ComputerRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'computer/run';
+  params: ComputerRunParams;
+}
+/**
+ * Exact input evaluated by the existing policy gate.
+ */
+export interface ComputerRunParams {
+  input: ComputerInput;
+  sessionId: string;
+  toolCallId: string;
+}
+/**
+ * A crop in the original native window pixel space.
+ */
+export interface ComputerCrop {
+  height: number;
+  width: number;
+  x: number;
+  y: number;
+}
+/**
+ * Successful response to `computer/run`.
+ */
+export interface ComputerRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: ComputerRunResult;
+}
+/**
+ * Bounded host results, in dispatch order. Core supplies the postcondition and disposition.
+ */
+export interface ComputerRunResult {
+  results: unknown[];
+  stopped: boolean;
 }
 /**
  * Request for `browser/run`.

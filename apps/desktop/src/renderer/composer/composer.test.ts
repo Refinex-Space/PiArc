@@ -258,3 +258,17 @@ it('serializes a resource chip with its stable id without treating it as a file 
   expect(result.text).toBe('@orders ');
   expect(result.spans).toEqual([{ resource: ref.id, label: 'orders', start: 0, end: 7 }]);
 });
+
+it('keeps an application mention distinct from plain text and uses UTF-16 offsets', () => {
+  const app = { kind: 'application' as const, id: 'd'.repeat(64), label: '计算器' };
+  const doc = composerSchema.node('doc', null, [
+    composerSchema.node('paragraph', null, [
+      composerSchema.text('🙂 '),
+      composerSchema.nodes.applicationMention.create(app),
+      composerSchema.text(' @计算器'),
+    ]),
+  ]);
+  const payload = serializeDoc(doc);
+  expect(payload.text).toBe('🙂 @计算器 @计算器');
+  expect(payload.spans).toEqual([{ application: app.id, label: app.label, start: 3, end: 7 }]);
+});

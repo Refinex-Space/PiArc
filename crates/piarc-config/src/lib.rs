@@ -46,6 +46,7 @@
 pub mod agents;
 pub mod auto_mode;
 pub mod claude;
+pub mod computer_use;
 pub mod diagnostics;
 pub mod executables;
 pub mod frontmatter;

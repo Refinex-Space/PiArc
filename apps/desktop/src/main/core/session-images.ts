@@ -23,6 +23,7 @@ interface Shot {
   readonly owner: WebContents;
   readonly mime: string;
   readonly bytes: Buffer;
+  readonly computer?: boolean;
 }
 
 const shots = new Map<string, Shot>();
@@ -124,17 +125,31 @@ export function registerSessionImageHandlers(register: RegisterHandler, dataDir:
     const mime = imageType(bytes);
     if (!mime || (!attachment && mime !== 'image/png' && mime !== 'image/jpeg'))
       throw new Error('Not an image');
-    watch(sender);
-    let held = bytes.byteLength;
-    let count = 0;
-    for (const shot of shots.values()) {
-      if (shot.owner !== sender) continue;
-      held += shot.bytes.byteLength;
-      count += 1;
-    }
-    if (held > POOL_BYTES || count >= POOL_COUNT) throw new Error('Too many active image previews');
-    const url = `piarc-document://${HOST}/${randomUUID()}`;
-    shots.set(url, { owner: sender, mime, bytes });
-    return url;
+    return holdSessionImage(sender, mime, bytes);
   });
+}
+
+/** Use the existing owner-bound preview URL pool for short-lived local desktop pixels. */
+export function holdSessionImage(
+  owner: WebContents,
+  mime: string,
+  bytes: Buffer,
+  computer = false,
+): string {
+  watch(owner);
+  let held = bytes.byteLength;
+  let count = 0;
+  for (const shot of shots.values()) {
+    if (shot.owner !== owner) continue;
+    held += shot.bytes.byteLength;
+    count += 1;
+  }
+  if (held > POOL_BYTES || count >= POOL_COUNT) throw new Error('Too many active image previews');
+  const url = `piarc-document://${HOST}/${randomUUID()}`;
+  shots.set(url, { owner, mime, bytes, computer });
+  if (computer) setTimeout(() => shots.delete(url), 60000).unref();
+  return url;
+}
+export function revokeComputerImages(): void {
+  for (const [url, entry] of shots) if (entry.computer) shots.delete(url);
 }

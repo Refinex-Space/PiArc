@@ -645,6 +645,7 @@ impl SessionActor {
             .map(str::to_owned);
         match notification.method.as_str() {
             "turn/started" => {
+                self.ctx.tool_io.computer.invalidate_observations(&self.id);
                 if let Some(turn) = &turn {
                     self.ctx.tool_io.turn_started(&self.id, turn);
                 }
@@ -655,6 +656,11 @@ impl SessionActor {
             }
             "item/completed" => {
                 let item = notification.params.payload.get("item");
+                if item.is_some_and(|v| {
+                    matches!(v["type"].as_str(), Some("contextCompaction" | "compaction"))
+                }) {
+                    self.ctx.tool_io.computer.invalidate_observations(&self.id);
+                }
                 if let Some(id) = item.and_then(|i| i.get("itemId")).and_then(Value::as_str) {
                     self.ctx.tool_io.finish_tool(&self.id, id);
                 }

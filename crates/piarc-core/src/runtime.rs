@@ -820,6 +820,7 @@ fn open_storage(
     managed.spawn_poll(handle, cancel.child_token());
     let storage = Storage::open(dirs.with_home(config.home.clone()).with_managed(managed))?;
     storage.with(|s| s.recover_environment_operations())??;
+    storage.with(|s| s.recover_computer_operations(crate::storage::now_ms()))??;
     Ok(storage)
 }
 
@@ -835,6 +836,7 @@ fn state_tool_io(
     ToolIo::with_notices(
         ToolIoConfig {
             document_reader: config.sessions.document_reader.clone(),
+            computer_dir: config.sessions.computer_dir.clone(),
             observer: config.tool_observer.clone(),
             home: config.home.clone(),
             command_env: config

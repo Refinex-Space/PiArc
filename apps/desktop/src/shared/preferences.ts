@@ -100,6 +100,7 @@ export interface Preferences {
   readonly git: GitPreferences;
   /** B5.5: the built-in browser's settings (the user's file only; Core reads two of them). */
   readonly browser: BrowserSettings;
+  readonly computerEnabled: boolean;
   /** ADR-0094: voice dictation (the user's file only; Core reads the same keys). */
   readonly voiceDictation: VoicePreferences;
 }
@@ -356,6 +357,7 @@ export const DEFAULT_PREFERENCES: Preferences = {
     prInstructions: '',
     reviewPresentation: 'inline',
   },
+  computerEnabled: false,
   browser: {
     agentEnabled: true,
     revealOnAgentUse: true,
@@ -483,6 +485,7 @@ export function preferencesFrom(settings: unknown): Preferences {
     },
     git: gitFrom(file.git),
     browser: browserFrom(file.browser),
+    computerEnabled: isRecord(file.computerUse) && file.computerUse.enabled === true,
     voiceDictation: voiceFrom(file.voiceDictation),
   };
 }

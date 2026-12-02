@@ -32,6 +32,12 @@ const symbols: Record<string, ReactNode> = {
       <path d="M4.2 9.4a5.8 5.8 0 0 0 11.6 0 M10 15.2v2.6" />
     </>
   ),
+  computer: (
+    <>
+      <path d="M8.5 14H4a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 4 3h12a1.5 1.5 0 0 1 1.5 1.5V8M8 14v3m-2.5 0h5" />
+      <path d="m11 9 6.6 3.6-3 .8-1.3 3.3Z" />
+    </>
+  ),
   terminal: <path d="m3 5 5 5-5 5m7 0h7" />,
   browser: (
     <>

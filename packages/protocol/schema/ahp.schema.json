@@ -2478,6 +2478,400 @@
       "required": ["progress", "answers"],
       "type": "object"
     },
+    "ComputerAction": {
+      "description": "Bounded native actions. Coordinates are pixels in the observation.",
+      "oneOf": [
+        {
+          "properties": {
+            "element": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "clickElement",
+              "type": "string"
+            }
+          },
+          "required": ["kind", "element"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "clickPoint",
+              "type": "string"
+            },
+            "x": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "y": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["kind", "x", "y"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "element": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "type",
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "element", "text"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "key",
+              "type": "string"
+            }
+          },
+          "required": ["kind", "key"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "amount": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "direction": {
+              "type": "string"
+            },
+            "kind": {
+              "const": "scroll",
+              "type": "string"
+            },
+            "x": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "y": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["kind", "x", "y", "direction", "amount"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "kind": {
+              "const": "drag",
+              "type": "string"
+            },
+            "toX": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "toY": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "x": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "y": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["kind", "x", "y", "toX", "toY"],
+          "type": "object"
+        }
+      ]
+    },
+    "ComputerCrop": {
+      "description": "A crop in the original native window pixel space.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "y": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["x", "y", "width", "height"],
+      "type": "object"
+    },
+    "ComputerInput": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ComputerStep"
+        },
+        {
+          "properties": {
+            "batch": {
+              "items": {
+                "$ref": "#/$defs/ComputerStep"
+              },
+              "type": "array"
+            }
+          },
+          "required": ["batch"],
+          "type": "object"
+        }
+      ],
+      "description": "Batch wrapper kept distinct from steps so batches cannot be nested."
+    },
+    "ComputerRunParams": {
+      "description": "Exact input evaluated by the existing policy gate.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/ComputerInput"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "ComputerRunRequest": {
+      "description": "Request for `computer/run`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "computer/run",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/ComputerRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "ComputerRunResponse": {
+      "description": "Successful response to `computer/run`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/ComputerRunResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "ComputerRunResult": {
+      "description": "Bounded host results, in dispatch order. Core supplies the postcondition and disposition.",
+      "properties": {
+        "results": {
+          "items": true,
+          "type": "array"
+        },
+        "stopped": {
+          "type": "boolean"
+        }
+      },
+      "required": ["results", "stopped"],
+      "type": "object"
+    },
+    "ComputerStep": {
+      "description": "A model operation. A batch contains only individual steps.",
+      "oneOf": [
+        {
+          "description": "Apps the user selected in this session.",
+          "properties": {
+            "op": {
+              "const": "applications",
+              "type": "string"
+            }
+          },
+          "required": ["op"],
+          "type": "object"
+        },
+        {
+          "description": "Search the installed catalog after explicit approval to release matching names.",
+          "properties": {
+            "op": {
+              "const": "findApps",
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "query"],
+          "type": "object"
+        },
+        {
+          "description": "Eligible windows of one selected app.",
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "op": {
+              "const": "windows",
+              "type": "string"
+            }
+          },
+          "required": ["op", "app"],
+          "type": "object"
+        },
+        {
+          "description": "Observe controls. Search text is matched locally; labels and text values are not copied to the model.",
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "crop": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ComputerCrop"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "image": {
+              "type": ["boolean", "null"]
+            },
+            "op": {
+              "const": "observe",
+              "type": "string"
+            },
+            "query": {
+              "type": ["string", "null"]
+            },
+            "window": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "app", "window"],
+          "type": "object"
+        },
+        {
+          "description": "Find a point in a previously observed local frame through an approved isolated vision call.",
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "observation": {
+              "type": "string"
+            },
+            "op": {
+              "const": "locate",
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "window": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "app", "window", "observation", "query"],
+          "type": "object"
+        },
+        {
+          "description": "Check a fresh local accessibility postcondition until the wall-clock deadline.",
+          "properties": {
+            "app": {
+              "type": "string"
+            },
+            "op": {
+              "const": "wait",
+              "type": "string"
+            },
+            "query": {
+              "type": "string"
+            },
+            "timeoutMs": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "window": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "app", "window", "query", "timeoutMs"],
+          "type": "object"
+        },
+        {
+          "description": "A single change against one still-current qualified observation.",
+          "properties": {
+            "action": {
+              "$ref": "#/$defs/ComputerAction"
+            },
+            "app": {
+              "type": "string"
+            },
+            "foreground": {
+              "type": ["boolean", "null"]
+            },
+            "observation": {
+              "type": "string"
+            },
+            "op": {
+              "const": "act",
+              "type": "string"
+            },
+            "window": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "app", "window", "observation", "action"],
+          "type": "object"
+        }
+      ]
+    },
     "ConflictChoice": {
       "description": "The user's choice for a conflicting file.",
       "properties": {
@@ -10668,6 +11062,34 @@
         },
         {
           "additionalProperties": false,
+          "description": "A local desktop app selected by the user; it identifies a target without granting control.",
+          "properties": {
+            "application": {
+              "description": "Stable id from the local app catalog.",
+              "type": "string"
+            },
+            "end": {
+              "description": "Exclusive UTF-16 offset.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "label": {
+              "description": "Name shown in the chip.",
+              "type": "string"
+            },
+            "start": {
+              "description": "Inclusive UTF-16 offset.",
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["application", "label", "start", "end"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
           "description": "A resource from the active environment.",
           "properties": {
             "end": {
@@ -11695,6 +12117,58 @@
         }
       },
       "required": ["port", "taskId", "kind", "title"],
+      "type": "object"
+    },
+    "LocateReply": {
+      "description": "No text produced by the vision model is released into the conversation.",
+      "properties": {
+        "endpoint": {
+          "type": "string"
+        },
+        "point": {
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": ["array", "null"]
+        }
+      },
+      "required": ["endpoint"],
+      "type": "object"
+    },
+    "LocateRequest": {
+      "description": "Only an isolated settings Host receives the ephemeral image after exact endpoint consent.",
+      "properties": {
+        "height": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "model": {
+          "type": "string"
+        },
+        "png": {
+          "type": ["string", "null"]
+        },
+        "provider": {
+          "type": "string"
+        },
+        "query": {
+          "type": ["string", "null"]
+        },
+        "recipient": {
+          "type": ["string", "null"]
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["provider", "model"],
       "type": "object"
     },
     "LoginCancelParams": {
@@ -13857,6 +14331,43 @@
       "required": ["provider", "model", "tokens", "priceSource"],
       "type": "object"
     },
+    "ModelsComputerLocateRequest": {
+      "description": "Request for `models/computerLocate`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "models/computerLocate",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LocateRequest"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "ModelsComputerLocateResponse": {
+      "description": "Successful response to `models/computerLocate`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/LocateReply"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
     "ModelsCredentialParams": {
       "description": "Stores or deletes a credential using the settings Host.",
       "properties": {
@@ -15582,6 +16093,10 @@
     "PolicyToolsResult": {
       "description": "The tools a deny rule without a specifier removes from the model's tool list.",
       "properties": {
+        "computerAvailable": {
+          "description": "A paired desktop is available to this trusted local main session.",
+          "type": "boolean"
+        },
         "denied": {
           "description": "Canonical names to leave out of the next model request.",
           "items": {
@@ -23641,6 +24156,18 @@
     },
     {
       "$ref": "#/$defs/WebFetchResponse"
+    },
+    {
+      "$ref": "#/$defs/ModelsComputerLocateRequest"
+    },
+    {
+      "$ref": "#/$defs/ModelsComputerLocateResponse"
+    },
+    {
+      "$ref": "#/$defs/ComputerRunRequest"
+    },
+    {
+      "$ref": "#/$defs/ComputerRunResponse"
     },
     {
       "$ref": "#/$defs/BrowserRunRequest"

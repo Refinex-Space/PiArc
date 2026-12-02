@@ -88,8 +88,14 @@ function HomeForm({
     },
   });
   const mentions = useMemo(
-    () => coreMentions(workspace, ui.composer?.maxSearchResults ?? 20, environment.resources),
-    [workspace, ui.composer?.maxSearchResults, environment.resources],
+    () =>
+      coreMentions(
+        workspace,
+        ui.composer?.maxSearchResults ?? 20,
+        environment.resources,
+        preferences.computerEnabled,
+      ),
+    [workspace, ui.composer?.maxSearchResults, environment.resources, preferences.computerEnabled],
   );
   // The shell opens a draft session for the tools in this folder; a worktree waits (ADR-0099).
   const { report: reportTools, sessionId: draftId } = ui.homeTools;

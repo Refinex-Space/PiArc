@@ -33,7 +33,10 @@
     "l3": "node scripts/l3/run.mjs"
   },
   "overrides": {
-    "cross-spawn": "7.1.2"
+    "cross-spawn": "7.1.2",
+    "@earendil-works/pi-coding-agent@1.5.2": {
+      "minimatch": "11.0.8"
+    }
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

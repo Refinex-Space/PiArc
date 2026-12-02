@@ -37,6 +37,7 @@ import { ProxyPage } from './ProxyPage.js';
 import { VoicePage } from './VoicePage.js';
 import { EnvironmentsPage } from './EnvironmentsPage.js';
 import { GitPage } from './GitPage.js';
+import { ComputerPage } from './ComputerPage.js';
 import { BrowserPage } from './BrowserPage.js';
 import { ProvidersPage } from './ProvidersPage.js';
 import { ManagedBadge, useIsManaged } from './managed.js';
@@ -771,6 +772,14 @@ export function registerBuiltInSettingsPages(): void {
     title: 'panel.terminal',
     order: 40,
     component: TerminalPage,
+  });
+  registerSettingsPage({
+    id: 'computer',
+    group: 'tools',
+    description: 'settings.description.computer',
+    title: 'settings.computer',
+    order: 39,
+    component: ComputerPage,
   });
   registerSettingsPage({
     id: 'browser',

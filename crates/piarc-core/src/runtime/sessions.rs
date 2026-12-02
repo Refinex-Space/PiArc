@@ -24,6 +24,20 @@ impl CoreRuntime {
         Ok(())
     }
 
+    /// Locally initiated desktop preferences, connection and app-picker requests.
+    ///
+    /// # Errors
+    /// As for opening a workspace; operational errors go to the completion callback.
+    pub fn computer_admin(
+        &self,
+        request: String,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(done, move |hub| async move {
+            hub.computer_admin(&request).await
+        })
+    }
+
     /// Opens a workspace: starts its Agent Host at once and answers once it is ready (the
     /// workspace as in `core/workspaces`).
     ///

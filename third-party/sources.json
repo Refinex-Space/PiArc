@@ -337,6 +337,38 @@
       },
       "usedBy": "not in release artefacts: downloaded at the user's request into the cache directory (ADR-0097)",
       "addedBy": "voice dictation (ADR-0097)"
+    },
+    {
+      "id": "openai-codex-computer-policy",
+      "name": "OpenAI Codex Computer Use application identity configuration",
+      "version": "bda8fc3",
+      "license": "Apache-2.0",
+      "licenseFile": "third-party/licenses/openai-codex.LICENSE",
+      "copyright": "Copyright 2025 OpenAI",
+      "source": {
+        "repository": "https://github.com/openai/codex",
+        "commit": "bda8fc3c042a6035e2349500e625633be0eeb454",
+        "path": "codex-rs/config/src/computer_use.rs"
+      },
+      "usedBy": "crates/piarc-config/src/computer_use.rs",
+      "addedBy": "native computer use",
+      "notes": "Adapted application identity fields to PiArc JSON layers. PiArc owns validation, policy evaluation and control leases. No prompts or desktop components imported."
+    },
+    {
+      "id": "cua-driver",
+      "name": "Cua Driver (PiArc source build)",
+      "version": "0.68.0",
+      "license": "MIT",
+      "licenseFile": "third-party/licenses/cua-driver-0.68.0.LICENSE",
+      "copyright": "Copyright (c) 2025 Cua AI, Inc.",
+      "source": {
+        "repository": "https://github.com/trycua/cua",
+        "commit": "cb4f8dbe279c9f815efdef888ec938fb89bab8d6",
+        "path": "libs/cua-driver/rust"
+      },
+      "usedBy": "PiArc native computer-control private worker (ADR-0127). One executable per target.",
+      "addedBy": "native computer use",
+      "notes": "PiArc modifications and resulting lock are in third-party/cua-driver/. The artifact includes upstream notices, target-specific Cargo notices, component source URLs and checksums. No UIAccess helper or optional perception extension is staged."
     }
   ]
 }

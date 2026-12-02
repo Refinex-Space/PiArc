@@ -14,6 +14,18 @@ type ResolveRoute = ThreadsafeFunction<String, Promise<Vec<String>>, String, Sta
 
 #[napi]
 impl CoreRuntime {
+    /// Main-window computer settings and local catalog. Never accepts a native input command.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn computer_admin<'env>(
+        &self,
+        env: &'env Env,
+        request_json: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.computerAdmin", |core, done| {
+            core.computer_admin(request_json, done)
+        })
+    }
+
     /// Installs the main-process route resolver. Guest pages cannot call this export.
     #[napi(catch_unwind)]
     pub fn set_browser_proxy_resolver(

@@ -35,6 +35,11 @@ export class PreferenceStore {
     return this.current;
   }
 
+  async refresh(): Promise<void> {
+    const updated = await this.load();
+    for (const listener of this.listeners) listener(updated);
+  }
+
   get(): Preferences {
     return this.current;
   }

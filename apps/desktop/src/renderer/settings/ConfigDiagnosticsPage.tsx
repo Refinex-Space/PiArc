@@ -42,6 +42,7 @@ const REASONS = [
   'projectAutoMode',
   'projectGit',
   'projectBrowser',
+  'computerConsent',
   'projectVoice',
   'platform',
   'unsupported',

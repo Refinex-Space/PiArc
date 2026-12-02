@@ -24,6 +24,7 @@ import { registerEventHandlers } from './core/event-ipc.js';
 import { hasTestingExports } from './core/load.js';
 import { EventRouter } from './core/router.js';
 import { registerTerminalHandlers, TerminalOwners } from './core/terminal-ipc.js';
+import { registerComputerHandlers } from './core/computer-ipc.js';
 import { registerPermissionHandlers } from './core/permissions-ipc.js';
 import { registerSandboxHandlers } from './core/sandbox-ipc.js';
 import { registerUsageHandlers } from './core/usage-ipc.js';
@@ -571,6 +572,14 @@ function start(dirs: DataDirs): void {
       },
     );
     const terminalOwners = new TerminalOwners(core.runtime);
+    registerComputerHandlers(
+      registerHandler,
+      core.runtime,
+      () => appShell.t(),
+      () => preferences.refresh(),
+      (id) => terminalOwners.hasRecentInput(id),
+      (id) => appShell.mainWindows().some((win) => win.webContents.id === id),
+    );
     const diagramFolder = devServer
       ? path.join(app.getAppPath(), 'src', 'renderer', 'public', 'markdown-diagram')
       : bundlePath('renderer', MAIN_WINDOW_VITE_NAME, 'markdown-diagram');

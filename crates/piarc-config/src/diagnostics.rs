@@ -115,6 +115,8 @@ pub enum IgnoreReason {
     ProjectGit,
     /// The built-in browser's settings apply from the user's own file only (B5.5).
     ProjectBrowser,
+    /// Desktop control requires explicit local-user consent.
+    ComputerConsent,
     /// A project layer set voice dictation (`voiceDictation`), which Core reads from the user's
     /// file only (ADR-0094).
     ProjectVoice,
@@ -334,7 +336,9 @@ impl Settings {
                 && (pointer == "/browser" || pointer.starts_with("/browser/"));
             let project_voice = self.ignored_voice.contains(&spec.id)
                 && (pointer == "/voiceDictation" || pointer.starts_with("/voiceDictation/"));
-            let reason = if managed_only {
+            let reason = if pointer == "/computerUse" || pointer.starts_with("/computerUse/") {
+                IgnoreReason::ComputerConsent
+            } else if managed_only {
                 IgnoreReason::ManagedOnly
             } else if memory {
                 IgnoreReason::ProjectMemory

@@ -14,18 +14,48 @@ export function coreMentions(
   root: string | undefined,
   limit: number,
   resources: readonly ResourceMention[] = [],
+  computerEnabled = false,
 ): MentionSource {
   const searchId = `mention-${crypto.randomUUID()}`;
   return {
+    includesApplications: computerEnabled,
     acceptsResource: (id, environment) =>
       resources.some((r) => r.id === id && r.environment === environment),
     search: async (query) => {
       if (root === undefined) {
         return [];
       }
-      const value: unknown = JSON.parse(
-        await window.piarc.searchFiles(searchId, root, query, limit),
-      );
+      const [fileResult, appResult] = await Promise.all([
+        window.piarc.searchFiles(searchId, root, query, limit).catch((error: unknown) => {
+          if (!computerEnabled && resources.length === 0) throw error;
+          console.warn('[composer] file search unavailable', error);
+          return '{"results":[]}';
+        }),
+        computerEnabled
+          ? window.piarc
+              .computerAdmin({ op: 'search', query, workspace: root })
+              .catch((error: unknown) => {
+                console.warn('[composer] native catalog unavailable', error);
+                return '[]';
+              })
+          : Promise.resolve('[]'),
+      ]);
+      const value: unknown = JSON.parse(fileResult);
+      const catalog: unknown = JSON.parse(appResult);
+      const apps: MentionData[] = Array.isArray(catalog)
+        ? catalog.flatMap((a: unknown): MentionData[] =>
+            isRecord(a) && typeof a.id === 'string' && typeof a.name === 'string'
+              ? [
+                  {
+                    kind: 'application',
+                    id: a.id,
+                    label: a.name,
+                    ...(typeof a.icon === 'string' ? { icon: a.icon } : {}),
+                  },
+                ]
+              : [],
+          )
+        : [];
       const results = isRecord(value) && Array.isArray(value.results) ? value.results : [];
       const needle = query.toLowerCase();
       const references = resources
@@ -36,7 +66,7 @@ export function coreMentions(
           ? [{ id: result.path, label: result.name, path: result.path }]
           : [],
       );
-      return [...references, ...files].slice(0, limit);
+      return [...apps.slice(0, 5), ...references, ...files].slice(0, limit);
     },
     cancel: () => {
       window.piarc.cancelFileSearch(searchId).catch((error: unknown) => {

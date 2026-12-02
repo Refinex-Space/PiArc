@@ -2375,11 +2375,13 @@ name = "piarc-core"
 version = "0.0.0"
 dependencies = [
  "base64",
+ "cc",
  "encoding_rs",
  "getrandom 0.4.3",
  "hmac",
  "http",
  "jsonschema",
+ "libc",
  "minisign-verify",
  "nix 0.28.0",
  "piarc-browser-import",
@@ -2413,6 +2415,7 @@ dependencies = [
  "tracing",
  "unicode-normalization",
  "windows-registry",
+ "windows-sys 0.61.2",
  "zeroize",
 ]
 

@@ -878,6 +878,23 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
     // it from project layers): Core reads `agentEnabled` and `approvalTimeout`, the desktop
     // client the rest.
     Field {
+        name: "computerUse",
+        shape: Shape::Object(&[
+            Field {
+                name: "enabled",
+                shape: Shape::Bool,
+            },
+            Field {
+                name: "cursor",
+                shape: Shape::Bool,
+            },
+            Field {
+                name: "appAccess",
+                shape: Shape::Any,
+            },
+        ]),
+    },
+    Field {
         name: "browser",
         shape: Shape::Object(&[
             Field {

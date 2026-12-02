@@ -27,6 +27,7 @@
 | THR-17 | 浏览器凭据 | 4 | 3 | 0 | 1 | 0 | 13 |
 | THR-18 | 麦克风与听写内容 | 5 | 4 | 0 | 1 | 0 | 11 |
 | THR-19 | 语音模型篡改 | 3 | 3 | 0 | 0 | 0 | 8 |
+| THR-20 | 桌面授权失效后继续输入 | 3 | 3 | 0 | 0 | 0 | 5 |
 
 ## THR-01 提示注入导致破坏性操作
 
@@ -207,3 +208,11 @@
 | 打包产物的 `speech/` 与锁文件逐个文件一致，没有多余文件，发布构建没有测试音源 | 自动化 | CI `scripts/ci/check-app-layout.mjs` |
 | 缺失或损坏的文件被识别，不加载 | 自动化 | Rust `crates/piarc-speech/src/models.rs` · verification_reports_missing_and_damaged_files<br>Rust `crates/piarc-speech/src/models.rs` · a_staged_download_that_fails_verification_is_removed |
 | 只接受 https 与清单里的主机；直连本地地址被拒；哈希不符或超长的文件删除；经用户代理时只发 CONNECT | 自动化 | Rust `crates/piarc-speech/src/models.rs` · enhanced_manifest_parses_and_pins_revisions<br>Rust `crates/piarc-web/tests/download.rs` · redirects_follow_allowed_hosts_only<br>Rust `crates/piarc-web/tests/download.rs` · a_direct_connection_to_a_local_address_is_refused<br>Rust `crates/piarc-web/tests/download.rs` · a_wrong_checksum_or_extra_bytes_remove_the_file<br>Rust `crates/piarc-web/tests/download.rs` · the_proxy_carries_the_download_through_connect |
+
+## THR-20 桌面授权失效后继续输入
+
+| 对策 | 类型 | 测试与依据 |
+|---|---|---|
+| 停止可取消在途调用并切断排队输入，迟到的调用不能重新登记授权 | 自动化 | Rust `crates/piarc-core/src/computer/transport.rs` · thr20_stop_cuts_queued_input_and_cannot_replay_a_lost_ack<br>Rust `crates/piarc-core/src/computer/mod.rs` · thr20_cancelled_call_cannot_recreate_observation_or_consent<br>Rust `crates/piarc-core/src/computer/mod.rs` · thr20_desktop_leases_are_scoped_and_stop_invalidates_all_pending_calls |
+| 同一窗口换代或执行操作时移除 Core 保留的坐标与图像依据 | 自动化 | Rust `crates/piarc-core/src/computer/mod.rs` · thr20_image_expires_when_its_observation_is_replaced_or_claimed |
+| 已预留及已开始投递的记录有不同的恢复状态，重复操作标识拒绝插入 | 自动化 | Rust `crates/piarc-store/tests/computer.rs` · thr20_pending_input_is_reconciled_without_replay_or_a_fabricated_success |

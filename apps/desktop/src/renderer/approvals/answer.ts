@@ -12,7 +12,8 @@ export async function answerRequest(
   const { sessionId, requestId, revision, connectionEpoch } = request;
   const body = { sessionId, requestId, revision, connectionEpoch, ...answer };
   const raw =
-    request.tool === 'EnvironmentChange' && answer.decision === 'allowOnce'
+    (request.tool === 'EnvironmentChange' || request.tool === 'ComputerControl') &&
+    answer.decision === 'allowOnce'
       ? await window.piarc.confirmEnvironmentOperation(body)
       : await window.piarc.answerApproval(body);
   const value: unknown = JSON.parse(raw);

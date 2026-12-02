@@ -34,6 +34,7 @@
 
 mod browser;
 mod browser_import;
+pub(crate) mod computer_vision;
 mod create;
 mod dev_servers;
 mod diagnostics;
@@ -124,6 +125,8 @@ pub struct SessionsConfig {
     pub launch: Option<AgentHostLaunch>,
     /// Absolute path of the document reader supplied by the trusted application host.
     pub document_reader: Option<PathBuf>,
+    /// Application-owned native desktop adapter directory.
+    pub computer_dir: Option<PathBuf>,
     /// Idle time after which a workspace's Agent Host is stopped.
     pub idle_timeout: Duration,
     /// The clock of the idle timer.
@@ -149,6 +152,7 @@ impl Default for SessionsConfig {
         Self {
             launch: None,
             document_reader: None,
+            computer_dir: None,
             idle_timeout: DEFAULT_IDLE_TIMEOUT,
             clock: Arc::new(crate::clock::SystemClock),
             tune_host: None,
@@ -438,10 +442,93 @@ impl Hub {
         check_session_id(&id)?;
         if let Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) = &op {
             input.check(&self.attachments_dir(&id))?;
+            let session = self.live(&id).ok_or_else(|| session_not_found(&id))?;
+            for mention in &input.mentions {
+                if let piarc_protocol::input::InputMention::Application {
+                    application, label, ..
+                } = mention
+                {
+                    let desktop = &self.ctx.tool_io.computer;
+                    if !desktop.ready(&session.workspace) || !desktop.ready(&session.cwd) {
+                        return Err(crate::computer::error("desktopUnavailable"));
+                    }
+                    // A restored draft must resolve against the live catalog again.
+                    let rows = desktop.search(label).await?;
+                    if !rows.as_array().is_some_and(|items| {
+                        items
+                            .iter()
+                            .any(|r| r["id"] == *application && r["name"] == *label)
+                    }) {
+                        return Err(crate::computer::error("staleApplication"));
+                    }
+                    self.ctx.tool_io.computer.select(&id, application, label)?;
+                }
+            }
         }
         match self.live(&id) {
             Some(session) => session.op(op).await,
             None => Err(session_not_found(&id)),
+        }
+    }
+
+    pub(crate) async fn computer_admin(&self, raw: &str) -> Result<Value> {
+        #[derive(serde::Deserialize)]
+        #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
+        enum Admin {
+            Status,
+            Enable,
+            Disable,
+            Connect,
+            Stop,
+            Pause,
+            Resume,
+            Cursor {
+                enabled: bool,
+            },
+            Search {
+                workspace: std::path::PathBuf,
+                query: String,
+            },
+            Detail {
+                #[serde(rename = "sessionId")]
+                session_id: String,
+            },
+        }
+        let c = &self.ctx.tool_io.computer;
+        match serde_json::from_str(raw).map_err(|_| crate::computer::error("invalidRequest"))? {
+            Admin::Status => Ok(c.status().await),
+            Admin::Enable => c.configure(true).await,
+            Admin::Disable => c.configure(false).await,
+            Admin::Connect => c.connect().await,
+            Admin::Stop => {
+                c.stop().await;
+                Ok(c.status().await)
+            }
+            Admin::Cursor { enabled } => c.set_cursor(enabled).await,
+            Admin::Search { query, workspace } => {
+                if !workspace.is_absolute() || !c.ready(&workspace) {
+                    return Ok(serde_json::json!([]));
+                }
+                c.search(&query).await
+            }
+            Admin::Pause => {
+                c.pause().await;
+                Ok(c.status().await)
+            }
+            Admin::Resume => c.resume().await,
+            Admin::Detail { session_id } => {
+                check_session_id(&session_id)?;
+                let png = c.local_preview(&session_id);
+                let target = c.selected(&session_id);
+                let history = self
+                    .ctx
+                    .storage
+                    .run(move |s| s.computer_history(&session_id))
+                    .await??;
+                Ok(
+                    serde_json::json!({"preview":png,"targets":target["apps"],"history":history,"status":c.status().await}),
+                )
+            }
         }
     }
 
@@ -779,6 +866,7 @@ impl Hub {
     /// Ordered shutdown: refuses new workspaces and sessions, then stops every Agent Host
     /// (`host/shutdown`, which closes their sessions) and waits for them.
     pub async fn shutdown(&self) {
+        self.ctx.tool_io.computer.stop().await;
         // Background tasks end with PiArc and are recorded as interrupted (T32).
         self.ctx.tool_io.tasks().shutdown().await;
         let workspaces: Vec<workspace::WorkspaceHandle> = {

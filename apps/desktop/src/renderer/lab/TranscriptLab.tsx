@@ -390,7 +390,7 @@ export function TranscriptLab() {
           kind: intent,
           text: payload.text,
           mentions: payload.mentions.map((mention) =>
-            mention.kind === 'resource' ? mention.id : mention.path,
+            'path' in mention ? mention.path : mention.id,
           ),
         });
         clientIds.current += 1;
@@ -413,7 +413,7 @@ export function TranscriptLab() {
       mentionChosen(mention) {
         actions.push({
           kind: 'mentionChosen',
-          path: mention.kind === 'resource' ? mention.id : mention.path,
+          path: 'path' in mention ? mention.path : mention.id,
         });
       },
     }),

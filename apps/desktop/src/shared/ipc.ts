@@ -13,6 +13,7 @@ import type {
 
 import type { ResourceTarget, ResourceEditInput, ResourceAction } from './environment-resources.js';
 import type { EnvironmentChoice } from './environment-selection.js';
+import type { ComputerAdmin } from './computer.js';
 import type { CatalogChange } from './environments.js';
 import type { ImageInput, ImageSettingsRequest } from './markdown-images.js';
 import type { ProjectRequest } from './project-files.js';
@@ -174,6 +175,7 @@ export const IPC_CHANNELS = {
   marketDetail: 'piarc:market.detail',
   marketRefresh: 'piarc:market.refresh',
   marketInstall: 'piarc:market.install',
+  computerAdmin: 'piarc:computer.admin',
   updateStatus: 'piarc:updates.status',
   updateCheck: 'piarc:updates.check',
   updateDownload: 'piarc:updates.download',
@@ -1246,6 +1248,7 @@ export interface PiarcApi {
    * In-app updates (ADR-0111) as `UpdateStatus` JSON; changes and download progress arrive on
    * `core/updates`.
    */
+  computerAdmin(request: ComputerAdmin): Promise<string>;
   updateStatus(): Promise<string>;
   /** Reads the latest release through the user's proxy; answers `UpdateStatus` JSON. */
   checkForUpdates(): Promise<string>;

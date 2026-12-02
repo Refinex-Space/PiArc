@@ -420,14 +420,22 @@ export function Conversation({
       setError(reason(e));
     },
   });
+  const computerEnabled = useApp().preferences.computerEnabled;
   const mentions = useMemo(
     () =>
       coreMentions(
         session?.cwd ?? session?.workspace,
         ui.composer?.maxSearchResults ?? 20,
         environment.resources,
+        computerEnabled,
       ),
-    [session?.cwd, session?.workspace, ui.composer?.maxSearchResults, environment.resources],
+    [
+      session?.cwd,
+      session?.workspace,
+      ui.composer?.maxSearchResults,
+      environment.resources,
+      computerEnabled,
+    ],
   );
   // Built-in commands map to features the app already has (ADR-0054 rule 13).
   const runBuiltin = useCallback(

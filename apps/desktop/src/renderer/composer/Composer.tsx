@@ -114,6 +114,7 @@ export interface ComposerHandlers {
 
 /** Where `@` candidates come from (Core's file search; a fixed list on the prototype page). */
 export interface MentionSource {
+  readonly includesApplications?: boolean;
   /** The candidates for `query`; a newer call supersedes an older one. */
   search(query: string): Promise<readonly MentionData[]>;
   /** Resource references are usable only while this source advertises the same binding. */
@@ -811,7 +812,11 @@ export function Composer({
     },
     {
       id: 'mention',
-      label: t('composer.mentions.label'),
+      label: t(
+        mentions.includesApplications
+          ? 'composer.mentions.appsAndFiles'
+          : 'composer.mentions.label',
+      ),
       icon: <FileCodeCornerIcon />,
       run: () => {
         const editor = viewRef.current;
@@ -917,16 +922,33 @@ export function Composer({
     >
       {above}
       {mention.active ? (
-        <ComposerPanel anchor={panelAnchor} label={t('composer.mentions.label')}>
+        <ComposerPanel
+          anchor={panelAnchor}
+          label={t(
+            mentions.includesApplications
+              ? 'composer.mentions.appsAndFiles'
+              : 'composer.mentions.label',
+          )}
+        >
           <ul
             className="interactive-list composer-popup mention-popup"
             role="listbox"
             data-testid="mention-popup"
-            aria-label={t('composer.mentions.label')}
+            aria-label={t(
+              mentions.includesApplications
+                ? 'composer.mentions.appsAndFiles'
+                : 'composer.mentions.label',
+            )}
           >
             {matches.length === 0 ? (
               <li className="mention-empty">
-                {searching ? t('composer.mentions.searching') : t('composer.mentions.none')}
+                {t(
+                  searching
+                    ? 'composer.mentions.searching'
+                    : mentions.includesApplications
+                      ? 'composer.mentions.noCandidates'
+                      : 'composer.mentions.none',
+                )}
               </li>
             ) : (
               matches.map((candidate, index) => (
@@ -946,10 +968,18 @@ export function Composer({
                     }
                   }}
                 >
-                  {candidate.kind === 'resource' ? <LayersIcon /> : <FileCodeCornerIcon />}
+                  {candidate.kind === 'application' && candidate.icon ? (
+                    <img src={candidate.icon} alt="" width={16} height={16} />
+                  ) : candidate.kind === 'application' || candidate.kind === 'resource' ? (
+                    <LayersIcon />
+                  ) : (
+                    <FileCodeCornerIcon />
+                  )}
                   <span className="mention-label">{candidate.label}</span>
                   {/* A file at the root has no folder to add to its name. */}
-                  {candidate.kind === 'resource' ? (
+                  {candidate.kind === 'application' ? (
+                    <span className="mention-path">{t('computer.origin')}</span>
+                  ) : candidate.kind === 'resource' ? (
                     <span className="mention-path">
                       {t('env.mentionResource', { type: candidate.resourceType })}
                     </span>

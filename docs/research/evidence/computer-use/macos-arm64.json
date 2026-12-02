@@ -1,0 +1,1587 @@
+{
+  "date": "2026-12-01",
+  "piarcCommit": "96c5afdc855bd83a1d72f69c8a4c7efcbb7a765c",
+  "driverTag": "cua-driver-rs-v0.68.0",
+  "driverCommit": "cb4f8dbe279c9f815efdef888ec938fb89bab8d6",
+  "system": "Darwin arm64, macOS 26.5.2 (25F84)",
+  "electron": "45.3.2",
+  "artifacts": [
+    {
+      "archive": "cua_driver-0.68.0-py3-none-macosx_13_0_universal2.whl",
+      "bytes": 42119883,
+      "sha256": "1f143eca75eebb93f2509aa18e872a41aa1e5d623f7bf833f5f3c14b1fbdc1c1",
+      "nativeFiles": [
+        {
+          "path": "cua_driver/libcua_driver_sdk.dylib",
+          "bytes": 43097616,
+          "sha256": "9923a7f2606ea9dbf48c250fffb1b7bcc661c4a4112c04c391b1722b401d2d7e"
+        },
+        {
+          "path": "cua_driver/bin/cua-driver",
+          "bytes": 53905536,
+          "sha256": "7798326df65694749ba2685f03822f9419d987053c1dfa2014f451b1564fdb02"
+        }
+      ]
+    },
+    {
+      "archive": "cua_driver-0.68.0-py3-none-win_amd64.whl",
+      "bytes": 30521817,
+      "sha256": "5445d66033204bb244e68ed8cdb569d8df7c51f65160dddcdae34600f3891358",
+      "nativeFiles": [
+        {
+          "path": "cua_driver/cua_driver_sdk.dll",
+          "bytes": 27984720,
+          "sha256": "25e909d1aee7424546473c5a64fda3fd0fc8e23510fd3ef95b741bdd5f8d0668"
+        },
+        {
+          "path": "cua_driver/bin/cua-driver-uia.exe",
+          "bytes": 22366544,
+          "sha256": "44ffd49b00b94a92906c02076f296afa90979f851a6446fefe5889ac0e189900"
+        },
+        {
+          "path": "cua_driver/bin/cua-driver.exe",
+          "bytes": 33558352,
+          "sha256": "5a4347cbd415d26ab7b90d2da1c3819edab1481114304bf0fb5d5084ca954383"
+        }
+      ]
+    },
+    {
+      "archive": "cua_driver-0.68.0-py3-none-win_arm64.whl",
+      "bytes": 28212183,
+      "sha256": "7bf9d14ea0ed390b830cd148f173f5403158fb9b69e800acf0d92ce7bf22a9f9",
+      "nativeFiles": [
+        {
+          "path": "cua_driver/cua_driver_sdk.dll",
+          "bytes": 23802192,
+          "sha256": "c7ba5bfa804d1817994193de03baf2a14e9ad94f8f20adb114079314d478851d"
+        },
+        {
+          "path": "cua_driver/bin/cua-driver-uia.exe",
+          "bytes": 19487568,
+          "sha256": "36ed000e688bdab128d6ec8fda58b2b0d740b59be7a0b8bcfbf259c89f1cfebf"
+        },
+        {
+          "path": "cua_driver/bin/cua-driver.exe",
+          "bytes": 28765008,
+          "sha256": "4c6a69d8fa3edf0288a0136b87976b4aa2bf382960f35b9b4ca6ca3dedf96d4c"
+        }
+      ]
+    }
+  ],
+  "machOSlices": {
+    "arm64": {
+      "bytes": 25413760,
+      "sha256": "bdbebbb8161f02327af5583ecf3bab8e19e8590f2461058d816d64b4162804da"
+    },
+    "x86_64": {
+      "bytes": 28460704,
+      "sha256": "c5b10a606f032c2ddab92d2d6a09745e51448ecf6af98f621fbc876204702fe6"
+    }
+  },
+  "fullReleaseBundleExperiment": {
+    "piarcVersion": "0.0.0",
+    "sourceBundleBytes": 665065873,
+    "installedDeltaBytes": 25414004,
+    "sourceDmgBytes": 343807844,
+    "withDriverDmgBytes": 356093498,
+    "dmgDeltaBytes": 12285654,
+    "stagedDriverSha256": "bdbebbb8161f02327af5583ecf3bab8e19e8590f2461058d816d64b4162804da"
+  },
+  "testBundleId": "cn.piarc.spike.computer",
+  "designatedRequirements": {
+    "1.0.0": "cdhash H\"06dcc40c35603f889652bc0f3811ab97213fadea\"",
+    "1.1.0": "cdhash H\"e6cc325c3846518459114d5f7c1c0eda45ec8182\""
+  },
+  "runs": {
+    "beforeGrant": {
+      "accessibility": false,
+      "axMarkerFound": null,
+      "buttonReceipt": null,
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "screenRecording": false,
+      "sdkHandshakeMs": 29,
+      "socketAbsent": true,
+      "windowImageReceived": null,
+      "workerExited": true,
+      "fixtureClickCount": 0,
+      "electronAccessibility": false,
+      "electronScreenRecording": "denied",
+      "workerExitedOnOwnerLoss": true
+    },
+    "accessibilityOnly": {
+      "accessibility": true,
+      "axMarkerFound": true,
+      "buttonReceipt": {
+        "delivery": {
+          "mode": "background"
+        },
+        "effect": "unverifiable",
+        "error": null
+      },
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "observationError": null,
+      "screenRecording": false,
+      "sdkHandshakeMs": 67,
+      "socketAbsent": true,
+      "windowImageReceived": null,
+      "workerExited": true,
+      "fixtureClickCount": 1,
+      "electronAccessibility": true,
+      "electronScreenRecording": "denied",
+      "workerExitedOnOwnerLoss": true
+    },
+    "bothGrants": {
+      "accessibility": true,
+      "axMarkerFound": true,
+      "buttonReceipt": {
+        "delivery": {
+          "mode": "background"
+        },
+        "effect": "unverifiable",
+        "error": null
+      },
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "observationError": null,
+      "screenRecording": true,
+      "sdkHandshakeMs": 54,
+      "socketAbsent": true,
+      "windowImageReceived": true,
+      "workerExited": true,
+      "fixtureClickCount": 1,
+      "electronAccessibility": true,
+      "electronScreenRecording": "granted",
+      "workerExitedOnOwnerLoss": true
+    },
+    "updatedBeforeGrant": {
+      "accessibility": false,
+      "axMarkerFound": null,
+      "buttonReceipt": null,
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "screenRecording": false,
+      "sdkHandshakeMs": 35,
+      "socketAbsent": true,
+      "windowImageReceived": null,
+      "workerExited": true,
+      "fixture": {
+        "clicks": 0,
+        "textMatched": false,
+        "scrollChanged": false,
+        "dragChanged": false,
+        "decoyChanged": false,
+        "pointerChanged": false,
+        "frontChanged": false,
+        "fixtureActivated": false
+      },
+      "initiallyBackground": true,
+      "electronAccessibility": false,
+      "electronScreenRecording": "denied",
+      "workerExitedOnOwnerLoss": true
+    }
+  },
+  "extendedQualificationAfterUpdate": {
+    "exitCode": 1,
+    "checks": {
+      "exactWindow": "verified",
+      "workerReaped": "verified",
+      "privateWorker": "verified",
+      "windowPixels": "unverified",
+      "elementClick": "unverified",
+      "unicodeText": "unverified",
+      "scrollEffect": "unverified",
+      "dragEffect": "unverified",
+      "noDecoyClick": "unverified",
+      "backgroundFocus": "unverified",
+      "steadyPointerObserved": "unverified"
+    },
+    "observations": {
+      "accessibility": false,
+      "axMarkerFound": null,
+      "buttonReceipt": null,
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "screenRecording": false,
+      "sdkHandshakeMs": 17,
+      "socketAbsent": true,
+      "windowImageReceived": null,
+      "workerExited": true,
+      "fixture": {
+        "clicks": 0,
+        "textMatched": false,
+        "scrollChanged": false,
+        "dragChanged": false,
+        "decoyChanged": false,
+        "pointerChanged": false,
+        "frontChanged": false,
+        "fixtureActivated": false
+      },
+      "initiallyBackground": true,
+      "electronAccessibility": false,
+      "electronScreenRecording": "denied",
+      "workerExitedOnOwnerLoss": true
+    }
+  },
+  "extendedQualificationAfterRegrant": {
+    "exitCode": 0,
+    "observations": {
+      "accessibility": true,
+      "axMarkerFound": true,
+      "buttonReceipt": {
+        "delivery": {
+          "mode": "background"
+        },
+        "effect": "unverifiable",
+        "error": null
+      },
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorPositionReported": true,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "frame": {
+        "driverScale": 2,
+        "fixtureDisplay": 4,
+        "fixturePointHeight": 227,
+        "fixturePointWidth": 320,
+        "fixtureScale": 2,
+        "frameMatches": true,
+        "height": 454,
+        "width": 640
+      },
+      "observationError": null,
+      "receipts": {
+        "click": {
+          "delivery": {
+            "mode": "background"
+          },
+          "effect": "unverifiable",
+          "error": null
+        },
+        "drag": {
+          "delivery": {
+            "mode": "background"
+          },
+          "effect": "unverifiable",
+          "error": null
+        },
+        "scroll": {
+          "delivery": {
+            "mode": "background"
+          },
+          "effect": "unverifiable",
+          "error": null
+        },
+        "type_text": {
+          "delivery": {
+            "delivered_count": 4,
+            "mode": "background"
+          },
+          "effect": "confirmed",
+          "error": null
+        }
+      },
+      "screenRecording": true,
+      "sdkHandshakeMs": 30,
+      "socketAbsent": true,
+      "windowImageReceived": true,
+      "fixturePixelsMatch": true,
+      "workerExited": true,
+      "fixture": {
+        "clicks": 1,
+        "textMatched": true,
+        "scrollChanged": true,
+        "dragChanged": true,
+        "decoyChanged": false,
+        "pointerChanged": false,
+        "frontChanged": false,
+        "fixtureActivated": false
+      },
+      "initiallyBackground": true,
+      "electronAccessibility": true,
+      "electronScreenRecording": "granted",
+      "workerExitedOnOwnerLoss": true
+    },
+    "checks": {
+      "exactWindow": "verified",
+      "workerReaped": "verified",
+      "privateWorker": "verified",
+      "windowPixels": "verified",
+      "elementClick": "verified",
+      "unicodeText": "verified",
+      "scrollEffect": "verified",
+      "dragEffect": "verified",
+      "noDecoyClick": "verified",
+      "backgroundFocus": "verified",
+      "steadyPointerObserved": "verified"
+    }
+  },
+  "independentTccHost": {
+    "checks": {
+      "controlHostDeniedBeforeAndAfter": true,
+      "ordinaryChildDenied": true,
+      "independentHostGranted": true,
+      "workerGranted": true,
+      "ownedWindowChanged": true,
+      "ownedPixelsMatch": true
+    },
+    "measurements": {
+      "computerHost": {
+        "accessibility": true,
+        "axMarkerFound": true,
+        "buttonReceipt": {
+          "delivery": {
+            "mode": "background"
+          },
+          "effect": "unverifiable",
+          "error": null
+        },
+        "captureStatus": "not_checked",
+        "closed": true,
+        "cursorError": null,
+        "cursorPositionReported": true,
+        "cursorStateReadable": true,
+        "driver": "0.68.0",
+        "driverAttribution": "host",
+        "electronAccessibility": true,
+        "electronScreenRecording": "granted",
+        "fixture": {
+          "clicks": 1,
+          "decoyChanged": false,
+          "dragChanged": true,
+          "fixtureActivated": false,
+          "frontChanged": false,
+          "pointerChanged": false,
+          "scrollChanged": true,
+          "textMatched": true
+        },
+        "fixtureAppFound": true,
+        "fixturePixelsMatch": true,
+        "fixtureWindowFound": true,
+        "frame": {
+          "driverScale": 2,
+          "fixtureDisplay": 4,
+          "fixturePointHeight": 227,
+          "fixturePointWidth": 320,
+          "fixtureScale": 2,
+          "frameMatches": true,
+          "height": 454,
+          "width": 640
+        },
+        "initiallyBackground": true,
+        "observationError": null,
+        "receipts": {
+          "click": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "drag": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "scroll": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "type_text": {
+            "delivery": {
+              "delivered_count": 4,
+              "mode": "background"
+            },
+            "effect": "confirmed",
+            "error": null
+          }
+        },
+        "screenRecording": true,
+        "sdkHandshakeMs": 25,
+        "socketAbsent": true,
+        "windowImageReceived": true,
+        "workerExited": true,
+        "workerExitedOnOwnerLoss": true
+      },
+      "controllerAfter": {
+        "accessibility": false,
+        "screenRecording": false
+      },
+      "controllerBefore": {
+        "accessibility": false,
+        "screenRecording": false
+      },
+      "ordinaryChild": {
+        "accessibility": false,
+        "screenRecording": false
+      }
+    }
+  },
+  "privateWorkerFaults": {
+    "exit": {
+      "request": "interrupted:UNKNOWN",
+      "shutdown": "Shutdown",
+      "elapsedMs": 4,
+      "lateRequest": "Shutdown",
+      "reaped": true
+    },
+    "stalled": {
+      "request": "interrupted:UNKNOWN",
+      "shutdown": "interrupted:NOT_STARTED",
+      "elapsedMs": 505,
+      "lateRequest": "Shutdown",
+      "reaped": true
+    },
+    "newWorkerVersion": "0.68.0"
+  },
+  "codePinnedLocalSocket": {
+    "paired": {
+      "listener": "round_trip",
+      "connector": "round_trip",
+      "listenerExit": 0,
+      "connectorExit": 0
+    },
+    "otherHost": {
+      "listener": "peer_rejected",
+      "connector": "peer_rejected",
+      "listenerExit": 4,
+      "connectorExit": 4
+    },
+    "sameIdentifierOtherCore": {
+      "listener": "disconnected",
+      "connector": "peer_rejected",
+      "listenerExit": 5,
+      "connectorExit": 4
+    }
+  },
+  "pairedHostBeforeGrant": {
+    "verified": false,
+    "controllerAX": false,
+    "controllerScreen": false,
+    "peerAuthenticated": true,
+    "result": {
+      "accessibility": false,
+      "axMarkerFound": null,
+      "buttonReceipt": null,
+      "captureStatus": "not_checked",
+      "closed": true,
+      "cursorError": null,
+      "cursorStateReadable": true,
+      "driver": "0.68.0",
+      "driverAttribution": "host",
+      "fixture": {
+        "clicks": 0,
+        "decoyChanged": false,
+        "dragChanged": false,
+        "fixtureActivated": false,
+        "frontChanged": false,
+        "pointerChanged": false,
+        "scrollChanged": false,
+        "textMatched": false
+      },
+      "fixtureAppFound": true,
+      "fixtureWindowFound": true,
+      "hostAX": false,
+      "hostScreen": false,
+      "initiallyBackground": true,
+      "screenRecording": false,
+      "sdkHandshakeMs": 26,
+      "socketAbsent": true,
+      "windowImageReceived": null
+    }
+  },
+  "pairedHostQualificationDate": "2026-12-02",
+  "pairedHostAfterGrant": {
+    "first": {
+      "verified": false,
+      "controllerAX": false,
+      "controllerScreen": false,
+      "peerAuthenticated": true,
+      "result": {
+        "accessibility": true,
+        "axMarkerFound": true,
+        "buttonReceipt": {
+          "delivery": {
+            "mode": "background"
+          },
+          "effect": "unverifiable",
+          "error": null
+        },
+        "captureStatus": "not_checked",
+        "closed": true,
+        "cursorError": null,
+        "cursorPositionReported": true,
+        "cursorStateReadable": true,
+        "driver": "0.68.0",
+        "driverAttribution": "host",
+        "fixture": {
+          "clicks": 1,
+          "decoyChanged": false,
+          "dragChanged": true,
+          "fixtureActivated": false,
+          "frontChanged": true,
+          "pointerChanged": false,
+          "scrollChanged": true,
+          "textMatched": true
+        },
+        "fixtureAppFound": true,
+        "fixtureWindowFound": true,
+        "frame": {
+          "driverScale": 2,
+          "fixtureDisplay": 4,
+          "fixturePointHeight": 227,
+          "fixturePointWidth": 320,
+          "fixtureScale": 2,
+          "frameMatches": true,
+          "height": 454,
+          "width": 640
+        },
+        "hostAX": true,
+        "hostScreen": true,
+        "initiallyBackground": true,
+        "observationError": null,
+        "pixelMatches": true,
+        "receipts": {
+          "click": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "drag": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "scroll": {
+            "delivery": {
+              "mode": "background"
+            },
+            "effect": "unverifiable",
+            "error": null
+          },
+          "type_text": {
+            "delivery": {
+              "delivered_count": 4,
+              "mode": "background"
+            },
+            "effect": "confirmed",
+            "error": null
+          }
+        },
+        "screenRecording": true,
+        "sdkHandshakeMs": 23,
+        "socketAbsent": true,
+        "windowImageReceived": true
+      }
+    },
+    "repetitions": [
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 22,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "ms": 0,
+            "role": "initial",
+            "source": "poll"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 16,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "source": "poll",
+            "role": "initial",
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 19,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "role": "initial",
+            "source": "poll",
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 17,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "role": "initial",
+            "source": "poll",
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 17,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "role": "initial",
+            "source": "poll",
+            "ms": 0
+          }
+        ]
+      }
+    ],
+    "publishedRunnerSeries": [
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 24,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "role": "initial",
+            "source": "poll",
+            "ms": 0
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 21,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "ms": 0,
+            "source": "poll",
+            "role": "initial"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 16,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "source": "poll",
+            "ms": 0,
+            "role": "initial"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 17,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "source": "poll",
+            "ms": 0,
+            "role": "initial"
+          }
+        ]
+      },
+      {
+        "exit": 0,
+        "report": {
+          "verified": true,
+          "controllerAX": false,
+          "controllerScreen": false,
+          "peerAuthenticated": true,
+          "result": {
+            "accessibility": true,
+            "axMarkerFound": true,
+            "buttonReceipt": {
+              "delivery": {
+                "mode": "background"
+              },
+              "effect": "unverifiable",
+              "error": null
+            },
+            "captureStatus": "not_checked",
+            "closed": true,
+            "cursorError": null,
+            "cursorPositionReported": true,
+            "cursorStateReadable": true,
+            "driver": "0.68.0",
+            "driverAttribution": "host",
+            "fixture": {
+              "clicks": 1,
+              "decoyChanged": false,
+              "dragChanged": true,
+              "fixtureActivated": false,
+              "frontChanged": false,
+              "pointerChanged": false,
+              "scrollChanged": true,
+              "textMatched": true
+            },
+            "fixtureAppFound": true,
+            "fixtureWindowFound": true,
+            "frame": {
+              "driverScale": 2,
+              "fixtureDisplay": 4,
+              "fixturePointHeight": 227,
+              "fixturePointWidth": 320,
+              "fixtureScale": 2,
+              "frameMatches": true,
+              "height": 454,
+              "width": 640
+            },
+            "hostAX": true,
+            "hostScreen": true,
+            "initiallyBackground": true,
+            "observationError": null,
+            "pixelMatches": true,
+            "receipts": {
+              "click": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "drag": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "scroll": {
+                "delivery": {
+                  "mode": "background"
+                },
+                "effect": "unverifiable",
+                "error": null
+              },
+              "type_text": {
+                "delivery": {
+                  "delivered_count": 4,
+                  "mode": "background"
+                },
+                "effect": "confirmed",
+                "error": null
+              }
+            },
+            "screenRecording": true,
+            "sdkHandshakeMs": 21,
+            "socketAbsent": true,
+            "windowImageReceived": true
+          }
+        },
+        "frontmost": [
+          {
+            "source": "poll",
+            "role": "initial",
+            "ms": 0
+          }
+        ]
+      }
+    ]
+  }
+}

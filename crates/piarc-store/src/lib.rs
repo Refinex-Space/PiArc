@@ -29,6 +29,7 @@
 mod background_tasks;
 mod browser_imports;
 mod checkpoints;
+pub mod computer;
 pub mod environment_resources;
 pub mod environment_sessions;
 pub mod environments;

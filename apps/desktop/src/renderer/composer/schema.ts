@@ -44,7 +44,20 @@ export interface ResourceMention {
   readonly environment: string;
   readonly resourceType: string;
 }
-export type MentionData = FileMention | ResourceMention;
+export interface ApplicationMention {
+  readonly kind: 'application';
+  readonly id: string;
+  readonly label: string;
+  readonly icon?: string;
+}
+export type MentionData = FileMention | ResourceMention | ApplicationMention;
+
+export function applicationMentionOf(node: Node): ApplicationMention {
+  const { id, label } = node.attrs;
+  if (typeof id !== 'string' || typeof label !== 'string')
+    throw new TypeError('Invalid application mention');
+  return { kind: 'application', id, label };
+}
 
 export function resourceMentionOf(node: Node): ResourceMention {
   const { id, label, environment, resourceType } = node.attrs;
@@ -67,6 +80,21 @@ export const composerSchema = new Schema({
       toDOM: () => ['p', 0],
     },
     text: { group: 'inline' },
+    applicationMention: {
+      inline: true,
+      group: 'inline',
+      atom: true,
+      selectable: false,
+      attrs: { id: { validate: 'string' }, label: { validate: 'string' } },
+      toDOM(node) {
+        const app = applicationMentionOf(node);
+        return [
+          'span',
+          { class: 'mention-chip reference-chip', 'data-application-mention': app.id },
+          '@' + app.label,
+        ];
+      },
+    },
     resourceMention: {
       inline: true,
       group: 'inline',

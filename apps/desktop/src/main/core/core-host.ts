@@ -73,6 +73,11 @@ export function startCore(
     ...dirs,
     agentHost: agentHostOptions(location),
     speechDir: speechDir(location),
+    ...(location.isPackaged &&
+    typeof __PIARC_RELEASE_BUILD__ !== 'undefined' &&
+    __PIARC_RELEASE_BUILD__
+      ? { computerDir: path.join(location.resourcesPath, 'computer') }
+      : {}),
     documentReader: path.join(
       location.isPackaged ? location.resourcesPath : path.dirname(modulePath),
       `piarc-document-reader-${location.arch}${location.platform === 'win32' ? '.exe' : ''}`,

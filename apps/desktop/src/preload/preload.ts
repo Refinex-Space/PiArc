@@ -765,6 +765,8 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.marketInstall, input)
       .then((value: unknown) => expectString(value)),
+  computerAdmin: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.computerAdmin, request).then((v: unknown) => expectString(v)),
   updateStatus: () =>
     ipcRenderer.invoke(IPC_CHANNELS.updateStatus).then((value: unknown) => expectString(value)),
   checkForUpdates: () =>

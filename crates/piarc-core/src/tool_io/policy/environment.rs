@@ -13,6 +13,9 @@ use tokio::sync::oneshot;
 use tokio_util::sync::CancellationToken;
 
 pub(crate) const TOOL: &str = "EnvironmentChange";
+pub(super) fn native_card(tool: &str) -> bool {
+    matches!(tool, TOOL | "ComputerControl")
+}
 impl ToolIo {
     pub(crate) async fn initialize_environment_binding(
         &self,
@@ -50,15 +53,21 @@ impl ToolIo {
             .ledger
             .pending()
             .find(|c| {
-                c.tool == TOOL
+                native_card(&c.tool)
                     && c.request_id == answer.request_id
                     && c.revision == answer.revision
                     && c.connection_epoch == answer.connection_epoch
             })
-            .map_or(
-                Value::Null,
-                |c| serde_json::json!({"detail":c.command,"environment":c.cwd}),
-            ))
+            .map_or(Value::Null, |c| {
+                let detail = c.command.as_deref().map(|summary| {
+                    if c.tool == "ComputerControl" {
+                        self.computer.dialog_detail(&answer.session_id, summary)
+                    } else {
+                        summary.to_owned()
+                    }
+                });
+                serde_json::json!({"detail":detail,"environment":c.cwd,"tool":c.tool})
+            }))
     }
 
     pub(crate) async fn ask_environment(
@@ -70,14 +79,28 @@ impl ToolIo {
         peer: &Peer,
         cancel: &CancellationToken,
     ) -> Result<(), ErrorObject> {
+        self.ask_native_operation(id, operation_id, (TOOL, environment), detail, peer, cancel)
+            .await
+    }
+
+    pub(crate) async fn ask_native_operation(
+        &self,
+        id: &str,
+        operation_id: &str,
+        target: (&str, &str),
+        detail: String,
+        peer: &Peer,
+        cancel: &CancellationToken,
+    ) -> Result<(), ErrorObject> {
+        let (tool, environment) = target;
         let s = self.session(id)?;
         let services = self.services()?;
         let card = ApprovalRequest {
-            request_id: operation_id.into(),
+            request_id: native_request_id(tool, operation_id)?,
             session_id: id.into(),
             revision: 1,
             connection_epoch: peer.epoch(),
-            tool: TOOL.into(),
+            tool: tool.into(),
             kind: ApprovalKind::Command,
             command: Some(detail),
             cwd: Some(environment.into()),
@@ -111,5 +134,40 @@ impl ToolIo {
         };
         withdraw_local_card(&s, services, &card);
         result
+    }
+}
+
+fn native_request_id(tool: &str, operation_id: &str) -> Result<String, ErrorObject> {
+    if tool == "ComputerControl" {
+        crate::sessions::new_session_id().map_err(|e| e.to_error_object())
+    } else {
+        Ok(operation_id.to_owned())
+    }
+}
+
+#[cfg(test)]
+mod computer_tests {
+    use super::*;
+
+    #[test]
+    fn computer_approval_ids_match_the_native_dialog_contract() {
+        let id = native_request_id("ComputerControl", "computer-read-call_1").unwrap();
+        assert_eq!(id.len(), 36);
+        for (i, b) in id.bytes().enumerate() {
+            assert!(match i {
+                8 | 13 | 18 | 23 => b == b'-',
+                14 => b == b'4',
+                19 => b"89ab".contains(&b),
+                _ => b.is_ascii_hexdigit() && !b.is_ascii_uppercase(),
+            });
+        }
+        assert_ne!(
+            id,
+            native_request_id("ComputerControl", "computer-read-call_1").unwrap()
+        );
+        assert_eq!(
+            native_request_id(TOOL, "existing-operation-id").unwrap(),
+            "existing-operation-id"
+        );
     }
 }

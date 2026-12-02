@@ -257,6 +257,16 @@ impl Settings {
             .zip(&self.states)
             .map(|(spec, state)| {
                 let mut value = state.value.clone()?;
+                // A system capability is always opt-in. Neither a project, a session override
+                // nor an enterprise default may opt the user in. Managed policy may turn it off.
+                if spec.id != crate::layers::ids::USER && value.get("computerUse").is_some() {
+                    let locked_off = spec.scope == Scope::Enterprise
+                        && value.pointer("/computerUse/enabled") == Some(&Value::Bool(false));
+                    remove_pointer(&mut value, "/computerUse");
+                    if locked_off {
+                        value["computerUse"] = serde_json::json!({"enabled":false});
+                    }
+                }
                 let project = spec.scope == Scope::Project;
                 if spec.scope != Scope::Enterprise {
                     for pointer in crate::managed::ONLY

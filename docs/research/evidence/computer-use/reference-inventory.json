@@ -1,0 +1,528 @@
+[
+  {
+    "directory": "OpenClaudeDesktop",
+    "origin": "https://github.com/oleyyu/OpenClaudeDesktop.git",
+    "commit": "76fe0e1175d3a02929f91304d12c61ed61b789de",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      "new-2.42304.0",
+      "next-4.16336.0",
+      "old-2.31226.0"
+    ],
+    "trackedPaths": 14408
+  },
+  {
+    "directory": "PI-Desktop",
+    "origin": "https://github.com/vastsa/PI-Desktop.git",
+    "commit": "720bbe15de8d69aa4c921388cfae12e376151caf",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".cargo",
+      ".github",
+      "apps",
+      "crates",
+      "docs",
+      "examples",
+      "packages",
+      "patches",
+      "scripts",
+      "tests"
+    ],
+    "trackedPaths": 4015
+  },
+  {
+    "directory": "UFO",
+    "origin": "https://github.com/microsoft/UFO.git",
+    "commit": "eae3c0a8d168c47cb10df0652e293e092eda1078",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      "aip",
+      "assets",
+      "config",
+      "dataflow",
+      "documents",
+      "galaxy",
+      "learner",
+      "model_worker",
+      "record_processor",
+      "tests",
+      "ufo",
+      "vectordb"
+    ],
+    "trackedPaths": 932
+  },
+  {
+    "directory": "ZCode",
+    "origin": "https://github.com/zai-org/ZCode.git",
+    "commit": "a4b4445141eb7d3b3e99eada9292775383bfc44e",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".husky",
+      ".vscode",
+      "apps",
+      "config",
+      "docs",
+      "packages",
+      "patches",
+      "public",
+      "scripts",
+      "specs",
+      "third-party"
+    ],
+    "trackedPaths": 19355
+  },
+  {
+    "directory": "ZCode-CE",
+    "origin": "https://github.com/Zcode-CE/Zcode-CE.git",
+    "commit": "cf683c91083e9da719779138c194263e6b89b9ca",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".github",
+      ".husky",
+      ".vscode",
+      "apps",
+      "aur",
+      "config",
+      "docs",
+      "harness",
+      "packages",
+      "patches",
+      "public",
+      "scripts",
+      "third-party"
+    ],
+    "trackedPaths": 7975
+  },
+  {
+    "directory": "anthropics-skills",
+    "origin": "https://github.com/anthropics/skills.git",
+    "commit": "e4bb5d960d87126ff3b3a8af1a104b7db67560ba",
+    "rootLicenseFiles": [],
+    "rootTrees": [
+      ".claude-plugin",
+      "skills",
+      "spec",
+      "template"
+    ],
+    "trackedPaths": 448
+  },
+  {
+    "directory": "bippy",
+    "origin": "https://github.com/aidenybai/bippy.git",
+    "commit": "fbafc407ca31ad82f391404c6c6539008f9e0d79",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".changeset",
+      ".github",
+      "packages",
+      "patches"
+    ],
+    "trackedPaths": 826
+  },
+  {
+    "directory": "chrome-devtools-mcp",
+    "origin": "https://github.com/ChromeDevTools/chrome-devtools-mcp.git",
+    "commit": "761c5e0850a35ee656b04c994d61cca2c2f37649",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".claude-plugin",
+      ".codex-plugin",
+      ".cursor-plugin",
+      ".gemini",
+      ".github",
+      ".kimi-code-plugin",
+      "docs",
+      "scripts",
+      "skills",
+      "src",
+      "tests",
+      "third_party"
+    ],
+    "trackedPaths": 420
+  },
+  {
+    "directory": "claude-code",
+    "origin": "https://github.com/claude-code-best/claude-code.git",
+    "commit": "963e0013184ecc1521289a0fc7d5da4bb6e45356",
+    "rootLicenseFiles": [],
+    "rootTrees": [
+      ".claude",
+      ".github",
+      ".husky",
+      ".vscode",
+      "docs",
+      "packages",
+      "scripts",
+      "spec",
+      "src",
+      "teach-me",
+      "tests",
+      "vendor"
+    ],
+    "trackedPaths": 3549
+  },
+  {
+    "directory": "claude-quickstarts",
+    "origin": "https://github.com/anthropics/claude-quickstarts.git",
+    "commit": "4a4224bdf0e9cfb3332167b69c90457403813625",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      "agents",
+      "autonomous-coding",
+      "browser-toolset",
+      "browser-use-demo",
+      "computer-toolset",
+      "computer-use-best-practices",
+      "computer-use-demo",
+      "customer-support-agent",
+      "financial-data-analyst",
+      "managed-agents"
+    ],
+    "trackedPaths": 767
+  },
+  {
+    "directory": "claw-code",
+    "origin": "https://github.com/ultraworkers/claw-code.git",
+    "commit": "508b4d862d42a5fa5bde8df5b2d3670f4d4ca324",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".claude",
+      ".github",
+      ".omx",
+      ".port_sessions",
+      "assets",
+      "docs",
+      "examples",
+      "rust",
+      "scripts",
+      "src",
+      "tests"
+    ],
+    "trackedPaths": 430
+  },
+  {
+    "directory": "codex",
+    "origin": "https://github.com/openai/codex",
+    "commit": "bda8fc3c042a6035e2349500e625633be0eeb454",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".cargo",
+      ".github",
+      ".vscode",
+      "bazel",
+      "codex-cli",
+      "codex-rs",
+      "docs",
+      "patches",
+      "scripts",
+      "sdk",
+      "third_party",
+      "tools"
+    ],
+    "trackedPaths": 10611
+  },
+  {
+    "directory": "cua",
+    "origin": "https://github.com/trycua/cua.git",
+    "commit": "5328bc4d5c9f2cb393256fb13799453aabae1c51",
+    "rootLicenseFiles": [
+      "LICENSE.md"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".cargo",
+      ".claude",
+      ".cursor",
+      ".github",
+      ".vscode",
+      "apps",
+      "bin",
+      "blog",
+      "config",
+      "docs",
+      "examples",
+      "img",
+      "legal",
+      "libs",
+      "nix",
+      "scripts",
+      "skills",
+      "tests"
+    ],
+    "trackedPaths": 11889
+  },
+  {
+    "directory": "ego-lite",
+    "origin": "https://github.com/citrolabs/ego-lite.git",
+    "commit": "56589ea8b98fd3b17a5d2316bfd8ff7b803d3293",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".claude-plugin",
+      ".claude",
+      ".codex",
+      ".cursor-plugin",
+      ".github",
+      "docs",
+      "package",
+      "plugins",
+      "skills",
+      "spec",
+      "tools"
+    ],
+    "trackedPaths": 297
+  },
+  {
+    "directory": "open-claude-ui",
+    "origin": "https://github.com/Caho1/open-claude-ui.git",
+    "commit": "be395eb4b783cad3148fd9a4ef7641a3d198dd52",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      "assets",
+      "code-examples",
+      "docs",
+      "scripts",
+      "src"
+    ],
+    "trackedPaths": 97
+  },
+  {
+    "directory": "open-claudex-computer-use",
+    "origin": "https://github.com/OpenCodexLabs/open-codex-computer-use.git",
+    "commit": "ce313c1a292f0d737f26bfd8cd8837460e2d0a8d",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".github",
+      "Sources",
+      "docs",
+      "plugins",
+      "scripts"
+    ],
+    "trackedPaths": 51
+  },
+  {
+    "directory": "openai-skills",
+    "origin": "https://github.com/openai/skills.git",
+    "commit": "49f948faa9258a0c61caceaf225e179651397431",
+    "rootLicenseFiles": [],
+    "rootTrees": [
+      "skills"
+    ],
+    "trackedPaths": 783
+  },
+  {
+    "directory": "opencode",
+    "origin": "https://github.com/anomalyco/opencode.git",
+    "commit": "fc18f0a280e3dc94f1d183a05154d8f54cf2cd4f",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      ".husky",
+      ".opencode",
+      ".vscode",
+      ".zed",
+      "nix",
+      "packages",
+      "patches",
+      "salesforce",
+      "script",
+      "sdks",
+      "services",
+      "specs"
+    ],
+    "trackedPaths": 15734
+  },
+  {
+    "directory": "pi",
+    "origin": "https://github.com/earendil-works/pi.git",
+    "commit": "b4afdddf44e059c67ccf5097e5317d913521b470",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      ".husky",
+      ".pi",
+      "apps",
+      "nix",
+      "packages",
+      "scripts"
+    ],
+    "trackedPaths": 4296
+  },
+  {
+    "directory": "pi-agent-computer-use",
+    "origin": "https://github.com/alexshpunt/pi-agent-computer-use.git",
+    "commit": "a9fee69f503c593f5721f3c24486f4cbc2ed244d",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".github",
+      ".pi",
+      "assets",
+      "demo",
+      "docs",
+      "images",
+      "native",
+      "scripts",
+      "skills",
+      "src",
+      "test",
+      "vscode-browser-bridge"
+    ],
+    "trackedPaths": 449
+  },
+  {
+    "directory": "playwright",
+    "origin": "https://github.com/microsoft/playwright.git",
+    "commit": "80290e838ba588b841e49c0945dc5ac2f2dbc82f",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".azure-pipelines",
+      ".claude",
+      ".github",
+      "browser_patches",
+      "docs",
+      "examples",
+      "packages",
+      "tests",
+      "utils"
+    ],
+    "trackedPaths": 3157
+  },
+  {
+    "directory": "react-grab",
+    "origin": "https://github.com/aidenybai/react-grab.git",
+    "commit": "c695bdbaea103d3dae1a28c1bd03ea5c64561cbc",
+    "rootLicenseFiles": [
+      "LICENSE"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".changeset",
+      ".github",
+      "apps",
+      "packages",
+      "scripts",
+      "skills"
+    ],
+    "trackedPaths": 716
+  },
+  {
+    "directory": "rebased",
+    "origin": "https://github.com/DetachHead/rebased.git",
+    "commit": "3e3281b1f7530fd1f6f64d30e5588d6a2cb00189",
+    "rootLicenseFiles": [
+      "LICENSE.txt",
+      "license"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".ai",
+      ".claude",
+      ".github",
+      ".idea.bazel",
+      ".idea",
+      ".ownership",
+      "RegExpSupport",
+      "aether-dependency-resolver",
+      "android-customization",
+      "bin",
+      "build",
+      "commandInterface",
+      "community-resources",
+      "docs",
+      "fleet",
+      "graalvm-debugger",
+      "grid",
+      "idea",
+      "images",
+      "java",
+      "jps",
+      "json",
+      "jupyter",
+      "jvm",
+      "lib",
+      "libraries",
+      "license",
+      "module-set-plugins",
+      "mps",
+      "native",
+      "notebooks",
+      "platform",
+      "plugins",
+      "python",
+      "spellchecker",
+      "tests",
+      "tools",
+      "uast",
+      "updater",
+      "xml"
+    ],
+    "trackedPaths": 283269
+  },
+  {
+    "directory": "vscode",
+    "origin": "https://github.com/microsoft/vscode.git",
+    "commit": "727002e46c72bbbe2f19f24526a5fdd9870fdb9d",
+    "rootLicenseFiles": [
+      "LICENSE.txt"
+    ],
+    "rootTrees": [
+      ".agents",
+      ".config",
+      ".devcontainer",
+      ".eslint-plugin-local",
+      ".github",
+      ".vscode",
+      "build",
+      "cli",
+      "copilot_shim",
+      "extensions",
+      "remote",
+      "resources",
+      "scripts",
+      "src",
+      "test"
+    ],
+    "trackedPaths": 21767
+  }
+]

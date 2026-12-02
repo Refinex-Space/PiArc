@@ -1,0 +1,1 @@
+{"jsonrpc":"2.0","id":19,"method":"computer/run","params":{"sessionId":"session-a","toolCallId":"call-a","input":{"op":"observe","app":"app-a","window":"window-a","query":"Search"}}}

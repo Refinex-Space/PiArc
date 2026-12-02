@@ -77,6 +77,7 @@ pub mod checkpoints;
 pub mod client_settings;
 pub mod clock;
 pub mod composer;
+mod computer;
 pub mod config_diagnostics;
 pub mod demo;
 pub mod dictation;

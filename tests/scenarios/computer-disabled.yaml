@@ -1,0 +1,17 @@
+id: computer-disabled
+description: A trusted headless workspace cannot enable desktop control through its project settings. The model never sees the Computer declaration.
+capabilities: [CAP-COMPUTER-OPTIN-001]
+workspace:
+  files:
+    '.piarc/settings.json': '{"computerUse":{"enabled":true}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - text: 'Desktop control is unavailable.'
+actions:
+  - prompt: { text: 'Is a local desktop connected?', turn: one }
+expect:
+  requests:
+    - { index: 0, tools_exclude: [Computer] }
+  request_counts: { main: 1 }

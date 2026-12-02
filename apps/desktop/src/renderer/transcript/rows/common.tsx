@@ -241,7 +241,7 @@ export function MentionText({
     if (mention.start > at) {
       parts.push(text.slice(at, mention.start));
     }
-    if ('command' in mention || 'resource' in mention) {
+    if ('command' in mention || 'resource' in mention || 'application' in mention) {
       const literal = text.slice(mention.start, mention.end);
       const command = 'command' in mention;
       const expected = command ? '/' + mention.command : '@' + mention.label;

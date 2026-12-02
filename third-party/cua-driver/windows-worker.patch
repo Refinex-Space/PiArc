@@ -1,0 +1,19 @@
+--- a/libs/cua-driver/rust/crates/cua-driver/src/main.rs
++++ b/libs/cua-driver/rust/crates/cua-driver/src/main.rs
+@@ -493,7 +493,16 @@
+ 
+ // ── Entry point ───────────────────────────────────────────────────────────
+ 
++#[path = "piarc_windows_peer.rs"]
++mod piarc_windows_peer;
++
+ fn main() -> std::process::ExitCode {
++    let caller = std::env::current_exe().ok()
++        .and_then(|exe| exe.parent().map(|dir| dir.join("piarc-computer-service.exe")));
++    if std::env::args().nth(1).as_deref() != Some("__private-worker")
++        || !caller.is_some_and(|path| piarc_windows_peer::admitted(&path)) {
++        return std::process::ExitCode::from(2);
++    }
+     cua_driver_core::build_info::init(env!("CUA_DRIVER_GIT_SHA"));
+     // Helper launches of this executable do no other Driver work.
+     if let Some(code) = Platform::early_exit() {

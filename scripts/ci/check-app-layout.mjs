@@ -48,7 +48,7 @@ import {
   entrySource,
   verifiedBundle,
 } from '../../apps/desktop/packaging/agent-bundle.mjs';
-import { isMain, isRecord, readJsonFile } from '../lib/repo.mjs';
+import { isMain, isRecord, readJsonFile, repoRoot } from '../lib/repo.mjs';
 import { packagedAppPath, productName } from './check-fuses.mjs';
 
 /** Team identifier of the Node.js Foundation's Developer ID certificate. */
@@ -313,6 +313,79 @@ export function checkAppLayout({ app, platform, arch, flavor }) {
       (pages.length === 0) === (flavor === 'release'),
       pages.join(', ') || 'none',
     );
+  }
+
+  const computer = path.join(resources, 'computer');
+  if (flavor === 'development') {
+    add('computer: debugging build omits the permission host', !existsSync(computer));
+  } else {
+    try {
+      const build = readJsonFile(path.join(computer, 'build.json'));
+      const service = readJsonFile(path.join(computer, 'service.json'));
+      const recipe = readJsonFile(path.join(repoRoot, 'third-party/cua-driver/source.json'));
+      const mac = platform === 'darwin';
+      const directory = mac ? path.join(computer, 'PiArc Computer.app/Contents/MacOS') : computer;
+      const executable = mac ? 'cua-driver' : 'cua-driver.exe';
+      const adapter = mac ? 'PiArcComputer' : 'piarc-computer-service.exe';
+      const hash = (/** @type {string} */ file) =>
+        createHash('sha256').update(readFileSync(file)).digest('hex');
+      const payload = isRecord(build) && isRecord(build.payload) ? build.payload : {};
+      add(
+        'computer: pinned source, patch, target and lock',
+        isRecord(recipe) &&
+          isRecord(build) &&
+          build.target === platform + '-' + arch &&
+          build.upstreamCommit === recipe.commit &&
+          build.patchSha256 === recipe.patchSha256 &&
+          build.cargoLockSha256 === recipe.cargoLockSha256 &&
+          (mac ||
+            (isRecord(recipe.windowsWorker) &&
+              isRecord(build.windowsWorker) &&
+              build.windowsWorker.patchSha256 === recipe.windowsWorker.patchSha256 &&
+              build.windowsWorker.peerSha256 === recipe.windowsWorker.peerSha256)),
+      );
+      add(
+        'computer: qualified worker and paired adapter bytes',
+        isRecord(service) &&
+          isRecord(build) &&
+          service.target === build.target &&
+          service.driver === build.sha256 &&
+          hash(path.join(directory, executable)) === service.driver &&
+          hash(path.join(directory, adapter)) === service.service,
+      );
+      const notices = [
+        'LICENSE.md',
+        'THIRD_PARTY_NOTICES.md',
+        'CARGO-NOTICES.txt',
+        'components.json',
+        'rustsec.json',
+      ];
+      add(
+        'computer: distribution notices and audit receipts',
+        notices.every(
+          (name) =>
+            typeof payload[name] === 'string' && hash(path.join(computer, name)) === payload[name],
+        ),
+      );
+      const files = readdirSync(directory)
+        .filter((name) => mac || name.toLowerCase().endsWith('.exe'))
+        .sort();
+      add(
+        'computer: only the two private executables',
+        JSON.stringify(files) === JSON.stringify([adapter, executable].sort()),
+        files.join(', '),
+      );
+      if (mac) {
+        const bundle = path.join(computer, 'PiArc Computer.app');
+        add(
+          'computer: independent permission host signature',
+          signatureOf(bundle).info.identifier === 'cn.piarc.computer' &&
+            codesign(['--verify', '--strict', '--deep', bundle]).code === 0,
+        );
+      }
+    } catch (failure) {
+      add('computer: readable staged runtime', false, String(failure));
+    }
   }
 
   if (platform !== 'darwin') {

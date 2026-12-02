@@ -11,7 +11,15 @@ import { parseArgs } from 'node:util';
 
 import { CORE_TARGETS } from '../../apps/desktop/core-binary.mjs';
 import { parseBuildFlavor } from '../../apps/desktop/fuses.mjs';
-import { isMain, repoRoot, resolveBin, run } from '../lib/repo.mjs';
+import {
+  capture,
+  isMain,
+  isRecord,
+  readJsonFile,
+  repoRoot,
+  resolveBin,
+  run,
+} from '../lib/repo.mjs';
 import { buildAgentHost } from './build-agent-host.mjs';
 import { buildCore } from './build-core.mjs';
 import { stageAgentHostRuntime } from './fetch-binaries.mjs';
@@ -35,15 +43,48 @@ function rustTarget(platform, arch) {
   return entry[0];
 }
 
+/** @param {string} platform @param {string} arch @param {string | undefined} computerDriver */
+async function stageComputer(platform, arch, computerDriver) {
+  const installed = await run(process.execPath, [
+    'scripts/dev/install-tools.mjs',
+    'cargo-audit',
+    'cargo-deny',
+  ]);
+  if (installed !== 0) throw new Error('Could not install the native driver audit tools');
+  const stage = (
+    await capture(platform === 'win32' ? 'python' : 'python3', [
+      'scripts/dev/build-computer-service.py',
+      '--target',
+      `${platform}-${arch}`,
+      ...(computerDriver ? ['--driver-build', path.resolve(computerDriver)] : []),
+    ])
+  ).trim();
+  const computer = readJsonFile(path.join(stage, 'service.json'));
+  if (
+    !isRecord(computer) ||
+    computer.target !== `${platform}-${arch}` ||
+    typeof computer.service !== 'string' ||
+    !/^[a-f0-9]{64}$/u.test(computer.service)
+  )
+    throw new Error('Invalid computer service build receipt');
+  return { stage, sha: computer.service };
+}
+
 /**
  * Builds the prerequisites and runs `electron-forge package` (or `make`).
- * @param {{ flavor: import('../../apps/desktop/fuses.mjs').BuildFlavor, arch: string, make: boolean }} options
+ * @param {{ flavor: import('../../apps/desktop/fuses.mjs').BuildFlavor, arch: string, make: boolean, computerDriver?: string }} options
  * @returns {Promise<number>} Forge's exit code
  */
-export async function packageDesktop({ flavor, arch, make }) {
+export async function packageDesktop({ flavor, arch, make, computerDriver }) {
   const platform = process.platform;
   console.log(`Building Core (${flavor} flavor, ${platform}-${arch})`);
-  await buildCore({ flavor, target: rustTarget(platform, arch) });
+  const computer =
+    flavor === 'release' ? await stageComputer(platform, arch, computerDriver) : undefined;
+  await buildCore({
+    flavor,
+    target: rustTarget(platform, arch),
+    ...(computer && { computerServiceHash: computer.sha }),
+  });
   console.log('Building the Agent Host bundle');
   await buildAgentHost();
   console.log(`Staging node, rg and fd for ${platform}-${arch}`);
@@ -61,7 +102,7 @@ export async function packageDesktop({ flavor, arch, make }) {
     ],
     {
       cwd: path.join(repoRoot, 'apps', 'desktop'),
-      env: { ...process.env, PIARC_BUILD_FLAVOR: flavor },
+      env: { ...process.env, PIARC_BUILD_FLAVOR: flavor, PIARC_COMPUTER_STAGE: computer?.stage },
     },
   );
 }
@@ -72,12 +113,14 @@ async function main() {
       flavor: { type: 'string' },
       arch: { type: 'string', default: process.arch },
       make: { type: 'boolean', default: false },
+      'computer-driver': { type: 'string' },
     },
   });
   process.exitCode = await packageDesktop({
     flavor: parseBuildFlavor(values.flavor),
     arch: values.arch,
     make: values.make,
+    ...(values['computer-driver'] ? { computerDriver: values['computer-driver'] } : {}),
   });
 }
 
