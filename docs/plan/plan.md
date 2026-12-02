@@ -13,7 +13,7 @@
 | 编号与任务卡 | 依赖 | 实际交付给下一张的东西 | 推荐模型与思考深度 | 状态 |
 |---|---|---|---|---|
 | [H01 工程任务集和独立评分](tasks/H01-outcome-eval-fixtures.md) | 无 | 冻结题目、初态、正反对照、离线评分和重评入口 | GPT-6.2 Astra · XHigh | 已验收（macOS 离线） |
-| [H02 冻结优化前的配对基线](tasks/H02-paired-baseline.md) | H01 | 配对试验清单、预算、手动运行入口、可重放的基线记录 | GPT-6.2 Astra · Max | 待执行 |
+| [H02 冻结优化前的配对基线](tasks/H02-paired-baseline.md) | H01 | 配对试验清单、预算、手动运行入口、可重放的基线记录 | GPT-6.2 Astra · Max | 已交付（部分待验） |
 | [H03 让摘要记住真实文件操作](tasks/H03-compaction-file-facts.md) | H01 | 失败、拒绝和中断后的编辑不进入已修改清单 | GPT-6.2 Sol · XHigh | 待执行 |
 | [H04 按当前窗口恢复上下文](tasks/H04-context-restoration-budget.md) | H03 | 同时考虑输入、工具、保留历史、输出余量的恢复预算 | GPT-6.2 Astra · Max | 待执行 |
 | [H05 建立可复核的验证记录](tasks/H05-verification-evidence.md) | H01、H03 | Core 可追溯的前台、后台、浏览器检查结果及失效语义 | GPT-6.2 Astra · Max | 待执行 |
@@ -57,3 +57,4 @@
 ## 交接记录
 
 - **H01** 基线 `c96793d2`。12 道工程题、50 个对照、每轮 174 项断言，两轮均得 13 个预期通过、37 个预期失败。三类损坏输入均判 invalid。监督者另跑自检、独立重评、6 项 Vitest 与严格 mock L2 `exec-exit-code-meaning`。Windows 原生留 H15，真实模型留 H02。[夹具、复现命令与局限](../research/harness-eval-fixtures.md)。
+- **H02** 固定 `c96793d2` 的旧构建，冻结和重放入口、硬预算、13 份逐题断言（每组三题合计）、可独立重评的运行记录均已核实。本地 DeepSeek-R1 7B 两批各 3 个实际会话，分别通过 1/3 与 0/3，合计 6 次请求、0 元。11 项正常产品诊断通过，Claude Code 原生协议在零费端点跑通；商业模型对照及其他原生平台待验。[基线口径与逐题索引](../research/harness-eval-baseline.md)。

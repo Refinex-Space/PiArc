@@ -51,7 +51,7 @@ const capturedShape = ajv.compile(
   closed({ trialId: uuid, taskSha256: hashSchema, initialSha256: hashSchema, observation }),
 );
 const assertion = closed({ id: str, passed: { type: 'boolean' }, reason: str });
-const schema = closed({
+const fields = closed({
   format: { const: 'piarceval-trial/1' },
   trialId: uuid,
   taskId: str,
@@ -60,7 +60,7 @@ const schema = closed({
   suiteVersion: str,
   initialSha256: hashSchema,
   taskSha256: hashSchema,
-  productCommit: commit,
+  productCommit: { anyOf: [commit, { type: 'null' }] },
   graderVersion: str,
   graderSha256: hashSchema,
   rubricSha256: hashSchema,
@@ -76,6 +76,25 @@ const schema = closed({
   verdict: { enum: ['pass', 'fail', 'invalid'] },
   issues: array(str),
 });
+// H02 peer releases can have a verified distribution binary and no published Git commit.
+const schema = {
+  ...fields,
+  properties: {
+    ...fields.properties,
+    peer: closed({
+      product: { enum: ['claude-code', 'codex'] },
+      version: str,
+      binarySha256: hashSchema,
+    }),
+  },
+  allOf: [
+    {
+      if: { properties: { runType: { const: 'peer' } } },
+      then: { required: ['peer'], properties: { productCommit: { type: 'null' } } },
+      else: { properties: { productCommit: commit, peer: false } },
+    },
+  ],
+};
 export function graderHash() {
   return sha(
     ['grade.mjs', 'sql.mjs', 'workspace.mjs', 'fixtures.mjs']
@@ -168,7 +187,7 @@ export function save(file, data) {
   writeFileSync(file, JSON.stringify(data, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
 }
 
-/** @typedef {{productCommit:string,runType:'calibration'|'product'|'peer',control:string,endReason:'completed'|'interrupted'|'timeout'|'unavailable'}} TrialRun */
+/** @typedef {{productCommit:string|null,peer?:{product:string,version:string|null,binarySha256:string|null},runType:'calibration'|'product'|'peer',control:string,endReason:'completed'|'interrupted'|'timeout'|'unavailable'}} TrialRun */
 /** @param {Suite} suite @param {Entry} entry @param {string} dir @param {string} initialSha256 @param {Observation} data @param {TrialRun} run */
 export function finishTrial(suite, entry, dir, initialSha256, data, run) {
   const { task, rubric } = loadFixture(entry);
@@ -222,7 +241,7 @@ function judge(task, checks, data) {
 }
 
 /** The full wire schema is checked above. These are the fields consumed by the reader.
- * @type {import('ajv').ValidateFunction<{trialId:string,taskId:string,taskVersion:string,split:string,initialSha256:string,taskSha256:string,artifact:{sha256:string}}>} */
+ * @type {import('ajv').ValidateFunction<{trialId:string,taskId:string,taskVersion:string,split:string,productCommit:string|null,peer?:{product:string,version:string,binarySha256:string},initialSha256:string,taskSha256:string,artifact:{sha256:string}}>} */
 const manifestShape = ajv.compile(schema);
 
 /** Never put exception paths, candidate bytes or terminal output in an index. @param {unknown} error */
@@ -275,6 +294,8 @@ export function regrade(suite, manifestFile, fixtureDirectory) {
       ...judge(task, rubric.checks, saved.observation),
       trialId: original.trialId,
       taskId: task.id,
+      productCommit: original.productCommit,
+      ...(original.peer ? { peer: original.peer } : {}),
       rubricSha256: entry.rubricSha256,
     };
   } catch (error) {

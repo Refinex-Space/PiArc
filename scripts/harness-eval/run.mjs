@@ -95,12 +95,32 @@ function invalidControls(root, manifestFile, suite) {
 
 /** @param {string[]} args */
 export async function main(args) {
+  if (args.length === 2 && args[0] === '--peer-self-test' && args[1]) {
+    const { peerExercise } = await import('./diagnostics.mjs');
+    return (await peerExercise(args[1])) ? 0 : 1;
+  }
+  if (args.length === 2 && args[1] && ['--plan', '--run', '--run-peer'].includes(args[0] ?? '')) {
+    const { writePlan, readPlan } = await import('./experiment.mjs');
+    try {
+      if (args[0] === '--plan') writePlan(args[1]);
+      else {
+        const { runBatch } = await import('./batch.mjs');
+        const run = await runBatch(readPlan(args[1]), { manual: args[0] === '--run-peer' });
+        if (run.rows.some((r) => r.state === 'infrastructure' || r.state === 'budget-or-interrupt'))
+          return 1;
+      }
+      return 0;
+    } catch (error) {
+      console.error(invalid(error).issues.join(' '));
+      return 1;
+    }
+  }
   if (
     !(args.length === 1 && args[0] === '--self-test') &&
     !(args.length === 2 && args[0] === '--regrade')
   ) {
     console.error(
-      'Usage: node scripts/harness-eval/run.mjs --self-test | --regrade <trial-manifest.json>',
+      'Usage: node scripts/harness-eval/run.mjs --self-test | --regrade <trial-manifest.json> | --plan <experiment.json> | --run <frozen-plan.json> | --run-peer <frozen-plan.json>',
     );
     return 2;
   }
@@ -240,11 +260,16 @@ export async function main(args) {
       'passed',
       passed,
     );
+    const { productSelfTest } = await import('./diagnostics.mjs');
+    const productPassed = await productSelfTest();
     console.log(path.relative(repoRoot, report));
     console.log(path.relative(repoRoot, sample));
-    return passed ? 0 : 1;
+    return passed && productPassed ? 0 : 1;
   } catch (error) {
-    save(report, invalid(error));
+    save(
+      args[0] === '--self-test' ? path.join(root, 'self-test-error.json') : report,
+      invalid(error),
+    );
     console.log(path.relative(repoRoot, report));
     return 1;
   }
