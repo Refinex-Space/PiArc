@@ -485,6 +485,12 @@ export const A11Y_STATES = [
     note: 'Create or edit resource metadata',
   },
   {
+    id: 'dialog:environment-access',
+    area: 'dialog',
+    source: 'settings/EnvironmentResources.tsx',
+    note: 'Scoped agent access to one resource',
+  },
+  {
     id: 'state:environment-resource-history',
     area: 'state',
     note: 'Non-secret operation receipts for one resource',

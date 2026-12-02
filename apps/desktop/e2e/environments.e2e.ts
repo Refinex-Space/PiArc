@@ -1,4 +1,6 @@
 // The real renderer, preload, native confirmation and Rust catalog, with isolated app data.
+import { parseCatalog } from '../src/shared/environments.js';
+import { resourceRows } from '../src/shared/environment-resources.js';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, makeWorkspace, openFolder, startSession, test } from './sessions.js';
@@ -78,15 +80,14 @@ test('environment metadata survives navigation and deleting it needs native cons
   await description.fill(note);
   await pane.getByLabel('Default for new sessions').check();
   await pane.getByRole('button', { name: 'Save', exact: true }).click();
-  await expect(pane.getByText('Local integration', { exact: true })).toBeVisible();
-  const group = pane.getByRole('button', { name: 'Local integration', exact: true });
-  await expect(group).toHaveAttribute('aria-expanded', 'false');
-  await group.press('Enter');
-  await expect(group).toHaveAttribute('aria-expanded', 'true');
-  await expect(pane.getByText('No resources in this environment.')).toBeVisible();
+  const group = pane.getByRole('tab', { name: 'Local integration', exact: true });
+  await expect(group).toHaveAttribute('aria-selected', 'true');
+  await expect(
+    pane
+      .getByRole('region', { name: 'Resources in Local integration' })
+      .getByText('No resources in this environment.'),
+  ).toBeVisible();
   await expect(pane.getByRole('dialog')).toHaveCount(0);
-  const header = pane.locator('.environment-group-head').filter({ hasText: 'Local integration' });
-  await expect(header.getByRole('button', { name: 'Add resource', exact: true })).toBeVisible();
   await pane.getByRole('button', { name: 'Add resource' }).click();
   const editor = pane.locator('form');
   const security = editor.locator('summary').filter({ hasText: 'Connection security' });
@@ -115,10 +116,10 @@ test('environment metadata survives navigation and deleting it needs native cons
   await editor.getByLabel('Database', { exact: true }).fill('fixture');
   await editor.getByLabel('Username').fill('fixture_user');
   await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(false));
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Review and save', exact: true }).click();
   await expect(editor.getByLabel('Stable alias')).toHaveValue('billing');
   await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
-  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor.getByRole('button', { name: 'Review and save', exact: true }).click();
   await expect(pane.getByText('Synthetic billing', { exact: true })).toBeVisible();
   const more = pane.getByRole('button', { name: 'More actions for Synthetic billing' });
   await more.click();
@@ -129,25 +130,25 @@ test('environment metadata survives navigation and deleting it needs native cons
   await page.keyboard.press('Escape');
   await expect(pane.locator('input[type=password]')).toHaveCount(0);
   await expect(pane.getByRole('searchbox')).toHaveCount(0);
-  const placements = await pane.evaluate((el) => {
-    const box = (selector: string) => {
-      const node = el.querySelector(selector);
-      if (!node) throw new Error(selector);
-      return node.getBoundingClientRect();
-    };
-    return {
-      group: box('.environment-group-name').left,
-      child: box('.environment-resource-name').left,
-      groupMenu: box('.environment-group-head [aria-haspopup=menu]').right,
-      childMenu: box('.environment-resource-list [aria-haspopup=menu]').right,
-    };
-  });
-  expect(placements.child).toBeGreaterThan(placements.group);
-  expect(Math.abs(placements.groupMenu - placements.childMenu)).toBeLessThanOrEqual(1);
-  await pane.getByRole('button', { name: 'Edit resource Synthetic billing', exact: true }).click();
+  const firstRow = pane
+    .locator('article')
+    .filter({ has: page.getByText('Synthetic billing', { exact: true }) });
+  await expect(firstRow.getByText('Password required', { exact: true }).first()).toBeVisible();
+  await expect(
+    firstRow.getByRole('button', { name: 'Agent access for Synthetic billing: Not shared' }),
+  ).toBeVisible();
+  const name = firstRow.locator('.resource-name');
+  await expect(name).toHaveAttribute('aria-expanded', 'true');
+  await name.press('Enter');
+  await expect(firstRow.getByRole('button', { name: 'Edit connection' })).toBeHidden();
+  await name.press('Enter');
+  await firstRow.getByRole('button', { name: 'Edit connection' }).click();
   await expect(ca).toBeVisible();
   await expect(ca).toHaveValue(/-----BEGIN CERTIFICATE-----/);
-  await expect(editor.locator('.environment-actions button')).toHaveText(['Cancel', 'Save']);
+  await expect(editor.locator('.environment-actions button')).toHaveText([
+    'Cancel',
+    'Review and save',
+  ]);
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   const removeResource = pane.getByRole('menuitem', {
     name: 'Delete resource Synthetic billing',
@@ -162,16 +163,16 @@ test('environment metadata survives navigation and deleting it needs native cons
   await removeResource.click();
   await expect(pane.getByText('No resources in this environment.')).toBeVisible();
   await group.click();
-  await expect(group).toHaveAttribute('aria-expanded', 'false');
+  await expect(group).toHaveAttribute('aria-selected', 'true');
   await page.getByTestId('settings-nav-git').click();
   await page.getByTestId('settings-nav-environments').click();
-  await expect(pane.getByText('Local integration', { exact: true })).toBeVisible();
+  await expect(group).toBeVisible();
   const evidence = path.join(import.meta.dirname, '../../../tmp/evidence/environments');
   await mkdir(evidence, { recursive: true });
   await page.screenshot({ path: path.join(evidence, 'catalog-en.png') });
   await prefer(page, { key: 'language', value: 'zh-CN' });
   await prefer(page, { key: 'appearance.theme', value: 'dark' });
-  const zhMenu = pane.getByRole('button', { name: '环境“Local integration”的更多操作' });
+  const zhMenu = pane.getByRole('button', { name: '环境设置：Local integration' });
   await expect(zhMenu).toBeVisible();
   await page.screenshot({ path: path.join(evidence, 'catalog-zh-dark.png') });
   await zhMenu.click();
@@ -183,7 +184,7 @@ test('environment metadata survives navigation and deleting it needs native cons
     .screenshot({ path: path.join(evidence, 'environment-form-zh-light.png') });
   await pane.getByRole('button', { name: '取消', exact: true }).click();
   await prefer(page, { key: 'language', value: 'en' });
-  const envMenu = pane.getByRole('button', { name: 'Environment actions for Local integration' });
+  const envMenu = pane.getByRole('button', { name: 'Environment settings for Local integration' });
   await envMenu.click();
   await pane.getByRole('menuitem', { name: 'Edit environment' }).click();
   const editActions = page
@@ -199,7 +200,7 @@ test('environment metadata survives navigation and deleting it needs native cons
   await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(false));
   await envMenu.click();
   await remove.click();
-  await expect(pane.getByText('Local integration', { exact: true })).toBeVisible();
+  await expect(group).toBeVisible();
   await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
   await envMenu.click();
   await remove.click();
@@ -220,11 +221,45 @@ test('every resource kind survives the native save confirmation and reopens with
   await pane.getByRole('button', { name: 'New environment' }).click();
   await pane.getByLabel('Name', { exact: true }).fill('Development');
   await pane.getByRole('button', { name: 'Save', exact: true }).click();
-  await pane.getByRole('button', { name: 'Development', exact: true }).click();
+  await pane.getByRole('tab', { name: 'Development', exact: true }).click();
+  const projectPath = await page.locator('.settings-scope-project > select').inputValue();
+  const snapshot = parseCatalog(
+    await page.evaluate((w) => window.piarc.environmentCatalog(w), projectPath),
+  );
+  if (
+    snapshot.catalog.status !== 'ready' ||
+    !snapshot.catalog.owner ||
+    !snapshot.catalog.environments[0]
+  )
+    throw new Error('Fixture environment unavailable');
+  const environment = snapshot.catalog.environments[0];
+  const scopeTarget = {
+    workspace: projectPath,
+    owner: snapshot.catalog.owner,
+    fingerprint: snapshot.fingerprint,
+    environment: environment.id,
+    environmentRevision: environment.revision,
+  };
   for (const kind of ['mysql', 'oracle', 'redis', 'elasticsearch', 'http', 'nacos', 'custom']) {
     await pane.getByRole('button', { name: 'Add resource', exact: true }).click();
     const form = pane.locator('form');
     await form.getByLabel('Resource type').selectOption(kind);
+    if (kind === 'custom') {
+      const rects = await Promise.all(
+        ['Resource type', 'Resource name', 'Stable alias', 'Purpose'].map(async (label) => {
+          const rect = await form.getByLabel(label, { exact: true }).boundingBox();
+          if (!rect) throw new Error('Custom resource field is missing: ' + label);
+          return rect;
+        }),
+      );
+      const first = rects[0];
+      if (!first) throw new Error('Missing custom resource selector');
+      for (const rect of rects.slice(1)) {
+        expect(rect.x).toBeCloseTo(first.x, 0);
+        expect(rect.width).toBeCloseTo(first.width, 0);
+        expect(rect.y).toBeGreaterThan(first.y);
+      }
+    }
     await form.getByLabel('Resource name').fill(kind);
     await form.getByLabel('Stable alias').fill(kind);
     if (kind !== 'custom') {
@@ -235,49 +270,88 @@ test('every resource kind survives the native save confirmation and reopens with
           .fill('fixture');
       if (!['http', 'elasticsearch'].includes(kind))
         await form.getByLabel('Username', { exact: true }).fill('fixture');
-      if (kind === 'redis' || kind === 'elasticsearch')
-        await form.getByLabel('Allowed objects').fill('fixture');
-      if (kind === 'http') await form.getByLabel('Allowed objects').fill('GET /item, PUT /item');
-      if (kind === 'nacos') await form.getByLabel('Allowed objects').fill('DEFAULT_GROUP/fixture');
     } else await expect(form.getByLabel('Host', { exact: true })).toHaveCount(0);
     await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
-    await form.getByRole('button', { name: 'Save', exact: true }).click();
-    const row = pane
-      .locator('.settings-item')
-      .filter({ has: page.getByText(kind, { exact: true }) });
-    await expect(row.getByText(kind, { exact: true })).toBeVisible();
-    await row.getByRole('button', { name: 'Edit resource ' + kind, exact: true }).click();
+    await form.getByRole('button', { name: 'Review and save', exact: true }).click();
+    const row = pane.locator('article').filter({ has: page.getByText(kind, { exact: true }) });
+    await expect(row.locator('.resource-name')).toHaveAttribute('aria-expanded', 'true');
+    if (!['http', 'custom'].includes(kind)) {
+      const image = row.locator('.resource-mark img');
+      await expect(image).toHaveAttribute('src', './resource-marks/' + kind + '.svg');
+      await expect
+        .poll(() => image.evaluate((el) => el instanceof HTMLImageElement && el.naturalWidth > 0))
+        .toBe(true);
+    } else await expect(row.locator('.resource-mark svg')).toBeVisible();
+    await row
+      .getByRole('button', {
+        name: kind === 'custom' ? 'Edit resource' : 'Edit connection',
+        exact: true,
+      })
+      .click();
     await expect(form.getByLabel('Resource type')).toHaveValue(kind);
     await expect(form.getByLabel('Resource type')).toBeDisabled();
     await form.getByRole('button', { name: 'Cancel', exact: true }).click();
     if (kind === 'http') {
       await expect(row.getByRole('button', { name: 'Set token', exact: true })).toBeVisible();
-      await row.getByRole('button', { name: 'More actions for ' + kind }).click();
-      await row.getByRole('menuitem', { name: 'Operation history', exact: true }).click();
-      await expect(pane.getByText('No operations recorded yet.')).toBeVisible();
-      await pane.getByRole('button', { name: 'Close', exact: true }).click();
+      await row.getByRole('button', { name: 'Operation history', exact: true }).click();
+      await expect(row.getByText('No operations recorded yet.')).toBeVisible();
+      await row.getByRole('button', { name: 'Connection info' }).click();
+    }
+    if (['redis', 'http', 'elasticsearch', 'nacos'].includes(kind)) {
+      const current = resourceRows(
+        await page.evaluate((t) => window.piarc.environmentResources(t), scopeTarget),
+      ).find((r) => r.kind === kind);
+      if (!current) throw new Error('Fixture resource unavailable');
+      await app.evaluate(
+        async (_e, { target, id, revision }) => {
+          await globalThis.__piarcTestHooks?.core.fixtureEnvironmentPassword(
+            JSON.stringify(target),
+            id,
+            revision,
+          );
+        },
+        { target: scopeTarget, id: current.id, revision: current.revision },
+      );
+      await page.getByTestId('settings-nav-git').click();
+      await page.getByTestId('settings-nav-environments').click();
+      const scope =
+        kind === 'http'
+          ? 'GET /item, PUT /item'
+          : kind === 'nacos'
+            ? 'DEFAULT_GROUP/fixture'
+            : 'fixture';
+      await row.getByRole('button', { name: 'Agent access for ' + kind + ': Not shared' }).click();
+      const dialog = pane.getByTestId('environment-access-editor');
+      await dialog.getByLabel('Allow agent access').check();
+      await dialog.getByLabel('Allowed objects').fill(scope);
+      await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
+      await dialog.getByRole('button', { name: 'Review and save' }).click();
+      await row.getByRole('button', { name: 'Agent access for ' + kind + ': Read only' }).click();
+      await expect(dialog.getByLabel('Allowed objects')).toHaveValue(scope);
+      await dialog.getByRole('button', { name: 'Cancel' }).click();
     }
   }
   const resources = pane.getByRole('region', { name: 'Resources in Development', exact: true });
+  await resources.getByRole('button', { name: 'Search resources' }).click();
   await resources.getByRole('searchbox').fill('redis');
-  await expect(resources.locator('.settings-item')).toHaveCount(1);
-  await expect(resources.getByRole('button', { name: 'Edit resource redis' })).toBeVisible();
+  await expect(resources.locator('article')).toHaveCount(1);
+  await expect(resources.locator('.resource-name').filter({ hasText: 'redis' })).toBeVisible();
   await resources.getByRole('searchbox').fill('');
   await pane.getByRole('button', { name: 'New environment', exact: true }).click();
   await pane.getByLabel('Name', { exact: true }).fill('Staging');
   await pane.getByRole('button', { name: 'Save', exact: true }).click();
-  await pane.getByRole('button', { name: 'Staging', exact: true }).click();
+  await pane.getByRole('tab', { name: 'Staging', exact: true }).click();
   await expect(
     pane
       .getByRole('region', { name: 'Resources in Staging' })
       .getByText('No resources in this environment.'),
   ).toBeVisible();
-  await expect(resources.locator('.settings-item')).toHaveCount(7);
-  await pane.getByRole('button', { name: 'Development', exact: true }).click();
   await expect(resources).toHaveCount(0);
-  await expect(pane.getByRole('button', { name: 'Staging', exact: true })).toHaveAttribute(
-    'aria-expanded',
-    'true',
+  await pane.getByRole('tab', { name: 'Development', exact: true }).click();
+  await expect(resources.locator('article')).toHaveCount(7);
+  await expect(pane.getByRole('tab', { name: 'Staging', exact: true })).toHaveAttribute(
+    'aria-selected',
+    'false',
   );
 });
 test('the workspace picker has one visible chevron and a single keyboard focus ring', async ({
@@ -336,15 +410,20 @@ test('environment maintenance opens at the current scroll position in a long cat
     await add.click();
     await pane.getByRole('textbox', { name: 'Name', exact: true }).fill(name);
     await pane.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(pane.getByText(name, { exact: true })).toBeVisible();
+    await expect(pane.getByRole('tab', { name, exact: true })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   }
-  const open = pane
-    .locator('.settings-item')
-    .filter({ hasText: 'Integration 12' })
-    .getByRole('button', { name: 'Environment actions for Integration 12' });
-  await open.scrollIntoViewIfNeeded();
-  const scroll = page.locator('.settings-page');
-  const before = await scroll.evaluate((el) => el.scrollTop);
+  const targetTab = pane.getByRole('tab', { name: 'Integration 12', exact: true });
+  await targetTab.click();
+  await targetTab.press('ArrowRight');
+  await expect(pane.getByRole('tab', { name: 'Integration 13', exact: true })).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await expect(targetTab).toBeFocused();
+  const open = pane.getByRole('button', { name: 'Environment settings for Integration 12' });
+  const scroll = pane.getByRole('tablist');
+  const before = await scroll.evaluate((el) => el.scrollLeft);
   await open.click();
   await pane.getByRole('menuitem', { name: 'Edit environment', exact: true }).click();
   const modal = page.getByRole('dialog', { name: 'Edit environment', exact: true });
@@ -352,11 +431,11 @@ test('environment maintenance opens at the current scroll position in a long cat
   expect(before).toBeGreaterThan(0);
   await expect(modal.getByRole('button', { name: 'Save', exact: true })).toBeInViewport();
   await expect(modal.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
-  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(before);
+  expect(await scroll.evaluate((el) => el.scrollLeft)).toBe(before);
   await page.keyboard.press('Escape');
   await expect(modal).toHaveCount(0);
   await expect(open).toBeFocused();
-  expect(await scroll.evaluate((el) => el.scrollTop)).toBe(before);
+  expect(await scroll.evaluate((el) => el.scrollLeft)).toBe(before);
   await add.click();
   const fresh = page.getByRole('dialog', { name: 'New environment', exact: true });
   await expect(fresh.getByRole('textbox', { name: 'Name', exact: true })).toBeFocused();
@@ -452,19 +531,45 @@ test('the composer add menu selects a session environment and @ references only 
     },
     { target, id: resource.id },
   );
+  await page.getByTestId('settings-nav-git').click();
+  await page.getByTestId('settings-nav-environments').click();
+  const access = page.getByRole('button', { name: 'Agent access for Order data: Not shared' });
+  await access.click();
+  const accessEditor = page.getByTestId('environment-access-editor');
+  await accessEditor.getByLabel('Allow agent access').check();
+  await accessEditor.getByLabel('Allowed tables').fill('products, env_checks');
+  await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(false));
+  await accessEditor.getByRole('button', { name: 'Review and save' }).click();
+  await expect(accessEditor).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        async (t) =>
+          (
+            JSON.parse(await window.piarc.environmentResources(t)) as {
+              fields: { agentAccess: boolean };
+            }[]
+          )[0]?.fields.agentAccess,
+        target,
+      ),
+    )
+    .toBe(false);
   await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
-  await page.evaluate(
-    async ({ target, resource }) => {
-      await window.piarc.editEnvironmentResource(target, {
-        op: 'update',
-        id: resource.id,
-        revision: 2,
-        fields: { ...resource.fields, agentAccess: true },
-        config: resource.config,
-      });
-    },
-    { target, resource },
+  await accessEditor.getByRole('button', { name: 'Review and save' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Agent access for Order data: Read only' }),
+  ).toBeVisible();
+  const saved = await page.evaluate(
+    async (t) =>
+      JSON.parse(await window.piarc.environmentResources(t)) as {
+        config: { tables: string[]; allowWrites: boolean };
+        hasSecret: boolean;
+      }[],
+    target,
   );
+  expect(saved[0]?.config.tables).toEqual(['env_checks', 'products']);
+  expect(saved[0]?.config.allowWrites).toBe(false);
+  expect(saved[0]?.hasSecret).toBe(true);
   await closeSettings(page);
   await page.getByTestId('composer-add').click();
   await expect(page.getByRole('group', { name: 'Session environment' })).toBeVisible();

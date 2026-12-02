@@ -1,40 +1,35 @@
-import { DatabaseIcon, GlobeIcon, LayersIcon, PlugGlyph, SearchIcon } from '../shell/icons.js';
+import {
+  ChevronRightIcon,
+  LockIcon,
+  UnlockIcon,
+  SearchIcon,
+  PencilIcon,
+  PlusIcon,
+  FetchIcon,
+} from '../shell/icons.js';
 import { RowMenu } from './ConnectionList.js';
 import type { MenuItem } from '../shell/Menu.js';
 import { Dialog } from '../shell/Dialog.js';
-// The settings window can replace or clear credentials but never receives a password field.
-import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useApp, type AppContextValue } from '../app/app-context.js';
 import { Button } from '../app/Button.js';
-import { SettingsItem, SettingsRow } from './layout.js';
+import { IconButton } from '../app/IconButton.js';
 import { reason } from '../shell/errors.js';
 import {
   record,
   resourceRows,
-  RESOURCE_TYPES,
-  isResourceType,
   sqlResource,
-  type ResourceType,
-  type ResourceSettings,
-  type ResourceFields,
   type ResourceTarget,
   type ResourceRow,
   type ResourceEdit,
   type ResourceAction,
 } from '../../shared/environment-resources.js';
-
-const resourceIcons = {
-  mysql: DatabaseIcon,
-  oracle: DatabaseIcon,
-  redis: LayersIcon,
-  elasticsearch: SearchIcon,
-  http: GlobeIcon,
-  nacos: LayersIcon,
-  custom: PlugGlyph,
-};
+import type { EnvironmentRow } from '../../shared/environments.js';
+import { ResourceMark } from './ResourceMark.js';
+import { ResourceEditor, ResourceAccessEditor } from './ResourceEditors.js';
 
 function connectionStatus(row: ResourceRow, t: AppContextValue['t']) {
-  if (row.kind === 'custom') return undefined;
+  if (row.kind === 'custom') return t('env.noConnection');
   if (!row.hasSecret) return t('env.resource.unconfigured');
   const { host, port } = row.config;
   switch (row.lastCheck) {
@@ -57,40 +52,44 @@ function connectionStatus(row: ResourceRow, t: AppContextValue['t']) {
   }
 }
 
+type Section = 'connection' | 'scope' | 'history';
 export function EnvironmentResources({
   target,
-  title,
-  production,
-  creating,
-  onFinishCreate,
-  allowPlain,
+  environment,
 }: {
-  readonly creating: boolean;
-  readonly onFinishCreate: () => void;
-  readonly production: boolean;
   readonly target: ResourceTarget;
-  readonly title: string;
-  readonly allowPlain: boolean;
+  readonly environment: EnvironmentRow;
 }) {
   const { t, format } = useApp();
+  const title = environment.name;
+  const production = environment.kind === 'production';
+  const allowPlain = ['local', 'development', 'test'].includes(environment.kind);
   const dialogId = useId();
   const [rows, setRows] = useState<ResourceRow[]>();
-  const [editing, setEditing] = useState<ResourceRow>();
-  const edit = creating ? 'new' : editing;
-  function closeEditor() {
-    onFinishCreate();
-    setEditing(undefined);
-  }
+  const [edit, setEdit] = useState<'new' | { row: ResourceRow; access: boolean }>();
+  const [expanded, setExpanded] = useState<string | null>();
+  const selected = expanded === undefined ? rows?.[0]?.id : expanded;
+  const [section, setSection] = useState<Section>('connection');
+  const [searching, setSearching] = useState(false);
   const [history, setHistory] = useState<{ id: string; lines: string[] }>();
-  const historyHeading = useRef<HTMLHeadingElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const [checking, setChecking] = useState<string>();
   useEffect(() => {
-    if (history) historyHeading.current?.focus({ preventScroll: true });
-  }, [history]);
+    if (!edit && opener.current) {
+      (opener.current.isConnected ? opener.current : addButton.current)?.focus({
+        preventScroll: true,
+      });
+      opener.current = null;
+    }
+  }, [edit]);
   const [busy, setBusy] = useState(false);
   const [search, setSearch] = useState('');
   const [error, setError] = useState('');
   const load = useCallback(async () => {
-    setRows(resourceRows(await window.piarc.environmentResources(target)));
+    const next = resourceRows(await window.piarc.environmentResources(target));
+    setRows(next);
+    return next;
   }, [target]);
   useEffect(() => {
     void load().catch((e: unknown) => {
@@ -132,36 +131,62 @@ export function EnvironmentResources({
       }),
     });
   }
-  async function run(job: () => Promise<unknown>, close = false) {
+  async function run(job: () => Promise<unknown>, after?: (next: ResourceRow[]) => void) {
     setBusy(true);
     setError('');
     try {
       const ok = await job();
-      await load();
-      if (ok !== false) window.dispatchEvent(new Event('piarc-environment-change'));
-      if (close && ok === true) {
-        if (creating) setSearch('');
-        closeEditor();
+      const next = await load();
+      if (ok !== false) {
+        window.dispatchEvent(new Event('piarc-environment-change'));
+        after?.(next);
       }
-    } catch (failure) {
-      setError(reason(failure));
+    } catch (e) {
+      setError(reason(e));
     } finally {
       setBusy(false);
+      setChecking(undefined);
     }
   }
-  function action(row: ResourceRow, command: ResourceAction) {
-    void run(() => window.piarc.environmentResourceAction(target, row.id, row.revision, command));
+  function action(row: ResourceRow, cmd: ResourceAction) {
+    if (cmd === 'check') setChecking(row.id);
+    void run(() => window.piarc.environmentResourceAction(target, row.id, row.revision, cmd));
   }
-  function save(e: ResourceEdit) {
+  function save(change: ResourceEdit) {
     void run(
-      () => window.piarc.editEnvironmentResource(target, e),
-      e.op === 'create' || e.op === 'update',
+      () => window.piarc.editEnvironmentResource(target, change),
+      (next) => {
+        if (change.op === 'create') {
+          setSearch('');
+          setSearching(false);
+          setExpanded(next.find((r) => r.fields.alias === change.fields.alias)?.id);
+          setSection('connection');
+        } else if (change.op === 'delete' && selected === change.id) {
+          setExpanded(undefined);
+          setSection('connection');
+        }
+        if (change.op === 'create' || change.op === 'update') setEdit(undefined);
+      },
     );
   }
+  function inspect(row: ResourceRow, part: Section) {
+    setExpanded(row.id);
+    setSection(part);
+    if (part === 'history') {
+      setHistory(undefined);
+      void run(() => showHistory(row));
+    }
+  }
+  function openEditor(row: ResourceRow, access: boolean, trigger?: HTMLElement) {
+    opener.current =
+      trigger ?? addButton.current?.ownerDocument.getElementById(dialogId + row.id) ?? null;
+    setError('');
+    setEdit({ row, access });
+  }
   const query = search.trim().toLowerCase();
-  const visible = rows?.filter((r) =>
-    [r.fields.name, r.fields.alias, r.fields.description, t(`env.type.${r.kind}`)].some((v) =>
-      v.toLowerCase().includes(query),
+  const visible = rows?.filter((row) =>
+    [row.fields.name, row.fields.alias, row.fields.description, t(`env.type.${row.kind}`)].some(
+      (v) => v.toLowerCase().includes(query),
     ),
   );
   const problem = error && (
@@ -169,14 +194,60 @@ export function EnvironmentResources({
       {t('settings.saveFailed', { reason: error })}
     </p>
   );
+  const meta = [
+    title,
+    t(`env.kind.${environment.kind}`),
+    environment.isDefault ? t('env.default') : null,
+    environment.enabled ? null : t('env.disabled'),
+    environment.description,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <>
       <section
         className="environment-resource-list"
         aria-label={t('env.resource.heading', { name: title })}
       >
-        {rows && (rows.length >= 5 || search.length > 0) && (
+        <header className="resource-list-head">
+          <div>
+            <h3>
+              {t('env.resourcesTitle')} {rows && <span>{format.number(rows.length)}</span>}
+            </h3>
+            <p>{meta}</p>
+          </div>
+          <div className="environment-nav-actions">
+            {!!rows?.length && (
+              <IconButton
+                label={t('env.resource.search')}
+                aria-expanded={searching}
+                onClick={() => {
+                  setSearching(!searching);
+                  setSearch('');
+                }}
+              >
+                <SearchIcon />
+              </IconButton>
+            )}
+            <Button
+              ref={addButton}
+              variant="primary"
+              size="small"
+              disabled={busy}
+              onClick={() => {
+                opener.current = addButton.current;
+                setError('');
+                setEdit('new');
+              }}
+            >
+              <PlusIcon />
+              {t('env.resource.add')}
+            </Button>
+          </div>
+        </header>
+        {searching && (
           <input
+            autoFocus
             type="search"
             className="input environment-resource-search"
             aria-label={t('env.resource.search')}
@@ -187,16 +258,21 @@ export function EnvironmentResources({
             }}
           />
         )}
-        {rows?.length === 0 && <p className="muted environment-empty">{t('env.resource.empty')}</p>}
         {!edit && problem}
         {!rows && !error && <p role="status">{t('env.loading')}</p>}
-        {query && visible?.length === 0 && (
-          <p role="status" className="muted">
-            {t('env.resource.noMatch')}
-          </p>
+        {rows?.length === 0 && <p className="environment-empty">{t('env.resource.empty')}</p>}
+        {!!rows?.length && (
+          <div className="resource-grid resource-column-titles" aria-hidden="true">
+            <span>{t('env.resource.name')}</span>
+            <span>{t('env.connectionStatus')}</span>
+            <span>{t('env.agentColumn')}</span>
+          </div>
         )}
+        {query && visible?.length === 0 && <p role="status">{t('env.resource.noMatch')}</p>}
         {visible?.map((row) => {
-          const token = !row.config.user && (row.kind === 'http' || row.kind === 'elasticsearch');
+          const { id, kind, config, fields } = row;
+          const custom = kind === 'custom';
+          const token = !config.user && (kind === 'http' || kind === 'elasticsearch');
           const secretLabel = t(
             row.hasSecret
               ? token
@@ -206,49 +282,80 @@ export function EnvironmentResources({
                 ? 'env.resource.setToken'
                 : 'env.resource.setSecret',
           );
-          const state = connectionStatus(row, t);
-          const name = row.fields.name;
-          const openEditor = () => {
-            setError('');
-            setEditing(row);
-          };
+          const failure =
+            row.hasSecret &&
+            row.lastCheck !== null &&
+            !['authenticated', 'reachable'].includes(row.lastCheck);
+          const status = custom
+            ? t('env.noConnection')
+            : !row.hasSecret && token
+              ? t('env.needToken')
+              : failure
+                ? t('env.checkFailed')
+                : connectionStatus(row, t);
+          const scope = (sqlResource(kind) ? config.tables : config.objects) ?? [];
+          const grant =
+            !environment.enabled || !fields.enabled
+              ? 'env.disabled'
+              : !fields.agentAccess
+                ? 'env.accessClosed'
+                : !custom && !row.hasSecret
+                  ? 'env.accessNeedsCredential'
+                  : custom
+                    ? 'env.referenceOnly'
+                    : !scope.length
+                      ? 'env.discoverOnly'
+                      : config.allowWrites
+                        ? 'env.reviewedWrites'
+                        : 'env.readOnly';
+          const active = id === selected;
           const items: MenuItem[] = [
-            { id: 'edit', label: t('env.resource.edit'), run: openEditor },
+            {
+              id: 'edit',
+              label: t('env.resource.edit'),
+              run: () => {
+                openEditor(row, false);
+              },
+            },
+            {
+              id: 'access',
+              label: t('env.configureAccess'),
+              run: () => {
+                openEditor(row, true);
+              },
+            },
           ];
-          if (row.kind !== 'custom') {
-            if (row.hasSecret) {
-              items.push(
-                {
-                  id: 'replace',
-                  label: secretLabel,
-                  run: () => {
-                    action(row, 'replace');
-                  },
+          if (!custom) {
+            items.push({
+              id: 'replace',
+              label: secretLabel,
+              run: () => {
+                action(row, 'replace');
+              },
+            });
+            if (row.hasSecret)
+              items.push({
+                id: 'clear',
+                label: t(token ? 'env.resource.clearToken' : 'env.resource.clearSecret'),
+                run: () => {
+                  action(row, 'clear');
                 },
-                {
-                  id: 'clear',
-                  label: t(token ? 'env.resource.clearToken' : 'env.resource.clearSecret'),
-                  run: () => {
-                    action(row, 'clear');
-                  },
-                },
-              );
-            } else {
+              });
+            else
               items.push({
                 id: 'check',
                 label: t('env.resource.check'),
                 disabled: true,
-                hint: t('env.resource.unconfigured'),
+                hint: status,
                 run: () => {
                   action(row, 'check');
                 },
               });
-            }
             items.push({
               id: 'history',
               label: t('env.result.history'),
               run: () => {
-                void run(() => showHistory(row));
+                inspect(row, 'history');
               },
             });
             if (row.localResult)
@@ -259,14 +366,14 @@ export function EnvironmentResources({
                   action(row, 'viewResult');
                 },
               });
-            if (production && row.config.allowWrites && row.fields.agentAccess && row.hasSecret)
+            if (production && config.allowWrites && fields.agentAccess && row.hasSecret)
               items.push({
                 id: 'window',
                 label: t(row.productionWindowOpen ? 'env.window.close' : 'env.window.open'),
                 run: () => {
                   save({
                     op: 'productionWindow',
-                    id: row.id,
+                    id,
                     revision: row.revision,
                     open: !row.productionWindowOpen,
                   });
@@ -275,108 +382,232 @@ export function EnvironmentResources({
           }
           items.push({
             id: 'delete',
-            label: t('env.resource.removeNamed', { name }),
             danger: true,
+            label: t('env.resource.removeNamed', { name: fields.name }),
             run: () => {
-              save({ op: 'delete', id: row.id, revision: row.revision });
+              save({ op: 'delete', id, revision: row.revision });
             },
           });
-          const ResourceIcon = resourceIcons[row.kind];
-          const detail = (
-            <span className="environment-resource-meta">
-              <span>
-                {t(`env.type.${row.kind}`)}
-                {row.fields.alias !== name && <> · {row.fields.alias}</>}
-              </span>
-              {state && (
+          const addr = config.host.includes(':') ? '[' + config.host + ']' : config.host;
+          const facts = [
+            [t('env.endpoint'), addr + ':' + String(config.port)],
+            ...(kind === 'elasticsearch'
+              ? []
+              : [
+                  [
+                    t(
+                      kind === 'http'
+                        ? 'env.resource.probePath'
+                        : kind === 'redis'
+                          ? 'env.resource.dbIndex'
+                          : kind === 'nacos'
+                            ? 'env.resource.namespace'
+                            : kind === 'oracle'
+                              ? 'env.resource.service'
+                              : 'env.resource.database',
+                    ),
+                    config.database || '—',
+                  ],
+                ]),
+            [t('env.resource.user'), config.user || (token ? t('env.resource.token') : '—')],
+            [
+              t('env.resource.security'),
+              t(
+                config.developmentPlaintext
+                  ? 'env.resource.plain'
+                  : config.ca
+                    ? 'env.tlsPrivate'
+                    : 'env.tlsDefault',
+              ),
+            ],
+          ];
+          return (
+            <article key={id} className="environment-resource" data-testid={'resource-' + id}>
+              <div className="resource-grid resource-summary">
+                <button
+                  type="button"
+                  className="resource-name"
+                  id={dialogId + id}
+                  aria-expanded={active}
+                  aria-controls={dialogId + 'details' + id}
+                  disabled={busy}
+                  onClick={() => {
+                    setExpanded(active ? null : id);
+                    setSection('connection');
+                  }}
+                >
+                  <ResourceMark kind={kind} />
+                  <span className="resource-identity">
+                    <strong>{fields.name}</strong>
+                    <small>
+                      {t(`env.type.${kind}`)} · <code>{fields.alias}</code>
+                    </small>
+                  </span>
+                  <ChevronRightIcon size={12} />
+                </button>
                 <span
-                  className="environment-resource-state"
-                  data-checked={row.lastCheck ?? undefined}
-                  title={
-                    row.lastCheck &&
-                    row.lastCheck !== 'authenticated' &&
-                    row.lastCheck !== 'reachable'
-                      ? row.lastCheck
-                      : undefined
+                  className="resource-status"
+                  data-state={
+                    failure ? 'failed' : !row.hasSecret ? 'pending' : (row.lastCheck ?? 'unchecked')
                   }
                 >
-                  {state}
+                  {checking === id ? t('env.checking') : status}
                 </span>
-              )}
-              {!row.fields.agentAccess && <span>{t('env.resource.accessOff')}</span>}
-              {!row.fields.enabled && <span>{t('env.disabled')}</span>}
-              {row.checkedAt !== null && <span>{format.dateTime(row.checkedAt)}</span>}
-            </span>
-          );
-          return (
-            <Fragment key={row.id}>
-              <SettingsItem
-                lead={<ResourceIcon size={16} />}
-                name={
-                  <button
-                    type="button"
-                    className="environment-resource-name"
-                    disabled={busy}
-                    aria-label={t('env.resource.editNamed', { name })}
-                    data-tooltip={t('env.resource.edit')}
-                    onClick={openEditor}
-                  >
-                    {name}
-                  </button>
-                }
-                detail={detail}
-              >
-                {row.kind !== 'custom' && (
-                  <Button
-                    size="small"
-                    disabled={busy || (row.hasSecret && !row.fields.enabled)}
-                    onClick={() => {
-                      action(row, row.hasSecret ? 'check' : 'replace');
-                    }}
-                  >
-                    {row.hasSecret ? t('env.resource.check') : secretLabel}
-                  </Button>
-                )}
+                <button
+                  type="button"
+                  className="resource-grant"
+                  disabled={busy}
+                  aria-label={t('env.accessFor', { name: fields.name, state: t(grant) })}
+                  onClick={(e) => {
+                    openEditor(row, true, e.currentTarget);
+                  }}
+                >
+                  {fields.agentAccess ? <UnlockIcon size={12} /> : <LockIcon size={12} />}{' '}
+                  {t(grant)}
+                </button>
                 <RowMenu
-                  label={t('env.resource.more', { name })}
-                  testId={'resource-more-' + row.id}
+                  label={t('env.resource.more', { name: fields.name })}
+                  testId={'resource-more-' + id}
                   disabled={busy}
                   items={items}
                 />
-              </SettingsItem>
-              {history?.id === row.id && (
-                <section className="environment-history" aria-label={t('env.result.history')}>
-                  <div>
-                    <h5 ref={historyHeading} tabIndex={-1}>
-                      {t('env.result.history')}
-                    </h5>
-                    <Button
-                      size="small"
-                      onClick={(event) => {
-                        event.currentTarget
-                          .closest('section')
-                          ?.previousElementSibling?.querySelector<HTMLElement>(
-                            '[aria-haspopup="menu"]',
-                          )
-                          ?.focus();
-                        setHistory(undefined);
-                      }}
+              </div>
+              <div id={dialogId + 'details' + id} hidden={!active}>
+                {active && (
+                  <div className="resource-inspector">
+                    <div
+                      className="resource-sections"
+                      role="group"
+                      aria-label={t('env.resourceDetails')}
                     >
-                      {t('env.close')}
-                    </Button>
-                  </div>
-                  {history.lines.length ? (
-                    <ul>
-                      {history.lines.map((line) => (
-                        <li key={line}>{line}</li>
+                      {(
+                        ['connection', 'scope', ...(!custom ? ['history' as const] : [])] as const
+                      ).map((part) => (
+                        <button
+                          type="button"
+                          key={part}
+                          aria-pressed={section === part}
+                          disabled={busy}
+                          onClick={() => {
+                            inspect(row, part);
+                          }}
+                        >
+                          {t(
+                            part === 'connection'
+                              ? 'env.connectionInfo'
+                              : part === 'scope'
+                                ? 'env.scopeTitle'
+                                : 'env.result.history',
+                          )}
+                        </button>
                       ))}
-                    </ul>
-                  ) : (
-                    <p className="muted">{t('env.result.noHistory')}</p>
-                  )}
-                </section>
-              )}
-            </Fragment>
+                    </div>
+                    {section === 'connection' ? (
+                      <>
+                        {fields.description && <p>{fields.description}</p>}
+                        {!custom && (
+                          <dl className="resource-facts">
+                            {facts.map(([label, value]) => (
+                              <div key={label}>
+                                <dt>{label}</dt>
+                                <dd>{value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        )}
+                        {failure && (
+                          <p className="error-text">
+                            {connectionStatus(row, t)} <code>{row.lastCheck}</code>
+                          </p>
+                        )}
+                        <footer>
+                          <small>
+                            {row.checkedAt === null
+                              ? custom
+                                ? t('env.referenceOnly')
+                                : status
+                              : t('env.lastCheck', { time: format.dateTime(row.checkedAt) })}
+                          </small>
+                          <div className="environment-nav-actions">
+                            <Button
+                              variant="ghost"
+                              size="small"
+                              disabled={busy}
+                              onClick={(e) => {
+                                openEditor(row, false, e.currentTarget);
+                              }}
+                            >
+                              <PencilIcon size={12} />
+                              {t(custom ? 'env.resource.edit' : 'env.editConnection')}
+                            </Button>
+                            {!custom && (
+                              <Button
+                                size="small"
+                                disabled={
+                                  busy ||
+                                  (row.hasSecret && (!environment.enabled || !fields.enabled))
+                                }
+                                onClick={() => {
+                                  action(row, row.hasSecret ? 'check' : 'replace');
+                                }}
+                              >
+                                {row.hasSecret ? <FetchIcon size={12} /> : <LockIcon size={12} />}{' '}
+                                {row.hasSecret ? t('env.resource.check') : secretLabel}
+                              </Button>
+                            )}
+                          </div>
+                        </footer>
+                      </>
+                    ) : section === 'scope' ? (
+                      <>
+                        <p>
+                          {t('env.agentColumn')} · {t(grant)}
+                        </p>
+                        {!custom && (
+                          <p>
+                            {t(sqlResource(kind) ? 'env.resource.tables' : 'env.resource.objects')}{' '}
+                            · {scope.join(', ') || t('env.noObjects')}
+                          </p>
+                        )}
+                        <footer>
+                          <small>
+                            {!custom &&
+                              t(config.allowWrites ? 'env.reviewedWrites' : 'env.noWrites')}
+                          </small>
+                          <Button
+                            size="small"
+                            disabled={busy}
+                            onClick={(e) => {
+                              openEditor(row, true, e.currentTarget);
+                            }}
+                          >
+                            {t('env.configureAccess')}
+                          </Button>
+                        </footer>
+                      </>
+                    ) : (
+                      <div
+                        className="resource-history"
+                        role="region"
+                        aria-label={t('env.result.history')}
+                      >
+                        {history?.id !== id ? (
+                          <p role="status">{!error && t('env.loading')}</p>
+                        ) : history.lines.length ? (
+                          <ul>
+                            {history.lines.map((line) => (
+                              <li key={line}>{line}</li>
+                            ))}
+                          </ul>
+                        ) : (
+                          <p>{t('env.result.noHistory')}</p>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </article>
           );
         })}
       </section>
@@ -385,330 +616,50 @@ export function EnvironmentResources({
           wide
           className="environment-dialog"
           labelledBy={dialogId}
-          testId="environment-resource-editor"
+          testId={
+            edit !== 'new' && edit.access
+              ? 'environment-access-editor'
+              : 'environment-resource-editor'
+          }
           onCancel={() => {
-            if (!busy) closeEditor();
+            if (!busy) setEdit(undefined);
           }}
         >
-          <h2 id={dialogId} className="dialog-title">
-            {t(edit === 'new' ? 'env.resource.add' : 'env.resource.edit')}
+          <h2 className="dialog-title" id={dialogId}>
+            {t(
+              edit === 'new'
+                ? 'env.resource.add'
+                : edit.access
+                  ? 'env.agentColumn'
+                  : 'env.resource.edit',
+            )}
           </h2>
+          <p className="resource-dialog-context">
+            {edit === 'new' ? title : title + ' / ' + edit.row.fields.name}
+          </p>
           {problem}
-          <ResourceEditor
-            key={edit === 'new' ? 'new' : edit.id}
-            row={edit === 'new' ? undefined : edit}
-            allowPlain={allowPlain}
-            busy={busy}
-            onCancel={closeEditor}
-            save={save}
-          />
+          {edit !== 'new' && edit.access ? (
+            <ResourceAccessEditor
+              row={edit.row}
+              busy={busy}
+              save={save}
+              onCancel={() => {
+                setEdit(undefined);
+              }}
+            />
+          ) : (
+            <ResourceEditor
+              row={edit === 'new' ? undefined : edit.row}
+              allowPlain={allowPlain}
+              busy={busy}
+              save={save}
+              onCancel={() => {
+                setEdit(undefined);
+              }}
+            />
+          )}
         </Dialog>
       )}
     </>
-  );
-}
-
-function ResourceEditor({
-  row,
-  busy,
-  allowPlain,
-  save,
-  onCancel,
-}: {
-  readonly row: ResourceRow | undefined;
-  readonly busy: boolean;
-  readonly allowPlain: boolean;
-  readonly save: (edit: ResourceEdit) => void;
-  readonly onCancel: () => void;
-}) {
-  const { t } = useApp();
-  const id = useId();
-  const [fields, setFields] = useState<ResourceFields>(
-    row?.fields ?? { name: '', alias: '', description: '', enabled: true, agentAccess: false },
-  );
-  const [kind, setKind] = useState<ResourceType>(row?.kind ?? 'mysql');
-  function initialConfig(type: ResourceType): ResourceSettings {
-    const ports = {
-      mysql: 3306,
-      oracle: 1521,
-      redis: 6379,
-      elasticsearch: 9200,
-      http: 443,
-      nacos: 8848,
-      custom: 0,
-    };
-    return {
-      host: '',
-      port: ports[type],
-      database: type === 'redis' ? '0' : type === 'http' ? '/' : '',
-      user: type === 'redis' ? 'default' : '',
-      developmentPlaintext: false,
-    };
-  }
-  const [cfg, setCfg] = useState<ResourceSettings>(row?.config ?? initialConfig(kind));
-  const [tableScope, setTableScope] = useState(
-    (sqlResource(kind) ? cfg.tables : cfg.objects)?.join(', ') ?? '',
-  );
-  const caFile = useRef<HTMLInputElement>(null);
-  const [readingCa, setReadingCa] = useState(false);
-  const [caError, setCaError] = useState(false);
-  async function importCa(file: File) {
-    setReadingCa(true);
-    try {
-      const ca = file.size <= 65536 ? (await file.text()).trim() : '';
-      if (
-        !/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+\s+-----END CERTIFICATE-----$/u.test(ca)
-      ) {
-        setCaError(true);
-        return;
-      }
-      setCaError(false);
-      setCfg((current) => ({ ...current, ca }));
-    } catch {
-      setCaError(true);
-    } finally {
-      setReadingCa(false);
-    }
-  }
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (readingCa) return;
-        const config = {
-          ...cfg,
-          [sqlResource(kind) ? 'tables' : 'objects']: tableScope
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
-        };
-        save(
-          row
-            ? { op: 'update', kind, id: row.id, revision: row.revision, fields, config }
-            : { op: 'create', kind, fields, config },
-        );
-      }}
-    >
-      <fieldset className="environment-fields" disabled={busy || readingCa}>
-        <SettingsRow label={t('env.resource.type')} htmlFor={id + 'type'}>
-          <select
-            className="input"
-            id={id + 'type'}
-            value={kind}
-            disabled={row !== undefined}
-            onChange={(e) => {
-              const next = e.target.value;
-              if (isResourceType(next)) {
-                setKind(next);
-                setCaError(false);
-                setCfg(initialConfig(next));
-                setTableScope('');
-              }
-            }}
-          >
-            {RESOURCE_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t(`env.type.${type}`)}
-              </option>
-            ))}
-          </select>
-        </SettingsRow>
-        {(['name', 'alias', 'description'] as const).map((k) => (
-          <SettingsRow key={k} label={t(`env.resource.${k}`)} htmlFor={id + k}>
-            <input
-              className="input"
-              id={id + k}
-              data-autofocus={k === 'name' ? true : undefined}
-              value={fields[k]}
-              required={k !== 'description'}
-              maxLength={k === 'description' ? 2048 : k === 'alias' ? 64 : 96}
-              onChange={(e) => {
-                setFields({ ...fields, [k]: e.target.value });
-              }}
-            />
-          </SettingsRow>
-        ))}
-        {kind !== 'custom' && (
-          <>
-            {(['host', 'port', 'database', 'user'] as const)
-              .filter((k) => !(kind === 'elasticsearch' && k === 'database'))
-              .map((k) => (
-                <SettingsRow
-                  key={k}
-                  label={t(
-                    k === 'database' && !sqlResource(kind)
-                      ? kind === 'redis'
-                        ? 'env.resource.dbIndex'
-                        : kind === 'nacos'
-                          ? 'env.resource.namespace'
-                          : 'env.resource.probePath'
-                      : k === 'database' && kind === 'oracle'
-                        ? 'env.resource.service'
-                        : k === 'user' && (kind === 'http' || kind === 'elasticsearch')
-                          ? 'env.resource.optionalUser'
-                          : `env.resource.${k}`,
-                  )}
-                  htmlFor={id + k}
-                >
-                  <input
-                    className="input"
-                    id={id + k}
-                    type={k === 'port' ? 'number' : 'text'}
-                    required={
-                      !(k === 'user' && (kind === 'http' || kind === 'elasticsearch')) &&
-                      !(k === 'database' && kind === 'nacos')
-                    }
-                    autoComplete="off"
-                    spellCheck={false}
-                    min={k === 'port' ? 1 : undefined}
-                    max={k === 'port' ? 65535 : undefined}
-                    value={cfg[k]}
-                    onChange={(e) => {
-                      setCfg({
-                        ...cfg,
-                        [k]: k === 'port' ? Number(e.target.value) : e.target.value,
-                      });
-                    }}
-                  />
-                </SettingsRow>
-              ))}
-            <details
-              key={kind}
-              className="environment-security"
-              open={
-                Boolean(row?.config.ca) ||
-                row?.config.developmentPlaintext === true ||
-                row?.lastCheck === 'TlsFailed'
-              }
-            >
-              <summary>{t('env.resource.security')}</summary>
-              <SettingsRow
-                label={t('env.resource.ca')}
-                htmlFor={id + 'ca'}
-                description={t('env.resource.caHint')}
-                descriptionId={id + 'ca-hint'}
-                wide
-              >
-                <textarea
-                  className="input"
-                  id={id + 'ca'}
-                  aria-describedby={id + 'ca-hint'}
-                  value={cfg.ca ?? ''}
-                  spellCheck={false}
-                  maxLength={65536}
-                  onChange={(e) => {
-                    setCaError(false);
-                    setCfg({ ...cfg, ca: e.target.value });
-                  }}
-                />
-                <input
-                  hidden
-                  type="file"
-                  accept=".pem,.crt,.cer"
-                  ref={caFile}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    e.target.value = '';
-                    if (file) void importCa(file);
-                  }}
-                />
-                <Button size="small" onClick={() => caFile.current?.click()}>
-                  {t('env.resource.chooseCa')}
-                </Button>
-                {caError && (
-                  <p role="alert" className="error-text">
-                    {t('env.resource.caFileFailed')}
-                  </p>
-                )}
-              </SettingsRow>
-              {allowPlain && (
-                <SettingsRow label={t('env.resource.allowPlain')} htmlFor={id + 'plain'}>
-                  <input
-                    type="checkbox"
-                    className="preference-switch"
-                    id={id + 'plain'}
-                    checked={cfg.developmentPlaintext}
-                    onChange={(e) => {
-                      setCfg({ ...cfg, developmentPlaintext: e.target.checked });
-                    }}
-                  />
-                </SettingsRow>
-              )}
-            </details>
-          </>
-        )}
-        <SettingsRow label={t('env.enabled')} htmlFor={id + 'enabled'}>
-          <input
-            type="checkbox"
-            className="preference-switch"
-            id={id + 'enabled'}
-            checked={fields.enabled}
-            onChange={(e) => {
-              setFields({ ...fields, enabled: e.target.checked });
-            }}
-          />
-        </SettingsRow>
-        {kind !== 'custom' && (
-          <>
-            <SettingsRow
-              label={t(sqlResource(kind) ? 'env.resource.tables' : 'env.resource.objects')}
-              htmlFor={id + 'tables'}
-              description={t(
-                sqlResource(kind)
-                  ? 'env.resource.tablesHint'
-                  : kind === 'http'
-                    ? 'env.scope.http'
-                    : kind === 'nacos'
-                      ? 'env.scope.nacos'
-                      : kind === 'redis'
-                        ? 'env.scope.redis'
-                        : 'env.scope.elasticsearch',
-              )}
-              wide
-            >
-              <input
-                className="input"
-                id={id + 'tables'}
-                value={tableScope}
-                maxLength={8192}
-                onChange={(e) => {
-                  setTableScope(e.target.value);
-                }}
-              />
-            </SettingsRow>
-            <SettingsRow label={t('env.resource.writes')} htmlFor={id + 'writes'}>
-              <input
-                className="preference-switch"
-                type="checkbox"
-                id={id + 'writes'}
-                checked={cfg.allowWrites ?? false}
-                onChange={(e) => {
-                  setCfg({ ...cfg, allowWrites: e.target.checked });
-                }}
-              />
-            </SettingsRow>
-          </>
-        )}
-        <SettingsRow label={t('env.resource.access')} htmlFor={id + 'agent'}>
-          <input
-            type="checkbox"
-            className="preference-switch"
-            id={id + 'agent'}
-            checked={fields.agentAccess}
-            onChange={(e) => {
-              setFields({ ...fields, agentAccess: e.target.checked });
-            }}
-          />
-        </SettingsRow>
-      </fieldset>
-      <div className="environment-actions">
-        <Button disabled={busy} onClick={onCancel}>
-          {t('env.cancel')}
-        </Button>
-        <Button type="submit" variant="primary" disabled={busy || readingCa}>
-          {t('env.save')}
-        </Button>
-      </div>
-    </form>
   );
 }

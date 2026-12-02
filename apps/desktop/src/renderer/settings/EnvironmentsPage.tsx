@@ -1,10 +1,11 @@
-import { RowMenu } from './ConnectionList.js';
-import { ChevronRightIcon, PlusIcon } from '../shell/icons.js';
+import { MenuPopup, useMenu } from '../shell/Menu.js';
+import { baseName } from '../shell/ui.js';
+import { ComputerIcon, GearIcon, LayersIcon, PlusIcon } from '../shell/icons.js';
 import { Dialog } from '../shell/Dialog.js';
 import { EnvironmentResources } from './EnvironmentResources.js';
 // Environment metadata stays in Core. Keying the catalog by workspace discards unfinished
 // forms and outstanding loads when the user changes projects.
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ENVIRONMENT_KINDS,
   parseCatalog,
@@ -110,11 +111,27 @@ function Catalog({ path }: { readonly path: string }) {
   const { t } = useApp();
   const [snapshot, setSnapshot] = useState<CatalogSnapshot>();
   const [draft, setDraft] = useState<EnvironmentRow | 'new'>();
+  const [selected, setSelected] = useState<string>();
+  const manage = useMenu();
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const restore = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (!draft && restore.current) {
+      (restore.current.isConnected ? restore.current : addButton.current)?.focus({
+        preventScroll: true,
+      });
+      restore.current = null;
+    }
+  }, [draft]);
+  const uid = useId();
   const [detached, setDetached] = useState<DetachedOwner[]>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
-    setSnapshot(parseCatalog(await window.piarc.environmentCatalog(path)));
+    const next = parseCatalog(await window.piarc.environmentCatalog(path));
+    setSnapshot(next);
+    return next;
   }, [path]);
   useEffect(() => {
     void load().catch((e: unknown) => {
@@ -123,6 +140,19 @@ function Catalog({ path }: { readonly path: string }) {
   }, [load]);
   const catalog = snapshot?.catalog;
   const owner = catalog?.status === 'ready' ? catalog.owner : null;
+  const envs = catalog?.status === 'ready' ? catalog.environments : [];
+  const current =
+    envs.find((row) => row.id === selected) ?? envs.find((row) => row.isDefault) ?? envs[0];
+  const tabStrip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = tabStrip.current;
+    const tab = strip?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!strip || !tab) return;
+    const area = strip.getBoundingClientRect(),
+      item = tab.getBoundingClientRect();
+    if (item.right > area.right) strip.scrollLeft += item.right - area.right;
+    else if (item.left < area.left) strip.scrollLeft -= area.left - item.left;
+  }, [current?.id]);
   async function apply(edit: EnvironmentEdit) {
     if (!snapshot || busy) return;
     setBusy(true);
@@ -133,8 +163,14 @@ function Catalog({ path }: { readonly path: string }) {
         owner: catalog?.status === 'ready' ? catalog.owner : null,
         edit,
       });
-      await load();
+      const next = await load();
       if (ok) {
+        if (edit.op === 'create' && next.catalog.status === 'ready')
+          setSelected(
+            next.catalog.environments.find(
+              (row) => !envs.some((old) => old.id === row.id) && row.name === edit.fields.name,
+            )?.id,
+          );
         window.dispatchEvent(new Event('piarc-environment-change'));
         setDraft(undefined);
         setDetached(undefined);
@@ -159,41 +195,139 @@ function Catalog({ path }: { readonly path: string }) {
       {catalog?.status === 'unknownWorkspace' && <p role="status">{t('env.noWorkspace')}</p>}
       {catalog?.status === 'detached' && <p role="status">{t('env.detached')}</p>}
       {catalog?.status === 'ready' && (
-        <SettingsSection
-          title={t('env.list')}
-          aside={
-            <Button
-              size="small"
-              onClick={() => {
-                setDraft('new');
-              }}
+        <>
+          <div className="environment-nav">
+            <div
+              ref={tabStrip}
+              role={envs.length ? 'tablist' : undefined}
+              aria-label={envs.length ? t('env.list') : undefined}
+              className="environment-tabs"
             >
-              <PlusIcon size={16} />
-              {t('env.create')}
-            </Button>
-          }
-        >
-          {!catalog.environments.length && <p className="muted">{t('env.empty')}</p>}
-          {snapshot &&
-            owner &&
-            catalog.environments.map((row) => (
+              {envs.map((row, i) => {
+                const Icon =
+                  row.kind === 'development' || row.kind === 'local' ? ComputerIcon : LayersIcon;
+                return (
+                  <button
+                    key={row.id}
+                    id={uid + row.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={current?.id === row.id}
+                    aria-controls={uid + 'panel'}
+                    tabIndex={current?.id === row.id ? 0 : -1}
+                    title={row.name}
+                    onClick={() => {
+                      setSelected(row.id);
+                    }}
+                    onKeyDown={(e) => {
+                      const dest =
+                        e.key === 'Home'
+                          ? 0
+                          : e.key === 'End'
+                            ? envs.length - 1
+                            : e.key === 'ArrowRight'
+                              ? (i + 1) % envs.length
+                              : e.key === 'ArrowLeft'
+                                ? (i + envs.length - 1) % envs.length
+                                : undefined;
+                      if (dest === undefined) return;
+                      const next = envs[dest];
+                      if (next) {
+                        e.preventDefault();
+                        setSelected(next.id);
+                        e.currentTarget.ownerDocument.getElementById(uid + next.id)?.focus();
+                      }
+                    }}
+                  >
+                    <Icon size={16} />
+                    <span>{row.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="environment-nav-actions">
+              {current && (
+                <Button
+                  size="small"
+                  variant="ghost"
+                  ref={manageButton}
+                  aria-label={t('env.group.more', { name: current.name })}
+                  aria-haspopup="menu"
+                  aria-expanded={manage.open !== null}
+                  disabled={busy}
+                  onClick={(e) => {
+                    manage.openBelowEnd(e.currentTarget);
+                  }}
+                >
+                  <GearIcon size={16} />
+                  <span>{t('env.manage')}</span>
+                </Button>
+              )}
+              {current && manage.open && (
+                <MenuPopup
+                  at={manage.open}
+                  onClose={manage.close}
+                  label={t('env.group.more', { name: current.name })}
+                  items={[
+                    {
+                      id: 'edit',
+                      label: t('env.edit'),
+                      run: () => {
+                        restore.current = manageButton.current;
+                        setDraft(current);
+                      },
+                    },
+                    {
+                      id: 'delete',
+                      label: t('env.removeNamed', { name: current.name }),
+                      danger: true,
+                      run: () =>
+                        void apply({ op: 'delete', id: current.id, revision: current.revision }),
+                    },
+                  ]}
+                />
+              )}
+              <Button
+                size="small"
+                variant="ghost"
+                ref={addButton}
+                disabled={busy}
+                onClick={() => {
+                  restore.current = addButton.current;
+                  setDraft('new');
+                }}
+              >
+                <PlusIcon size={16} />
+                {t('env.create')}
+              </Button>
+            </div>
+          </div>
+          {current && owner && snapshot ? (
+            <div role="tabpanel" id={uid + 'panel'} aria-labelledby={uid + current.id}>
               <EnvironmentGroup
-                key={row.id}
-                row={row}
+                key={current.id + ':' + String(current.revision)}
+                row={current}
                 path={path}
                 fingerprint={snapshot.fingerprint}
                 owner={owner}
-                busy={busy}
-                onEdit={() => {
-                  setDraft(row);
-                }}
-                onRemove={() => void apply({ op: 'delete', id: row.id, revision: row.revision })}
               />
-            ))}
-        </SettingsSection>
+            </div>
+          ) : (
+            <p className="muted environment-empty">{t('env.empty')}</p>
+          )}
+        </>
       )}
       {snapshot && catalog?.status !== 'unknownWorkspace' && (
-        <SettingsSection title={t('env.association')}>
+        <details
+          className="environment-association"
+          key={catalog?.status}
+          open={catalog?.status === 'detached'}
+        >
+          <summary>
+            <strong>{t('env.association')}</strong>
+            <span>{baseName(path)}</span>
+            <span className="association-manage">{t('env.manageLink')}</span>
+          </summary>
           <SettingsRow label={t('env.restoreHint')}>
             <Button
               size="small"
@@ -228,7 +362,7 @@ function Catalog({ path }: { readonly path: string }) {
               </Button>
             </SettingsItem>
           ))}
-        </SettingsSection>
+        </details>
       )}
       {draft && (
         <Editor
@@ -251,22 +385,12 @@ function EnvironmentGroup({
   path,
   fingerprint,
   owner,
-  busy,
-  onEdit,
-  onRemove,
 }: {
   readonly row: EnvironmentRow;
   readonly path: string;
   readonly fingerprint: string;
   readonly owner: EnvironmentOwner;
-  readonly busy: boolean;
-  readonly onEdit: () => void;
-  readonly onRemove: () => void;
 }) {
-  const { t } = useApp();
-  const [expanded, setExpanded] = useState(false);
-  const [creating, setCreating] = useState(false);
-  const id = useId();
   const target = useMemo(
     () => ({
       workspace: path,
@@ -277,88 +401,7 @@ function EnvironmentGroup({
     }),
     [path, fingerprint, owner, row.id, row.revision],
   );
-  const detail = [
-    row.isDefault ? t('env.default') : undefined,
-    !row.enabled ? t('env.disabled') : undefined,
-    row.description,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <section className="environment-group" aria-labelledby={id + '-name'}>
-      <div className="settings-item environment-group-head">
-        <h4>
-          <button
-            type="button"
-            className="environment-disclosure"
-            aria-expanded={expanded}
-            aria-controls={id + '-resources'}
-            aria-describedby={detail ? id + '-meta ' + id + '-detail' : id + '-meta'}
-            onClick={() => {
-              setExpanded((v) => !v);
-            }}
-          >
-            <ChevronRightIcon size={16} />
-            <span className="environment-group-name" id={id + '-name'}>
-              {row.name}
-            </span>
-          </button>
-          <span className="environment-group-kind" id={id + '-meta'}>
-            {t(`env.kind.${row.kind}`)}
-          </span>
-          {detail && (
-            <span className="environment-group-meta" id={id + '-detail'}>
-              {detail}
-            </span>
-          )}
-        </h4>
-        <div className="settings-item-actions">
-          {expanded && (
-            <Button
-              size="small"
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                setCreating(true);
-              }}
-            >
-              <PlusIcon size={16} />
-              {t('env.resource.add')}
-            </Button>
-          )}
-          <RowMenu
-            label={t('env.group.more', { name: row.name })}
-            testId={'environment-more-' + row.id}
-            disabled={busy}
-            items={[
-              { id: 'edit', label: t('env.edit'), run: onEdit },
-              {
-                id: 'delete',
-                label: t('env.removeNamed', { name: row.name }),
-                danger: true,
-                run: onRemove,
-              },
-            ]}
-          />
-        </div>
-      </div>
-      <div id={id + '-resources'} hidden={!expanded}>
-        {expanded && (
-          <EnvironmentResources
-            key={row.revision}
-            target={target}
-            title={row.name}
-            creating={creating}
-            onFinishCreate={() => {
-              setCreating(false);
-            }}
-            production={row.kind === 'production'}
-            allowPlain={['local', 'development', 'test'].includes(row.kind)}
-          />
-        )}
-      </div>
-    </section>
-  );
+  return <EnvironmentResources target={target} environment={row} />;
 }
 
 function Editor({
