@@ -9,9 +9,11 @@ import {
   type ExtensionAPI,
 } from '@earendil-works/pi-coding-agent';
 import type { AssistantMessage } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { DEFAULT_PROFILE } from '../tools/profile.js';
+import { selectedInputProjection } from '../runtime/selected-input-context.js';
+import { INPUT_ENTRY } from '../runtime/input.js';
 import { SessionCompaction } from './compaction.js';
 import {
   autoCompactThreshold,
@@ -32,6 +34,7 @@ import {
   recentFiles,
   RESTORE_LIMITS,
   restoreSections,
+  readRestoreSources,
   SKILL_ENTRY,
   type RestoreSources,
 } from './reinjection.js';
@@ -88,12 +91,52 @@ describe('restore after compaction', () => {
     ...over,
   });
 
+  const restore = async (input: RestoreSources, available = Infinity) =>
+    restoreSections(await readRestoreSources(input, available), available);
+
+  it('fits the three 60,000-character files into the room left by the full 32K request', async () => {
+    const threshold = autoCompactThreshold({ contextWindow: 32_000, maxOutput: 4096 });
+    const files = ['file-1.txt', 'file-2.txt', 'file-3.txt'];
+    const fixed = [
+      { role: 'compactionSummary', summary: 'A pending test failed. '.repeat(160) },
+      { role: 'user', content: 'Keep the current work. '.repeat(640) },
+    ];
+    const loadout = {
+      system: 'Frozen rules. '.repeat(500),
+      tools: [
+        { name: 'Read', description: 'Read the current project. '.repeat(80), parameters: {} },
+      ],
+    };
+    const pending = {
+      key: 'task:1',
+      type: 'backgroundTask',
+      source: 'test',
+      text: '待核查。'.repeat(250),
+    } as const;
+    const projected = (sections: Parameters<typeof reminderMessage>[0]) => {
+      const message = reminderMessage([...sections, pending]);
+      return totalOf(
+        estimateCategories([...fixed, { role: 'custom', ...message }], new Set(), loadout),
+      );
+    };
+    const available = threshold - 1 - projected([]);
+    const sections = await restore(
+      sources({
+        files,
+        readFile: () => Promise.resolve({ kind: 'text', text: 'x'.repeat(60_000) }),
+      }),
+      available,
+    );
+    expect(projected(sections)).toBeLessThan(threshold);
+    for (const file of files) expect(reminderMessage(sections).content).toContain(file);
+  });
+
   it('limits each skill to 5K tokens and all of them to 25K, most recent first', async () => {
     const skills = Array.from({ length: 7 }, (_, n) => ({
       name: `skill-${String(n)}`,
       content: big(6_000, String(n)),
     }));
-    const sections = await restoreSections(sources({ skills }));
+    const sections = await restore(sources({ skills }));
     const restored = sections.filter((s) => s.category === 'skills');
     expect(restored.length).toBeGreaterThan(0);
     for (const s of restored)
@@ -115,7 +158,7 @@ describe('restore after compaction', () => {
       f6: 'six',
     };
     const read: string[] = [];
-    const sections = await restoreSections(
+    const sections = await restore(
       sources({
         files,
         readFile: (file, maxChars) => {
@@ -134,7 +177,7 @@ describe('restore after compaction', () => {
     expect(total).toBeLessThanOrEqual(RESTORE_LIMITS.filesTotal);
     expect(sections.find((s) => s.key === 'restore:omitted')?.text).toContain('- f4');
     // A file over the per-file limit is named only.
-    const huge = await restoreSections(
+    const huge = await restore(
       sources({
         files: ['huge'],
         readFile: () => Promise.resolve({ kind: 'tooLong' }),
@@ -184,6 +227,72 @@ describe('restore after compaction', () => {
     expect(truncated).toBe(true);
     expect(estimateTokens(text)).toBeLessThanOrEqual(10);
   });
+
+  it('reserves critical snippets and authorized references before large bodies, reproducibly', async () => {
+    const content = await readRestoreSources(
+      sources({
+        status: 'Current permission mode: plan.\nEarlier tool error receipt: Bash (call-test).',
+        memory: [
+          {
+            key: 'memory:rules',
+            type: 'contextRestore',
+            source: 'rules/测试.md',
+            text: 'Source: rules/测试.md\nKeep the local test fixture.\n' + big(6000),
+            category: 'memory',
+          },
+        ],
+        plan: {
+          entryId: 'plan-record',
+          toolCallId: 'plan-call',
+          mode: 'acceptEdits',
+          plan: 'Plan step 🔍。' + big(6000),
+        },
+        todos: [
+          { status: 'completed', content: big(3000) },
+          { status: 'inProgress', content: 'Rerun the failing unit.' },
+        ],
+        skills: [{ name: 'lint', content: big(6500) }],
+        notes: ['candidate'],
+        readNote: () => Promise.resolve(big(4000)),
+        files: ['oversize.ts', 'private.txt'],
+        readFile: (name) =>
+          Promise.resolve(name === 'private.txt' ? { kind: 'unreadable' } : { kind: 'tooLong' }),
+      }),
+      700,
+    );
+    const sections = restoreSections(content, 700);
+    const text = reminderMessage(sections).content;
+    expect(sections).toEqual(restoreSections(content, 700));
+    for (const fact of [
+      'plan.',
+      'call-test',
+      'plan-record',
+      'Plan step 🔍。',
+      'Rerun the failing unit.',
+      'Keep the local test fixture.',
+      'Skill: lint',
+      'Auto memory note: candidate',
+      '- oversize.ts',
+    ])
+      expect(text).toContain(fact);
+    expect(text).not.toContain('private.txt');
+    expect(sections.map((s) => s.key)).toEqual([
+      'restore:intro',
+      'memory:rules',
+      'restore:plan',
+      'restore:todos',
+      'restore:skill:lint',
+      'restore:note:candidate',
+      'restore:omitted',
+    ]);
+    for (const tokens of [0, 1, 2, 7, 15, 25, 64, 96, 300, 700, 4000, 10000, 25000]) {
+      const fitted = restoreSections(content, tokens);
+      const chars = fitted.reduce((sum, item) => sum + 2 + item.text.length, 0);
+      expect(Math.ceil(chars / 4)).toBeLessThanOrEqual(tokens);
+      expect(fitted.every((item) => item.text.isWellFormed())).toBe(true);
+    }
+    expect(truncateToTokens(big(100), 2, () => '[too long to fit]').text).toBe('');
+  });
 });
 
 describe('summary prompt', () => {
@@ -206,7 +315,7 @@ describe('summary prompt', () => {
 });
 
 describe('circuit breaker', () => {
-  function compaction(threshold = 1000) {
+  function compaction(threshold = 1000, system = '') {
     const manager = SessionManager.inMemory('/w');
     const reminders = new Reminders();
     const published: unknown[] = [];
@@ -220,6 +329,7 @@ describe('circuit breaker', () => {
       },
     };
     const memory = new SessionMemory(manager, '/w', DEFAULT_PROFILE, undefined, same, reminders);
+    const log = vi.fn<(line: string) => void>();
     const tracker: ContextUsageTracker = new ContextUsageTracker({
       sink: {
         event: (_m, payload) => published.push(payload),
@@ -228,8 +338,8 @@ describe('circuit breaker', () => {
       },
       limits: (): UsageLimits => breaker.limits(),
       mcpTools: () => new Set(),
-      messages: () => [],
-      system: () => undefined,
+      messages: () => manager.buildSessionProjection().messages,
+      system: () => system,
       tools: () => [],
     });
     const breaker: SessionCompaction = new SessionCompaction({
@@ -245,11 +355,74 @@ describe('circuit breaker', () => {
       io: undefined,
       hooks: undefined,
       appended: () => undefined,
-      log: () => undefined,
+      log,
     });
-    return { breaker, manager, reminders, published, applied: () => applied };
+    return { breaker, manager, memory, reminders, tracker, log, published, applied: () => applied };
   }
   const failed = { reason: 'threshold', aborted: false };
+
+  async function restoreEvent(breaker: SessionCompaction) {
+    let handle: ((event: unknown) => Promise<void>) | undefined;
+    await breaker.extension({
+      on: (name: string, cb: (e: unknown) => Promise<void>) => {
+        if (name === 'session_compact') handle = cb;
+      },
+    } as unknown as ExtensionAPI);
+    const onCompact = handle;
+    if (!onCompact) throw new Error('Expected the session_compact handler');
+    return () => onCompact({ reason: 'threshold', compactionEntry: { summary: 'Summary.' } });
+  }
+
+  it('takes a reminder arriving during a Core read once, before spending the remaining budget', async () => {
+    const { breaker, manager, memory, reminders, tracker } = compaction(800, 's'.repeat(400));
+    const user = manager.appendMessage({ role: 'user', content: 'Saved tail.', timestamp: 1 });
+    manager.appendCompaction('Old result failed.', user, 5000);
+    manager.appendCustomEntry(SKILL_ENTRY, { name: 'skill', content: 'x'.repeat(4000) });
+    const run = await restoreEvent(breaker);
+    const started = Promise.withResolvers<boolean>();
+    const release = Promise.withResolvers<boolean>();
+    vi.spyOn(memory, 'restore').mockImplementation(async () => {
+      started.resolve(true);
+      await release.promise;
+      return [];
+    });
+    const job = run();
+    await started.promise;
+    const acknowledged = vi.fn<() => void>();
+    const late = 'Late result 执行中。'.repeat(85);
+    reminders.enqueue(
+      'task:late',
+      { type: 'backgroundTask', source: 'test', text: late },
+      acknowledged,
+    );
+    release.resolve(true);
+    await job;
+    expect(acknowledged).toHaveBeenCalledOnce();
+    expect(reminders.take()).toBeUndefined();
+    const last = manager.getBranch().at(-1);
+    expect(last?.type === 'custom_message' && last.content).toContain(late);
+    expect(last?.type === 'custom_message' && last.content).toContain('Skill: skill');
+    expect(tracker.estimate().tokens).toBeLessThan(800);
+  });
+
+  it.each([50, 0, -300])(
+    'keeps mandatory notices and omits repeated restore I/O at threshold %i',
+    async (threshold) => {
+      const { breaker, manager, memory, reminders, log } = compaction(threshold, 's'.repeat(600));
+      const read = vi.spyOn(memory, 'restore');
+      reminders.enqueue('task', { type: 'backgroundTask', source: 'test', text: 'Run failed.' });
+      const run = await restoreEvent(breaker);
+      await run();
+      await run();
+      expect(read).not.toHaveBeenCalled();
+      const delivered = manager.getBranch().filter((e) => e.type === 'custom_message');
+      expect(delivered).toHaveLength(1);
+      expect(delivered[0]?.content).toBe('[PiArc reminder]\n\nRun failed.');
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('continue from the retained summary'),
+      );
+    },
+  );
 
   it('adds a legacy history notice without rewriting or repeating the saved summary', async () => {
     const { breaker, manager, reminders } = compaction();
@@ -428,6 +601,34 @@ describe('context usage of a reopened session', () => {
     const usage = tracker(before).current();
     expect(usage.source).toBe('estimate');
     expect(usage.categories).toEqual(estimateCategories(before, new Set(), { tools }));
+  });
+
+  it('charges a retained selected reference once and only on its own branch after compaction', () => {
+    const manager = SessionManager.inMemory('/w');
+    const project = selectedInputProjection();
+    const estimate = () =>
+      tracker(project(manager.buildSessionProjection().messages, manager)).estimate();
+    const root = manager.appendMessage({ role: 'user', content: 'Initial.', timestamp: 1 });
+    manager.appendCustomEntry(INPUT_ENTRY, {
+      referenceContext: 'history.ts\n' + '甲'.repeat(4000),
+    });
+    const kept = manager.appendMessage({
+      role: 'user',
+      content: 'Follow the selected reference.',
+      timestamp: 2,
+    });
+    const before = estimate();
+    expect(before.categories.skills).toBe(Math.ceil(('history.ts\n'.length + 4000) / 4));
+    manager.appendCompaction('Handover.', kept, 3000);
+    expect(estimate().categories.skills).toBe(before.categories.skills);
+    expect(estimate().categories.skills).toBe(before.categories.skills);
+    manager.branch(root);
+    manager.appendMessage({
+      role: 'user',
+      content: 'Follow the selected reference.',
+      timestamp: 2,
+    });
+    expect(estimate().categories.skills).toBe(0);
   });
 });
 

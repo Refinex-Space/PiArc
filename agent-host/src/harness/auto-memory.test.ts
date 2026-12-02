@@ -13,7 +13,7 @@ import { createMemoryTool } from './auto-memory.js';
 import { parseMemoryFile } from './memory-io.js';
 import { MEMORY_PREAMBLE } from './prompts/auto-memory.js';
 import { sourced } from './prompts/system.js';
-import { RESTORE_LIMITS, recentNotes, restoreSections } from './reinjection.js';
+import { RESTORE_LIMITS, recentNotes, readRestoreSources, restoreSections } from './reinjection.js';
 
 const index: MemoryFile = {
   path: '/data/auto-memory/repo-0123456789ab/MEMORY.md',
@@ -145,19 +145,23 @@ describe('notes after a compaction', () => {
     expect(notes).toEqual(['old', 'new']);
     const many = Array.from({ length: 7 }, (_, n) => `note-${String(n)}`);
     const read: string[] = [];
-    const sections = await restoreSections({
-      memory: [],
-      plan: undefined,
-      todos: [],
-      skills: [],
-      files: [],
-      readFile: () => Promise.resolve({ kind: 'unreadable' }),
-      notes: many,
-      readNote: (name) => {
-        read.push(name);
-        return Promise.resolve(name === 'note-1' ? undefined : `Memory "${name}": text`);
+    const content = await readRestoreSources(
+      {
+        memory: [],
+        plan: undefined,
+        todos: [],
+        skills: [],
+        files: [],
+        readFile: () => Promise.resolve({ kind: 'unreadable' }),
+        notes: many,
+        readNote: (name) => {
+          read.push(name);
+          return Promise.resolve(name === 'note-1' ? undefined : `Memory "${name}": text`);
+        },
       },
-    });
+      Infinity,
+    );
+    const sections = restoreSections(content, Infinity);
     expect(read).toEqual(many.slice(0, RESTORE_LIMITS.notes));
     const restored = sections.filter((s) => s.key.startsWith('restore:note:'));
     expect(restored.map((s) => s.source)).toEqual(['note-0', 'note-2', 'note-3', 'note-4']);

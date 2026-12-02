@@ -49,6 +49,7 @@ function render() {
           notice.fileChangedNotice('', 'modified'), notice.fileChangedNotice('', 'deleted'),
           notice.backgroundTaskNotice('', ''), notice.RESTORE_INTRO,
           notice.restoredPlan('', 'default'), notice.restoredTodos(todo),
+          notice.restoredStatus('plan', { name: '', id: '' }), notice.planReference(''),
           notice.restoredSkill('', ''), notice.restoredFile('', ''), notice.omittedFiles(['']),
           notice.cutNote(0), SUMMARY_SYSTEM,
           summaryPrompt({ transcript: '', turnStart: '', previousSummary: '', focus: '',

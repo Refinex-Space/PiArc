@@ -216,6 +216,12 @@ export class Reminders {
     for (const collect of this.#collectors) await collect(signal);
   }
 
+  /** Budget a future delivery without acknowledging or removing anything from the queue. */
+  pendingMessage(): ReminderMessage | undefined {
+    if (!this.#queue.size) return undefined;
+    return reminderMessage([...this.#queue].map(([key, item]) => ({ key, ...item.reminder })));
+  }
+
   /** Takes every queued reminder, in queue order. */
   takeAll(): KeyedReminder[] {
     const queued = [...this.#queue.entries()];

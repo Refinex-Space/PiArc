@@ -63,21 +63,44 @@ export class ServerCompaction {
     return this.#active === undefined ? 'client' : 'anthropic-server';
   }
 
+  #storedBlock(message: unknown, model: Model<Api> | undefined): string | undefined {
+    if (
+      this.#active !== 'compact' ||
+      !model ||
+      !isObject(message) ||
+      message.role !== 'assistant' ||
+      message.provider !== model.provider ||
+      message.model !== model.id
+    )
+      return undefined;
+    return typeof message.piarcCompaction === 'string' ? message.piarcCompaction : undefined;
+  }
+
+  /** The saved block contributes its actual length. A live context hook may have already
+   * inserted the transient marker that the provider hook will replace. */
+  blockChars(message: unknown, model: Model<Api> | undefined): number {
+    const summary = this.#storedBlock(message, model);
+    if (summary === undefined || !isObject(message)) return 0;
+    const first: unknown = Array.isArray(message.content) ? message.content[0] : undefined;
+    const marker =
+      isObject(first) && first.type === 'text' && typeof first.text === 'string'
+        ? first.text
+        : undefined;
+    return (
+      summary.length -
+      (marker !== undefined && this.#markers.get(marker) === summary ? marker.length : 0)
+    );
+  }
+
   #context(messages: AgentMessage[], model: Model<Api>) {
     this.#markers.clear();
     if (this.#active !== 'compact') return;
     return {
       messages: messages.map((message) => {
-        if (
-          message.role !== 'assistant' ||
-          message.provider !== model.provider ||
-          message.model !== model.id ||
-          !('piarcCompaction' in message) ||
-          typeof message.piarcCompaction !== 'string'
-        )
-          return message;
+        const summary = this.#storedBlock(message, model);
+        if (summary === undefined || message.role !== 'assistant') return message;
         const marker = randomUUID();
-        this.#markers.set(marker, message.piarcCompaction);
+        this.#markers.set(marker, summary);
         return {
           ...message,
           content: [{ type: 'text' as const, text: marker }, ...message.content],

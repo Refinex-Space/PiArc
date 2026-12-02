@@ -38,6 +38,27 @@ cargo test -p piarc-testkit --test scenarios -- context-system-stable --exact
 
 向 H13、H14 留下可复跑的输入、旧/新估算表、关键事实保留断言、实测模型与适用窗口。报告净收益时同时列出丢失的信息和后续补读次数。仅在必要时更新[上下文工程说明](../../../agent-host/src/harness/AGENTS.md)。原始脱敏记录存于 `tmp/evidence/harness/H04/`。
 
+### H13、H14 的复测输入
+
+从 `0b87df2e` 的失败用例到本卡工作树，macOS arm64 上使用本地严格 Anthropic mock。三次真实 Read 各读取一份 60,000 字节的 ASCII 文件。随后保留一条 6,400 个 UTF-16 单元的中英文、代码与 emoji 混合历史，排入一条后台测试提醒，手动压缩，再发 9 个 UTF-16 单元的用户输入。用下列命令读取分类长度与断言结果。
+
+```sh
+cargo test -p piarc-testkit --test agent_host context::restored_files_fit_the_full_small_window_request -- --exact --nocapture
+cargo test -p piarc-testkit --test scenarios -- ctx-compact-restore-budget --exact
+```
+
+| 32,000 窗口，4,096 最大输出，14,904 触发阈值 | 旧实现 | 本卡 |
+|---|---:|---:|
+| 下一请求的 system 文本 / 工具 JSON（UTF-16 单元） | 3,346 / 19,415 | 3,346 / 19,415 |
+| 摘要（含包装）/ 保留历史 / 下一条输入（UTF-16 单元） | 235 / 6,400 / 9 | 235 / 6,400 / 9 |
+| 恢复与排队提醒合计（UTF-16 单元，含 2,111 单元的背景提醒） | 182,473 | 2,381 |
+| 按上述实际请求字段总长度除以 4 向上取整 | 52,970 | 7,947 |
+| 手动摘要请求 / 下一条主请求 | 1 / 1 | 1 / 1 |
+
+压缩时，Harness 把固定部分及排队提醒估为 7,742 token，剩余 7,161 可用于恢复。交付完成的投影估算为 7,805。随后用户输入与 provider 的工具线格式带来一份单独的请求估算。mock 的脚本报告 2,918 输入 token，覆盖报告归集；真实服务商分词、任务质量和费用留给获准的配对评测。
+
+32K 样本保留了三条可补读路径，省去了三份正文。脚本下一步的模型补读次数为 0。200K→32K 的 L2 先验证三份正文均返回，再验证缩窗、Core 重启后的路径、错误回执、H03 成功文件清单及追加请求前缀。无额度时保留原摘要和待发提醒，记录选择更大窗口的恢复路径。对当前分支已知投影与恢复增量的保证截至本次压缩结算，后续输入仍进入 Pi 的既有检查点。Windows 11 原生及真实分词待验。
+
 ## 执行提示词
 
 请在 PiArc 专项 worktree 只执行 `docs/plan/tasks/H04-context-restoration-budget.md`。先通读整卡、`docs/plan/plan.md`、`docs/plan/protocol.md` 与 H03 交接。从 32K 构造样本写失败测试，测量真实下游请求。沿既有 Pi 压缩入口、分类上限和权限边界分配本次剩余额度，保护冻结前缀、批准计划和未决事实。若涉及 ADR-0043 的既定行为变更，提交提议并等待决定。核验手动、自动、服务端和回退路径，报告估算、真实测量及未验证项。

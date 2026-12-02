@@ -2,13 +2,17 @@
 // the same relation). Only model requests receive the contextual fragments. An edited,
 // cancelled or compacted-away input cannot inject context into another turn.
 import type { AgentMessage } from '@earendil-works/pi-agent-core';
-import type { ExtensionFactory, SessionEntry } from '@earendil-works/pi-coding-agent';
+import type {
+  ExtensionFactory,
+  SessionEntry,
+  SessionManager,
+} from '@earendil-works/pi-coding-agent';
 
 import { reminderMessage } from '../harness/reminders.js';
 import { INPUT_ENTRY } from './input.js';
 import { contentText, isObject } from './items.js';
 
-export const selectedInputContext: ExtensionFactory = (pi) => {
+export function selectedInputProjection() {
   let leaf: string | null = null;
   let pending: string | undefined;
   // Only retain user messages that share a timestamp with a reference. The order resolves
@@ -21,7 +25,10 @@ export const selectedInputContext: ExtensionFactory = (pi) => {
   let lastTime: number | undefined;
   let simultaneous: User[] = [];
 
-  pi.on('context', ({ messages }, { sessionManager }) => {
+  return (
+    messages: AgentMessage[],
+    sessionManager: Pick<SessionManager, 'getLeafId' | 'getEntry'>,
+  ): AgentMessage[] => {
     let cursor = sessionManager.getLeafId();
     const delta: SessionEntry[] = [];
     while (cursor !== leaf && cursor !== null) {
@@ -52,7 +59,7 @@ export const selectedInputContext: ExtensionFactory = (pi) => {
         pending = undefined;
       }
     }
-    if (!selected.size) return;
+    if (!selected.size) return messages;
     // Pi supplies only the surviving suffix after compaction. Match from newest to oldest.
     const positions = new Map<number, number>();
     const fragments = new Map<AgentMessage, string>();
@@ -67,28 +74,34 @@ export const selectedInputContext: ExtensionFactory = (pi) => {
       if (match?.context && match.text === contentText(message.content))
         fragments.set(message, match.context);
     }
-    if (!fragments.size) return;
-    return {
-      messages: messages.flatMap((message): AgentMessage[] => {
-        const text = fragments.get(message);
-        if (!text) return [message];
-        return [
-          message,
-          {
-            role: 'custom',
-            timestamp: message.timestamp,
-            ...reminderMessage([
-              {
-                key: 'input-references',
-                type: 'inputReferences',
-                source: 'composer',
-                category: 'skills',
-                text,
-              },
-            ]),
-          },
-        ];
-      }),
-    };
+    if (!fragments.size) return messages;
+    return messages.flatMap((message): AgentMessage[] => {
+      const text = fragments.get(message);
+      if (!text) return [message];
+      return [
+        message,
+        {
+          role: 'custom',
+          timestamp: message.timestamp,
+          ...reminderMessage([
+            {
+              key: 'input-references',
+              type: 'inputReferences',
+              source: 'composer',
+              category: 'skills',
+              text,
+            },
+          ]),
+        },
+      ];
+    });
+  };
+}
+
+export const selectedInputContext: ExtensionFactory = (pi) => {
+  const project = selectedInputProjection();
+  pi.on('context', ({ messages }, { sessionManager }) => {
+    const projected = project(messages, sessionManager);
+    return projected === messages ? undefined : { messages: projected };
   });
 };

@@ -970,7 +970,7 @@ capabilities:
     task: T27
     status: active
   - id: CAP-CTX-COMPACT-003
-    title: '压缩后按上限重注入 memory、计划、任务清单、skill 正文与最近文件'
+    title: '压缩后按有效窗口余量与分类上限恢复 memory、计划、任务清单、skill 和最近文件'
     milestone: M2
     refs: [FR-CX-03, ARCH-6.6.4, ARCH-6.15]
     task: T27

@@ -46,6 +46,7 @@ import { describeError } from '../protocol/errors.js';
 import { ServerCompaction } from './server-compaction.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject } from '../runtime/items.js';
+import { modeRecord } from '../runtime/permission-mode.js';
 import type { CoreIo } from '../tools/core-io.js';
 import {
   branchFileFacts,
@@ -64,6 +65,7 @@ import {
 import type { ContextUsageTracker, UsageLimits } from './context-usage.js';
 import type { SessionHooks } from './hooks.js';
 import { currentPlan } from './plan-mode.js';
+import { restoredStatus } from './prompts/notices.js';
 import {
   fileLists,
   LEGACY_FILE_HISTORY,
@@ -75,11 +77,13 @@ import {
   invokedSkills,
   recentFiles,
   recentNotes,
+  readRestoreSources,
   restoreSections,
   type RestoredRead,
 } from './reinjection.js';
 import {
   REMINDER_ENTRY,
+  REMINDER_MARKER,
   reminderKeys,
   reminderMessage,
   type ReminderMessage,
@@ -87,6 +91,7 @@ import {
 } from './reminders.js';
 import type { SessionMemory } from './session-memory.js';
 import { currentTodos } from './todos.js';
+import { estimateTokens } from './tokens.js';
 
 /** Automatic compactions in a row that fail or leave the context above the threshold before
  * automatic compaction stops. */
@@ -140,6 +145,21 @@ function parseSettings(value: unknown): ContextSettings | undefined {
 
 function fileFactsText(facts: FileFacts): string {
   return fileLists(facts.readFiles, facts.modifiedFiles, facts.incompleteFileHistory);
+}
+
+/** Old session files can have incomplete receipts. Only cite a recorded error with an ID. */
+function errorReceipt(message: unknown) {
+  if (
+    !isObject(message) ||
+    message.role !== 'toolResult' ||
+    message.isError !== true ||
+    typeof message.toolName !== 'string' ||
+    !message.toolName ||
+    typeof message.toolCallId !== 'string' ||
+    !message.toolCallId
+  )
+    return undefined;
+  return { name: message.toolName, id: message.toolCallId };
 }
 
 /** PiArc's summary request (prompts/compaction.ts) on `session`'s model: the summary text and
@@ -246,6 +266,10 @@ export class SessionCompaction {
 
   constructor(options: SessionCompactionOptions) {
     this.#o = options;
+  }
+
+  serverBlockChars(message: unknown): number {
+    return this.#server.blockChars(message, this.#o.session()?.model);
   }
 
   #input(): ThresholdInput | undefined {
@@ -384,47 +408,96 @@ export class SessionCompaction {
     if (this.#stopped !== wasStopped) this.#o.usage().compacted();
   }
 
-  async #restore() {
+  async #readRestore(available: number) {
     const entries: readonly SessionEntry[] = this.#o.manager.getBranch();
     const io = this.#o.io;
     const memory = await this.#o.memory.restore().catch((error: unknown) => {
       this.#o.log(`memory restore failed: ${describeError(error)}`);
       return [];
     });
-    const sections = await restoreSections({
-      memory,
-      plan: currentPlan(entries),
-      todos: currentTodos(entries, this.#o.canonical),
-      skills: invokedSkills(entries),
-      files: io === undefined ? [] : recentFiles(entries, this.#o.canonical, this.#o.cwd),
-      notes: io === undefined ? [] : recentNotes(entries, this.#o.canonical),
-      readNote: async (name) => {
-        if (io === undefined) return undefined;
-        try {
-          const read = await io.memoryApply({
-            toolCallId: `restore-${randomUUID()}`,
-            action: 'read',
-            name,
-            restore: true,
-          });
-          return read.text;
-        } catch {
-          // Gone since, or auto memory is off now.
-          return undefined;
-        }
+    const modeEntry = entries.findLast((e) => modeRecord(e) !== undefined);
+    const failed = entries.findLast(
+      (e) => e.type === 'message' && errorReceipt(e.message) !== undefined,
+    );
+    return readRestoreSources(
+      {
+        status: restoredStatus(
+          modeEntry && modeRecord(modeEntry)?.mode,
+          failed?.type === 'message' ? errorReceipt(failed.message) : undefined,
+        ),
+        memory,
+        plan: currentPlan(entries),
+        todos: currentTodos(entries, this.#o.canonical),
+        skills: invokedSkills(entries),
+        files: io === undefined ? [] : recentFiles(entries, this.#o.canonical, this.#o.cwd),
+        notes: io === undefined ? [] : recentNotes(entries, this.#o.canonical),
+        readNote: async (name) => {
+          if (io === undefined) return undefined;
+          try {
+            const read = await io.memoryApply({
+              toolCallId: `restore-${randomUUID()}`,
+              action: 'read',
+              name,
+              restore: true,
+            });
+            return read.text;
+          } catch {
+            // Gone since, or auto memory is off now.
+            return undefined;
+          }
+        },
+        readFile: async (file, maxChars): Promise<RestoredRead> => {
+          if (io === undefined) return { kind: 'unreadable' };
+          try {
+            const text = await io.restoreText(file, maxChars);
+            return text === undefined ? { kind: 'tooLong' } : { kind: 'text', text };
+          } catch {
+            return { kind: 'unreadable' };
+          }
+        },
       },
-      readFile: async (file, maxChars): Promise<RestoredRead> => {
-        if (io === undefined) return { kind: 'unreadable' };
-        try {
-          const text = await io.restoreText(file, maxChars);
-          return text === undefined ? { kind: 'tooLong' } : { kind: 'text', text };
-        } catch {
-          return { kind: 'unreadable' };
-        }
-      },
-    });
-    this.#o.memory.restored(sections.filter((section) => section.category === 'memory'));
-    return sections;
+      available,
+    );
+  }
+
+  async #restore(): Promise<void> {
+    const usage = this.#o.usage();
+    const initial = usage.estimate(this.#o.reminders.pendingMessage());
+    // Leave the result strictly below Pi's inclusive trigger. A fixed context that already
+    // fills the window gains nothing from repeatedly fetching the same large bodies.
+    const preliminary = initial.autoCompactThreshold - 1 - initial.tokens;
+    const content = preliminary > 0 ? await this.#readRestore(preliminary) : undefined;
+    // A background task or hook can complete during the Core reads. Snapshot the queue and
+    // the current branch after that last await, then commit exactly this delivery.
+    const pending = this.#o.reminders.takeAll();
+    const queued = pending.length ? reminderMessage(pending) : undefined;
+    const fixed = usage.estimate(queued);
+    const available =
+      fixed.autoCompactThreshold -
+      1 -
+      fixed.tokens -
+      (queued === undefined ? estimateTokens(REMINDER_MARKER) : 0);
+    const sections =
+      content && available > 0
+        ? restoreSections(content, available, new Set(pending.map((r) => r.key)))
+        : [];
+    if (available <= 0) {
+      this.#o.log(
+        `compaction restore omitted: fixed input ${String(fixed.tokens)}, threshold ${String(fixed.autoCompactThreshold)}; continue from the retained summary or select a larger window`,
+      );
+    }
+    const message = sections.length ? reminderMessage([...sections, ...pending]) : queued;
+    if (message !== undefined) {
+      this.#o.manager.appendCustomMessageEntry(
+        REMINDER_ENTRY,
+        message.content,
+        message.display,
+        message.details,
+      );
+      this.#o.memory.restored(sections.filter((s) => s.category === 'memory'));
+      this.#o.appended(message);
+    }
+    this.#after = usage.compacted().tokens;
   }
 
   /**
@@ -557,18 +630,7 @@ export class SessionCompaction {
             this.#o.log(`fs/forgetReads failed: ${describeError(error)}`);
           });
       }
-      const sections = await this.#restore();
-      // Reminders queued meanwhile (a SessionStart hook's context) go with it.
-      const message = reminderMessage([...sections, ...this.#o.reminders.takeAll()]);
-      // Pi builds every request from the session's entries: the next one carries it.
-      this.#o.manager.appendCustomMessageEntry(
-        REMINDER_ENTRY,
-        message.content,
-        message.display,
-        message.details,
-      );
-      this.#o.appended(message);
-      this.#after = this.#o.usage().compacted().tokens;
+      await this.#restore();
     });
   };
 }

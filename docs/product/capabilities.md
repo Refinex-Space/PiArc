@@ -94,7 +94,7 @@
 | CAP-CTX-CHANGED-001 | 读过的文件被外部修改后，下一次模型请求带修改提醒 | ARCH-6.6.3 | T27 | `ctx-file-modified`<br>`ctx-reminders` | 已实现 |
 | CAP-CTX-COMPACT-001 | 自动压缩与手动 `/compact`，熔断与压缩后恢复关键上下文 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-file-facts`<br>`ctx-compact-focus`<br>`ctx-compact-hook-file-facts`<br>`ctx-compact-threshold`<br>`ctx-compact-window-cap`<br>`subagent-compaction` | 已实现 |
 | CAP-CTX-COMPACT-002 | 连续 3 次自动压缩失败或无效后停止自动压缩并提示，手动 `/compact` 仍可用 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-breaker` | 已实现 |
-| CAP-CTX-COMPACT-003 | 压缩后按上限重注入 memory、计划、任务清单、skill 正文与最近文件 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-restore` | 已实现 |
+| CAP-CTX-COMPACT-003 | 压缩后按有效窗口余量与分类上限恢复 memory、计划、任务清单、skill 和最近文件 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-restore`<br>`ctx-compact-restore-budget` | 已实现 |
 | CAP-CTX-REMINDER-001 | 动态信息经 system reminder 送达，不破坏缓存 | ARCH-6.6.3 | T27 | `ctx-reminders`<br>`subagent-background` | 已实现 |
 | CAP-CTX-RULES-001 | `.claude/rules` 与 `paths:` 条件加载 | FR-CX-02、ARCH-6.14 | T24 | `config-rules-paths` | 已实现 |
 | CAP-CTX-USAGE-001 | 上下文用量与分类明细 | FR-CX-04、ARCH-6.6.5 | T27 | `ctx-usage` | 已实现 |

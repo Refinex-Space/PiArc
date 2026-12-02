@@ -147,6 +147,22 @@ describe('Anthropic server context management', () => {
     const held = await harness('clearTools', true).run([question('Hold')]);
     expect(held.body).not.toHaveProperty('context_management');
   });
+  it('budgets only the server block that will be replayed, replacing its temporary marker once', async () => {
+    const h = harness('compact');
+    const { response } = await h.run([question('Work')]);
+    expect(h.strategy.blockChars(response, model)).toBe(text.length);
+    const projected = (await h.emit('context', { messages: [response] })) as {
+      messages: AssistantMessage[];
+    };
+    const marked = projected.messages[0];
+    const first = marked?.content[0];
+    expect(first?.type).toBe('text');
+    if (first?.type !== 'text') throw new Error('Expected a server block marker');
+    expect(h.strategy.blockChars(marked, model) + first.text.length).toBe(text.length);
+    expect(h.strategy.blockChars(response, { ...model, id: 'different' })).toBe(0);
+    h.strategy.select(model, undefined, true);
+    expect(h.strategy.blockChars(response, model)).toBe(0);
+  });
   it('falls back without losing the reply when the server could not produce a summary', async () => {
     const h = harness('compact');
     for (const data of [

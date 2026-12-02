@@ -12,6 +12,7 @@ import { resolveToolPath } from '../tools/paths.js';
 import {
   cutNote,
   omittedFiles,
+  planReference,
   RESTORE_INTRO,
   restoredFile,
   restoredPlan,
@@ -116,6 +117,8 @@ export interface RestoreSources {
   /** Memory sections from `SessionMemory.restore`, not yet limited. */
   readonly memory: readonly KeyedReminder[];
   readonly plan: PlanRecord | undefined;
+  /** Recorded permission mode and latest failed call on this branch, when known. */
+  readonly status?: string;
   readonly todos: readonly TodoItem[];
   readonly skills: readonly InvokedSkill[];
   /** Recently used files, most recent first. */
@@ -137,84 +140,225 @@ function section(
   return { key, type: 'contextRestore', source, text, category };
 }
 
-/** `items` limited to `each` tokens apiece and `total` together; what does not fit at all
- * is left out. */
-function limited(items: readonly KeyedReminder[], each: number, total: number): KeyedReminder[] {
-  const kept: KeyedReminder[] = [];
-  let left = total;
-  for (const item of items) {
-    const budget = Math.min(each, left);
-    if (budget <= 0) break;
-    const { text } = truncateToTokens(item.text, budget, cutNote);
-    kept.push({ ...item, text });
-    left -= estimateTokens(text);
-  }
-  return kept;
-}
-
-/** The sections of the restore message, in order, within `RESTORE_LIMITS`. */
-export async function restoreSections(sources: RestoreSources): Promise<KeyedReminder[]> {
-  const sections: KeyedReminder[] = [
-    section('restore:intro', 'compaction', RESTORE_INTRO, 'conversation'),
-    ...limited(sources.memory, RESTORE_LIMITS.memoryFile, RESTORE_LIMITS.memoryTotal),
-  ];
-  if (sources.plan !== undefined) {
-    const text = restoredPlan(sources.plan.plan, sources.plan.mode);
-    sections.push(
-      section(
-        'restore:plan',
-        'plan',
-        truncateToTokens(text, RESTORE_LIMITS.plan, cutNote).text,
-        'conversation',
-      ),
-    );
-  }
-  if (sources.todos.length > 0) {
-    const text = truncateToTokens(restoredTodos(sources.todos), RESTORE_LIMITS.todos, cutNote);
-    sections.push(section('restore:todos', 'TodoWrite', text.text, 'conversation'));
-  }
-  sections.push(
-    ...limited(
-      sources.skills.map((skill) =>
-        section(
-          `restore:skill:${skill.name}`,
-          skill.name,
-          restoredSkill(skill.name, skill.content),
-          'skills',
-        ),
-      ),
-      RESTORE_LIMITS.skill,
-      RESTORE_LIMITS.skillsTotal,
-    ),
-  );
+/** Read candidates through Core before committing the budget. An unreadable source has no
+ * body or restore reference. The final selection and append have no asynchronous boundary. */
+export async function readRestoreSources(sources: RestoreSources, available: number) {
   const notes: KeyedReminder[] = [];
   for (const name of (sources.notes ?? []).slice(0, RESTORE_LIMITS.notes)) {
     const text = await sources.readNote?.(name);
-    if (text !== undefined) {
+    if (text !== undefined)
       notes.push(section(`restore:note:${name}`, name, restoredMemory(text), 'memory'));
-    }
   }
-  sections.push(...limited(notes, RESTORE_LIMITS.notesTotal, RESTORE_LIMITS.notesTotal));
-  let left: number = RESTORE_LIMITS.filesTotal;
-  const omitted: string[] = [];
-  for (const file of sources.files.slice(0, RESTORE_LIMITS.files)) {
-    const read = await sources.readFile(file, RESTORE_LIMITS.file * 4);
+  const files: { path: string; section?: KeyedReminder }[] = [];
+  for (const path of sources.files.slice(0, RESTORE_LIMITS.files)) {
+    const maxChars = Math.max(
+      0,
+      Math.min(available, RESTORE_LIMITS.file) * 4 - restoredFile(path, '').length,
+    );
+    const read = await sources.readFile(path, maxChars);
     if (read.kind === 'unreadable') continue;
-    if (read.kind === 'tooLong') {
-      omitted.push(file);
-      continue;
-    }
-    const text = restoredFile(file, read.text);
-    const tokens = estimateTokens(text);
-    if (tokens > RESTORE_LIMITS.file || tokens > left) {
-      omitted.push(file);
-      continue;
-    }
-    left -= tokens;
-    sections.push(section(`restore:file:${file}`, file, text, 'conversation'));
+    const text = read.kind === 'text' ? restoredFile(path, read.text) : undefined;
+    files.push(
+      text === undefined || estimateTokens(text) > RESTORE_LIMITS.file
+        ? { path }
+        : { path, section: section(`restore:file:${path}`, path, text, 'conversation') },
+    );
   }
-  if (omitted.length > 0) {
-    sections.push(section('restore:omitted', 'files', omittedFiles(omitted), 'conversation'));
+  return { ...sources, notes, files };
+}
+
+type RestoreContent = Awaited<ReturnType<typeof readRestoreSources>>;
+
+const TOTAL = {
+  status: Infinity,
+  memory: RESTORE_LIMITS.memoryTotal,
+  plan: RESTORE_LIMITS.plan,
+  todos: RESTORE_LIMITS.todos,
+  skills: RESTORE_LIMITS.skillsTotal,
+  notes: RESTORE_LIMITS.notesTotal,
+  files: RESTORE_LIMITS.filesTotal,
+};
+
+interface Slot {
+  item: KeyedReminder;
+  group: keyof typeof TOTAL;
+  ceiling: number;
+  reference: string;
+  text: string;
+}
+
+/** The message marker and any waiting reminders were charged by the caller. Each section
+ * adds its own blank line. Rounding a section and its separator up separately is conservative
+ * across the usage tracker's categories. A replacement spends only the difference. */
+class RestoreBudget {
+  left: number;
+  readonly spent = { status: 0, memory: 0, plan: 0, todos: 0, skills: 0, notes: 0, files: 0 };
+  constructor(tokens: number) {
+    this.left = tokens;
   }
-  return sections;
+
+  room(slot: Slot): number {
+    const previous = estimateTokens(slot.text);
+    return Math.min(
+      slot.ceiling,
+      TOTAL[slot.group] - this.spent[slot.group] + previous,
+      this.left + previous - (slot.text ? 0 : 1),
+    );
+  }
+
+  set(slot: Slot, text: string): boolean {
+    if (text && estimateTokens(text) > this.room(slot)) return false;
+    const change = estimateTokens(text) - estimateTokens(slot.text);
+    this.left -= change + Number(Boolean(text)) - Number(Boolean(slot.text));
+    this.spent[slot.group] += change;
+    slot.text = text;
+    return true;
+  }
+
+  expand(slot: Slot, text = slot.item.text, ceiling = Infinity): void {
+    const cut = truncateToTokens(text, Math.min(ceiling, this.room(slot)), cutNote).text;
+    if (cut.length > slot.text.length && cut.startsWith(slot.reference)) this.set(slot, cut);
+  }
+}
+
+function slot(
+  item: KeyedReminder,
+  group: keyof typeof TOTAL,
+  ceiling = TOTAL[group],
+  reference = '',
+): Slot {
+  return { item, group, ceiling, reference, text: '' };
+}
+
+/** Resolve short references first, then spend spare space on current state and actual
+ * content. Allocation order and display order are independent. */
+export function restoreSections(
+  sources: RestoreContent,
+  available: number,
+  queued: ReadonlySet<string> = new Set(),
+): KeyedReminder[] {
+  if (available <= 0) return [];
+  const budget = new RestoreBudget(available);
+  const status = sources.status ?? '';
+  const intro = slot(
+    section(
+      'restore:intro',
+      'compaction',
+      status ? `${RESTORE_INTRO}\n${status}` : RESTORE_INTRO,
+      'conversation',
+    ),
+    'status',
+  );
+  const memory = sources.memory
+    .filter((m) => !queued.has(m.key))
+    .map((m) => slot(m, 'memory', RESTORE_LIMITS.memoryFile, `Source: ${m.source}`));
+  const plan =
+    sources.plan &&
+    slot(
+      section(
+        'restore:plan',
+        'plan',
+        restoredPlan(sources.plan.plan, sources.plan.mode),
+        'conversation',
+      ),
+      'plan',
+      RESTORE_LIMITS.plan,
+      planReference(sources.plan.entryId),
+    );
+  const todos =
+    sources.todos.length > 0
+      ? slot(
+          section('restore:todos', 'TodoWrite', restoredTodos(sources.todos), 'conversation'),
+          'todos',
+        )
+      : undefined;
+  const skills = sources.skills.map((skill) =>
+    slot(
+      section(
+        `restore:skill:${skill.name}`,
+        skill.name,
+        restoredSkill(skill.name, skill.content),
+        'skills',
+      ),
+      'skills',
+      RESTORE_LIMITS.skill,
+      `Skill: ${skill.name}`,
+    ),
+  );
+  const notes = sources.notes.map((note) =>
+    slot(note, 'notes', RESTORE_LIMITS.notesTotal, `Auto memory note: ${note.source}`),
+  );
+  const omitted = slot(section('restore:omitted', 'files', '', 'conversation'), 'files');
+
+  budget.set(intro, status);
+  // A short excerpt per critical source prevents a single long plan or rule from taking
+  // the other sources' room. Full material below still uses the ADR's original ceilings.
+  const excerpt = 96;
+  if (plan) budget.set(plan, plan.reference);
+  let openTodos: string | undefined;
+  if (todos) {
+    const open = sources.todos.filter((t) => t.status !== 'completed');
+    if (open.length) openTodos = restoredTodos(open);
+    budget.expand(todos, openTodos, 32);
+  }
+  for (const entry of memory) {
+    budget.set(
+      entry,
+      entry.item.text.length < entry.reference.length ? entry.item.text : entry.reference,
+    );
+  }
+  if (plan && sources.plan) budget.expand(plan, `${plan.reference}\n${sources.plan.plan}`, excerpt);
+  if (todos) budget.expand(todos, openTodos, excerpt);
+  for (const entry of memory) {
+    if (estimateTokens(entry.item.text) <= excerpt) budget.set(entry, entry.item.text);
+    else if (entry.text)
+      budget.expand(
+        entry,
+        entry.item.text.startsWith(entry.reference)
+          ? entry.item.text
+          : `${entry.reference}\n${entry.item.text}`,
+        excerpt,
+      );
+  }
+
+  // Keep authorized paths available for a later Read even when no complete file fits.
+  let paths: string[] = [];
+  for (const file of sources.files) {
+    const candidate = [...paths, file.path];
+    if (budget.set(omitted, omittedFiles(candidate))) paths = candidate;
+  }
+  for (const entry of [...skills, ...notes]) budget.set(entry, entry.reference);
+
+  budget.set(intro, intro.item.text);
+  if (plan && sources.plan && !budget.set(plan, plan.item.text))
+    budget.expand(plan, `${plan.reference}\n${sources.plan.plan}`);
+  if (todos) {
+    // Preserve the original order whenever it fits, otherwise give open items the space.
+    if (!budget.set(todos, todos.item.text)) budget.expand(todos, openTodos);
+  }
+  for (const entry of [...memory, ...skills, ...notes]) {
+    if (budget.set(entry, entry.item.text)) continue;
+    const ref = entry.reference;
+    if (estimateTokens(ref) < budget.room(entry))
+      budget.expand(
+        entry,
+        entry.item.text.startsWith(ref) ? entry.item.text : `${ref}\n${entry.item.text}`,
+      );
+  }
+
+  const files: Slot[] = [];
+  for (const file of sources.files) {
+    if (!file.section) continue;
+    const entry = slot(file.section, 'files', RESTORE_LIMITS.file);
+    const previous = omitted.text;
+    const remaining = paths.filter((path) => path !== file.path);
+    budget.set(omitted, remaining.length ? omittedFiles(remaining) : '');
+    if (budget.set(entry, entry.item.text)) {
+      files.push(entry);
+      paths = remaining;
+    } else budget.set(omitted, previous);
+  }
+  return [intro, ...memory, plan, todos, ...skills, ...notes, ...files, omitted].flatMap((s) =>
+    s?.text ? [{ ...s.item, text: s.text }] : [],
+  );
 }

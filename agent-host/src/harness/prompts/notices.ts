@@ -97,6 +97,23 @@ export const RESTORE_INTRO =
   'The conversation above was compacted into a summary. The state below was read again ' +
   'after the summary was written; it is current.';
 
+/** Brief branch facts when only references fit. A past failure does not establish current status. */
+export function restoredStatus(
+  mode?: PermissionMode,
+  failure?: { name: string; id: string },
+): string {
+  return [
+    ...(mode === undefined ? [] : [`Current permission mode: ${mode}.`]),
+    ...(failure === undefined
+      ? []
+      : [`Earlier tool error receipt: ${failure.name} (${failure.id}).`]),
+  ].join('\n');
+}
+
+export function planReference(id: string): string {
+  return `Approved plan entry: ${id}`;
+}
+
 /** The approved plan, given back after a compaction. */
 export function restoredPlan(plan: string, mode: PermissionMode): string {
   return `The plan the user approved (the permission mode then became ${MODE_NAMES[mode]}):\n${plan}`;

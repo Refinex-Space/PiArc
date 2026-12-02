@@ -335,7 +335,9 @@ export class CoreIo {
       signal?.throwIfAborted();
       const chunk = await this.#request(
         'fs/read',
-        { path, restore: true, offset },
+        // Core reads byte ranges and leaves an incomplete character for the next range.
+        // One character beyond the allowance distinguishes an exact fit from a long file.
+        { path, restore: true, offset, length: Math.max(8, maxChars - length + 1) },
         parseRead,
         signal,
       );
@@ -345,7 +347,8 @@ export class CoreIo {
         if (length > maxChars) return undefined;
       }
       offset += chunk.bytesRead;
-      if (chunk.eof || chunk.bytesRead === 0) return parts.join('');
+      if (chunk.eof) return parts.join('');
+      if (chunk.bytesRead === 0) return undefined;
     }
   }
 
