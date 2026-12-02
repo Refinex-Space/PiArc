@@ -292,6 +292,7 @@ async fn unsure_and_failures_go_back_to_the_user() {
     let f = Fixture::auto(ENABLED, &reviewer).await;
     for (n, (_, fallback, outcome)) in cases.iter().enumerate() {
         let call = format!("f{n}");
+        f.deliver_user_input(&call);
         let (result, card) = tokio::join!(f.command(&call), async {
             let reviewing = f.card().await;
             let review = reviewing.review.as_ref().expect("review");
@@ -390,7 +391,7 @@ async fn other_questions_and_rules_never_reach_the_reviewer() {
     let outside = f.root.join("outside 外");
     std::fs::create_dir_all(&outside).expect("outside");
     std::fs::write(outside.join("f.txt"), "x").expect("outside file");
-    for (tool, input) in [
+    for (n, (tool, input)) in [
         ("Read", json!({"path": outside.join("f.txt")})),
         ("Bash", json!({"command": "printenv USER"})),
         ("Bash", json!({"command": "rm -rf /"})),
@@ -400,7 +401,11 @@ async fn other_questions_and_rules_never_reach_the_reviewer() {
             json!({"path": f.work().join(".git/config"), "content": "x"}),
         ),
         ("Read", json!({"path": outside.join("f.txt")})),
-    ] {
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        f.deliver_user_input(&format!("nonreviewable-{n}"));
         let card = f.asks(tool, input.clone()).await;
         assert!(card.review.is_none(), "{input}");
     }

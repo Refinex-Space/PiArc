@@ -116,6 +116,7 @@ async fn critical_deletions_ask_even_in_bypass_with_an_allow_rule() {
     let f = Fixture::new().await;
     f.write_user_settings(r#"{"permissions":{"allow":["Bash(rm *)"]}}"#);
     for mode in [PermissionMode::Default, PermissionMode::BypassPermissions] {
+        f.deliver_user_input(&format!("check-{mode:?}"));
         f.io.changed_mode(SESSION, mode).await.expect("mode");
         let card = f.asks("Bash", json!({"command":"rm -rf ~"})).await;
         assert!(card.rules.is_empty(), "{mode:?}");
@@ -146,6 +147,7 @@ async fn project_allow_rules_wait_for_trust() {
     let asked = f.asks("Bash", json!({"command":"make release"})).await;
     assert_eq!(asked.tool, "Bash");
     f.trust_again().await;
+    f.deliver_user_input("use-the-confirmed-project-rules");
     assert_eq!(
         f.evaluate("check", "Bash", json!({"command":"make check -j4"}))
             .await["allowed"],

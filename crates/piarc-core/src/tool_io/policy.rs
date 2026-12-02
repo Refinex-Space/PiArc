@@ -627,6 +627,11 @@ impl ToolIo {
         original: &str,
         ruling: &Ruling,
     ) -> Result<Option<Value>, ErrorObject> {
+        // A current policy refusal carries its own reason and audit step. The earlier
+        // user stop still applies if a later call would otherwise be allowed or ask again.
+        if ruling.outcome == Outcome::Deny {
+            return Ok(None);
+        }
         let effective = super::recovery::target_key(s, p);
         let mut targets = vec![original];
         if effective != original {

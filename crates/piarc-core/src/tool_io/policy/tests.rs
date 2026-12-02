@@ -136,6 +136,21 @@ impl Fixture {
         }
     }
 
+    /// Deliver a new user turn through the two state changes the session actor observes.
+    /// A second model call or an automatic wake within the same intent does neither.
+    fn deliver_user_input(&self, turn: &str) {
+        if let Some(previous) = self.io.session(SESSION).expect("registered").root_turn() {
+            self.io
+                .clear_approvals(SESSION, Cleanup::Completed(&previous));
+            self.io.turn_completed(SESSION);
+        }
+        self.io.turn_started(SESSION, turn);
+        self.storage
+            .with(|store| store.user_intent_changed(SESSION, turn))
+            .expect("open storage")
+            .expect("delivered user input");
+    }
+
     async fn evaluate(&self, call: &str, tool: &str, input: Value) -> Value {
         let params =
             json!({"sessionId": SESSION, "toolCallId": call, "tool": tool, "input": input});

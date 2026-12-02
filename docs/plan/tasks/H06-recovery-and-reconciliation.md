@@ -103,3 +103,9 @@ H09 可据本卡识别已派发、可核验和须人工核实的准备操作。H
 | `cargo check --target x86_64-pc-windows-msvc -p piarc-core -p piarc-host -p piarc-store -p piarc-fs -p piarc-testkit --tests` | 经仓库的 Windows 交叉检查配置通过 |
 
 额外运行的 `cargo clippy -p piarc-testkit --test sessions -- -D warnings` 被基线已有的两个测试函数行数拦住：`sessions/environments.rs:60` 为 130 行，`sessions/input.rs:142` 为 88 行，标准为 80 行。对照 `5173f327` 两个文件没有差异。H06 的生产 crate Clippy 与正常会话测试均通过。
+
+### H09 集成时的权限回归复核
+
+同一操作已经被用户拒绝，随后管理员或用户增加明确的拒绝规则时，Core 原先把这次裁决的审计步骤也写成 `recoveryStop`。修复后当前生效的拒绝规则提供具体原因和 `denyRule` 审计。移除规则、模型改换调用号后，已记录的拒绝仍有效。真实用户提出新请求后仍需依原权限流程重新获批。原先用同一无回合夹具模拟多次互相独立的人工答复的测试，现显式经过会话收到用户输入的边界，保留了原有规则、审查和技能授权断言。
+
+在 macOS ARM64，完整 Core 权限组 `cargo test --locked -p piarc-core --lib -- tool_io::policy --test-threads=1 --nocapture` 通过 125/125。自动裁决 1,000 次的 P95 为 1.65 ms，预算 2 ms。并行构建时的首轮 P95 7.34 ms 保留作负载对照。严格 mock 通过正常会话重放同次拒绝、改调用名和再次真实批准，独立复跑 1/1。原始结果在 `tmp/evidence/harness/H09/supervisor-policy-complete.log` 与 `supervisor-recovery-real-session.log`。

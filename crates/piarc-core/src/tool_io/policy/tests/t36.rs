@@ -104,4 +104,9 @@ async fn a_tool_that_requires_user_interaction_asks_in_every_mode() {
     f.user_settings(r#"{"permissions":{"deny":["mcp__deploy"]}}"#);
     assert_eq!(f.mcp_call("deny", true).await["allowed"], false);
     assert_eq!(f.last_step(), "denyRule");
+    // Removing the rule does not revive the already refused intent.
+    f.user_settings(r#"{"permissions":{"allow":["mcp__deploy__release"]}}"#);
+    let repeated = f.mcp_call("renamed", true).await;
+    assert_eq!(repeated["allowed"], false);
+    assert_eq!(repeated["recovery"]["reason"], "userDenied");
 }
