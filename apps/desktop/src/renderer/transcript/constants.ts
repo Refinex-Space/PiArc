@@ -44,6 +44,8 @@ export const STREAMING = {
 
 /** Virtual list. */
 export const VIRTUAL_LIST = {
+  /** The 768 px reading column with 64 px of clear space on each side. */
+  outlineMinWidthPx: 896,
   /** Rows rendered beyond each edge of the viewport, in viewport heights. */
   overscanViewports: 1,
   /** Assumed line height of message text before a row is measured (px). */

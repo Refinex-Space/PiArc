@@ -30,6 +30,7 @@ it('keeps the virtualizer measurements when the same history rerenders', () => {
           ids={rows}
           following={true}
           focus={undefined}
+          onNavigate={noop}
           onScroller={noop}
           onContent={noop}
           onRowCommitted={noop}
