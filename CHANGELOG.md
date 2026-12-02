@@ -8,6 +8,8 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Changed
 
+- Local hot-reload startup no longer opens a blank window when the browser script host refreshes its Vite dependency cache.
+
 - Browser selection and annotation notes now use the conversation composer’s layout, with a compact add-to-conversation control inside the note.
 
 - Browser verification tasks now use separate temporary site storage. You can review a manual step, hand its page back, collect selections across pages and see the expected and observed text of a browser check.
