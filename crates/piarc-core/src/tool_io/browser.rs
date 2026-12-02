@@ -177,6 +177,7 @@ impl ToolIo {
             .unwrap_or(DEFAULT_TIMEOUT_MS)
             .clamp(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
         let call = p.origin.tool_call_id.clone();
+        self.track_effect(&p.session_id.0, &peer).await?;
         let attempt = self.browser_observation(&session, &p).await?;
         let key = format!("browser:{call}");
         let token = CancellationToken::new();

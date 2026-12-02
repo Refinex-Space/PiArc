@@ -1,0 +1,9 @@
+id: recovery-denial
+steps:
+  - tool_calls:
+      - {id: first-denied, name: Bash, input: {command: 'node count.cjs'}}
+  - tool_calls:
+      - {id: renamed-attempt, name: Bash, input: {command: 'node count.cjs'}}
+  - tool_calls:
+      - {id: genuinely-new, name: Bash, input: {command: 'node count.cjs'}}
+  - text: 'The new request was accepted.'

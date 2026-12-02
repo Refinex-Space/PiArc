@@ -14,6 +14,106 @@ impl Store {
             .map(drop).map_err(Error::sqlite("cannot reserve verification evidence"))
     }
 
+    /// Atomically reserve the Core-observed turn and call before execution. A cold main session
+    /// with no current turn cannot replay any earlier use of that call ID. For children without
+    /// a child turn, the root turn bounds the claim when known.
+    ///
+    /// # Errors
+    /// SQLite could not reserve the observation.
+    pub fn claim_verification(&self, fact: &VerificationEvidence) -> Result<bool> {
+        let changed = self.conn.execute(
+            "INSERT INTO verification_evidence(attempt,root_session,session,running,observation,turn_id,call_id)
+             SELECT ?1,?2,?3,1,?4,?5,?6 WHERE NOT EXISTS
+               (SELECT 1 FROM verification_evidence WHERE root_session=?2 AND session=?3 AND call_id=?6
+                AND (turn_id=?5 OR (?5 IS NULL AND (?2=?3 OR json_extract(observation,'$.rootTurnId') IS ?7))))",
+            params![fact.attempt_id,fact.root_session_id,fact.session_id,encode(fact)?,fact.turn_id,fact.tool_call_id,fact.root_turn_id]
+        ).map_err(Error::sqlite("cannot claim verified execution"))?;
+        Ok(changed == 1)
+    }
+
+    /// One unambiguous, owner- and turn-bound observation for an undelivered tool result.
+    /// The caller separately checks its kind and target digest.
+    ///
+    /// # Errors
+    /// SQLite could not look up the execution.
+    pub fn verification_for_call(
+        &self,
+        root: &str,
+        session: &str,
+        turn: &str,
+        call: &str,
+    ) -> Result<Option<VerificationEvidence>> {
+        let mut q=self.conn.prepare_cached("SELECT attempt FROM verification_evidence WHERE root_session=?1 AND session=?2 AND (turn_id=?3 OR (root_session!=session AND turn_id IS NULL AND json_extract(observation,'$.rootTurnId')=?3)) AND call_id=?4 LIMIT 2")
+           .map_err(Error::sqlite("cannot query execution identity"))?;
+        let ids = q
+            .query_map(params![root, session, turn, call], |r| {
+                r.get::<_, String>(0)
+            })
+            .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
+            .map_err(Error::sqlite("cannot read execution identity"))?;
+        if let [id] = ids.as_slice() {
+            self.verification(root, session, id)
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// An automatically woken turn cannot repeat an effect from a lost prompt just by changing
+    /// its tool-call ID. A real user input retires this hold, leaving the old request key final.
+    ///
+    /// # Errors
+    /// SQLite could not read the recovery observation.
+    pub fn handed_over_attempt(
+        &self,
+        fact: &VerificationEvidence,
+    ) -> Result<Option<VerificationEvidence>> {
+        let prior:Option<String>=self.conn.query_row(
+            "SELECT v.attempt FROM verification_evidence v JOIN uncertain_inputs u ON u.session=v.root_session
+             AND u.turn_id=coalesce(json_extract(v.observation,'$.rootTurnId'),v.turn_id)
+             WHERE u.uncertain=1 AND u.intent_ended=0 AND v.root_session=?1 AND v.session=?2
+             AND json_extract(v.observation,'$.kind')=?3 AND json_extract(v.observation,'$.targetDigest')=?4
+             AND json_extract(v.observation,'$.checkoutId') IS ?5 AND json_extract(v.observation,'$.cwd') IS ?6
+             ORDER BY v.rowid DESC LIMIT 1",
+            params![fact.root_session_id,fact.session_id,match fact.kind {piarc_protocol::verification::VerificationKind::Command=>"command",piarc_protocol::verification::VerificationKind::Browser=>"browser"},fact.target_digest,fact.checkout_id,fact.cwd],|r|r.get(0)).optional().map_err(Error::sqlite("cannot reconcile prior effect"))?;
+        match prior {
+            Some(id) => self.verification(&fact.root_session_id, &fact.session_id, &id),
+            None => Ok(None),
+        }
+    }
+
+    /// The last Core-observed red test for exactly the same sampled inputs on this turn.
+    ///
+    /// # Errors
+    /// SQLite could not read the observation.
+    pub fn unchanged_failed_test(
+        &self,
+        fact: &VerificationEvidence,
+    ) -> Result<Option<VerificationEvidence>> {
+        if fact.input_digest.is_none()
+            || fact.environment_digest.is_none()
+            || fact.turn_id.is_none()
+        {
+            return Ok(None);
+        }
+        let attempt: Option<String> = self.conn.query_row(
+            "SELECT attempt FROM verification_evidence WHERE root_session=?1 AND session=?2 AND turn_id=?3
+             AND json_extract(observation,'$.targetDigest')=?4 AND json_extract(observation,'$.kind')='command'
+             AND json_extract(observation,'$.checkoutId') IS ?5 AND json_extract(observation,'$.cwd') IS ?6
+             ORDER BY rowid DESC LIMIT 1",
+            params![fact.root_session_id,fact.session_id,fact.turn_id,fact.target_digest,fact.checkout_id,fact.cwd],
+            |r|r.get(0)).optional().map_err(Error::sqlite("cannot check previous test outcome"))?;
+        let Some(id) = attempt else { return Ok(None) };
+        Ok(self
+            .verification(&fact.root_session_id, &fact.session_id, &id)?
+            .filter(|last| {
+                last.applicability == piarc_protocol::verification::Applicability::InputsMatch
+                    && last.test_status == Some(piarc_protocol::verification::CaseOutcome::Failed)
+                    && last.input_digest == fact.input_digest
+                    && last.environment_digest == fact.environment_digest
+                    && last.sandboxed == fact.sandboxed
+            }))
+    }
+
     /// Advance a running observation. A late callback cannot overwrite a terminal row or
     /// recreate an attempt removed with its session.
     ///

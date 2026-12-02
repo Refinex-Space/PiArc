@@ -1,4 +1,5 @@
 //! Verification is attached after authorization and read back only on the owning history page.
+use super::recovery;
 use super::{SessionIo, ToolIo, lock};
 use crate::error::{Error, Result};
 use crate::storage::{Storage, now_ms};
@@ -111,8 +112,9 @@ impl ToolIo {
             sandboxed: Some(sandboxed),
             target: &p.command,
             declared,
-            allow_node: p.shell.unwrap_or(piarc_protocol::exec::ExecShell::Bash)
-                == piarc_protocol::exec::ExecShell::Bash,
+            allow_node: !p.terminal
+                && p.shell.unwrap_or(piarc_protocol::exec::ExecShell::Bash)
+                    == piarc_protocol::exec::ExecShell::Bash,
         };
         self.begin_observation(session, cwd, target)
             .await
@@ -206,12 +208,71 @@ impl ToolIo {
             runner,
             io: self.clone(),
         };
+        let declared_inputs = input
+            .declared
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|a| !a.is_empty());
         let row = lock(&attempt.record).clone();
-        attempt
-            .storage
-            .run(move |s| s.reserve_verification(&row))
-            .await??;
+        self.admit_attempt(services, row, declared_inputs).await?;
         Ok(Some(attempt))
+    }
+
+    async fn admit_attempt(
+        &self,
+        services: &super::policy::Services,
+        row: Fact,
+        declared_inputs: bool,
+    ) -> Result<()> {
+        let previous = services
+            .storage
+            .run(move |s| -> piarc_store::Result<_> {
+                if let Some(fact) = s.handed_over_attempt(&row)? {
+                    return Ok(Some((Some(fact), false)));
+                }
+                if declared_inputs && let Some(red) = s.unchanged_failed_test(&row)? {
+                    return Ok(Some((Some(red), true)));
+                }
+                if s.claim_verification(&row)? {
+                    return Ok(None);
+                }
+                let turn = row.turn_id.as_ref().or(row.root_turn_id.as_ref());
+                let recorded = match turn {
+                    Some(turn) => s.verification_for_call(
+                        &row.root_session_id,
+                        &row.session_id,
+                        turn,
+                        &row.tool_call_id,
+                    )?,
+                    None => None,
+                };
+                Ok(Some((
+                    recorded.filter(|f| f.kind == row.kind && f.target_digest == row.target_digest),
+                    false,
+                )))
+            })
+            .await??;
+        if let Some((recorded, red)) = previous {
+            let mut decision = self.observed_delivery(recorded.as_ref());
+            if red {
+                decision.reason = piarc_protocol::recovery::RecoveryReason::NoProgress;
+                decision.action = piarc_protocol::recovery::RecoveryAction::ChangeInput;
+            }
+            let kind = if decision.delivery == piarc_protocol::recovery::Delivery::ResultKnown {
+                piarc_protocol::ErrorKind::InvalidRequest
+            } else {
+                piarc_protocol::ErrorKind::Uncertain
+            };
+            return Err(Error::feature(&recovery::failure(
+                kind,
+                if red {
+                    "The selected tests already failed on the same sampled inputs. Inspect the failure or change the inputs before running them again."
+                } else {
+                    "This tool call already has a dispatch record. Check the original attempt before taking further action."
+                },
+                &decision,
+            )));
+        }
+        Ok(())
     }
 
     async fn sample_inputs(&self, id: &str, paths: Vec<String>) -> Result<Sample> {
@@ -314,6 +375,16 @@ impl ToolIo {
             .storage
             .run(move |s| owned_page(s, &owner, &session, history))
             .await??;
+        for row in &mut rows.1 {
+            if row.task_id.is_some() && matches!(row.status, Status::Running | Status::Interrupted)
+            {
+                let observed = self.observed_delivery(Some(row));
+                if let Some(status) = observed.status {
+                    row.status = status;
+                    row.exit_code = observed.exit_code;
+                }
+            }
+        }
         if rows.1.iter().any(|r| r.applicability == A::InputsMatch) {
             let scope = self.scope(id);
             let current_env = if let Some(s) = &scope {
@@ -496,7 +567,14 @@ impl Attempt {
                 Ok(())
             }
             Err(e) => {
-                let status = if e.data.kind == piarc_protocol::ErrorKind::Cancelled {
+                let status = if e
+                    .data
+                    .details
+                    .as_ref()
+                    .is_some_and(|d| d["recovery"]["delivery"] == "notDispatched")
+                {
+                    Status::NotRun
+                } else if e.data.kind == piarc_protocol::ErrorKind::Cancelled {
                     Status::Interrupted
                 } else {
                     Status::Unknown

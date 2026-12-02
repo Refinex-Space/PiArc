@@ -512,6 +512,30 @@ export type PolicyInputChunkResult = Record<string, never>;
  */
 export type PolicyCancelled = Record<string, never>;
 /**
+ * The observation source.
+ */
+export type VerificationKind = 'command' | 'browser';
+export type RecoveryAction =
+  'retryDelivery' | 'useResult' | 'queryTask' | 'verifyWithUser' | 'changeInput' | 'stop';
+export type Delivery = 'notDispatched' | 'unknown' | 'dispatched' | 'resultKnown';
+export type RecoveryReason =
+  | 'notSent'
+  | 'recovered'
+  | 'noProgress'
+  | 'userDenied'
+  | 'cancelled'
+  | 'receiptLost'
+  | 'recordedAttempt'
+  | 'testFailed'
+  | 'programUnavailable'
+  | 'programLookupRequired'
+  | 'pendingApprovalExpired';
+/**
+ * A Core attempt's terminal or provisional state. A successful command only proves its exit.
+ */
+export type VerificationStatus =
+  'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
+/**
  * Acknowledges a successful provider operation.
  */
 export type ModelsUpdated = Record<string, never>;
@@ -3710,14 +3734,20 @@ export interface PolicyRecoverRequest {
  * Lookup during recovery for each incomplete tool call in the last model response.
  */
 export interface PolicyRecoverParams {
+  kind?: VerificationKind | null;
   /**
    * Session being resumed.
    */
   sessionId: SessionId;
+  targetDigest?: string | null;
   /**
    * The call whose result is missing.
    */
   toolCallId: string;
+  /**
+   * Branch-bound command identity when the Host has the original input.
+   */
+  turnId?: string | null;
 }
 /**
  * Successful response to `policy/recover`.
@@ -3736,6 +3766,23 @@ export interface PolicyRecoverResult {
    * The error result the restored conversation must give the model.
    */
   reason?: string | null;
+  /**
+   * What Core could establish, with no grant or permission.
+   */
+  recovery?: RecoveryDecision | null;
+}
+export interface RecoveryDecision {
+  action: RecoveryAction;
+  attemptId?: string | null;
+  attempts?: number | null;
+  delivery: Delivery;
+  exitCode?: number | null;
+  inputId?: string | null;
+  lastCode?: string | null;
+  reason: RecoveryReason;
+  status?: VerificationStatus | null;
+  taskId?: string | null;
+  waitedMs?: number | null;
 }
 /**
  * Request for `policy/tools`.
@@ -5658,6 +5705,10 @@ export interface PolicyEvaluateResult {
    */
   reason?: string | null;
   /**
+   * A negative operation fact, scoped to the user intent.
+   */
+  recovery?: RecoveryDecision | null;
+  /**
    * The reviewer model decided the call in Auto mode (T46): the Agent Host records it on
    * the branch (`piarc.autoReview`) and the call's item shows it.
    */
@@ -6426,6 +6477,10 @@ export interface FileStat {
    * Whether the file has no write permission at all.
    */
   readonly: boolean;
+  /**
+   * The initial read probe recovered from an observed transient OS error.
+   */
+  recovery?: RecoveryDecision | null;
   /**
    * Size in bytes (0 for directories on some platforms).
    */

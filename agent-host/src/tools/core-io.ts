@@ -6,6 +6,7 @@
 // directory, access '<path>'`, with `code`, `syscall` and `path`), naming the path the tool
 // asked for: Pi's tool code formats them into its results, and the model then sees what it would
 // see with Pi's local file operations.
+import { recoveryDecision } from '../protocol/recovery.js';
 import { browserChecks } from '../protocol/browser-checks.js';
 import { randomUUID } from 'node:crypto';
 
@@ -262,6 +263,7 @@ export class CoreIo {
     detectImage = false,
     read?: ReadRange,
     completeRead = false,
+    signal?: AbortSignal,
   ): Promise<FileStat> {
     return this.#request(
       'fs/stat',
@@ -273,6 +275,7 @@ export class CoreIo {
         ...(completeRead ? { completeRead: true } : {}),
       },
       parseStat,
+      signal,
     );
   }
 
@@ -734,6 +737,8 @@ function parseStat(result: unknown): FileStat | undefined {
   if (typeof result.imageMimeType === 'string') stat.imageMimeType = result.imageMimeType;
   if (isCount(result.modifiedMs)) stat.modifiedMs = result.modifiedMs;
   if (typeof result.unchanged === 'boolean') stat.unchanged = result.unchanged;
+  const decision = recoveryDecision(result.recovery);
+  if (decision) stat.recovery = decision;
   return stat;
 }
 

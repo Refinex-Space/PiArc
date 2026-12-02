@@ -48,6 +48,7 @@ mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
 pub(crate) mod policy;
+mod recovery;
 mod sandbox;
 mod skills;
 pub(crate) mod subagents;
@@ -96,6 +97,16 @@ pub trait ToolIoObserver: Send + Sync {
         method: &str,
         tool_call_id: Option<&str>,
     ) -> piarc_ports::BoxFuture<'static, ()>;
+
+    /// Simulates an operating-system error at one file probe in integration tests.
+    fn stat_error(&self, _call: &str) -> Option<std::io::ErrorKind> {
+        None
+    }
+
+    /// Pauses an observed command after its outcome has been saved, before its AHP reply.
+    fn before_exec_reply(&self, _call: &str) -> piarc_ports::BoxFuture<'static, ()> {
+        Box::pin(std::future::ready(()))
+    }
 }
 
 /// Where [`ToolIo`] keeps its files and what commands inherit.
@@ -848,10 +859,7 @@ impl ToolIo {
                 let p: piarc_protocol::policy::PolicyPendingParams = parse(method, params)?;
                 return self.cancel_wait(&p.session_id, &p.tool_call_id, &peer);
             }
-            "policy/recover" => {
-                let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or("");
-                return self.recover(text("sessionId"), text("toolCallId"));
-            }
+            "policy/recover" => return self.recover_call(parse(method, params)?).await,
             "exec/run" | "exec/shells" | "exec/kill" | "fs/spill" => {}
             "exec/monitor" => return self.exec_monitor(parse(method, params)?, peer).await,
             "exec/background/list" => return self.task_list(&parse(method, params)?),
@@ -884,26 +892,15 @@ impl ToolIo {
             "fs/stat" => {
                 let p: FsStatParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
-                answer(move || files::stat(scope.as_ref().unwrap_or(&s.scope), &s, &p)).await
+                self.probe_stat(&s, scope.unwrap_or_else(|| s.scope.clone()), &p, &peer)
+                    .await
             }
             "fs/read" => {
                 let p: FsReadParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
                 answer(move || files::read(scope.as_ref().unwrap_or(&s.scope), &s, &p)).await
             }
-            "fs/write" => {
-                let p: FsWriteParams = parse(method, params)?;
-                let (s, locks) = (self.session(&p.session_id.0)?, Arc::clone(&self.locks));
-                let checkpoints = self.checkpoints_for(&s).await;
-                let (written, session) = ((p.session_id.0.clone(), p.path.clone()), Arc::clone(&s));
-                let result =
-                    answer(move || files::write(permit, &s, &locks, checkpoints.as_ref(), p)).await;
-                if result.is_ok() {
-                    // ADR-0092 rule 6: the agent changed a running server's front end.
-                    self.dev_file_written(&written.0, &session, &written.1);
-                }
-                result
-            }
+            "fs/write" => self.write_file(parse(method, params)?, permit, &peer).await,
             "fs/spill" => {
                 let p: FsSpillParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
@@ -960,6 +957,27 @@ impl ToolIo {
         }
     }
 
+    async fn write_file(
+        &self,
+        p: FsWriteParams,
+        permit: Option<policy::FilePermit>,
+        peer: &Peer,
+    ) -> Result<Value, ErrorObject> {
+        if p.upload.as_ref().is_none_or(|part| part.last) {
+            self.track_effect(&p.session_id.0, peer).await?;
+        }
+        let (s, locks) = (self.session(&p.session_id.0)?, Arc::clone(&self.locks));
+        let checkpoints = self.checkpoints_for(&s).await;
+        let (written, session) = ((p.session_id.0.clone(), p.path.clone()), Arc::clone(&s));
+        let result =
+            answer(move || files::write(permit, &s, &locks, checkpoints.as_ref(), p)).await;
+        if result.is_ok() {
+            // ADR-0092 rule 6: the agent changed a running server's front end.
+            self.dev_file_written(&written.0, &session, &written.1);
+        }
+        result
+    }
+
     async fn dispatch_exec(
         &self,
         method: &str,
@@ -967,7 +985,15 @@ impl ToolIo {
         peer: Peer,
     ) -> Result<Value, ErrorObject> {
         match method {
-            "exec/run" => self.exec_run(parse(method, params)?, peer).await,
+            "exec/run" => {
+                let p: ExecRunParams = parse(method, params)?;
+                let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
+                let result = self.exec_run(p, peer).await?;
+                if let (Some(observer), Some(call)) = (&self.config.observer, call.as_deref()) {
+                    observer.before_exec_reply(call).await;
+                }
+                Ok(result)
+            }
             "exec/shells" => {
                 // No session: asked before Core registered the one being created.
                 let _: ExecShellsParams = parse(method, params)?;
@@ -994,31 +1020,16 @@ impl ToolIo {
         } else {
             (exec::Wrap::default(), None)
         };
+        self.track_effect(&p.session_id.0, &peer).await?;
         if p.terminal {
             // A terminal task outlives the turn and the connection (ADR-0050).
-            return to_value(&self.exec_terminal(&session, &p, &launch, wrap).await?);
+            return to_value(
+                &self
+                    .exec_terminal(&session, &p, &launch, wrap, sandboxed)
+                    .await?,
+            );
         }
-        let token = CancellationToken::new();
-        {
-            let mut running = lock(&session.running);
-            if running.contains_key(&p.request_id) {
-                return Err(ErrorObject::new(
-                    ErrorKind::InvalidParams,
-                    format!("a command with requestId {} is running", p.request_id),
-                    false,
-                ));
-            }
-            running.insert(p.request_id.clone(), token.clone());
-        }
-        let watcher = {
-            let (peer, token) = (peer.clone(), token.clone());
-            tokio::spawn(async move {
-                tokio::select! {
-                    () = peer.closed() => token.cancel(),
-                    () = token.cancelled() => {}
-                }
-            })
-        };
+        let (token, watcher) = command_cancellation(&session, &p.request_id, &peer)?;
         let request_id = p.request_id.clone();
         let session_id = p.session_id.0.clone();
         let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
@@ -1190,6 +1201,36 @@ async fn blocking<T: Serialize + Send + 'static>(
 }
 
 /// Runs a request's answer on the blocking pool.
+/// The peer owns a foreground command only until the caller detaches the watcher on handover.
+fn command_cancellation(
+    session: &SessionIo,
+    request: &str,
+    peer: &Peer,
+) -> Result<(CancellationToken, tokio::task::JoinHandle<()>), ErrorObject> {
+    let token = CancellationToken::new();
+    {
+        let mut running = lock(&session.running);
+        if running.contains_key(request) {
+            return Err(ErrorObject::new(
+                ErrorKind::InvalidParams,
+                format!("a command with requestId {request} is running"),
+                false,
+            ));
+        }
+        running.insert(request.to_owned(), token.clone());
+    }
+    let watcher = {
+        let (peer, token) = (peer.clone(), token.clone());
+        tokio::spawn(async move {
+            tokio::select! {
+                () = peer.closed() => token.cancel(),
+                () = token.cancelled() => {}
+            }
+        })
+    };
+    Ok((token, watcher))
+}
+
 async fn answer(
     operation: impl FnOnce() -> Result<Value, ErrorObject> + Send + 'static,
 ) -> Result<Value, ErrorObject> {

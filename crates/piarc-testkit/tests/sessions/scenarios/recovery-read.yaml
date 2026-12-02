@@ -1,0 +1,5 @@
+id: recovery-read
+steps:
+  - tool_calls:
+      - {id: sample-read, name: Read, input: {path: sample.txt}}
+  - text: 'I observed the file.'

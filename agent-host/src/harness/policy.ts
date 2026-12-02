@@ -4,11 +4,15 @@ import {
   DEFAULT_MAX_FRAME_BYTES,
   isPermissionMode,
   type PermissionMode,
+  type PolicyRecoverParams,
+  type PolicyRecoverResult,
+  type RecoveryDecision,
   type ToolReview,
 } from '@piarc/protocol';
 import { uploadChunkEnd } from '../tools/core-io.js';
 import type { ExtensionFactory } from '@earendil-works/pi-coding-agent';
 
+import { recoveryDecision, recoveryText } from '../protocol/recovery.js';
 import { describeError } from '../protocol/errors.js';
 import { wellFormedJson } from '../protocol/well-formed.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
@@ -36,6 +40,7 @@ interface ToolCall {
 
 /** Core's decision on a call: a refusal reason, or the hooks' additions to an allowed call. */
 export interface Preflight {
+  readonly recovery?: RecoveryDecision;
   /** Set when the call must not run. */
   readonly reason?: string;
   /** Arguments a hook gave the call instead (the whole object). */
@@ -98,12 +103,15 @@ function parseResult(value: unknown): Preflight | { allowed: true; result: Prefl
     ...(review === undefined ? {} : { review }),
   };
   if (value.allowed) return { allowed: true, result: extras };
+  const recovery = recoveryDecision(value.recovery);
+  const refusal =
+    typeof value.reason === 'string' && value.reason.trim()
+      ? value.reason
+      : 'Core denied permission for this tool call.';
   return {
     ...extras,
-    reason:
-      typeof value.reason === 'string' && value.reason.trim()
-        ? value.reason
-        : 'Core denied permission for this tool call.',
+    ...(recovery ? { recovery } : {}),
+    reason: recovery ? `${refusal}\n${recoveryText(recovery)}` : refusal,
   };
 }
 
@@ -228,27 +236,26 @@ export function nextActiveTools(
   return changed ? [...next] : undefined;
 }
 
-/** Asks Core which of a recovered turn's calls lost their approval (`policy/recover`):
- * call id → the reason, for the calls that did. */
-export async function expiredApprovals(
+/** Ask only about the current branch's missing results. This never starts a tool. */
+export async function recoveredCalls(
   bridge: CoreBridge,
   sessionId: string,
-  calls: readonly { readonly id: string }[],
-): Promise<Map<string, string>> {
-  const expired = new Map<string, string>();
-  for (const call of calls) {
-    const result = await bridge.requestTyped(
-      'policy/recover',
-      { sessionId, toolCallId: call.id },
-      (value) =>
-        isObject(value) &&
-        (value.reason === undefined || value.reason === null || typeof value.reason === 'string')
-          ? { reason: value.reason }
-          : undefined,
-    );
-    if (typeof result.reason === 'string') expired.set(call.id, result.reason);
+  queries: readonly Omit<PolicyRecoverParams, 'sessionId'>[],
+): Promise<Map<string, PolicyRecoverResult>> {
+  const observations = new Map<string, PolicyRecoverResult>();
+  for (const query of queries) {
+    const result = await bridge.requestTyped('policy/recover', { sessionId, ...query }, (value) => {
+      if (!isObject(value) || (value.reason != null && typeof value.reason !== 'string'))
+        return undefined;
+      const recovery = recoveryDecision(value.recovery);
+      return {
+        ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
+        ...(recovery ? { recovery } : {}),
+      };
+    });
+    if (result.reason || result.recovery) observations.set(query.toolCallId, result);
   }
-  return expired;
+  return observations;
 }
 
 /** The same gate covers PiArc, MCP and project tools. `onMode` hears the mode an allowed
@@ -268,6 +275,39 @@ export function policyGate(
   return (pi) => {
     // A deny rule without a specifier removes the tool from the model's list (architecture
     // section 6.2.2). Asked before every run, so rule edits apply to the next request.
+    const deniedCalls = new Map<string, RecoveryDecision>();
+    const stopped = new Set<string>();
+    pi.on('before_agent_start', () => {
+      stopped.clear();
+      deniedCalls.clear();
+    });
+    pi.on('turn_end', (event, ctx) => {
+      for (const result of event.toolResults) {
+        const internal =
+          ['Read', 'Bash', 'PowerShell'].includes(canonical(result.toolName)) &&
+          isObject(result.details)
+            ? recoveryDecision(result.details.recovery)
+            : undefined;
+        const decision = deniedCalls.get(result.toolCallId) ?? internal;
+        deniedCalls.delete(result.toolCallId);
+        if (
+          !decision ||
+          !['noProgress', 'userDenied', 'receiptLost', 'recordedAttempt'].includes(decision.reason)
+        )
+          continue;
+        const key = decision.inputId ?? decision.attemptId;
+        if (!key) continue;
+        if (stopped.has(key)) {
+          ctx.abort();
+          return;
+        }
+        if (stopped.size >= 64) {
+          const oldest = stopped.values().next();
+          if (!oldest.done) stopped.delete(oldest.value);
+        }
+        stopped.add(key);
+      }
+    });
     const removed = new Set<string>();
     let environmentRegistered = false;
     let computerRegistered = false;
@@ -377,6 +417,7 @@ export function policyGate(
         markReviewed?.(event.toolCallId, decided.review);
         pi.appendEntry(REVIEW_ENTRY, { toolCallId: event.toolCallId, ...decided.review });
       }
+      if (decided.recovery) deniedCalls.set(event.toolCallId, decided.recovery);
       const { reason } = decided;
       if (reason === undefined) {
         if (decided.mode !== undefined) onMode?.(decided.mode);

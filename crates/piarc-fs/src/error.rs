@@ -227,6 +227,11 @@ impl Error {
 /// POSIX-style name of an I/O error, the same on every platform (as Node reports them).
 fn code_of(error: &io::Error) -> &'static str {
     use io::ErrorKind as K;
+    #[cfg(windows)]
+    if matches!(error.raw_os_error(), Some(32 | 33)) {
+        // Win32 sharing and lock violations may clear when the other handle closes.
+        return "EBUSY";
+    }
     match error.kind() {
         K::NotFound => "ENOENT",
         K::PermissionDenied => "EACCES",
@@ -239,6 +244,8 @@ fn code_of(error: &io::Error) -> &'static str {
         K::FileTooLarge => "EFBIG",
         K::InvalidFilename => "ENAMETOOLONG",
         K::ResourceBusy => "EBUSY",
+        K::WouldBlock => "EAGAIN",
+        K::Interrupted => "EINTR",
         K::InvalidInput => "EINVAL",
         // `FilesystemLoop` cannot be named on stable Rust yet (io_error_more).
         other if format!("{other:?}") == "FilesystemLoop" => "ELOOP",

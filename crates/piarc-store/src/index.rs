@@ -613,6 +613,13 @@ impl Store {
             )
             .optional()
             .map_err(Error::sqlite("cannot read sessions"))?;
+        tx.execute("DELETE FROM uncertain_inputs WHERE session=?1", [id])
+            .map_err(Error::sqlite("cannot remove input delivery records"))?;
+        tx.execute(
+            "DELETE FROM recovery_stops WHERE session=?1 OR root_session=?1",
+            [id],
+        )
+        .map_err(Error::sqlite("cannot remove stopped operations"))?;
         tx.execute(
             "DELETE FROM verification_evidence WHERE root_session=?1 OR session=?1",
             [id],

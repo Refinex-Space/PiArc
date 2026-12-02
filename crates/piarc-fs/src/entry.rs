@@ -47,6 +47,7 @@ pub(crate) fn stat_bound(bound: &crate::bound::BoundPath, detect_image: bool) ->
         readonly: metadata.permissions().readonly(),
         image_mime_type,
         unchanged: None,
+        recovery: None,
     })
 }
 

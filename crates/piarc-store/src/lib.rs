@@ -43,6 +43,7 @@ pub mod migrate;
 mod packages;
 pub mod pi_session;
 pub mod records;
+pub mod recovery;
 pub mod search;
 mod store;
 pub mod time;

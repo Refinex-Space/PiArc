@@ -1,0 +1,5 @@
+id: recovery-inflight
+steps:
+  - tool_calls:
+      - {id: inflight-operation, name: Bash, input: {command: 'node inflight.cjs'}}
+  - text: 'The destination needs manual inspection.'

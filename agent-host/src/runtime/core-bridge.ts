@@ -5,7 +5,7 @@
 // connection ends first (`uncertain`), on an error response (the response's kind) and when the
 // result does not match what the caller expects (`invalidRequest`). Callers turn every failure
 // into a refusal; nothing continues silently.
-import type { ErrorResponse, SuccessResponse } from '@piarc/protocol';
+import type { ErrorResponse, RecoveryDecision, SuccessResponse } from '@piarc/protocol';
 
 import { AhpError, errorKindOf } from '../protocol/errors.js';
 
@@ -31,6 +31,10 @@ interface Pending {
   readonly reject: (error: AhpError) => void;
 }
 
+function delivery(recovery: Pick<RecoveryDecision, 'delivery' | 'reason' | 'action'>) {
+  return { details: { recovery } };
+}
+
 export class CoreBridge {
   readonly #send: (message: object) => void;
   readonly #defaultTimeoutMs: number;
@@ -46,7 +50,11 @@ export class CoreBridge {
   /** Sends `method` and resolves with the response's `result`. */
   async request(method: string, params: object, options: RequestOptions = {}): Promise<unknown> {
     if (this.#closedReason !== undefined) {
-      throw new AhpError('uncertain', `${method} not sent: ${this.#closedReason}`);
+      throw new AhpError(
+        'uncertain',
+        `${method} not sent: ${this.#closedReason}`,
+        delivery({ delivery: 'notDispatched', reason: 'notSent', action: 'retryDelivery' }),
+      );
     }
     const timeoutMs = options.timeoutMs === undefined ? this.#defaultTimeoutMs : options.timeoutMs;
     const { signal } = options;
@@ -56,7 +64,13 @@ export class CoreBridge {
       let timer: NodeJS.Timeout | undefined;
       const onAbort = (): void => {
         settle();
-        reject(new AhpError('uncertain', `${method} cancelled: ${String(signal?.reason)}`));
+        reject(
+          new AhpError(
+            'uncertain',
+            `${method} cancelled: ${String(signal?.reason)}`,
+            delivery({ delivery: 'unknown', reason: 'cancelled', action: 'stop' }),
+          ),
+        );
       };
       const settle = (): void => {
         this.#pending.delete(id);
@@ -90,6 +104,7 @@ export class CoreBridge {
           reject(
             new AhpError('timeout', `${method} got no response within ${String(timeoutMs)} ms`, {
               retryable: true,
+              ...delivery({ delivery: 'unknown', reason: 'receiptLost', action: 'verifyWithUser' }),
             }),
           );
         }, timeoutMs);
@@ -100,7 +115,13 @@ export class CoreBridge {
       } catch (error) {
         // The frame never left (it could not be encoded): nothing will answer it.
         settle();
-        reject(error instanceof Error ? error : new Error(String(error)));
+        reject(
+          new AhpError(
+            'invalidRequest',
+            error instanceof Error ? error.message : String(error),
+            delivery({ delivery: 'notDispatched', reason: 'notSent', action: 'changeInput' }),
+          ),
+        );
       }
     });
   }
@@ -157,7 +178,13 @@ export class CoreBridge {
   close(reason: string): void {
     this.#closedReason ??= reason;
     for (const pending of [...this.#pending.values()]) {
-      pending.reject(new AhpError('uncertain', `${pending.method} lost: ${reason}`));
+      pending.reject(
+        new AhpError(
+          'uncertain',
+          `${pending.method} lost: ${reason}`,
+          delivery({ delivery: 'unknown', reason: 'receiptLost', action: 'verifyWithUser' }),
+        ),
+      );
     }
   }
 

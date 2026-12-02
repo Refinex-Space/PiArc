@@ -17,7 +17,7 @@
 | [H03 让摘要记住真实文件操作](tasks/H03-compaction-file-facts.md) | H01 | 失败、拒绝和中断后的编辑不进入已修改清单 | GPT-6.2 Sol · XHigh | 已验收（macOS） |
 | [H04 按当前窗口恢复上下文](tasks/H04-context-restoration-budget.md) | H03 | 同时考虑输入、工具、保留历史、输出余量的恢复预算 | GPT-6.2 Astra · Max | 已验收（macOS） |
 | [H05 建立可复核的验证记录](tasks/H05-verification-evidence.md) | H01、H03 | Core 可追溯的前台、后台、浏览器检查结果及失效语义 | GPT-6.2 Astra · Max | 已验收（macOS） |
-| [H06 故障恢复与投递对账](tasks/H06-recovery-and-reconciliation.md) | H05 | 重试边界、停手条件、跨中断/重启的副作用记录 | GPT-6.2 Astra · Max | 待执行 |
+| [H06 故障恢复与投递对账](tasks/H06-recovery-and-reconciliation.md) | H05 | 重试边界、停手条件、跨中断/重启的副作用记录 | GPT-6.2 Astra · Max | 已交付（部分待验） |
 | [H07 按需识别项目和工具链](tasks/H07-workspace-capabilities.md) | H01 | 真实执行上下文中的 Git、版本、Wrapper 和工具可用性 | GPT-6.2 Sol · XHigh | 待执行 |
 | [H08 核实并接通各执行入口的代理](tasks/H08-network-routes.md) | H07 | 路由矩阵、真实环回观察、受支持命令和下载路径 | GPT-6.2 Astra · Max | 待执行 |
 | [H09 把环境准备意图绑定到一次具体操作](tasks/H09-scoped-preparation.md) | H05、H06、H07 | 会话内建议、一次授权、拒绝、重检和真实 Git 初始化 | GPT-6.2 Astra · Max | 待执行 |
@@ -61,3 +61,4 @@
 - **H03** 在 `216be6fd` 的真实普通/分支摘要中复现拒绝编辑被列入后续请求。修复后按调用、实际目标和成功回执归集，旧资料证据不足时附加提示。3 个新正常入口及重启、切点、hook 改写用例已验证。完整 L2 271 通过、3 个 Windows 专项按平台跳过，能力 215/215；监督者用项目固定 Node 24.22.2 跑整个 Agent Host 406/406，另复跑离线评分器与产品诊断。原生 Windows 待 H15。运行记录 `tmp/evidence/harness/H03/summary.md`。
 - **H04** 在 32K 窗口的实际严格 mock 请求中，按 UTF-16/4 的整次输入估算由 52,970 降至 7,947，包含 3 个获准文件引用和排队提醒。200K 可恢复全文；缩窗、重启、服务端回退和追加前缀均有真实请求回归。Agent Host 415/415，完整 L2 272 通过、3 个 Windows 专项按平台跳过。`piarc-testkit` 全目标 Clippy 在基线已有的两个测试函数行数上失败，定向 Clippy 通过。[交接与限制](tasks/H04-context-restoration-budget.md)。
 - **H05** Core 已能按实际调用持久读回前台命令、后台终态和页面断言，区分进程结束、非零测试用例、输入过期和未决观察；父/子会话仅在真实归属下读回。独立验收保留了“定向测试通过、工程目标仍失败”的真实反例。12 个会话回归、完整 L2 273 通过（3 Windows 专项跳过），真实桌面浏览器 7/7、归属修复后两项复验 2/2。Windows x64 类型与 Clippy 检查通过，原生待验。[读回契约与工件](tasks/H05-verification-evidence.md)。
+- **H06** 真实文件探测可在短锁竞争后恢复，重复条件会停手。两窗重交的写入由 2 次降至 1 次，两条重新获批的工具连接由 3 次降至 1 次。前台进程尚未结束就断连会要求核实，后台可以原任务号查询。10 个新会话用例、11 组观测，完整 L2 273 通过、3 个 Windows 专项跳过，215/215 能力匹配。Windows x64 交叉检查通过，原生待验。[H09/H14 的机读接口与故障矩阵](tasks/H06-recovery-and-reconciliation.md)。

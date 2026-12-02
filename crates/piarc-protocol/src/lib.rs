@@ -83,6 +83,7 @@ pub mod models;
 pub mod plugins;
 pub mod policy;
 pub mod queue;
+pub mod recovery;
 pub mod rpc_error;
 mod schema;
 pub mod secrets;

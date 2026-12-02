@@ -97,7 +97,7 @@ pub(super) struct State {
     ledger: Ledger<Pending>,
     grants: HashMap<String, Grant>,
     expired: HashSet<String>,
-    generation: CancellationToken,
+    pub(super) generation: CancellationToken,
     memory_epoch: CancellationToken,
     memory_scan: Option<(Option<String>, CancellationToken)>,
     /// Auto mode (T46): the reviewer's refusals and availability (a main session's apply to
@@ -524,9 +524,23 @@ impl ToolIo {
     ) -> Result<Value, ErrorObject> {
         super::subagents::prepare_call(s, p)?;
         let generation = inputs::begin(s, p, peer).await?;
+        let target = super::recovery::target_key(s, p);
+        self.evaluate_prepared_input(s, services, p, peer, &generation, target)
+            .await
+    }
+
+    async fn evaluate_prepared_input(
+        &self,
+        s: &Arc<SessionIo>,
+        services: &Services,
+        p: &mut PolicyEvaluateParams,
+        peer: &Peer,
+        generation: &CancellationToken,
+        target: String,
+    ) -> Result<Value, ErrorObject> {
         let settings = session_settings(services, s).await?;
         self.check_auto_mode(s, services, &settings, p).await?;
-        let (hook_token, _hook_guard) = super::hooks::linked(peer, Some(&generation));
+        let (hook_token, _hook_guard) = super::hooks::linked(peer, Some(generation));
         let pre = self
             .pre_tool_use(s, p, &settings, peer, hook_token.clone())
             .await;
@@ -537,7 +551,10 @@ impl ToolIo {
         }
         let mut prepared = self.prepared(s, p, &settings, peer).await?;
         prepared.assessment.input.hook = pre.verdict;
-        let (mode, mut ruling) = prepared.decide(s, services, &settings, peer, &generation)?;
+        let (mode, mut ruling) = prepared.decide(s, services, &settings, peer, generation)?;
+        if let Some(stop) = self.stopped_preflight(s, p, &target, &ruling).await? {
+            return Ok(stop);
+        }
         let mut stop = pre.stop;
         if ruling.outcome == Outcome::Ask {
             let step = hooks::Ladder {
@@ -545,7 +562,7 @@ impl ToolIo {
                 services,
                 settings: &settings,
                 peer,
-                generation: &generation,
+                generation,
                 token: hook_token.clone(),
             };
             ruling = self
@@ -558,27 +575,25 @@ impl ToolIo {
             settings: &settings,
             p,
             peer,
-            generation: &generation,
+            generation,
         };
         let (choice, review) = self
             .question(&call, mode, &mut prepared, &mut ruling)
             .await?;
         let (answer, ack) = choice.unzip();
-        let reason = refusal_of(
-            answer.as_ref(),
-            &ruling,
-            &prepared,
-            s.scope.case_insensitive(),
-        );
+        let case_insensitive = s.scope.case_insensitive();
+        let reason = refusal_of(answer.as_ref(), &ruling, &prepared, case_insensitive);
         let allowed = reason.is_none();
+        let recovery = self
+            .refusal_observation(&call, target, answer.as_ref(), reason.as_deref())
+            .await?;
         // EnterPlanMode and an approved plan switch the session's mode (T26).
-        let switch = if allowed {
-            plan::mode_switch(&p.tool, mode, answer.as_ref())
-        } else {
-            None
-        };
+        let switch = allowed
+            .then(|| plan::mode_switch(&p.tool, mode, answer.as_ref()))
+            .flatten();
         let mut result = PolicyEvaluateResult {
             allowed,
+            recovery,
             reason,
             updated_input: (allowed && updated).then(|| call_input(p)),
             context: pre.context,
@@ -590,7 +605,7 @@ impl ToolIo {
         let mut detail = audit_detail(p, mode, &ruling, &prepared.card, result.allowed, source);
         super::subagents::annotate(&mut detail, s);
         let prepared = result.allowed.then_some(prepared);
-        let commit = commit(s, services, p, peer, &generation, &detail, answer, prepared).await;
+        let commit = commit(s, services, p, peer, generation, &detail, answer, prepared).await;
         if let Some(ack) = ack {
             // The answering window may have closed; the commit stands either way.
             let _ = ack.send(commit.clone());
@@ -601,6 +616,85 @@ impl ToolIo {
             result.mode = Some(switch.mode);
         }
         to_value(&result)
+    }
+
+    /// A fresh call at ADR-0056's mandatory user-only step may show its own card. The model,
+    /// an ordinary allow, a hook, a replay of the denied call, and Auto cannot answer it.
+    async fn stopped_preflight(
+        &self,
+        s: &SessionIo,
+        p: &PolicyEvaluateParams,
+        original: &str,
+        ruling: &Ruling,
+    ) -> Result<Option<Value>, ErrorObject> {
+        let effective = super::recovery::target_key(s, p);
+        let mut targets = vec![original];
+        if effective != original {
+            targets.push(&effective);
+        }
+        for target in targets {
+            let Some(stop) = self.prior_stop(&p.session_id, target.to_owned()).await? else {
+                continue;
+            };
+            if ruling.outcome == Outcome::Ask
+                && ruling.step == "unsandboxed"
+                && self
+                    .prior_stop(
+                        &p.session_id,
+                        super::recovery::stopped_call(target, &p.tool_call_id),
+                    )
+                    .await?
+                    .is_none()
+            {
+                continue;
+            }
+            self.services()?.audit(&p.session_id,s.project(),&json!({"tool":p.tool,"toolCallId":p.tool_call_id,"step":"recoveryStop","source":"automatic","conclusion":"deny"})).await?;
+            return Ok(Some(
+                json!({"allowed":false,"reason":"This operation was stopped for the current user intent. Wait for new input.","recovery":stop}),
+            ));
+        }
+        Ok(None)
+    }
+
+    async fn refusal_observation(
+        &self,
+        call: &review::Call<'_>,
+        target: String,
+        answer: Option<&ApprovalAnswer>,
+        reason: Option<&str>,
+    ) -> Result<Option<piarc_protocol::recovery::RecoveryDecision>, ErrorObject> {
+        use piarc_protocol::recovery::{
+            Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+        };
+        let stop_reason = if answer.is_some_and(|a| a.decision == ApprovalDecision::Deny) {
+            Some(RecoveryReason::UserDenied)
+        } else if reason.is_some()
+            && (call.generation.is_cancelled() || call.peer.is_closed() || reason == Some(LOST))
+        {
+            Some(RecoveryReason::Cancelled)
+        } else {
+            None
+        };
+        Ok(if let Some(reason) = stop_reason {
+            let mut decision =
+                RecoveryDecision::new(Delivery::NotDispatched, reason, RecoveryAction::Stop);
+            decision.input_id = Some(target.clone());
+            let effective = super::recovery::target_key(call.s, call.p);
+            let exact = super::recovery::stopped_call(&target, &call.p.tool_call_id);
+            let mut keys = vec![exact, target.clone()];
+            if effective != target {
+                keys.push(super::recovery::stopped_call(
+                    &effective,
+                    &call.p.tool_call_id,
+                ));
+                keys.push(effective);
+            }
+            self.save_stops(call.s, &call.p.session_id, keys, decision.clone())
+                .await?;
+            Some(decision)
+        } else {
+            None
+        })
     }
 
     /// A call that asks (nothing otherwise): in Auto mode the reviewer answers the general

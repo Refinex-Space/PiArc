@@ -1,0 +1,5 @@
+id: recovery-terminal
+steps:
+  - tool_calls:
+      - {id: observed-pty, name: Bash, input: {command: 'echo local-probe', terminal: true}}
+  - text: 'The terminal task was opened.'

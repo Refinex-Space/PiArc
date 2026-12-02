@@ -587,7 +587,20 @@ impl Exec {
                 "PowerShell is only available on Windows",
             ),
         };
-        found.ok_or_else(|| ErrorObject::new(ErrorKind::InvalidParams, missing, false))
+        found.ok_or_else(|| {
+            use piarc_protocol::recovery::{
+                Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+            };
+            super::recovery::failure(
+                ErrorKind::InvalidParams,
+                missing,
+                &RecoveryDecision::new(
+                    Delivery::NotDispatched,
+                    RecoveryReason::ProgramUnavailable,
+                    RecoveryAction::ChangeInput,
+                ),
+            )
+        })
     }
 
     /// Runs `spec`, feeding the capture and the live view, until it exits (both done) or

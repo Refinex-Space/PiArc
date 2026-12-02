@@ -617,6 +617,21 @@ impl TaskManager {
         }
     }
 
+    /// Reconcile an already bound verification task without exposing its output or issuing a command.
+    pub(crate) fn observed(
+        &self,
+        session: &str,
+        id: &str,
+    ) -> Option<(TaskKind, TaskStatus, Option<i32>)> {
+        let state = lock(&self.inner.state);
+        let entry = state.tasks.get(id)?;
+        (entry.task.session_id == session && terminal::visible(&entry.task)).then_some((
+            entry.task.kind,
+            entry.task.status,
+            entry.task.exit_code,
+        ))
+    }
+
     /// `exec/background/list`: the tasks of `session_id` and of its subagents, newest first.
     #[must_use]
     pub(crate) fn list_for(&self, session_id: &str) -> Vec<BackgroundTask> {

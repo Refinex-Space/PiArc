@@ -1,0 +1,5 @@
+id: recovery-background
+steps:
+  - tool_calls:
+      - {id: counted-write, name: Bash, input: {command: 'node background.cjs', run_in_background: true}}
+  - text: 'I observed the running task.'

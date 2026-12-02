@@ -95,8 +95,16 @@ describe('CoreBridge', () => {
     const { bridge: b, sent } = bridge();
     const pending = failure(b.request('trust/get', {}));
     b.close('Core closed the connection');
-    expect((await pending).kind).toBe('uncertain');
-    expect((await failure(b.request('trust/get', {}))).kind).toBe('uncertain');
+    const lost = await pending;
+    expect(lost.kind).toBe('uncertain');
+    expect(lost.details).toMatchObject({
+      recovery: { delivery: 'unknown', action: 'verifyWithUser' },
+    });
+    const unsubmitted = await failure(b.request('trust/get', {}));
+    expect(unsubmitted.kind).toBe('uncertain');
+    expect(unsubmitted.details).toMatchObject({
+      recovery: { delivery: 'notDispatched', action: 'retryDelivery' },
+    });
     expect(sent).toHaveLength(1);
   });
 

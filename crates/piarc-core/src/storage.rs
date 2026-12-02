@@ -41,6 +41,7 @@ impl Storage {
     pub fn open(dirs: DataDirs) -> Result<Self> {
         let store = Store::open(&dirs.database(), now_ms())?;
         store.interrupt_verification()?;
+        store.interrupt_effect_inputs()?;
         Ok(Self {
             store: Arc::new(Mutex::new(Some(store))),
             dirs,

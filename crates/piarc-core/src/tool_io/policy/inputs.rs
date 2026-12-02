@@ -107,7 +107,9 @@ pub(super) async fn begin(
 ) -> Result<super::CancellationToken, ErrorObject> {
     let (staged, generation) = {
         let mut state = lock(&session.policy);
-        (state.inputs.take(p, peer)?, state.generation.clone())
+        let staged = state.inputs.take(p, peer)?;
+        state.expired.remove(&p.tool_call_id);
+        (staged, state.generation.clone())
     };
     if let Some(text) = staged {
         restore(p, text).await?;

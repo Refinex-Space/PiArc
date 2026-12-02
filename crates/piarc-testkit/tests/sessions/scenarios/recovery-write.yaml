@@ -1,0 +1,7 @@
+id: recovery-write
+steps:
+  - tool_calls:
+      - {id: counted-write, name: Bash, input: {command: 'node count.cjs'}}
+  - tool_calls:
+      - {id: repeated-write, name: Bash, input: {command: 'node count.cjs'}}
+  - text: 'I checked the receipt.'

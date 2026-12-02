@@ -42,6 +42,7 @@ use crate::route::RouteKey;
 mod changes;
 pub(crate) mod notices;
 pub(crate) mod presence;
+mod recovery;
 mod rewind;
 mod side_chat;
 mod title;
@@ -629,6 +630,31 @@ impl SessionActor {
 
     async fn deliver(&mut self, notification: SessionEventNotification) {
         let seq = notification.params.header.seq;
+        if notification.method == "turn/completed"
+            && let Some(turn) = notification
+                .params
+                .payload
+                .get("turnId")
+                .and_then(Value::as_str)
+        {
+            self.end_recovery_tracking(turn).await;
+        }
+        if notification.method == "item/completed"
+            && notification.params.payload["item"]["type"] == "userMessage"
+            && let Some(turn) = notification.params.payload["turnId"].as_str()
+            && self.active_turn.as_deref() == Some(turn)
+        {
+            let (id, turn) = (self.id.clone(), turn.to_owned());
+            if let Err(error) = self
+                .ctx
+                .storage
+                .run(move |s| s.user_intent_changed(&id, &turn))
+                .await
+                .and_then(|r| Ok(r?))
+            {
+                self.fail(error.to_string());
+            }
+        }
         self.observe(&notification);
         let payload = json!({ "method": notification.method, "params": notification.params });
         self.emit(&payload).await;
@@ -805,6 +831,7 @@ impl SessionActor {
     }
 
     async fn on_uncertain(&mut self, call: &CallRecord) {
+        self.retain_uncertain(call).await;
         let payload = json!({
             "method": "session/uncertain",
             "params": {
@@ -970,7 +997,7 @@ impl Request {
             .await?
     }
 
-    async fn run(&self, op: Op) -> Result<Value> {
+    async fn run_once(&self, op: Op) -> Result<Value> {
         // Files only need Core; the conversation steps acquire the Agent Host themselves.
         if let Op::Environment {
             fingerprint,
@@ -1177,6 +1204,9 @@ impl Request {
             Some(key) => key,
             None => new_session_id()?,
         };
+        if let Some(answer) = self.reconcile_input(&request_id).await? {
+            return Ok(answer);
+        }
         let params = SessionPromptParams {
             session_id: self.id.clone(),
             request_id: request_id.clone(),

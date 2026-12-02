@@ -3550,6 +3550,10 @@
         }
       ]
     },
+    "Delivery": {
+      "enum": ["notDispatched", "unknown", "dispatched", "resultKnown"],
+      "type": "string"
+    },
     "DevServerAgent": {
       "description": "The `Browser` call that starts a server.",
       "properties": {
@@ -5335,6 +5339,17 @@
         "readonly": {
           "description": "Whether the file has no write permission at all.",
           "type": "boolean"
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The initial read probe recovered from an observed transient OS error."
         },
         "size": {
           "description": "Size in bytes (0 for directories on some platforms).",
@@ -15888,6 +15903,17 @@
           "description": "Reason visible to the model, including feedback on refusal.",
           "type": ["string", "null"]
         },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A negative operation fact, scoped to the user intent."
+        },
         "review": {
           "anyOf": [
             {
@@ -16024,13 +16050,33 @@
     "PolicyRecoverParams": {
       "description": "Lookup during recovery for each incomplete tool call in the last model response.",
       "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerificationKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "sessionId": {
           "$ref": "#/$defs/SessionId",
           "description": "Session being resumed."
         },
+        "targetDigest": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": ["string", "null"]
+        },
         "toolCallId": {
           "description": "The call whose result is missing.",
           "type": "string"
+        },
+        "turnId": {
+          "description": "Branch-bound command identity when the Host has the original input.",
+          "type": ["string", "null"]
         }
       },
       "required": ["sessionId", "toolCallId"],
@@ -16079,6 +16125,17 @@
         "reason": {
           "description": "The error result the restored conversation must give the model.",
           "type": ["string", "null"]
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What Core could establish, with no grant or permission."
         }
       },
       "type": "object"
@@ -16870,6 +16927,85 @@
         }
       },
       "type": "object"
+    },
+    "RecoveryAction": {
+      "enum": ["retryDelivery", "useResult", "queryTask", "verifyWithUser", "changeInput", "stop"],
+      "type": "string"
+    },
+    "RecoveryDecision": {
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RecoveryAction"
+        },
+        "attemptId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "attempts": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "exitCode": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "inputId": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": ["string", "null"]
+        },
+        "lastCode": {
+          "type": ["string", "null"]
+        },
+        "reason": {
+          "$ref": "#/$defs/RecoveryReason"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerificationStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taskId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "waitedMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["delivery", "reason", "action"],
+      "type": "object"
+    },
+    "RecoveryReason": {
+      "enum": [
+        "notSent",
+        "recovered",
+        "noProgress",
+        "userDenied",
+        "cancelled",
+        "receiptLost",
+        "recordedAttempt",
+        "testFailed",
+        "programUnavailable",
+        "programLookupRequired",
+        "pendingApprovalExpired"
+      ],
+      "type": "string"
     },
     "ReminderRef": {
       "description": "One reminder of a reminder message: its type and where it came from.",

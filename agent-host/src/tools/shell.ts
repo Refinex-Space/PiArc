@@ -14,9 +14,10 @@
 // or exit code meanings; Core holds the output and the process instead.
 import type { AgentToolResult, ToolDefinition } from '@earendil-works/pi-coding-agent';
 import { defineTool } from '@earendil-works/pi-coding-agent';
-import type { CommandExecutionInfo, CwdReset, ExecShell } from '@piarc/protocol';
+import type { CommandExecutionInfo, CwdReset, ExecShell, RecoveryDecision } from '@piarc/protocol';
 import { Type } from 'typebox';
 
+import { recoveryFromError, recoveryText } from '../protocol/recovery.js';
 import { isAborted, type CommandResult, type Origin } from './core-io.js';
 import { presentationOf, type ToolSetup } from './presentation.js';
 import { sandboxNote } from './sandbox-report.js';
@@ -75,14 +76,16 @@ export const LIVE_UPDATE_MS = 100;
 
 /** The details of a command tool's result. */
 export interface ShellToolDetails {
+  readonly recovery?: RecoveryDecision;
   readonly verificationId?: string;
   readonly commandExecution: CommandExecutionInfo;
 }
 
 type ShellTool = 'Bash' | 'PowerShell';
+type CommandDetails = ShellToolDetails | { readonly recovery: RecoveryDecision } | undefined;
 
 export function createBashTool(setup: ToolSetup): ToolDefinition {
-  return defineTool<typeof bashSchema, ShellToolDetails | undefined>({
+  return defineTool<typeof bashSchema, CommandDetails>({
     ...presentationOf(setup.presentation),
     parameters: bashSchema,
     execute: (toolCallId, params, signal, onUpdate) =>
@@ -91,7 +94,7 @@ export function createBashTool(setup: ToolSetup): ToolDefinition {
 }
 
 export function createPowerShellTool(setup: ToolSetup): ToolDefinition {
-  return defineTool<typeof powerShellSchema, ShellToolDetails | undefined>({
+  return defineTool<typeof powerShellSchema, CommandDetails>({
     ...presentationOf(setup.presentation),
     parameters: powerShellSchema,
     execute: (toolCallId, params, signal, onUpdate) =>
@@ -114,7 +117,7 @@ async function runShell(
   params: ShellParams,
   signal: AbortSignal | undefined,
   onUpdate: ((partial: AgentToolResult<undefined>) => void) | undefined,
-): Promise<AgentToolResult<ShellToolDetails | undefined>> {
+): Promise<AgentToolResult<CommandDetails>> {
   if (isAborted(signal)) {
     throw new Error('Command aborted');
   }
@@ -145,6 +148,17 @@ async function runShell(
   try {
     const result = await outcome;
     return shellResult(result, isAborted(signal), terminal);
+  } catch (error) {
+    const recovery = recoveryFromError(error);
+    if (recovery && error instanceof Error) {
+      const failure = {
+        isError: true,
+        content: [{ type: 'text' as const, text: `${error.message}\n${recoveryText(recovery)}` }],
+        details: { recovery },
+      };
+      return failure;
+    }
+    throw error;
   } finally {
     live.close();
     signal?.removeEventListener('abort', stop);
@@ -196,10 +210,25 @@ export function shellResult(
         String(counts.cancelled) +
         ' cancelled.'
       : '';
-  const text = modelText(result, aborted) + evidence;
+  // A process can deliberately return 127. The next step checks the executable in its actual
+  // environment, with no automatic installation or replay.
+  let recovery: RecoveryDecision | undefined;
+  if (counts && counts.failed > 0 && result.verificationId) {
+    recovery = {
+      delivery: 'resultKnown',
+      reason: 'testFailed',
+      action: 'changeInput',
+      attemptId: result.verificationId,
+    };
+  } else if (!aborted && !result.killed && result.exitCode === 127) {
+    recovery = { delivery: 'resultKnown', reason: 'programLookupRequired', action: 'changeInput' };
+  }
+  if (recovery && typeof result.exitCode === 'number') recovery.exitCode = result.exitCode;
+  const text =
+    modelText(result, aborted) + evidence + (recovery ? '\n' + recoveryText(recovery) : '');
   return {
     content: [{ type: 'text', text: note.length === 0 ? text : `${text}\n\n${note}` }],
-    details,
+    details: recovery && details ? { ...details, recovery } : details,
     isError: failed,
   };
 }

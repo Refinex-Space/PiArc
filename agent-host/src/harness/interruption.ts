@@ -13,6 +13,11 @@
 // The marker carries the session's current provider and model (Pi derives a resumed session's
 // model from the last assistant message) and `rawStopReason` `piarc-interrupted`, a field Pi
 // keeps for debugging only; the history projection leaves the marker out.
+import { createHash } from 'node:crypto';
+import type { PolicyRecoverParams, PolicyRecoverResult } from '@piarc/protocol';
+import { recoveryText } from '../protocol/recovery.js';
+import { INPUT_ENTRY } from '../runtime/input.js';
+import { isObject } from '../runtime/items.js';
 import type { AgentSession, ExtensionFactory } from '@earendil-works/pi-coding-agent';
 import type { AssistantMessage, ToolResultMessage } from '@earendil-works/pi-ai';
 
@@ -78,21 +83,43 @@ function isResponse(message: ContextMessage): boolean {
  */
 export function repairInterruptedTurn(
   session: RepairableSession,
-  expired: ReadonlyMap<string, string> = new Map(),
+  observations?: ReadonlyMap<string, PolicyRecoverResult>,
 ): InterruptionRepair {
   const manager = session.sessionManager;
   const missing = missingToolCalls(session);
   const toolResults = missing.length;
   for (const call of missing) {
-    const reason = expired.get(call.id);
+    const observation = observations?.get(call.id);
+    const lost = observations !== undefined;
+    const recovery: PolicyRecoverResult['recovery'] =
+      observation?.recovery ??
+      (lost
+        ? ({ delivery: 'unknown', reason: 'receiptLost', action: 'verifyWithUser' } as const)
+        : undefined);
+    const reason = observation?.reason;
+    const body = recovery
+      ? [
+          reason ??
+            'The tool reply was lost. Use the recorded outcome or inspect its owner before acting.',
+          recoveryText(recovery),
+        ].join('\n')
+      : (reason ?? INTERRUPTED_TOOL_RESULT);
     const result: ToolResultMessage = {
       role: 'toolResult',
       toolCallId: call.id,
       toolName: call.name,
-      content: [{ type: 'text', text: reason ?? INTERRUPTED_TOOL_RESULT }],
+      content: [{ type: 'text', text: body }],
       isError: true,
       timestamp: Date.now(),
-      ...(reason === undefined ? {} : { details: { approvalExpired: true } }),
+      ...(reason || recovery
+        ? {
+            details: {
+              ...(reason ? { approvalExpired: true } : {}),
+              ...(recovery ? { recovery: { ...recovery } } : {}),
+              ...(recovery?.attemptId ? { verificationId: recovery.attemptId } : {}),
+            },
+          }
+        : {}),
     };
     manager.appendMessage(result);
   }
@@ -112,7 +139,14 @@ export function repairInterruptedTurn(
   if (marker) {
     const message: AssistantMessage = {
       role: 'assistant',
-      content: [{ type: 'text', text: INTERRUPTION_MARKER_TEXT }],
+      content: [
+        {
+          type: 'text',
+          text: observations
+            ? '[The Agent Host connection ended during this turn.]'
+            : INTERRUPTION_MARKER_TEXT,
+        },
+      ],
       api: typeof model.api === 'string' ? model.api : 'unknown',
       provider: model.provider,
       model: model.id,
@@ -150,4 +184,44 @@ export function missingToolCalls(session: RepairableSession): { id: string; name
   return response.content.flatMap((part) =>
     part.type === 'toolCall' && !answered.has(part.id) ? [{ id: part.id, name: part.name }] : [],
   );
+}
+
+/** The identity of the original call on the selected Pi branch. Its digest is matched against Core. */
+export function recoveryQueries(
+  session: RepairableSession,
+  canonical: (tool: string) => string,
+): Omit<PolicyRecoverParams, 'sessionId'>[] {
+  const calls = missingToolCalls(session);
+  if (!calls.length) return [];
+  const response = session.sessionManager.buildSessionProjection().messages.findLast(isResponse);
+  const input = session.sessionManager
+    .getBranch()
+    .findLast((e) => e.type === 'custom' && e.customType === INPUT_ENTRY);
+  const turnId =
+    input?.type === 'custom' && isObject(input.data) && typeof input.data.turnId === 'string'
+      ? input.data.turnId
+      : undefined;
+  return calls.map((call) => {
+    const part =
+      response?.role === 'assistant'
+        ? response.content.find((p) => p.type === 'toolCall' && p.id === call.id)
+        : undefined;
+    const tool = canonical(call.name);
+    const kind =
+      tool === 'Browser'
+        ? 'browser'
+        : tool === 'Bash' || tool === 'PowerShell'
+          ? 'command'
+          : undefined;
+    const target =
+      part?.type === 'toolCall'
+        ? part.arguments[kind === 'browser' ? 'script' : 'command']
+        : undefined;
+    return {
+      toolCallId: call.id,
+      ...(turnId && kind && typeof target === 'string'
+        ? { turnId, kind, targetDigest: createHash('sha256').update(target).digest('hex') }
+        : {}),
+    };
+  });
 }

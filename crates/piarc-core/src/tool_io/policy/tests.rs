@@ -926,3 +926,5 @@ mod windows_paths {
         assert!(found.to_string().contains("共享 note.txt"), "{found}");
     }
 }
+
+mod recovery;

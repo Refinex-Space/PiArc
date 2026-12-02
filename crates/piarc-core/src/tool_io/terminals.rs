@@ -123,6 +123,27 @@ impl ToolIo {
         p: &ExecRunParams,
         launch: &Launch,
         wrap: Wrap,
+        sandboxed: bool,
+    ) -> Result<ExecRunResult, ErrorObject> {
+        let attempt = self
+            .command_observation(session, p, &launch.dir, sandboxed, None)
+            .await?;
+        let mut result = self.open_agent_terminal(session, p, launch, wrap).await;
+        if let Some(observation) = attempt {
+            observation
+                .returned(&mut result)
+                .await
+                .map_err(|e| e.to_error_object())?;
+        }
+        result
+    }
+
+    async fn open_agent_terminal(
+        &self,
+        session: &SessionIo,
+        p: &ExecRunParams,
+        launch: &Launch,
+        wrap: Wrap,
     ) -> Result<ExecRunResult, ErrorObject> {
         // Typed into bash's line editor, control characters act (`^U` erases, a carriage
         // return runs the line): what runs would not be the text judged (R4 M1).

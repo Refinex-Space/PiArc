@@ -17,6 +17,7 @@ mod permissions;
 mod project_files;
 mod provider_settings;
 mod queue;
+mod recovery;
 mod rewind;
 mod sandbox;
 mod support;

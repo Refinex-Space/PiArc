@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "result": {
+    "recovery": {
+      "delivery": "dispatched",
+      "reason": "recordedAttempt",
+      "action": "queryTask",
+      "attemptId": "attempt-1",
+      "taskId": "bg-0123456789ab",
+      "status": "running"
+    }
+  }
+}
