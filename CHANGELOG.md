@@ -6,7 +6,7 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
-## [1.2.0] - 2026-12-02
+## [1.2.1] - 2026-12-03
 
 ### Added
 
@@ -74,7 +74,7 @@ Each version's entries are also the release notes shown in the app. How to write
 - English and Simplified Chinese, light and dark themes, keyboard-first and screen-reader friendly.
 - A first-run guide that connects a model in a minute.
 
-[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.0...HEAD
-[1.2.0]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.0
+[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.1...HEAD
+[1.2.1]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.1
 [1.1.0]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Refinex-Space/PiArc/releases/tag/v1.0.0
