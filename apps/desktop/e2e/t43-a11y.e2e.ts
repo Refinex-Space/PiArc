@@ -51,6 +51,16 @@ test.beforeAll(async () => {
   await Promise.all(markers.map((f) => rm(path.join(AXE_DIR, f), { force: true })));
 });
 
+test('custom accent palette in both themes', async ({ page }) => {
+  const settings = await openSettings(page);
+  await settings.getByTestId('settings-nav-appearance').click();
+  await settings.getByTestId('accent-select').click();
+  await settings.getByTestId('accent-custom').click();
+  await settings.getByTestId('accent-color-picker').click();
+  await expect(settings.getByTestId('accent-color-input')).toBeVisible();
+  await checkState(settings, 'state:accent-palette');
+});
+
 test('the three composer pickers in light and dark themes', async ({ app, page, workspaces }) => {
   const workspace = await makeWorkspace(workspaces, 'Composer accessibility', {
     'notes.md': 'Local fixture.',

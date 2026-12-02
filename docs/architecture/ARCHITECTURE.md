@@ -259,6 +259,7 @@ PiArc/
 | [0042](../adr/0042-plan-todo-ask-next-steps.md) | 计划模式、任务清单、提问与下一步是宿主工具：模式由 Core 持有，`ExitPlanMode` 在裁决中必问（PermissionRequest hook 不能代答）；计划卡与提问表单进同一审批账本，批准的计划存为会话 entry，任务清单在工具结果里；提醒只经 `reminders.ts` | 计划与清单随分支回溯、压缩后可重注入，工具集不变以保住缓存（第 6.5、6.15 节） |
 | [0103](../adr/0103-plan-review-in-the-conversation.md) | 计划审阅回到对话：等待审阅时输入框的消息先 steer、再以 `via: conversation` 退回计划；计划卡是决策栏（停止、修改、两种批准）；计划面板渲染 Markdown，评论仍锚定原文 UTF-16 偏移；窗口从会话快照接管错过的运行态 | 修订 ADR-0042 第 2、3 条，计划调整与主输入框一致 |
 | [0104](../adr/0104-accent-color.md) | 外观设置里的强调色：七个预设（默认石墨）与自定义色，按 `data-accent` 切换，逐预设检查对比度，自定义色按对比度对修正 | 修订 ADR-0006 与 8.6 节：品牌色相限制只约束默认强调色 |
+| [0130](../adr/0130-custom-accent-palette.md) | 自定义强调色从应用内纯色调色板选取，“更多颜色”打开系统取色器 | 修订 ADR-0104 第 5 条的入口 |
 | [0105](../adr/0105-workbench-as-a-card.md) | 主区是导航表面上的一张卡片（靠侧栏两角圆角加细线环，顶、右、底贴窗口边），侧栏底色归窗口；分隔线改为中性细线 | 修订 ADR-0073 的窗口区域划分与 8.6 节平台外观 |
 | [0106](../adr/0106-session-titles.md) | 新建会话的首条文字消息经 AHP `session/title` 在辅助模型通道上生成一行标题，与首个回合并行；存 Core 的 `auto_title`，显示在用户改名与 Pi 会话名之后、首条消息之前；短消息即标题，命令等下一条，改名与恢复、分叉的会话不生成 | 补充 ADR-0029、ADR-0086；8.2、9.2 节 |
 | [0107](../adr/0107-provider-brand-marks.md) | 服务商卡片、连接列表与模型菜单显示服务商的品牌标记：LobeHub Icons 的 mono SVG 原样放在 `design/brand/providers/` 并按哈希锁定，生成为数据模块后经 `ProviderMark` 以 `currentColor` 绘制，不从网络加载；按服务商 id、端点主机、名称中的词识别，没有标记时用中性字形 | 修订 ADR-0006 第 4 条；8.6 节 |

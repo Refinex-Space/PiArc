@@ -77,6 +77,11 @@ export const A11Y_STATES = [
     page: 'markdown',
     note: 'Local Markdown image handling and reference paths',
   },
+  {
+    id: 'state:accent-palette',
+    area: 'state',
+    note: 'Custom accent palette with named shades and a hex field',
+  },
   { id: 'settings:appearance', area: 'settings', page: 'appearance', note: 'Appearance' },
   {
     id: 'settings:voice',
