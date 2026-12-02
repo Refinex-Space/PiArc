@@ -49,6 +49,7 @@ export interface BrowserMedia {
 }
 
 export interface BrowserTabState {
+  readonly documentRevision?: number;
   readonly id: string;
   readonly space: string;
   readonly url: string;
@@ -90,6 +91,7 @@ export interface BrowserTabState {
 }
 
 export interface BrowserSpaceState {
+  readonly agentType?: string;
   readonly id: string;
   readonly name: string;
   readonly kind: 'user' | 'agent';
@@ -100,6 +102,8 @@ export interface BrowserSpaceState {
   readonly action?: string;
   /** What the agent asked the user to do when it handed the Space over (B2.5.3). */
   readonly handOff?: string;
+  readonly handOffTab?: string;
+  readonly requestId?: string;
 }
 
 /** Something the page or Chromium asks the user, shown in the panel's DOM. */
@@ -155,7 +159,15 @@ export interface BrowserFind {
 }
 
 /** Everything the panel of one session shows. */
+export interface BrowserCheckpoint {
+  readonly kept?: boolean;
+  readonly id: string;
+  readonly name: string;
+  readonly reason: string;
+  readonly origin: string;
+}
 export interface BrowserSessionState {
+  readonly interrupted?: readonly BrowserCheckpoint[];
   readonly sessionId: string;
   /** Grows with every change; a window drops an older state. */
   readonly revision: number;
@@ -213,6 +225,7 @@ export const EMULATION_LIMITS = { min: 200, max: 4000 } as const;
 /** What the panel asks the main process to do. */
 export type BrowserRequest =
   | { readonly op: 'state' }
+  | { readonly op: 'recoverTask'; readonly id: string; readonly discard: boolean }
   /** `newTab` opens the address in a new tab of "My tabs" (Mod+Enter in the address bar). */
   | {
       readonly op: 'navigate';
@@ -271,7 +284,12 @@ export type BrowserRequest =
    * The user and an agent Space (B2.5): take it over (the agent's calls then fail with "user
    * in control"), hand it back, or stop the agent's current `Browser` call.
    */
-  | { readonly op: 'control'; readonly space: string; readonly action: BrowserControl }
+  | {
+      readonly op: 'control';
+      readonly space: string;
+      readonly action: BrowserControl;
+      readonly requestId?: string;
+    }
   /** Starts or stops the element picker in the tab (B3.1); `off` stops it. */
   | { readonly op: 'pick'; readonly tab: string; readonly mode: BrowserPickMode | 'off' }
   /** A screenshot of the tab's page (B3.3, B3.4); answers a `BrowserImage`. */
@@ -364,6 +382,9 @@ export interface BrowserElementContext {
 
 /** One picked element (B3.1), sent to the panel as an app event. */
 export interface BrowserPick {
+  readonly documentRevision?: number;
+  readonly capturedAt?: string;
+  readonly viewport?: string;
   readonly id: string;
   readonly tab: string;
   readonly context: BrowserElementContext;
@@ -418,7 +439,7 @@ export const BROWSER_CONTEXT_LIMITS = {
 } as const;
 
 /** What the user does to an agent Space from the panel (B2.5). */
-export type BrowserControl = 'takeOver' | 'handBack' | 'stop';
+export type BrowserControl = 'takeOver' | 'handBack' | 'stop' | 'cancelRequest';
 
 /** The suggestions of the address bar. */
 export interface BrowserSuggestion {

@@ -126,6 +126,8 @@ impl AnswerStep {
         let mut output = self.output.repeat(self.repeat.unwrap_or(1));
         output.push_str(self.output_end.as_deref().unwrap_or_default());
         BrowserRunAnswer {
+            checks: Vec::new(),
+            waiting_for_user: false,
             output,
             images: (!self.images.is_empty()).then(|| {
                 self.images

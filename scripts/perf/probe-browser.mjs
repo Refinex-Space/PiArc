@@ -208,14 +208,32 @@ async function occlusionTime(page) {
  * @param {number} mainPid
  */
 async function cpuTotal(app, mainPid) {
-  const metrics = await app.evaluate(({ app: electronApp }) =>
-    electronApp.getAppMetrics().map((m) => m.cpu.cumulativeCPUUsage ?? 0),
-  );
+  const metrics = await app.evaluate(({ app: electronApp, webContents }) => {
+    const pages = new Map(
+      webContents.getAllWebContents().map((w) => {
+        const url = w.getURL();
+        const kind = url.includes('/nodes-')
+          ? 'snapshot fixture'
+          : url.endsWith('/busy')
+            ? 'busy fixture'
+            : url.startsWith('http://127.0.0.1:')
+              ? 'local fixture'
+              : w.getType();
+        return [w.getOSProcessId(), kind];
+      }),
+    );
+    return electronApp
+      .getAppMetrics()
+      .map((m) => ({ name: pages.get(m.pid) ?? m.type, seconds: m.cpu.cumulativeCPUUsage ?? 0 }));
+  });
   const hosts = childProcesses(mainPid, 'agent-host').reduce(
     (sum, h) => sum + cpuSeconds(h.pid),
     0,
   );
-  return metrics.reduce((a, b) => a + b, 0) + hosts;
+  /** @type {Record<string,number>} */
+  const totals = { 'agent-host': hosts };
+  for (const metric of metrics) totals[metric.name] = (totals[metric.name] ?? 0) + metric.seconds;
+  return totals;
 }
 
 /**
@@ -293,7 +311,14 @@ export async function measure(options) {
     const mainPid = await app.evaluate(() => process.pid);
     const start = await cpuTotal(app, mainPid);
     await sleep(seconds * 1000);
-    const idle = (((await cpuTotal(app, mainPid)) - start) / seconds) * 100;
+    const end = await cpuTotal(app, mainPid);
+    const idleProcesses = Object.fromEntries(
+      Object.entries(end).map(([key, value]) => [
+        key,
+        ((value - (start[key] ?? 0)) / seconds) * 100,
+      ]),
+    );
+    const idle = Object.values(idleProcesses).reduce((sum, value) => sum + value, 0);
 
     return {
       values: {
@@ -304,7 +329,7 @@ export async function measure(options) {
         'browser-idle-cpu': idle,
       },
       samples: runs,
-      detail: { snapshot1k, snapshot10k, switches, occlusions },
+      detail: { snapshot1k, snapshot10k, switches, occlusions, idleProcesses },
     };
   } finally {
     await app.close().catch(() => undefined);

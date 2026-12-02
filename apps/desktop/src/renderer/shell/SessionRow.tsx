@@ -1,5 +1,8 @@
 // One session in the sidebar: badge, title, pinned and archived marks, and its actions (menu
 // button or right click): rename in place, pin, archive, delete (confirmed by the main process).
+import { useHumanSteps } from '../browser/attention.js';
+import { revealBidi } from '../transcript/reveal.js';
+import { showPanel } from './registry.js';
 import { memo, useRef, useState } from 'react';
 
 import { isImeComposing } from '../composer/ime-guard.js';
@@ -27,6 +30,7 @@ export const SessionRow = memo(function SessionRow({ id }: { readonly id: string
   const t = useT();
   const ui = useUi();
   const session = useSession(id);
+  const steps = useHumanSteps(id);
   const menu = useMenu();
   const titleButton = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
@@ -138,6 +142,35 @@ export const SessionRow = memo(function SessionRow({ id }: { readonly id: string
           {session.archived && <span className="tag">{t('session.archived')}</span>}
         </button>
       )}
+      {steps.map((step) => (
+        <button
+          type="button"
+          key={step.space}
+          className="tag"
+          data-testid="browser-human-step"
+          title={t('browser.agent.pending', {
+            name: revealBidi(step.name),
+            reason: revealBidi(step.reason),
+          })}
+          aria-label={
+            t('browser.agent.openRequest') +
+            ' · ' +
+            t('browser.agent.pending', {
+              name: revealBidi(step.name),
+              reason: revealBidi(step.reason),
+            })
+          }
+          onClick={() => {
+            ui.show({ kind: 'session', id });
+            requestAnimationFrame(() => {
+              showPanel('preview');
+            });
+            window.piarc.browser(id, { op: 'selectTab', tab: step.tab }).catch(report);
+          }}
+        >
+          {t('browser.agent.openRequest')}
+        </button>
+      ))}
       <MenuButton label={t('session.actions', { title })} items={items} testId="session-actions">
         <MoreIcon />
       </MenuButton>

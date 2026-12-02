@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [2026-12-02-browser-agent-audit.md](2026-12-02-browser-agent-audit.md) | 内置浏览器的并行 Space、人工交接、元素选取与 Agent 自验证实测 |
 | [computer-use.md](computer-use.md) | Cua Driver 0.68.0 实机验证、打包与许可证清单、平台与验收限制 |
 | [REFERENCES.md](REFERENCES.md) | 参考仓库清单、固定版本、使用边界、在新机器上复现 `reference/` 的方法 |
 | [claude-official-capabilities.md](claude-official-capabilities.md) | Claude Code / Claude Desktop / Claude API 的官方能力全集（工具、权限、hooks、子 agent、skills、MCP、Desktop UX、API 约束），每条附官方来源 |

@@ -43,7 +43,8 @@ export interface EgoBindings {
   useTaskSpace(id: number): number;
   closeTaskSpace(): Promise<EgoResult<string>>;
   completeTaskSpace(): Promise<EgoResult<string>>;
-  handOffTaskSpace(): Promise<EgoResult<string>>;
+  verifyText?: (targetId: string, selector: string, expected: string) => Promise<EgoResult<string>>;
+  handOffTaskSpace(reason?: string): Promise<EgoResult<string>>;
   takeOverTaskSpace(): Promise<EgoResult<string>>;
   setAgentTaskState(state: string): Promise<EgoResult<string>>;
   /** Shows the agent cursor at `x`, `y` (CSS pixels) in `targetId`, or the active tab. */

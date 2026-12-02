@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from
 import { ELEMENT_INFO, type BrowserImage } from '../../shared/browser.js';
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useT } from '../app/app-context.js';
+import { BrowserNoteComposer } from './BrowserNoteComposer.js';
 import { Button } from '../app/Button.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
@@ -55,6 +56,7 @@ export function PickSurface({
   onHide,
   onAdd,
   onOpenSource,
+  copiedSelector,
   onCopySelector,
 }: {
   readonly stage: PickStage;
@@ -69,6 +71,7 @@ export function PickSurface({
   readonly onHide: () => void;
   readonly onAdd: () => void;
   readonly onOpenSource: (card: TrayCard) => void;
+  readonly copiedSelector?: string | undefined;
   readonly onCopySelector: (card: TrayCard) => void;
 }) {
   const t = useT();
@@ -122,7 +125,12 @@ export function PickSurface({
     }
   };
 
-  const focused = cards.find((each) => each.pick.id === stage.focus);
+  const focused = cards.find((each) => each.pick.id === stage.focus) ?? cards.at(-1);
+  const focusedId = focused?.pick.id;
+  const box = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    box.current?.focus({ preventScroll: true });
+  }, [focusedId]);
   return (
     <div
       ref={root}
@@ -193,28 +201,36 @@ export function PickSurface({
               card={each}
               open={each === focused}
               onFocus={onFocus}
-              onComment={onComment}
               onRemove={onRemove}
-              onAdd={onAdd}
               onOpenSource={onOpenSource}
+              copiedSelector={copiedSelector}
               onCopySelector={onCopySelector}
             />
           ))}
         </ol>
-        <div className="browser-pickcard-actions">
-          <Button size="small" data-testid="browser-picks-continue" onClick={onContinue}>
-            {t('browser.picks.continue')}
-          </Button>
-          <Button
-            variant="primary"
-            size="small"
-            data-testid="browser-picks-add"
-            disabled={cards.length === 0}
-            onClick={onAdd}
+        {focused && (
+          <BrowserNoteComposer
+            inputRef={box}
+            label={t('browser.picks.comment', { n: cards.indexOf(focused) + 1 })}
+            inputTestId="browser-pick-comment"
+            value={focused.comment}
+            onChange={(text) => {
+              onComment(focused.pick.id, text);
+            }}
+            submitLabel={t('browser.picks.add', { count: cards.length })}
+            submitTestId="browser-picks-add"
+            onSubmit={onAdd}
           >
-            {t('browser.picks.add', { count: cards.length })}
-          </Button>
-        </div>
+            <Button
+              variant="ghost"
+              size="small"
+              data-testid="browser-picks-continue"
+              onClick={onContinue}
+            >
+              {t('browser.picks.continue')}
+            </Button>
+          </BrowserNoteComposer>
+        )}
       </section>
     </div>
   );
@@ -225,31 +241,23 @@ function PickRow({
   card,
   open,
   onFocus,
-  onComment,
   onRemove,
-  onAdd,
   onOpenSource,
+  copiedSelector,
   onCopySelector,
 }: {
   readonly n: number;
   readonly card: TrayCard;
   readonly open: boolean;
   readonly onFocus: (id: string) => void;
-  readonly onComment: (id: string, comment: string) => void;
   readonly onRemove: (id: string) => void;
-  readonly onAdd: () => void;
   readonly onOpenSource: (card: TrayCard) => void;
+  readonly copiedSelector?: string | undefined;
   readonly onCopySelector: (card: TrayCard) => void;
 }) {
   const t = useT();
   const { context, id } = card.pick;
   const title = revealBidi(elementTitle(context));
-  const commentId = `browser-pick-comment-${id}`;
-  const box = useRef<HTMLTextAreaElement>(null);
-  // An opened card has the box ready to type in.
-  useEffect(() => {
-    if (open) box.current?.focus({ preventScroll: true });
-  }, [open]);
   return (
     <li
       className="browser-pick"
@@ -309,7 +317,11 @@ function PickRow({
                 </code>
                 <IconButton
                   size="xs"
-                  label={t('browser.picks.copySelector')}
+                  label={t(
+                    copiedSelector === card.pick.id
+                      ? 'browser.picks.copied'
+                      : 'browser.picks.copySelector',
+                  )}
                   data-testid="browser-pick-copy"
                   onClick={() => {
                     onCopySelector(card);
@@ -317,6 +329,9 @@ function PickRow({
                 >
                   <CopyGlyph size={12} />
                 </IconButton>
+                {copiedSelector === card.pick.id && (
+                  <small role="status">{t('browser.picks.copied')}</small>
+                )}
               </span>
               {context.components.length > 0 && (
                 <span className="browser-pick-component" data-testid="browser-pick-component">
@@ -326,29 +341,10 @@ function PickRow({
               <Source card={card} onOpenSource={onOpenSource} />
             </div>
           </div>
-          <ElementInfo card={card} />
-          <label className="visually-hidden" htmlFor={commentId}>
-            {t('browser.picks.comment', { n })}
-          </label>
-          <textarea
-            id={commentId}
-            className="browser-pick-comment"
-            data-testid="browser-pick-comment"
-            rows={2}
-            placeholder={t('browser.picks.askPlaceholder')}
-            value={card.comment}
-            ref={box}
-            onChange={(event) => {
-              onComment(id, event.target.value);
-            }}
-            onKeyDown={(event) => {
-              if (isImeComposing(event.nativeEvent)) return;
-              if (event.key === 'Enter' && !event.shiftKey) {
-                event.preventDefault();
-                onAdd();
-              }
-            }}
-          />
+          <details>
+            <summary>{t('browser.picks.properties')}</summary>
+            <ElementInfo card={card} />
+          </details>
         </div>
       )}
     </li>

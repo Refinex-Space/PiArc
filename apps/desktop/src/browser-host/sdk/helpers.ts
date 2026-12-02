@@ -193,9 +193,19 @@ async function resolveTaskSpace(
  * when a string name does not exist.
  */
 export async function taskSpace(
-  nameOrId: unknown,
+  nameOrId?: unknown,
   options: { profileId?: string } = {},
 ): Promise<TaskSpace> {
+  if (arguments.length === 0) {
+    const spaces = await listTaskSpaces();
+    const mine = spaces.filter((space) => isAgentOwned(space.ownership));
+    if (mine.length > 1)
+      throw new Error('Several task spaces are open: use the numeric ID of this goal');
+    if (mine[0]) return taskSpace(taskSpaceNumericId(mine[0], 'taskSpace'));
+    let name = 'Verification';
+    for (let n = 2; spaces.some((s) => s.name === name); n++) name = `Verification ${String(n)}`;
+    return taskSpace(name);
+  }
   assertTaskSpaceLocator('taskSpace', nameOrId);
   validatePublicApiOptions('taskSpace', options);
   const { profileId } = options;

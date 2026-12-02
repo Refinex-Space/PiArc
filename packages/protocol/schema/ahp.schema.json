@@ -1180,9 +1180,72 @@
       "required": ["options"],
       "type": "object"
     },
+    "BrowserCheck": {
+      "description": "A bounded assertion measured by the desktop browser in its target document.",
+      "properties": {
+        "actual": {
+          "description": "Observed visible text or the reason no single visible target was found.",
+          "type": "string"
+        },
+        "consoleErrors": {
+          "description": "Number of errors on this tab at the observation.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "expected": {
+          "description": "Text required before verification started.",
+          "type": "string"
+        },
+        "failedRequests": {
+          "description": "Recent failed requests, represented only by method, origin and status.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "origin": {
+          "description": "Page origin without credentials, query or fragment.",
+          "type": "string"
+        },
+        "passed": {
+          "description": "True only for an exact match at a unique visible target.",
+          "type": "boolean"
+        },
+        "selector": {
+          "description": "CSS selector observed in this page.",
+          "type": "string"
+        },
+        "width": {
+          "description": "Visible viewport width in CSS pixels.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["selector", "expected", "actual", "passed", "origin", "width", "consoleErrors"],
+      "type": "object"
+    },
     "BrowserClientEvent": {
       "description": "What Core tells the desktop client on `core/browser` (Core API).",
       "oneOf": [
+        {
+          "description": "Release only this worker's task spaces when Core unregisters it.",
+          "properties": {
+            "mainSessionId": {
+              "$ref": "#/$defs/SessionId"
+            },
+            "sessionId": {
+              "$ref": "#/$defs/SessionId"
+            },
+            "type": {
+              "const": "workerEnded",
+              "type": "string"
+            }
+          },
+          "required": ["type", "mainSessionId", "sessionId"],
+          "type": "object"
+        },
         {
           "description": "Run a script in the session's browser and answer with `answerBrowserRun`.",
           "properties": {
@@ -1458,6 +1521,13 @@
           },
           "type": ["array", "null"]
         },
+        "checks": {
+          "description": "Assertions and human steps reported by the browser, independent of script exit.",
+          "items": {
+            "$ref": "#/$defs/BrowserCheck"
+          },
+          "type": "array"
+        },
         "error": {
           "anyOf": [
             {
@@ -1493,6 +1563,10 @@
             "type": "string"
           },
           "type": ["array", "null"]
+        },
+        "waitingForUser": {
+          "description": "The run requested a human step.",
+          "type": "boolean"
         }
       },
       "required": ["output"],
@@ -1570,6 +1644,13 @@
           },
           "type": ["array", "null"]
         },
+        "checks": {
+          "description": "Assertions and human steps reported by the browser, independent of script exit.",
+          "items": {
+            "$ref": "#/$defs/BrowserCheck"
+          },
+          "type": "array"
+        },
         "error": {
           "anyOf": [
             {
@@ -1599,6 +1680,10 @@
         "truncated": {
           "description": "The output was longer than the budget; the whole text is in `spill`.",
           "type": ["boolean", "null"]
+        },
+        "waitingForUser": {
+          "description": "The run requested a human step.",
+          "type": "boolean"
         }
       },
       "required": ["output"],
@@ -11566,6 +11651,13 @@
               },
               "type": "array"
             },
+            "checks": {
+              "description": "Results measured at the target page.",
+              "items": {
+                "$ref": "#/$defs/BrowserCheck"
+              },
+              "type": "array"
+            },
             "description": {
               "description": "The label the model gave the run.",
               "type": ["string", "null"]
@@ -11611,6 +11703,10 @@
             "type": {
               "const": "browser",
               "type": "string"
+            },
+            "waitingForUser": {
+              "description": "Waiting for manual completion.",
+              "type": "boolean"
             }
           },
           "required": ["type", "itemId", "status", "tool", "arguments"],

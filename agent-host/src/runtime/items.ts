@@ -3,6 +3,7 @@
 // same way in both (architecture section 5.3).
 import type {
   BrowserItemImage,
+  BrowserCheck,
   CommandExecutionInfo,
   AutoCompactStop,
   CompactionReason,
@@ -18,6 +19,7 @@ import type {
   WebSearchSource,
 } from '@piarc/protocol';
 
+import { browserChecks } from '../protocol/browser-checks.js';
 import { wellFormedJson } from '../protocol/well-formed.js';
 import { parseDiff } from '../tools/core-io.js';
 import { parseExecutionInfo } from '../tools/shell.js';
@@ -112,6 +114,8 @@ function resultSearch(details: unknown): { backend?: string; sources: WebSearchS
 /** A Browser run's screenshots, blocked hosts and error code (`details.browser`, ADR-0089). */
 function resultBrowser(details: unknown): {
   images: BrowserItemImage[];
+  checks?: BrowserCheck[];
+  waitingForUser?: boolean;
   blockedHosts: string[];
   errorCode?: string;
 } {
@@ -132,6 +136,7 @@ function resultBrowser(details: unknown): {
       }
     }
   }
+  const checks = browserChecks(browser.checks);
   const blockedHosts = Array.isArray(browser.blockedHosts)
     ? (browser.blockedHosts as unknown[]).flatMap((h) =>
         typeof h === 'string' ? [h.toWellFormed()] : [],
@@ -140,6 +145,8 @@ function resultBrowser(details: unknown): {
   return {
     images,
     blockedHosts,
+    ...(browser.waitingForUser === true ? { waitingForUser: true } : {}),
+    ...(checks?.length ? { checks } : {}),
     ...(typeof browser.errorCode === 'string' ? { errorCode: browser.errorCode } : {}),
   };
 }
@@ -230,10 +237,12 @@ export function toolItem(
     }
     case 'browser': {
       const description = text('description');
-      const { images, blockedHosts, errorCode } = resultBrowser(details);
+      const { images, blockedHosts, errorCode, checks, waitingForUser } = resultBrowser(details);
       return {
         type: 'browser',
         ...common,
+        ...(checks?.length ? { checks } : {}),
+        ...(waitingForUser ? { waitingForUser: true } : {}),
         ...(description === '' ? {} : { description }),
         ...(images.length === 0 ? {} : { images }),
         ...(blockedHosts.length === 0 ? {} : { blockedHosts }),

@@ -557,12 +557,18 @@ impl ToolIo {
     /// Unregisters subagent `id` (its run ended, or its connection did); false when it was not
     /// a registered subagent.
     pub(crate) fn finish_subagent(&self, id: &str) -> bool {
-        let registered = lock(&self.sessions)
+        let Some(root) = lock(&self.sessions)
             .get(id)
-            .is_some_and(|s| s.subagent.is_some());
-        if !registered {
+            .and_then(|s| s.subagent.as_ref().map(|link| link.root_id.clone()))
+        else {
             return false;
-        }
+        };
+        self.browser_worker_ended(root, id.to_owned());
+        let io = self.clone();
+        let child = id.to_owned();
+        tokio::spawn(async move {
+            io.stop_worker_servers(&child).await;
+        });
         // Without `subagent/finish` first (its connection ended), a background run was
         // interrupted; after it, the task already ended and this changes nothing.
         self.tasks.subagent_ended(id, None);
@@ -635,6 +641,7 @@ impl ToolIo {
             super::parse("subagent/finish", params)?;
         self.tasks.subagent_ended(&p.session_id, Some(p.status));
         let worktree = self.subagent_worktree(&p.session_id);
+        self.stop_worker_servers(&p.session_id).await;
         self.finish_subagent(&p.session_id);
         let worktree = self.settle_worktree(worktree).await;
         let status = match p.status {

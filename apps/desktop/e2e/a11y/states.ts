@@ -388,6 +388,21 @@ export const A11Y_STATES = [
 
   { id: 'panel:preview', area: 'panel', panel: 'preview', note: 'session preview tile' },
   {
+    id: 'state:browser-human-step',
+    area: 'state',
+    note: 'background space requests a manual step',
+  },
+  {
+    id: 'state:browser-handoff',
+    area: 'state',
+    note: 'explicit return and cancellation of a manual step',
+  },
+  {
+    id: 'state:browser-selection',
+    area: 'state',
+    note: 'live multi-element selection tray',
+  },
+  {
     id: 'state:browser-picks',
     area: 'state',
     note: 'preview: frozen page, picked element outlined, its card beside it (B3.1)',

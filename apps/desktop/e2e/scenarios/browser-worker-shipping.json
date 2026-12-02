@@ -1,0 +1,30 @@
+{
+  "id": "browser-worker-shipping",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "ask-shipping",
+          "name": "Browser",
+          "input": {
+            "script": "const s=await taskSpace(\"Checkout\");const p=s.page(\"p1\");await p.evaluate(()=>{const h=document.createElement(\"h1\");h.textContent=\"shipping\";document.body.append(h);});await s.handOff(\"Check shipping\");"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "verify-shipping",
+          "name": "Browser",
+          "input": {
+            "script": "const s=await taskSpace(\"Checkout\");const p=s.page(\"p1\");await p.verifyText(\"h1\",\"shipping\");await s.finish({keep:[]});"
+          }
+        }
+      ]
+    },
+    {
+      "text": "shipping verified."
+    }
+  ]
+}

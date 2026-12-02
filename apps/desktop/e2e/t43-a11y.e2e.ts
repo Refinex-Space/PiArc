@@ -214,6 +214,9 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await expect(page.getByTestId('browser-tab').first()).toHaveText('B3');
   await page.getByTestId('browser-pick-toggle').click();
   await clickInPage(app, 'b3.html', '#save');
+  await expect(page.getByTestId('browser-selection-tray')).toBeVisible();
+  await checkState(page, 'state:browser-selection');
+  await page.getByTestId('browser-picks-inspect').click();
   await expect(page.getByTestId('browser-pick-card')).toHaveCount(1);
   await expect(page.getByTestId('browser-pick-comment')).toBeFocused();
   await checkState(page, 'state:browser-picks');
@@ -653,6 +656,38 @@ test.describe('web search', () => {
     await expect(page.getByTestId('web-search-card')).toHaveAttribute('data-status', 'completed');
     await checkState(page, 'row:webSearch');
   });
+});
+
+test('manual browser handoff, the pending step and tab groups in light and dark themes', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    'Manual browser review',
+    't18-chat',
+    'Hello',
+  );
+  await idle(page);
+  await page.getByTestId('tool-preview').click();
+  await page.getByTestId('browser-new-tab').click();
+  await app.evaluate(async (_e, id) => {
+    const reply = await globalThis.__piarcTestHooks?.browserScript(
+      id,
+      'const s=await taskSpace();await s.handOff("Review the receipt");',
+      20000,
+    );
+    if (reply?.error) throw new Error(reply.error.message);
+  }, id);
+  const step = page.getByTestId('browser-human-step');
+  await expect(step).toBeVisible();
+  await checkState(page, 'state:browser-human-step');
+  await step.click();
+  await expect(page.getByTestId('browser-agent-bar')).toContainText('Review the receipt');
+  await checkState(page, 'state:browser-handoff');
 });
 
 test('a Browser call with its screenshot, and the preview console', async ({

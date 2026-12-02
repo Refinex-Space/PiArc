@@ -45,9 +45,8 @@ export interface AgentRuntimeDeps {
   readonly devTools: boolean;
   readonly userAgent: string;
   /** The agent handed a Space to the user (B2.5.3). */
-  handedOff(sessionId: string, space: string, reason: string): void;
   /** The user gave a Space the agent had handed over back: tell the agent (B2.5.3). */
-  handedBack(sessionId: string): void;
+  handedBack(sessionId: string, space: string): Promise<void>;
 }
 
 /** Core's `browserFiles`: Core's message reaches the script as the binding's error. */
@@ -116,9 +115,6 @@ async function snapshotOf(
 export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
   const spaces = new AgentSpaces({
     model: (sessionId, workspace) => deps.service.agentModel(sessionId, workspace),
-    handedOff: (sessionId, space, reason) => {
-      deps.handedOff(sessionId, space, reason);
-    },
   });
   const frames = new FrameTracker();
   // Filled below: the gate and the hosts need each other.
@@ -179,7 +175,7 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
     },
     requestAccess: (run, hosts) => gate.requestAccess(run.caller.sessionId, run, hosts),
     servers: async (run) => {
-      const sessionId = run.caller.sessionId;
+      const sessionId = run.callSessionId;
       const launch = await coreAnswer('EGO_OPERATION_FAILED', async () =>
         parseLaunchView(JSON.parse(await deps.core.launchConfigs(sessionId))),
       );
@@ -221,6 +217,7 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
     },
   };
   const hosts = new ScriptHosts({
+    translator: () => deps.service.translator(),
     partitions: deps.service.partitions,
     bindings: new HostBindings(spaces, ports),
     spaces,
@@ -239,12 +236,37 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
     targetIdOf: (contents) => spaces.targetIdOf(contents),
   });
   deps.service.setAgentDownloads((contents, item) => downloads.take(contents, item));
+  deps.service.setSpaceCleanup(
+    (model, space) => {
+      spaces.closeEmpty(model, space);
+    },
+    (session) => {
+      spaces.forget(session);
+      states.forget(session);
+      gate.forget(session);
+    },
+  );
+  deps.service.setRecovery(async (sessionId, checkpoint) => {
+    const caller = { sessionId, touched: new Set<string>() };
+    const info = await spaces.create(caller, checkpoint.name);
+    const model = await deps.service.agentModel(sessionId);
+    const s = model.spaces.find((entry) => entry.id === `agent-${String(info.id)}`);
+    if (!s) throw new Error('Task space unavailable');
+    await spaces.handOff(
+      caller,
+      info.id,
+      checkpoint.reason || deps.service.translator().t('browser.recover.review'),
+    );
+    const tab = model.tabs.find((entry) => entry.space === s.id);
+    if (tab && checkpoint.origin) tab.load(checkpoint.origin);
+    if (tab) await deps.service.selectForHuman(sessionId, tab.id);
+  });
   deps.service.setShare((sessionId, tabId) => spaces.share(sessionId, tabId));
   deps.service.setPermissionRefusals((sessionId, space, permission, origin) => {
     const run = hosts.runFor(sessionId, space);
     if (run !== undefined) notePermission(run.refusedPermissions, permission, origin);
   });
-  deps.service.setControl(async (sessionId, space, action) => {
+  deps.service.setControl(async (sessionId, space, action, requestId) => {
     const run = hosts.runFor(sessionId, space);
     switch (action) {
       case 'stop':
@@ -252,9 +274,18 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
         return;
       case 'takeOver':
         await spaces.userTakeOver(sessionId, space);
+        if (run) hosts.takenOver(run, space);
+        return;
+      case 'cancelRequest':
+        await spaces.cancelRequest(sessionId, space, requestId);
         return;
       case 'handBack':
-        if (await spaces.userHandBack(sessionId, space)) deps.handedBack(sessionId);
+        await spaces.userHandBack(
+          sessionId,
+          space,
+          (id) => deps.handedBack(sessionId, String(id)),
+          requestId,
+        );
         return;
     }
   });
@@ -273,8 +304,19 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
     gate,
     spaces,
     hosts,
-    bridge: new AgentBridge(deps.core, hosts, deps.service.devServers, (sessionId) => {
-      states.runEnded(sessionId);
-    }),
+    bridge: new AgentBridge(
+      deps.core,
+      hosts,
+      deps.service.devServers,
+      (sessionId) => {
+        states.runEnded(sessionId);
+      },
+      (root, child) => {
+        if (deps.service.hasSession(root))
+          void spaces.retire(root, child).catch((error: unknown) => {
+            console.warn('[browser] could not retire worker', error);
+          });
+      },
+    ),
   };
 }

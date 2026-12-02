@@ -19,6 +19,7 @@ import {
 import type { BrowserImage } from '../../shared/browser.js';
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useT } from '../app/app-context.js';
+import { BrowserNoteComposer } from './BrowserNoteComposer.js';
 import { Button } from '../app/Button.js';
 import { IconButton } from '../app/IconButton.js';
 import type { BrowserContextItem } from '../composer/browser-context.js';
@@ -27,6 +28,10 @@ import { Dialog } from '../shell/Dialog.js';
 import {
   AnnotateIcon,
   ArrowToolIcon,
+  CopyGlyph,
+  CheckGlyph,
+  DownloadGlyph,
+  SendIcon,
   ClearIcon,
   EllipseIcon,
   MarkerIcon,
@@ -285,6 +290,7 @@ function paint(
 export function AnnotateSurface({
   image,
   mode,
+  selectionCount = 0,
   onAdd,
   onRegion,
   copiedRegion,
@@ -293,7 +299,8 @@ export function AnnotateSurface({
   readonly image: BrowserImage;
   /** `annotate` draws; `region` takes one rectangle (the screenshot menu's region). */
   readonly mode: 'annotate' | 'region';
-  readonly onAdd: (image: BrowserImage, items: BrowserContextItem[]) => void;
+  readonly selectionCount?: number;
+  readonly onAdd: (image: BrowserImage, items: BrowserContextItem[]) => Promise<void> | void;
   /** The selected region (image pixels) and what to do with it. */
   readonly copiedRegion?: Box | undefined;
   readonly onRegion: (rect: Box, action: RegionAction, comment: string) => void;
@@ -306,6 +313,7 @@ export function AnnotateSurface({
   const [tool, setTool] = useState<AnnotateTool>('rect');
   const [color, setColor] = useState<AnnotateColor>('danger');
   const [width, setWidth] = useState<AnnotateWidth>(4);
+  const [cursor, setCursor] = useState<Point>();
   const [draft, setDraft] = useState<Shape>();
   const [typing, setTyping] = useState<{ at: Point; shown: Point; value: string }>();
   const [confirm, setConfirm] = useState(false);
@@ -404,6 +412,7 @@ export function AnnotateSurface({
 
   const onDown = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0 || typing !== undefined) return;
+    setCursor(undefined);
     const at = point(event);
     // A new drag selects the region again.
     if (mode === 'region') setRegion(undefined);
@@ -484,6 +493,61 @@ export function AnnotateSurface({
     }
   };
 
+  const keyboardPoint = (event: KeyboardEvent<HTMLCanvasElement>) => {
+    const here = cursor ?? { x: Math.round(image.width / 2), y: Math.round(image.height / 2) };
+    const step = event.shiftKey ? 1 : Math.max(1, Math.round(image.width / 64));
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      event.preventDefault();
+      const at = {
+        x: Math.max(
+          0,
+          Math.min(
+            image.width - 1,
+            here.x + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0),
+          ),
+        ),
+        y: Math.max(
+          0,
+          Math.min(
+            image.height - 1,
+            here.y + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0),
+          ),
+        ),
+      };
+      setCursor(at);
+      if (draft && 'to' in draft) setDraft({ ...draft, to: at });
+      else if (draft?.kind === 'pen')
+        setDraft({ ...draft, points: [...draft.points, at].slice(-4000) });
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      setCursor(here);
+      if (draft) {
+        onUp();
+        return;
+      }
+      const kind = mode === 'region' ? 'rect' : tool;
+      if (kind === 'text') {
+        const bounds = event.currentTarget.getBoundingClientRect();
+        setTyping({
+          at: here,
+          shown: {
+            x: (here.x * bounds.width) / image.width,
+            y: (here.y * bounds.height) / image.height,
+          },
+          value: '',
+        });
+      } else if (kind === 'marker') {
+        const marker = id();
+        setState((current) => addShape(current, { id: marker, kind, color, width, at: here }));
+        setPlace(undefined);
+        setCommenting(marker);
+      } else if (kind === 'pen') {
+        setDraft({ id: id(), kind, color, width, points: [here] });
+      } else {
+        setDraft({ id: id(), kind, color, width, from: here, to: here });
+      }
+    }
+  };
   const commitText = () => {
     const entry = typing;
     setTyping(undefined);
@@ -521,17 +585,18 @@ export function AnnotateSurface({
 
   const add = async () => {
     const element = canvas.current;
-    if (element === null) return;
+    if (element === null || busy) return;
     setBusy(true);
     try {
       paint(element, background, state.shapes, undefined);
-      onAdd(await canvasImage(element), annotationItems(state));
+      await onAdd(await canvasImage(element), annotationItems(state));
     } finally {
       setBusy(false);
     }
   };
 
   const items = numbered(state.shapes);
+  const addLabel = t('browser.picks.add', { count: selectionCount + Math.max(1, items.length) });
   const commentN = items.findIndex((each) => each.shape.id === commenting) + 1;
   return (
     <div
@@ -655,18 +720,19 @@ export function AnnotateSurface({
           <Button size="small" data-testid="browser-annotate-cancel" onClick={leave}>
             {t('browser.annotate.cancel')}
           </Button>
-          {mode === 'annotate' && (
-            <Button
-              variant="primary"
-              size="small"
-              loading={busy}
+          {mode === 'annotate' && !commented && (
+            <IconButton
+              size="sm"
+              className="browser-note-send"
+              label={addLabel}
+              disabled={busy}
               data-testid="browser-annotate-add"
               onClick={() => {
                 void add();
               }}
             >
-              {t('browser.picks.add', { count: Math.max(1, items.length) })}
-            </Button>
+              <SendIcon />
+            </IconButton>
           )}
         </div>
       </div>
@@ -681,8 +747,19 @@ export function AnnotateSurface({
             width={image.width}
             height={image.height}
             style={{ aspectRatio: `${String(image.width)} / ${String(image.height)}` }}
-            role="img"
-            aria-label={t('browser.annotate.canvas')}
+            role="application"
+            tabIndex={0}
+            aria-label={t('browser.annotate.keyboard')}
+            onKeyDown={keyboardPoint}
+            onFocus={() => {
+              setCursor(
+                (current) =>
+                  current ?? { x: Math.round(image.width / 2), y: Math.round(image.height / 2) },
+              );
+            }}
+            onBlur={() => {
+              setCursor(undefined);
+            }}
             onPointerDown={onDown}
             // The text field and a comment card open on pointerdown and take the focus; the
             // mousedown that follows would move the focus away (closing an empty text field).
@@ -695,6 +772,16 @@ export function AnnotateSurface({
               setDraft(undefined);
             }}
           />
+          {cursor && (
+            <span
+              aria-hidden="true"
+              className="browser-canvas-cursor"
+              style={{
+                left: `${String((100 * cursor.x) / image.width)}%`,
+                top: `${String((100 * cursor.y) / image.height)}%`,
+              }}
+            />
+          )}
           {typing !== undefined && (
             <input
               className="browser-annotate-text"
@@ -743,50 +830,35 @@ export function AnnotateSurface({
                 })}
               </span>
             </span>
-            <textarea
-              ref={commentBox}
-              className="browser-pick-comment"
-              data-testid="browser-annotate-comment"
-              aria-label={t('browser.picks.comment', {
-                n: commentN,
-              })}
-              rows={2}
-              placeholder={t('browser.picks.askPlaceholder')}
+            <BrowserNoteComposer
+              inputRef={commentBox}
+              label={t('browser.picks.comment', { n: commentN })}
+              inputTestId="browser-annotate-comment"
               value={state.comments[commented.id] ?? ''}
-              onChange={(event) => {
-                const value = event.target.value.slice(0, 2000);
-                setState((current) => setComment(current, commented.id, value));
+              onChange={(text) => {
+                setState((current) => setComment(current, commented.id, text));
               }}
-              onKeyDown={(event) => {
-                if (isImeComposing(event.nativeEvent)) return;
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  setCommenting(undefined);
-                }
+              onEnter={() => {
+                setCommenting(undefined);
               }}
-            />
-            <div className="browser-regioncard-actions">
+              busy={busy}
+              submitTestId="browser-annotate-add"
+              submitLabel={addLabel}
+              onSubmit={() => {
+                void add();
+              }}
+            >
               <Button
+                variant="ghost"
                 size="small"
                 data-testid="browser-annotate-card-done"
                 onClick={() => {
                   setCommenting(undefined);
                 }}
               >
-                {t('browser.picks.done')}
+                {t('browser.annotate.continue')}
               </Button>
-              <Button
-                variant="primary"
-                size="small"
-                loading={busy}
-                data-testid="browser-annotate-card-add"
-                onClick={() => {
-                  void add();
-                }}
-              >
-                {t('browser.picks.add', { count: Math.max(1, items.length) })}
-              </Button>
-            </div>
+            </BrowserNoteComposer>
           </section>
         )}
         {region !== undefined && (
@@ -805,31 +877,20 @@ export function AnnotateSurface({
                 {`${String(Math.round(region.rect.width))} × ${String(Math.round(region.rect.height))}`}
               </span>
             </span>
-            <label className="visually-hidden" htmlFor="browser-region-comment">
-              {t('browser.picks.comment', { n: 1 })}
-            </label>
-            <textarea
-              id="browser-region-comment"
-              className="browser-pick-comment"
-              data-testid="browser-region-comment"
-              rows={2}
-              placeholder={t('browser.picks.askPlaceholder')}
+            <BrowserNoteComposer
+              inputRef={(element) => {
+                if (element && place === undefined) element.focus({ preventScroll: true });
+              }}
+              label={t('browser.picks.comment', { n: 1 })}
+              inputTestId="browser-region-comment"
               value={note}
-              ref={(element) => {
-                if (element !== null && place === undefined) element.focus({ preventScroll: true });
+              onChange={setNote}
+              submitTestId="browser-shot-add"
+              submitLabel={t('browser.shot.add')}
+              onSubmit={() => {
+                onRegion(region.rect, 'add', note.trim());
               }}
-              onChange={(event) => {
-                setNote(event.target.value.slice(0, 2000));
-              }}
-              onKeyDown={(event) => {
-                if (isImeComposing(event.nativeEvent)) return;
-                if (event.key === 'Enter' && !event.shiftKey) {
-                  event.preventDefault();
-                  onRegion(region.rect, 'add', note.trim());
-                }
-              }}
-            />
-            <div className="browser-regioncard-actions">
+            >
               <Button
                 variant="ghost"
                 size="small"
@@ -840,38 +901,30 @@ export function AnnotateSurface({
               >
                 {t('browser.region.redo')}
               </Button>
-              <Button
-                size="small"
-                aria-label={t('browser.shot.copy')}
+              <IconButton
+                size="xs"
+                label={t('browser.shot.copy')}
                 data-testid="browser-shot-copy"
                 onClick={() => {
                   onRegion(region.rect, 'copy', note.trim());
                 }}
               >
-                <span role="status">
-                  {t(copiedRegion === region.rect ? 'transcript.copied' : 'browser.shot.copy')}
-                </span>
-              </Button>
-              <Button
-                size="small"
+                {copiedRegion === region.rect ? <CheckGlyph /> : <CopyGlyph />}
+              </IconButton>
+              <span className="visually-hidden" role="status">
+                {copiedRegion === region.rect ? t('transcript.copied') : ''}
+              </span>
+              <IconButton
+                size="xs"
+                label={t('browser.shot.save')}
                 data-testid="browser-shot-save"
                 onClick={() => {
                   onRegion(region.rect, 'save', note.trim());
                 }}
               >
-                {t('browser.shot.save')}
-              </Button>
-              <Button
-                variant="primary"
-                size="small"
-                data-testid="browser-shot-add"
-                onClick={() => {
-                  onRegion(region.rect, 'add', note.trim());
-                }}
-              >
-                {t('browser.shot.add')}
-              </Button>
-            </div>
+                <DownloadGlyph />
+              </IconButton>
+            </BrowserNoteComposer>
           </section>
         )}
       </div>

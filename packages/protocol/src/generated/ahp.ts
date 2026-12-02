@@ -862,6 +862,10 @@ export type Item =
        */
       blockedHosts?: string[];
       /**
+       * Results measured at the target page.
+       */
+      checks?: BrowserCheck[];
+      /**
        * The label the model gave the run.
        */
       description?: string | null;
@@ -894,6 +898,10 @@ export type Item =
        */
       tool: string;
       type: 'browser';
+      /**
+       * Waiting for manual completion.
+       */
+      waitingForUser?: boolean;
     }
   | {
       /**
@@ -1713,6 +1721,11 @@ export type UpdateInstall =
  * What Core tells the desktop client on `core/browser` (Core API).
  */
 export type BrowserClientEvent =
+  | {
+      mainSessionId: SessionId;
+      sessionId: SessionId;
+      type: 'workerEnded';
+    }
   | {
       /**
        * The subagent's type when a subagent made the call.
@@ -5454,6 +5467,43 @@ export interface WebSearchSource {
   url: string;
 }
 /**
+ * A bounded assertion measured by the desktop browser in its target document.
+ */
+export interface BrowserCheck {
+  /**
+   * Observed visible text or the reason no single visible target was found.
+   */
+  actual: string;
+  /**
+   * Number of errors on this tab at the observation.
+   */
+  consoleErrors: number;
+  /**
+   * Text required before verification started.
+   */
+  expected: string;
+  /**
+   * Recent failed requests, represented only by method, origin and status.
+   */
+  failedRequests?: string[];
+  /**
+   * Page origin without credentials, query or fragment.
+   */
+  origin: string;
+  /**
+   * True only for an exact match at a unique visible target.
+   */
+  passed: boolean;
+  /**
+   * CSS selector observed in this page.
+   */
+  selector: string;
+  /**
+   * Visible viewport width in CSS pixels.
+   */
+  width: number;
+}
+/**
  * A screenshot of a run as the transcript shows it (ADR-0093): a session blob.
  */
 export interface BrowserItemImage {
@@ -9090,6 +9140,10 @@ export interface BrowserRunResult {
    */
   blockedHosts?: string[] | null;
   /**
+   * Assertions and human steps reported by the browser, independent of script exit.
+   */
+  checks?: BrowserCheck[];
+  /**
    * The error the script ended with, when it did not finish.
    */
   error?: BrowserScriptError | null;
@@ -9109,6 +9163,10 @@ export interface BrowserRunResult {
    * The output was longer than the budget; the whole text is in `spill`.
    */
   truncated?: boolean | null;
+  /**
+   * The run requested a human step.
+   */
+  waitingForUser?: boolean;
 }
 /**
  * The error the script ended with.
@@ -12296,6 +12354,10 @@ export interface BrowserRunAnswer {
    */
   blockedHosts?: string[] | null;
   /**
+   * Assertions and human steps reported by the browser, independent of script exit.
+   */
+  checks?: BrowserCheck[];
+  /**
    * The error the script ended with.
    */
   error?: BrowserScriptError | null;
@@ -12315,6 +12377,10 @@ export interface BrowserRunAnswer {
    * Hosts the run's pages reached (for the audit row only, B2.7.2).
    */
   visitedHosts?: string[] | null;
+  /**
+   * The run requested a human step.
+   */
+  waitingForUser?: boolean;
 }
 /**
  * What the desktop client asks Core about one host an agent's page wants to reach (Core API,

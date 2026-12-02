@@ -15,6 +15,29 @@ use crate::method::request;
 use crate::session::SessionId;
 use crate::tool_call::ToolOrigin;
 
+/// A bounded assertion measured by the desktop browser in its target document.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct BrowserCheck {
+    /// CSS selector observed in this page.
+    pub selector: String,
+    /// Text required before verification started.
+    pub expected: String,
+    /// Observed visible text or the reason no single visible target was found.
+    pub actual: String,
+    /// True only for an exact match at a unique visible target.
+    pub passed: bool,
+    /// Page origin without credentials, query or fragment.
+    pub origin: String,
+    /// Visible viewport width in CSS pixels.
+    pub width: u32,
+    /// Recent failed requests, represented only by method, origin and status.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub failed_requests: Vec<String>,
+    /// Number of errors on this tab at the observation.
+    pub console_errors: u32,
+}
+
 /// Parameters of `browser/run`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -65,6 +88,12 @@ pub struct BrowserScriptError {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserRunResult {
+    /// Assertions and human steps reported by the browser, independent of script exit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<BrowserCheck>,
+    /// The run requested a human step.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waiting_for_user: bool,
     /// What the script printed, cut to the inline budget.
     pub output: String,
     /// The output was longer than the budget; the whole text is in `spill`.
@@ -93,6 +122,12 @@ request!(
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "camelCase")]
 pub enum BrowserClientEvent {
+    /// Release only this worker's task spaces when Core unregisters it.
+    #[serde(rename_all = "camelCase")]
+    WorkerEnded {
+        main_session_id: SessionId,
+        session_id: SessionId,
+    },
     /// Run a script in the session's browser and answer with `answerBrowserRun`.
     #[serde(rename_all = "camelCase")]
     Run {
@@ -153,6 +188,12 @@ pub enum BrowserClientEvent {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BrowserRunAnswer {
+    /// Assertions and human steps reported by the browser, independent of script exit.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub checks: Vec<BrowserCheck>,
+    /// The run requested a human step.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub waiting_for_user: bool,
     /// What the script printed, whole.
     pub output: String,
     /// Images the script attached.

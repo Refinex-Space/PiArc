@@ -90,6 +90,8 @@ export class BrowserTab {
   lastShown = Date.now();
   /** The page's console messages and uncaught exceptions (B1.4.3). */
   readonly console = new ConsoleLog();
+  readonly failedRequests: string[] = [];
+  revision = 0;
   view: WebContentsView | undefined;
   /** The emulation last given to Chromium (`none`), or undefined for a fresh page. */
   #emulationApplied: string | undefined;
@@ -231,6 +233,7 @@ export class BrowserTab {
   state(): BrowserTabState {
     return {
       id: this.id,
+      documentRevision: this.revision,
       space: this.space,
       url: this.url,
       title: this.title,
@@ -262,6 +265,9 @@ export class BrowserTab {
     const changed = () => {
       this.hooks.changed(this);
     };
+    contents.on('did-start-navigation', (_event, _url, inPlace, mainFrame) => {
+      if (mainFrame && !inPlace) this.failedRequests.length = 0;
+    });
     contents.on('did-start-loading', () => {
       this.loading = true;
       changed();
@@ -272,6 +278,7 @@ export class BrowserTab {
       changed();
     });
     contents.on('did-navigate', (_event, url) => {
+      this.revision += 1;
       this.url = url;
       this.#refused = 0;
       this.tainted = false;
@@ -284,6 +291,7 @@ export class BrowserTab {
     });
     contents.on('did-navigate-in-page', (_event, url, isMainFrame) => {
       if (!isMainFrame) return;
+      this.revision += 1;
       this.url = url;
       this.#history(contents);
       changed();

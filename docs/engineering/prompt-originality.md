@@ -83,3 +83,5 @@ T27 的摘要提示另与 Pi 1.5.2 自带的摘要提示（`node_modules/@earend
 ## 原生 Computer 工具与窗口定位
 
 工具指引与隔离视觉定位指令纳入本地连续 10 词比对。2026-12-02 扫描 3,533 份参考文件，PiArc 词数 11,118，匹配窗口为 0。
+
+ADR-0128 调整 Browser 指引，说明临时站点存储、显式交还、默认 Space 和可核对的页面断言。2026-12-02 在本机运行 `node scripts/dev/check-prompt-originality.mjs`，3,533 个参考文件，连续 10 词匹配窗口为 0。

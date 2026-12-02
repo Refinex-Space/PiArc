@@ -94,6 +94,13 @@ export interface SnapshotResult {
 export type BrowserHostRequest =
   | { readonly op: 'listProfiles' }
   | { readonly op: 'listTaskSpaces' }
+  | {
+      readonly op: 'verifyText';
+      readonly space: number;
+      readonly targetId: string;
+      readonly selector: string;
+      readonly expected: string;
+    }
   | { readonly op: 'createTaskSpace'; readonly name: string }
   | { readonly op: 'claimTaskSpace'; readonly id: number; readonly name?: string }
   | { readonly op: 'closeTaskSpace'; readonly space: number }

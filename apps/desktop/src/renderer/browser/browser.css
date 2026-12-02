@@ -31,11 +31,20 @@
   gap: 2px;
   min-width: 0;
 }
+.browser-space-tabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: var(--piarc-space-1);
+}
 .browser-space + .browser-space {
   border-left: 1px solid var(--piarc-border-subtle);
   padding-left: var(--piarc-space-1);
 }
 .browser-space-label {
+  background: transparent;
+  border: 0;
+  cursor: pointer;
   flex: none;
   font-size: var(--piarc-font-size-caption);
   color: var(--piarc-text-secondary);
@@ -682,16 +691,21 @@
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: var(--piarc-space-2);
+  box-sizing: border-box;
   width: min(340px, calc(100% - 24px));
   max-height: calc(100% - 24px);
-  padding: var(--piarc-space-2);
-  border: 1px solid var(--piarc-c-dialog-border);
-  border-radius: var(--piarc-radius-lg);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-shadow-overlay);
+  overflow: auto;
+  border-radius: var(--piarc-workbench-composer-radius);
+  background: var(--piarc-workbench-editor);
+  box-shadow:
+    0 0 0 1px var(--piarc-session-line),
+    var(--piarc-session-popover-shadow);
   font-size: var(--piarc-font-size-small);
   color: var(--piarc-text-primary);
+}
+.browser-pickcard-head,
+.browser-regioncard-title {
+  padding: var(--piarc-space-2) var(--piarc-space-3) 0;
 }
 .browser-pickcard-head {
   display: flex;
@@ -718,23 +732,15 @@
   gap: var(--piarc-space-1);
   min-height: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--piarc-space-1) var(--piarc-space-2) var(--piarc-space-2);
   overflow-y: auto;
   list-style: none;
 }
-.browser-pickcard-actions,
-.browser-regioncard-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: var(--piarc-space-1);
-}
-/* "Select again" at the start, what to do with the region at the end. */
 .browser-regioncard {
-  width: min(400px, calc(100% - 24px));
+  width: min(360px, calc(100% - 24px));
 }
-.browser-regioncard-actions > :first-child {
-  margin-inline-end: auto;
+.browser-regioncard-title {
+  flex: none;
 }
 .browser-pick {
   display: flex;
@@ -893,21 +899,71 @@ button.browser-pick-title:focus-visible {
   border: 1px solid var(--piarc-border-default);
   border-radius: var(--piarc-radius-sm);
 }
-.browser-pick-comment {
-  resize: vertical;
-  min-height: 24px;
-  padding: 2px var(--piarc-space-1);
-  border: 1px solid var(--piarc-border-default);
-  border-radius: var(--piarc-radius-sm);
-  background: var(--piarc-surface-input);
-  color: var(--piarc-text-primary);
-  font: inherit;
+/* The note and its actions share the floating surface, like the main conversation composer. */
+.browser-note-composer {
+  display: grid;
+  flex: none;
+  gap: var(--piarc-space-1);
+  min-width: 0;
+  padding: var(--piarc-session-composer-pad);
 }
-.browser-pickcard .browser-pick-comment,
-.browser-regioncard .browser-pick-comment {
-  min-height: 48px;
+.browser-pickcard-list + .browser-note-composer {
+  border-block-start: 1px solid var(--piarc-session-line);
+}
+:root[data-app] .browser-note-composer textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  field-sizing: content;
+  min-height: calc(2lh + var(--piarc-space-2));
+  max-height: min(6lh, 24vh);
   padding: var(--piarc-space-1) var(--piarc-space-2);
-  border-radius: var(--piarc-radius-md);
+  border: 0;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--piarc-text-primary);
+  font-size: var(--piarc-session-prose);
+  line-height: var(--piarc-session-prose-line);
+}
+.browser-note-composer textarea::placeholder {
+  color: var(--piarc-text-secondary);
+}
+:is(.browser-pickcard, .browser-regioncard):has(.browser-note-composer textarea:focus-visible) {
+  box-shadow:
+    0 0 0 1px var(--piarc-border-default),
+    var(--piarc-session-popover-shadow);
+}
+.browser-note-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--piarc-space-1);
+}
+:root[data-app] .browser-note-toolbar .button-ghost {
+  color: var(--piarc-text-secondary);
+}
+:root[data-app] .icon-button.browser-note-send {
+  --icon-button-size: var(--piarc-session-composer-row);
+  margin-inline-start: auto;
+  border-radius: var(--piarc-radius-pill);
+}
+:root[data-app] .icon-button.browser-note-send:enabled {
+  background: var(--piarc-c-button-primary-background);
+  color: var(--piarc-c-button-primary-text);
+}
+:root[data-app] .icon-button.browser-note-send:enabled:hover {
+  background: var(--piarc-c-button-primary-background-hover);
+}
+@media (forced-colors: active) {
+  .browser-pickcard,
+  .browser-regioncard {
+    border: 1px solid CanvasText;
+  }
+  .browser-note-composer:focus-within {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 /* The number of picked elements waiting, on the pick button. */
 .browser-pick-count {
@@ -997,22 +1053,22 @@ button.browser-pick-title:focus-visible {
   width: 14px;
   height: 14px;
   border-radius: var(--piarc-radius-pill);
-  background: currentColor;
+  background: var(--swatch-color, currentColor);
 }
 .browser-annotate-swatch[data-color='danger'] {
-  color: var(--piarc-state-danger);
+  --swatch-color: var(--piarc-state-danger);
 }
 .browser-annotate-swatch[data-color='warning'] {
-  color: var(--piarc-state-warning);
+  --swatch-color: var(--piarc-state-warning);
 }
 .browser-annotate-swatch[data-color='success'] {
-  color: var(--piarc-state-success);
+  --swatch-color: var(--piarc-state-success);
 }
 .browser-annotate-swatch[data-color='accent'] {
-  color: var(--piarc-accent-solid);
+  --swatch-color: var(--piarc-accent-solid);
 }
 .browser-annotate-swatch[data-color='neutral'] {
-  color: var(--piarc-text-primary);
+  --swatch-color: var(--piarc-text-primary);
 }
 .browser-annotate-swatch[aria-pressed='true'],
 .browser-annotate-width[aria-pressed='true'] {
@@ -1120,4 +1176,15 @@ button.browser-pick-title:focus-visible {
   display: flex;
   justify-content: flex-end;
   gap: var(--piarc-space-1);
+}
+
+.browser-canvas-cursor {
+  position: absolute;
+  pointer-events: none;
+  width: var(--piarc-space-3);
+  height: var(--piarc-space-3);
+  border: 2px solid var(--piarc-text-primary);
+  outline: 2px solid var(--piarc-surface-panel);
+  transform: translate(-50%, -50%);
+  border-radius: var(--piarc-radius-pill);
 }

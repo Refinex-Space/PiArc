@@ -78,7 +78,7 @@ struct RunOwner {
 }
 
 enum Ended {
-    Answered(BrowserRunAnswer),
+    Answered(Box<BrowserRunAnswer>),
     Cancelled,
     TimedOut,
 }
@@ -108,6 +108,21 @@ impl ToolIo {
     pub fn answer_browser_run(&self, run_id: &str, answer: BrowserRunAnswer) -> bool {
         let sender = lock(&self.browser.pending).remove(run_id);
         sender.is_some_and(|sender| sender.send(answer).is_ok())
+    }
+
+    pub(super) fn browser_worker_ended(&self, root: String, child: String) {
+        if let Some(events) = self.notices.clone().filter(|_| self.browser_attached()) {
+            tokio::spawn(async move {
+                emit(
+                    &events,
+                    &BrowserClientEvent::WorkerEnded {
+                        main_session_id: SessionId(root),
+                        session_id: SessionId(child),
+                    },
+                )
+                .await;
+            });
+        }
     }
 
     /// `browser/run`: runs an allowed `Browser` call's script in the session's browser.
@@ -164,7 +179,7 @@ impl ToolIo {
         }
         match ended {
             Ended::Answered(answer) => {
-                let mut result = shape_result(answer, |text| {
+                let mut result = shape_result(*answer, |text| {
                     piarc_fs::spill(&session.tmp_dir, &format!("browser-{call}"), text)
                         .ok()
                         .map(|spilled| piarc_fs::model_path(&spilled.path))
@@ -227,7 +242,7 @@ impl ToolIo {
         )
         .await;
         let ended = tokio::select! {
-            answer = rx => answer.map_or(Ended::Cancelled, Ended::Answered),
+            answer = rx => answer.map_or(Ended::Cancelled, |v| Ended::Answered(Box::new(v))),
             () = token.cancelled() => Ended::Cancelled,
             () = peer.closed() => Ended::Cancelled,
             () = tokio::time::sleep(Duration::from_millis(timeout_ms) + ANSWER_GRACE) => {
@@ -435,6 +450,8 @@ fn shape_result(
             .collect::<Vec<_>>()
     });
     BrowserRunResult {
+        checks: answer.checks.into_iter().take(16).collect(),
+        waiting_for_user: answer.waiting_for_user,
         output,
         truncated,
         spill: spilled,
@@ -493,6 +510,8 @@ mod tests {
     fn short_output_stays_inline() {
         let result = shape_result(
             BrowserRunAnswer {
+                checks: Vec::new(),
+                waiting_for_user: false,
                 output: "done".into(),
                 images: None,
                 error: None,
@@ -512,6 +531,8 @@ mod tests {
         let output = "界".repeat(INLINE_OUTPUT_CHARS + 10);
         let result = shape_result(
             BrowserRunAnswer {
+                checks: Vec::new(),
+                waiting_for_user: false,
                 output: output.clone(),
                 images: None,
                 error: Some(BrowserScriptError {
@@ -634,6 +655,8 @@ mod tests {
         let answered = io.answer_browser_run(
             run["runId"].as_str().expect("run id"),
             BrowserRunAnswer {
+                checks: Vec::new(),
+                waiting_for_user: false,
                 output: "1".into(),
                 images: None,
                 error: None,
@@ -689,6 +712,8 @@ mod tests {
         io.answer_browser_run(
             run["runId"].as_str().expect("run id"),
             BrowserRunAnswer {
+                checks: Vec::new(),
+                waiting_for_user: false,
                 output: String::new(),
                 images: None,
                 error: None,
@@ -737,6 +762,8 @@ mod tests {
         let cancel = sink.next("cancel").await;
         assert_eq!(cancel["runId"], run["runId"]);
         let late = BrowserRunAnswer {
+            checks: Vec::new(),
+            waiting_for_user: false,
             output: String::new(),
             images: None,
             error: None,
@@ -757,6 +784,8 @@ mod tests {
         images.extend((0..20).map(|_| image("image/jpeg", 10)));
         let result = shape_result(
             BrowserRunAnswer {
+                checks: Vec::new(),
+                waiting_for_user: false,
                 output: String::new(),
                 images: Some(images),
                 error: None,
@@ -778,6 +807,8 @@ mod tests {
         let params: BrowserRunParams =
             serde_json::from_value(Value::Object(run_params("print(1)"))).expect("params");
         let answer = BrowserRunAnswer {
+            checks: Vec::new(),
+            waiting_for_user: false,
             output: "1".into(),
             images: None,
             error: None,
@@ -787,7 +818,7 @@ mod tests {
         };
         let detail = audit_detail(
             &params,
-            &Ended::Answered(answer.clone()),
+            &Ended::Answered(Box::new(answer.clone())),
             "ok",
             Duration::from_millis(5),
         );

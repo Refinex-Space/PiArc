@@ -84,6 +84,15 @@ describe('createEgoBindings', () => {
     ]);
   });
 
+  test('delivers the requested human step to the selected space', async () => {
+    const api = new FakeHostApi({ handOffTaskSpace: 'ok' });
+    const ego = createEgoBindings(api, { defaultSpace: 3 });
+    await ego.handOffTaskSpace('Review the order total');
+    expect(api.requests).toEqual([
+      { op: 'handOffTaskSpace', space: 3, reason: 'Review the order total' },
+    ]);
+  });
+
   test('the default Space is selected until the script selects another', async () => {
     const api = new FakeHostApi({ listTabs: [TAB] });
     const ego = createEgoBindings(api, { defaultSpace: 5 });

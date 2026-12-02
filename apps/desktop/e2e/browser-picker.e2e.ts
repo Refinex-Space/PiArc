@@ -67,6 +67,7 @@ for (const fixture of FRAMEWORK_FIXTURES) {
       await page.getByTestId('browser-pick-toggle').click();
       await expect(page.getByTestId('browser-pick-toggle')).toHaveAttribute('aria-pressed', 'true');
       await clickInPage(app, server.origin, '#target');
+      await page.getByTestId('browser-picks-inspect').click();
       const card = page.getByTestId('browser-pick-card');
       await expect(card).toHaveCount(1);
       // The page holds still: its frame with the element outlined, the card beside it.
@@ -127,6 +128,7 @@ test('page scripts cannot pick; Esc ends picking; picks go to the input as one g
 
     // A real click: the card opens beside the element; say something about it, copy its selector.
     await clickInPage(app, server.origin, '#save');
+    await page.getByTestId('browser-picks-inspect').click();
     await expect(page.getByTestId('browser-pick-card')).toHaveCount(1);
     await page.getByTestId('browser-pick-comment').fill('Make this the primary action');
     await page.getByTestId('browser-pick-copy').click();
@@ -136,6 +138,7 @@ test('page scripts cannot pick; Esc ends picking; picks go to the input as one g
     await expect(page.getByTestId('browser-pick-stage')).toHaveCount(0);
     await expect.poll(async () => (await observe(app, id)).tabs[0]?.visible).toBe(true);
     await clickInPage(app, server.origin, '#title');
+    await page.getByTestId('browser-picks-inspect').click();
     await expect(page.getByTestId('browser-pick-card')).toHaveCount(2);
     // The page did not get the clicks (inspect mode takes them).
     expect(await inPage(app, server.origin, 'document.activeElement?.id ?? ""')).not.toBe('save');
@@ -224,6 +227,7 @@ test('a card opens its source in Files at the line', async ({ app, page, workspa
     await page.getByTestId('browser-pick-toggle').click();
     await expect(page.getByTestId('browser-pick-toggle')).toHaveAttribute('aria-pressed', 'true');
     await clickInPage(app, server.origin, '#target');
+    await page.getByTestId('browser-picks-inspect').click();
     await page.getByTestId('browser-pick-source').click();
     await expect(page.getByTestId('tile-files')).toBeVisible();
     await expect(page.locator('[data-source-line="12"]')).toBeVisible();
@@ -309,6 +313,7 @@ test('THR-11 a picked element with markup in its id and text shows it as text', 
     await openPage(page, server.origin, 'Picker xss');
     await page.getByTestId('browser-pick-toggle').click();
     await clickInPage(app, server.origin, 'button');
+    await page.getByTestId('browser-picks-inspect').click();
     const card = page.getByTestId('browser-pick-card');
     await expect(card).toHaveCount(1);
     // An id with markup never becomes part of a selector (only plain identifiers do).

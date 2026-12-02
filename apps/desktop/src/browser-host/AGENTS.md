@@ -100,3 +100,5 @@
 | `npx vitest run apps/desktop/src/browser-host` | 本目录全部测试 |
 | `npx tsc -b apps/desktop/src/browser-host` | 只构建这个工程（`npm run typecheck` 包含它） |
 | `npx eslint apps/desktop/src/browser-host` | lint |
+
+ADR-0128 加入 page.verifyText(selector, expected)，宿主在目标页独立测量并登记结构化断言。task.handOff(reason) 将原因传给主进程，用户主动交还前不能恢复控制权。

@@ -143,3 +143,5 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0126](0126-conversation-files-and-office-skills.md) | 会话文件与内置文档技能 | 已接受 |
 | [0100](0100-two-tier-composer-and-context-tray.md) | 两层输入卡片（编辑区在上、模式与模型等在卡片内的操作行）与上方的运行位置托盘，去掉新会话页的环境卡与卡片下的环境栏 | 已接受（修订 0073 的 composer 范围） |
 | [0079](0079-turn-work-grouping.md) | 回合过程的合并与收起：思考并入工具组、运行中展开、之后收起，思考默认折叠 | 已接受（取代 0078 第 6 条一项） |
+
+| [0128](0128-browser-task-verification.md) | 浏览器验证空间、人工交接与证据 | 已接受 |

@@ -25,6 +25,7 @@ import {
 
 import {
   BROWSER_LIMITS,
+  type BrowserCheckpoint,
   type BrowserControl,
   type BrowserDownload,
   type BrowserFind,
@@ -108,6 +109,10 @@ export interface BrowserPreferences {
 
 /** A Space of a session; agent-spaces.ts changes agent Spaces through `AgentModel`. */
 export interface Space {
+  cancelled?: boolean;
+  executor?: string;
+  agentType?: string;
+  partition?: string;
   id: string;
   name: string;
   kind: 'user' | 'agent';
@@ -116,6 +121,8 @@ export interface Space {
   action?: string;
   /** What the agent asked the user to do when it handed the Space over (B2.5.3). */
   handOff?: string;
+  handOffTab?: string;
+  requestId?: string;
 }
 
 interface Prompt {
@@ -130,6 +137,8 @@ interface Download {
 }
 
 interface SessionModel {
+  interrupted: BrowserCheckpoint[];
+  saveTail: Promise<void>;
   readonly id: string;
   readonly workspace: string;
   readonly storage: BrowserStorage;
@@ -174,6 +183,8 @@ export interface AgentModel {
   readonly tabs: readonly BrowserTab[];
   active(): string | undefined;
   /** Opens a tab in `space`; the panel moves to it only when it shows no user tab. */
+  isolate(space: string): Promise<string>;
+  release?(space: Space): void;
   newTab(space: string, url: string): BrowserTab;
   closeTab(id: string): void;
   /** Shows the tab in the panel unless the panel shows a user tab. */
@@ -181,6 +192,7 @@ export interface AgentModel {
   /** The tab's page, created (and parked when hidden) if needed. */
   contents(tab: BrowserTab): WebContents;
   changed(): void;
+  flush?(): Promise<void>;
   watch(listener: (event: TabEvent) => void): () => void;
 }
 
@@ -207,6 +219,36 @@ export class BrowserService {
   /** Single HTML files opened from outside the workspace (B1.6.2). */
   readonly #grants = new FileGrants();
   #nextTab = 1;
+  #emptySpace: ((model: AgentModel, space: string) => void) | undefined;
+  #forgetSpaces: ((session: string) => void) | undefined;
+  setSpaceCleanup(
+    empty: (model: AgentModel, space: string) => void,
+    forget: (session: string) => void,
+  ): void {
+    this.#emptySpace = empty;
+    this.#forgetSpaces = forget;
+  }
+  #recover: ((session: string, checkpoint: BrowserCheckpoint) => Promise<void>) | undefined;
+  translator(): Translator {
+    return this.deps.translator();
+  }
+  hasSession(id: string): boolean {
+    return this.#loaded.has(id);
+  }
+  setRecovery(recover: (session: string, checkpoint: BrowserCheckpoint) => Promise<void>): void {
+    this.#recover = recover;
+  }
+  readonly #temporaryPartitions = new Map<string, Session>();
+  async #releasePartition(key: string | undefined): Promise<void> {
+    if (!key) return;
+    const guest = this.#temporaryPartitions.get(key);
+    if (!guest) return;
+    this.#temporaryPartitions.delete(key);
+    await guest.closeAllConnections();
+    await guest.clearStorageData();
+    await guest.clearCache();
+    await guest.clearAuthCache();
+  }
   #quitting = false;
   #disposed = false;
   /** Downloads of agent pages while a call runs (B2.6.6), installed with the agent side. */
@@ -218,7 +260,13 @@ export class BrowserService {
     ((sessionId: string, space: string, permission: string, origin: string) => void) | undefined;
   /** The user's controls of agent Spaces (B2.5), installed once the agent side starts. */
   #control:
-    ((sessionId: string, space: string, action: BrowserControl) => Promise<void>) | undefined;
+    | ((
+        sessionId: string,
+        space: string,
+        action: BrowserControl,
+        requestId?: string,
+      ) => Promise<void>)
+    | undefined;
   /** The agent's request gate (agent-gate.ts), installed once the agent side starts. */
   #gate:
     | ((
@@ -282,6 +330,12 @@ export class BrowserService {
   async state(sessionId: string, viewer: WebContents): Promise<BrowserSessionState> {
     const model = await this.#model(sessionId);
     return this.#snapshot(model, viewer);
+  }
+
+  async selectForHuman(sessionId: string, id: string): Promise<void> {
+    const model = await this.#model(sessionId);
+    this.#select(model, id);
+    this.#changed(model);
   }
 
   /** Runs a panel's request. */
@@ -364,7 +418,9 @@ export class BrowserService {
     const model = this.#loaded.get(sessionId);
     if (model === undefined) return { spaces: [], userTabs: 0 };
     const spaces = model.spaces
-      .filter((space) => space.kind === 'agent')
+      .filter(
+        (space) => space.kind === 'agent' && (!space.executor || space.executor === sessionId),
+      )
       .map((space) => {
         const tabs = model.tabs.filter((tab) => tab.space === space.id);
         const agent = space.ownership === 'agent';
@@ -400,7 +456,11 @@ export class BrowserService {
     const sessions = new Set(
       [...this.#loaded.values()].map((model) => this.partitions.guest(model.key, model.storage)),
     );
-    await Promise.all([...sessions].map((guest) => guest.closeAllConnections()));
+    await Promise.all(
+      [...sessions, ...this.#temporaryPartitions.values()].map((guest) =>
+        guest.closeAllConnections(),
+      ),
+    );
   }
 
   /** Installs what the tab menu's "Share with agent" does (B2.3.4). */
@@ -417,7 +477,12 @@ export class BrowserService {
 
   /** Installs what the panel's take over, hand back and stop do (B2.5). */
   setControl(
-    control: (sessionId: string, space: string, action: BrowserControl) => Promise<void>,
+    control: (
+      sessionId: string,
+      space: string,
+      action: BrowserControl,
+      requestId?: string,
+    ) => Promise<void>,
   ): void {
     this.#control = control;
   }
@@ -476,7 +541,7 @@ export class BrowserService {
   /** One session as the agent side sees it, loading it on first use. */
   async agentModel(sessionId: string, workspace?: string): Promise<AgentModel> {
     const model = await this.#model(sessionId, workspace);
-    const userTabShown = () => model.tabs.find((t) => t.id === model.active)?.space === USER_SPACE;
+    const preserveSelection = () => model.active !== undefined;
     return {
       sessionId: model.id,
       workspace: model.workspace,
@@ -484,8 +549,20 @@ export class BrowserService {
       spaces: model.spaces,
       tabs: model.tabs,
       active: () => model.active,
+      release: (space) => {
+        void this.#releasePartition(space.partition).catch((error: unknown) => {
+          console.warn('[browser] could not clear task storage', error);
+        });
+      },
+      isolate: async () => {
+        const key = `piarc-task-space-${randomUUID()}`;
+        const guest = this.partitions.guest(key, 'session');
+        await this.#setUpPartition(guest, model.key, this.deps.preferences().localHostnames);
+        this.#temporaryPartitions.set(key, guest);
+        return key;
+      },
       newTab: (space, url) => {
-        const tab = this.#newTab(model, url, userTabShown(), 'agent', space);
+        const tab = this.#newTab(model, url, preserveSelection(), 'agent', space);
         this.#changed(model);
         return tab;
       },
@@ -494,12 +571,14 @@ export class BrowserService {
         this.#changed(model);
       },
       select: (id) => {
-        if (userTabShown() || model.active === id) return;
+        if (preserveSelection() || model.active === id) return;
         this.#select(model, id);
         this.#changed(model);
       },
       contents: (tab) => {
-        const contents = tab.contents(model.partition);
+        const contents = tab.contents(
+          model.spaces.find((s) => s.id === tab.space)?.partition ?? model.partition,
+        );
         this.#layout(model);
         return contents;
       },
@@ -518,6 +597,7 @@ export class BrowserService {
         });
         this.#changed(model);
       },
+      flush: () => this.#save(model),
       watch: (listener) => {
         model.watchers.add(listener);
         return () => model.watchers.delete(listener);
@@ -607,6 +687,10 @@ export class BrowserService {
    */
   quitting(): void {
     this.#quitting = true;
+    for (const model of this.#loaded.values()) {
+      clearTimeout(model.saveTimer);
+      void this.#save(model).catch(() => model.saveTail);
+    }
     void this.#recents.flush();
   }
 
@@ -644,6 +728,8 @@ export class BrowserService {
     await this.#ensurePartition(key, storage, localHostnames);
     const model: SessionModel = {
       id: sessionId,
+      interrupted: [],
+      saveTail: Promise.resolve(),
       workspace,
       storage,
       key,
@@ -731,6 +817,16 @@ export class BrowserService {
         this.#download(contents, item);
       },
       deniedPorts: () => this.deps.deniedPorts(),
+      failedRequest: (id, summary) => {
+        for (const model of this.#loaded.values()) {
+          const tab = model.tabs.find((entry) => entry.view?.webContents.id === id);
+          if (tab) {
+            tab.failedRequests.push(summary);
+            if (tab.failedRequests.length > 8) tab.failedRequests.shift();
+            return;
+          }
+        }
+      },
       refusedLoad: (webContentsId, url) => {
         for (const model of this.#loaded.values()) {
           const tab = model.tabs.find(
@@ -748,6 +844,20 @@ export class BrowserService {
 
   #run(model: SessionModel, request: BrowserRequest, sender: WebContents): unknown {
     switch (request.op) {
+      case 'recoverTask': {
+        const i = model.interrupted.findIndex((c) => c.id === request.id);
+        if (i < 0) return null;
+        const checkpoint = model.interrupted[i];
+        if (!checkpoint) return null;
+        model.interrupted.splice(i, 1);
+        if (request.discard) return null;
+        if (!this.#recover) throw new Error('Browser recovery unavailable');
+        return this.#recover(model.id, checkpoint).catch((error: unknown) => {
+          model.interrupted.splice(i, 0, checkpoint);
+          this.#changed(model);
+          throw error;
+        });
+      }
       case 'state':
         return this.#snapshot(model, sender);
       case 'navigate':
@@ -760,9 +870,13 @@ export class BrowserService {
           'user',
           USER_SPACE,
         ).id;
-      case 'closeTab':
+      case 'closeTab': {
+        const space = this.#tab(model, request.tab).space;
         this.#closeTab(model, request.tab);
+        if (space !== USER_SPACE && !model.tabs.some((t) => t.space === space))
+          return this.agentModel(model.id).then((m) => this.#emptySpace?.(m, space));
         return null;
+      }
       case 'closeOthers':
         for (const tab of [...model.tabs]) {
           if (tab.id !== request.tab && tab.space === this.#tab(model, request.tab).space) {
@@ -791,6 +905,11 @@ export class BrowserService {
         const tab = this.#tab(model, request.tab);
         if (tab.view === undefined || tab.crashed) {
           tab.destroy();
+          // A crash replaces the viewport with a DOM card and releases its placement.
+          // Recreate the guest here so its new state brings the viewport back.
+          tab.ensureView(
+            model.spaces.find((s) => s.id === tab.space)?.partition ?? model.partition,
+          );
           this.#layout(model);
           return null;
         }
@@ -821,7 +940,7 @@ export class BrowserService {
         this.#answer(model, request);
         return null;
       case 'control':
-        return this.#control?.(model.id, request.space, request.action) ?? null;
+        return this.#control?.(model.id, request.space, request.action, request.requestId) ?? null;
       case 'openExternal': {
         const tab = this.#tab(model, request.tab);
         this.deps.openExternal(windowOf(sender, this.deps.windows()) ?? null, tab.url);
@@ -933,7 +1052,7 @@ export class BrowserService {
         const tab = this.#loaded.get(sessionId)?.tabs.find((t) => t.id === tabId);
         const contents = tab?.view?.webContents;
         if (tab === undefined || contents === undefined || contents.isDestroyed()) return undefined;
-        return { contents, url: tab.url };
+        return { contents, url: tab.url, revision: tab.revision };
       },
       workspace: (sessionId) => this.#loaded.get(sessionId)?.workspace,
       driven: (sessionId, tabId) => {
@@ -1007,7 +1126,7 @@ export class BrowserService {
     const index = model.tabs.findIndex((t) => t.id === id);
     const tab = model.tabs[index];
     if (tab === undefined) return;
-    if (tab.url !== '' && tab.url !== 'about:blank') {
+    if (tab.space === USER_SPACE && tab.url !== '' && tab.url !== 'about:blank') {
       model.closed.push({ url: tab.url, title: tab.title });
       if (model.closed.length > BROWSER_LIMITS.closed) model.closed.shift();
     }
@@ -1083,7 +1202,9 @@ export class BrowserService {
 
   #devtools(model: SessionModel, tabId: string, mode: 'closed' | 'docked' | 'window'): void {
     const tab = this.#tab(model, tabId);
-    const contents = tab.contents(model.partition);
+    const contents = tab.contents(
+      model.spaces.find((s) => s.id === tab.space)?.partition ?? model.partition,
+    );
     this.#closeDevtools(model, tab);
     if (mode === 'window') {
       contents.openDevTools({ mode: 'detach', activate: true });
@@ -1127,7 +1248,9 @@ export class BrowserService {
   ): Promise<null> {
     const tab = this.#tab(model, tabId);
     tab.emulation = emulation === null ? null : { ...emulation, by: 'user' };
-    const contents = tab.contents(model.partition);
+    const contents = tab.contents(
+      model.spaces.find((s) => s.id === tab.space)?.partition ?? model.partition,
+    );
     const touch = emulation?.touch === true;
     await cdp(contents, 'Emulation.setTouchEmulationEnabled', { enabled: touch });
     await cdp(contents, 'Emulation.setEmitTouchEventsForMouse', { enabled: touch });
@@ -1149,7 +1272,11 @@ export class BrowserService {
       },
       { name: 'prefers-reduced-motion', value: media.reducedMotion ? 'reduce' : '' },
     ];
-    await cdp(tab.contents(model.partition), 'Emulation.setEmulatedMedia', { features });
+    await cdp(
+      tab.contents(model.spaces.find((s) => s.id === tab.space)?.partition ?? model.partition),
+      'Emulation.setEmulatedMedia',
+      { features },
+    );
     return null;
   }
 
@@ -1161,8 +1288,7 @@ export class BrowserService {
   }
 
   async #clearData(model: SessionModel): Promise<null> {
-    const session = model.tabs[0]?.view?.webContents.session;
-    const target = session ?? this.partitions.guest(model.key, model.storage);
+    const target = this.partitions.guest(model.key, model.storage);
     await target.clearStorageData();
     await target.clearCache();
     await target.clearAuthCache();
@@ -1180,7 +1306,7 @@ export class BrowserService {
     const active = model.tabs.find((t) => t.id === model.active);
     for (const tab of model.tabs) {
       if (tab !== active && tab.view !== undefined) {
-        this.#views.park(tab.view);
+        this.#views.park(tab.view, undefined, this.#driven(model, tab.id));
         // A hidden page keeps its device (B1.4.2): the agent may emulate a tab not on screen.
         const { emulation } = tab;
         tab.applyEmulation({
@@ -1199,12 +1325,15 @@ export class BrowserService {
     // A tab without an address has no page: the panel shows its start card instead.
     if (placement === undefined || placement.window.isDestroyed() || active.url === '') {
       if (model.shield !== undefined) this.#views.detach(model.shield);
-      if (active.view !== undefined) this.#views.park(active.view);
+      if (active.view !== undefined)
+        this.#views.park(active.view, undefined, this.#driven(model, active.id));
       const devtools = model.devtools.get(active.id);
       if (devtools !== undefined) this.#views.detach(devtools);
       return;
     }
-    const view = active.ensureView(model.partition);
+    const view = active.ensureView(
+      model.spaces.find((s) => s.id === active.space)?.partition ?? model.partition,
+    );
     active.lastShown = Date.now();
     this.#views.attach(view, placement.window);
     const devtools = model.devtools.get(active.id);
@@ -1506,6 +1635,16 @@ export class BrowserService {
   }
 
   #key(model: SessionModel, tab: BrowserTab, input: Electron.Input): boolean {
+    if (
+      input.type === 'keyDown' &&
+      input.key === 'Enter' &&
+      this.#picker.picking(model.id)?.tab === tab.id
+    ) {
+      void this.#picker.pickFocused(model.id).catch((error: unknown) => {
+        console.warn('[browser] keyboard selection failed', error);
+      });
+      return true;
+    }
     // Esc in the page ends the picker (B3.1) before the page sees it.
     if (
       input.type === 'keyDown' &&
@@ -1704,7 +1843,7 @@ export class BrowserService {
     }, EMIT_DELAY_MS);
     model.saveTimer ??= setTimeout(() => {
       model.saveTimer = undefined;
-      void this.#save(model);
+      void this.#save(model).catch(() => model.saveTail);
     }, SAVE_DELAY_MS);
   }
 
@@ -1714,13 +1853,17 @@ export class BrowserService {
     return {
       sessionId: model.id,
       revision: model.revision,
+      ...(model.interrupted.length ? { interrupted: model.interrupted } : {}),
       spaces: model.spaces.map((space) => ({
         id: space.id,
         name: space.name,
         kind: space.kind,
         ownership: space.ownership,
         running: space.running,
+        ...(space.agentType === undefined ? {} : { agentType: space.agentType }),
         ...(space.action === undefined ? {} : { action: space.action }),
+        ...(space.requestId ? { requestId: space.requestId } : {}),
+        ...(space.handOffTab === undefined ? {} : { handOffTab: space.handOffTab }),
         ...(space.handOff === undefined ? {} : { handOff: space.handOff }),
       })),
       tabs: model.tabs.map((tab) => tab.state()),
@@ -1756,27 +1899,65 @@ export class BrowserService {
   async #save(model: SessionModel): Promise<void> {
     const file = this.#file(model);
     const saved = {
-      version: 1,
+      version: 2,
+      interrupted: [
+        ...model.interrupted,
+        ...model.spaces
+          .filter(
+            (s) =>
+              !s.cancelled &&
+              s.kind === 'agent' &&
+              (s.ownership !== 'user' || s.partition !== undefined),
+          )
+          .flatMap((s) => {
+            const tab =
+              model.tabs.find((t) => t.id === s.handOffTab) ??
+              model.tabs.find((t) => t.space === s.id);
+            if (!tab) return [];
+            let origin = '';
+            try {
+              const u = new URL(tab.url);
+              if (['http:', 'https:'].includes(u.protocol)) origin = u.origin;
+            } catch {
+              /* A blank tab has no address. */
+            }
+            return [
+              {
+                id: randomUUID(),
+                name: s.name,
+                reason: s.handOff ?? '',
+                origin,
+                ...(s.ownership === 'user' ? { kept: true } : {}),
+              },
+            ];
+          }),
+      ].slice(-BROWSER_LIMITS.tabs),
       active: model.active,
       // Tabs of a Space the agent controls are its own; they are not reopened as the user's.
       tabs: model.tabs
         .filter((tab) => tab.url !== '' && tab.url !== 'about:blank')
-        .filter((tab) => model.spaces.find((s) => s.id === tab.space)?.ownership === 'user')
+        .filter((tab) => {
+          const s = model.spaces.find((entry) => entry.id === tab.space);
+          return s?.ownership === 'user' && s.partition === undefined;
+        })
         .map((tab) => ({
+          id: tab.id,
           space: tab.space,
           url: tab.url,
           title: tab.title,
           openedBy: tab.openedBy,
         })),
     };
-    try {
+    const write = model.saveTail.then(async () => {
       await mkdir(path.dirname(file), { recursive: true });
       const temporary = `${file}.${randomUUID()}.tmp`;
       await writeFile(temporary, JSON.stringify(saved));
       await rename(temporary, file);
-    } catch (error) {
+    });
+    model.saveTail = write.catch((error: unknown) => {
       console.warn('[browser] cannot save the session tabs', error);
-    }
+    });
+    await write;
   }
 
   async #restore(model: SessionModel): Promise<void> {
@@ -1787,6 +1968,38 @@ export class BrowserService {
       return;
     }
     if (typeof saved !== 'object' || saved === null || !('tabs' in saved)) return;
+    if ('interrupted' in saved && Array.isArray(saved.interrupted)) {
+      for (const item of (saved.interrupted as unknown[]).slice(0, BROWSER_LIMITS.tabs)) {
+        if (
+          !item ||
+          typeof item !== 'object' ||
+          !('id' in item) ||
+          typeof item.id !== 'string' ||
+          !/^[a-f0-9-]{36}$/u.test(item.id) ||
+          !('name' in item) ||
+          typeof item.name !== 'string' ||
+          !('reason' in item) ||
+          typeof item.reason !== 'string' ||
+          !('origin' in item) ||
+          typeof item.origin !== 'string'
+        )
+          continue;
+        let origin = '';
+        try {
+          const u = new URL(item.origin);
+          if (['https:', 'http:'].includes(u.protocol)) origin = u.origin;
+        } catch {
+          /* No recoverable origin. */
+        }
+        model.interrupted.push({
+          id: item.id,
+          name: item.name.slice(0, 80),
+          reason: item.reason.slice(0, 120),
+          ...('kept' in item && item.kept === true ? { kept: true } : {}),
+          origin,
+        });
+      }
+    }
     const tabs = Array.isArray(saved.tabs) ? (saved.tabs as unknown[]) : [];
     for (const entry of tabs.slice(0, BROWSER_LIMITS.tabs)) {
       if (typeof entry !== 'object' || entry === null) continue;
@@ -1805,8 +2018,9 @@ export class BrowserService {
         this.#hooks(model),
       );
       model.tabs.push(tab);
+      if ('active' in saved && 'id' in entry && entry.id === saved.active) model.active = tab.id;
     }
-    model.active = model.tabs.at(-1)?.id;
+    model.active ??= model.tabs.at(-1)?.id;
   }
 
   /** Forgets a deleted session's tab list. */
@@ -1817,6 +2031,11 @@ export class BrowserService {
         if (tab.view !== undefined) this.#views.detach(tab.view);
         tab.destroy();
       }
+      clearTimeout(model.saveTimer);
+      clearTimeout(model.emitTimer);
+      await model.saveTail;
+      await Promise.all(model.spaces.map((space) => this.#releasePartition(space.partition)));
+      this.#forgetSpaces?.(sessionId);
       this.#loaded.delete(sessionId);
       this.#sessions.delete(sessionId);
     }

@@ -36,6 +36,7 @@ export interface GuestSessionHooks {
   gate?(details: Electron.OnBeforeRequestListenerDetails): RequestVerdict | Promise<RequestVerdict>;
   /** PiArc's own loopback ports now. */
   deniedPorts(): ReadonlySet<number>;
+  failedRequest?(id: number, summary: string): void;
   /** A page's load whose server refused the connection behind the proxy (B1.3.1). */
   refusedLoad(webContentsId: number, url: string): void;
 }
@@ -133,6 +134,26 @@ export async function setUpGuestSession(
       return;
     }
     callback({});
+  });
+  const noteFailure = (
+    details: { webContentsId?: number; url: string; method: string },
+    code: string,
+  ) => {
+    const origin = originOf(details.url);
+    if (details.webContentsId !== undefined && origin && /^https?:/.test(origin))
+      hooks.failedRequest?.(
+        details.webContentsId,
+        `${details.method.slice(0, 12)} ${origin.slice(0, 256)} ${code}`,
+      );
+  };
+  session.webRequest.onCompleted((details) => {
+    if (details.statusCode >= 400) noteFailure(details, String(details.statusCode));
+  });
+  session.webRequest.onErrorOccurred((details) => {
+    noteFailure(
+      details,
+      /^net::ERR_[A-Z_]+$/.test(details.error) ? details.error : 'network error',
+    );
   });
   session.on('will-download', (_event, item, contents) => {
     hooks.download(contents, item);

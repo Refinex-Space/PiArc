@@ -1,0 +1,18 @@
+{
+  "jsonrpc": "2.0",
+  "id": 42,
+  "result": {
+    "output": "",
+    "checks": [
+      {
+        "selector": "#receipt",
+        "expected": "Saved",
+        "actual": "Try again",
+        "origin": "https://shop.example",
+        "width": 390,
+        "consoleErrors": 1,
+        "failedRequests": ["POST https://shop.example 422"]
+      }
+    ]
+  }
+}

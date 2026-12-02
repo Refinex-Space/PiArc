@@ -8,6 +8,10 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Changed
 
+- Browser selection and annotation notes now use the conversation composer’s layout, with a compact add-to-conversation control inside the note.
+
+- Browser verification tasks now use separate temporary site storage. You can review a manual step, hand its page back, collect selections across pages and see the expected and observed text of a browser check.
+
 - Expand an environment in Settings to see its resources, edit one by name, or open its action menu.
 - Manage Oracle, Redis, Elasticsearch, HTTP, Nacos and metadata-only resources alongside MySQL. Review scoped writes, view read results locally, and approve selected data for analysis or transfer.
 - Git Changes defaults to uncommitted changes when the session has no saved comparison. Choose All changes to review the entire branch.

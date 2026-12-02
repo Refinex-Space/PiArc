@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import type { BrowserRequest } from '../../shared/browser.js';
+import { revealBidi } from '../transcript/reveal.js';
 import { useApp, useT } from '../app/app-context.js';
 import { Button } from '../app/Button.js';
 import { reason } from '../shell/errors.js';
@@ -323,12 +324,71 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
         annotating={capture.annotating}
         pending={capture.pending}
       />
+      {state.interrupted?.map((task) => (
+        <div className="browser-agent is-user" key={task.id} role="status">
+          <span>
+            {t(task.kept ? 'browser.recover.kept' : 'browser.recover.task', {
+              name: revealBidi(task.name),
+              origin: revealBidi(task.origin),
+            })}{' '}
+            {revealBidi(task.reason)}
+          </span>
+          <Button
+            size="small"
+            onClick={() => {
+              call({ op: 'recoverTask', id: task.id, discard: false });
+            }}
+          >
+            {t('browser.recover.open')}
+          </Button>
+          <Button
+            size="small"
+            onClick={() => {
+              call({ op: 'recoverTask', id: task.id, discard: true });
+            }}
+          >
+            {t('browser.recover.dismiss')}
+          </Button>
+        </div>
+      ))}
+      {state.spaces
+        .filter(
+          (s) =>
+            s.id !== space?.id && s.handOff !== undefined && s.ownership === 'agentDelegatedToUser',
+        )
+        .map((s) => (
+          <div key={s.id} className="browser-agent is-user" role="status">
+            <span>
+              {t('browser.agent.pending', {
+                name: revealBidi(s.name),
+                reason: revealBidi(s.handOff?.trim() ? s.handOff : t('browser.agent.inControl')),
+              })}
+            </span>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                const target =
+                  state.tabs.find((entry) => entry.id === s.handOffTab) ??
+                  state.tabs.find((entry) => entry.space === s.id);
+                if (target) call({ op: 'selectTab', tab: target.id });
+              }}
+            >
+              {t('browser.agent.openRequest')}
+            </button>
+          </div>
+        ))}
       {space !== undefined && (
         <AgentBar
           space={space}
           tainted={tab?.tainted === true}
           onControl={(action) => {
-            call({ op: 'control', space: space.id, action });
+            call({
+              op: 'control',
+              space: space.id,
+              action,
+              ...(space.requestId ? { requestId: space.requestId } : {}),
+            });
           }}
           onReload={() => {
             if (tab !== undefined) call({ op: 'reload', tab: tab.id, hard: false });

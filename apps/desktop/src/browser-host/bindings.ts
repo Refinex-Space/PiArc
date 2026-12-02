@@ -140,10 +140,17 @@ export function createEgoBindings(api: BrowserHostApi, options: BindingsOptions 
       );
     },
 
-    handOffTaskSpace() {
+    verifyText(targetId, selector, expected) {
+      return scoped(
+        'verifyText',
+        (space) => ({ op: 'verifyText', space, targetId, selector, expected }),
+        parseStatus,
+      );
+    },
+    handOffTaskSpace(reason?: string) {
       return scoped(
         'handOffTaskSpace',
-        (space) => ({ op: 'handOffTaskSpace', space }),
+        (space) => ({ op: 'handOffTaskSpace', space, ...(reason === undefined ? {} : { reason }) }),
         parseStatus,
       );
     },

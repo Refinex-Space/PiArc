@@ -530,7 +530,9 @@ export function AgentBar({
         <span className="browser-prompt-text">
           {space.handOff === undefined
             ? t('browser.agent.inControl')
-            : t('browser.agent.asks', { reason: revealBidi(space.handOff) })}
+            : space.handOff.trim()
+              ? t('browser.agent.asks', { reason: revealBidi(space.handOff) })
+              : t('browser.agent.inControl')}
           <span className="browser-prompt-detail">
             {t('browser.agent.space', { name: revealBidi(space.name) })}
           </span>
@@ -540,6 +542,17 @@ export function AgentBar({
             </span>
           )}
         </span>
+        {space.handOff !== undefined && (
+          <Button
+            size="small"
+            variant="ghost"
+            onClick={() => {
+              onControl('cancelRequest');
+            }}
+          >
+            {t('browser.agent.cancelStep')}
+          </Button>
+        )}
         {tainted && (
           <Button size="small" variant="ghost" onClick={onReload}>
             {t('browser.agent.reload')}

@@ -283,6 +283,12 @@ pub enum Item {
     /// ended the screenshots it attached (session blobs, ADR-0093), the hosts its pages were
     /// kept from and the error it ended with.
     Browser {
+        /// Results measured at the target page.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        checks: Vec<crate::browser::BrowserCheck>,
+        /// Waiting for manual completion.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        waiting_for_user: bool,
         /// The item's identifier: the tool call id.
         item_id: ItemId,
         /// Lifecycle state.

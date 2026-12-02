@@ -57,6 +57,8 @@ export interface BrowserDetails {
   readonly description?: string;
   readonly outcome: 'ok' | 'error' | 'unavailable';
   readonly images: number;
+  readonly checks?: BrowserRunResult['checks'];
+  readonly waitingForUser?: boolean;
   /** The screenshots Core kept in the session's blobs (ADR-0093). */
   readonly shots?: readonly BrowserItemImage[];
   readonly truncated?: boolean;
@@ -122,7 +124,13 @@ function stateSpace(value: unknown): StateSpaceText | undefined {
 /** The model's view of a run: output in a nonce boundary, notes, then the images. */
 export function browserContent(result: BrowserRunResult, nonce: string): Block[] {
   const tag = `browser-output-${nonce}`;
-  const lines = [`<${tag}>`, result.output, `</${tag}>`];
+  const lines = [
+    `<${tag}>`,
+    result.output,
+    ...(result.checks ?? []).map((check) => JSON.stringify(check)),
+    `</${tag}>`,
+  ];
+  if (result.waitingForUser) lines.push('Waiting for the user to hand the page back.');
   const images = result.images ?? [];
   if (result.truncated === true) lines.push(truncatedNote(result.spill ?? undefined));
   if (result.blockedHosts != null && result.blockedHosts.length > 0) {
@@ -161,6 +169,8 @@ function detailsOf(result: BrowserRunResult, description: string | undefined): B
     ...(description === undefined ? {} : { description }),
     outcome: result.error == null ? 'ok' : 'error',
     images: result.images?.length ?? 0,
+    ...(result.checks?.length ? { checks: result.checks } : {}),
+    ...(result.waitingForUser ? { waitingForUser: true } : {}),
     ...(shots.length === 0 ? {} : { shots }),
     ...(result.truncated === true ? { truncated: true } : {}),
     ...(result.spill == null ? {} : { spill: result.spill }),
@@ -206,7 +216,7 @@ export function createBrowserTool(presentation: ToolPresentation, io: CoreIo): T
       return {
         content: browserContent(result, randomBytes(6).toString('hex')),
         details: { browser: detailsOf(result, description) },
-        isError: result.error != null,
+        isError: result.error != null || result.checks?.some((check) => !check.passed) === true,
       };
     },
   });

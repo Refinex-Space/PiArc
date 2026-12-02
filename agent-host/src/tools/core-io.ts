@@ -6,6 +6,7 @@
 // directory, access '<path>'`, with `code`, `syscall` and `path`), naming the path the tool
 // asked for: Pi's tool code formats them into its results, and the model then sees what it would
 // see with Pi's local file operations.
+import { browserChecks } from '../protocol/browser-checks.js';
 import { randomUUID } from 'node:crypto';
 
 import type {
@@ -1143,9 +1144,14 @@ export function parseBrowserRun(v: unknown): BrowserRunResult | undefined {
       hosts.push(host);
     }
   }
+  const checks = browserChecks(v.checks);
+  if (!checks || (v.waitingForUser !== undefined && typeof v.waitingForUser !== 'boolean'))
+    return undefined;
   if (v.spill != null && typeof v.spill !== 'string') return undefined;
   return {
     output: v.output,
+    ...(checks.length ? { checks } : {}),
+    ...(v.waitingForUser === true ? { waitingForUser: true } : {}),
     ...(v.truncated === true ? { truncated: true } : {}),
     ...(typeof v.spill === 'string' ? { spill: v.spill } : {}),
     ...(images.length > 0 ? { images } : {}),

@@ -37,6 +37,7 @@ export interface BridgeServices {
 }
 
 type ClientEvent =
+  | { readonly type: 'workerEnded'; readonly sessionId: string; readonly mainSessionId: string }
   | { readonly type: 'run'; readonly run: AgentRun }
   | {
       readonly type: 'cancel';
@@ -64,6 +65,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function parseClientEvent(value: unknown): ClientEvent | undefined {
   if (!isRecord(value)) return undefined;
   if (value.type === 'ports' || value.type === 'servers') return parseServicesEvent(value);
+  if (
+    value.type === 'workerEnded' &&
+    typeof value.sessionId === 'string' &&
+    typeof value.mainSessionId === 'string'
+  )
+    return { type: 'workerEnded', sessionId: value.sessionId, mainSessionId: value.mainSessionId };
   if (typeof value.runId !== 'string') return undefined;
   if (value.type === 'cancel') return { type: 'cancel', runId: value.runId };
   if (
@@ -119,6 +126,7 @@ export class AgentBridge {
     private readonly services?: BridgeServices,
     /** A run of the main session ended, answered or not (state reminders, B2.7.3). */
     private readonly ended?: (mainSessionId: string) => void,
+    private readonly workerEnded?: (root: string, child: string) => void,
   ) {}
 
   /** Tells Core the desktop client runs `Browser` scripts. */
@@ -140,6 +148,8 @@ export class AgentBridge {
       const event = parseClientEvent(value);
       if (event === undefined) {
         console.warn('[browser] ignored a malformed core/browser event');
+      } else if (event.type === 'workerEnded') {
+        this.workerEnded?.(event.mainSessionId, event.sessionId);
       } else if (event.type === 'cancel') {
         this.hosts.cancel(event.runId);
       } else if (event.type === 'ports') {
