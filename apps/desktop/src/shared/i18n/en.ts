@@ -2373,8 +2373,22 @@ export const en = {
   'env.resource.port': 'Port',
   'env.resource.database': 'Database',
   'env.resource.user': 'Username',
-  'env.resource.ca': 'Private CA certificate (PEM, optional)',
+  'env.resource.security': 'Connection security',
+  'env.resource.ca': 'CA certificate (PEM)',
+  'env.resource.caHint':
+    'Leave blank to use the default trusted certificates. For a private CA, choose or paste the certificate provided by your administrator.',
+  'env.resource.chooseCa': 'Choose certificate file…',
+  'env.resource.caFileFailed':
+    'Could not import the file. Choose one public CA certificate in PEM format (up to 64 KB).',
+  'env.resource.unreachable':
+    'Cannot reach {host} on port {port}. Check the host, port and whether the service is running.',
+  'env.resource.timeout':
+    'Connection to {host} on port {port} timed out. Check the network and firewall.',
+  'env.resource.tlsFailed':
+    'Could not establish a secure connection. Check the host name and the certificate in Connection security.',
+  'env.resource.authFailed': 'Sign-in failed. Check the account and saved credentials.',
   'env.resource.allowPlain': 'Allow unencrypted connections to this development endpoint',
+  'env.resource.accessOff': 'Agent access off',
   'env.resource.access': 'Allow agent access',
   'env.resource.check': 'Test connection',
   'env.resource.clearSecret': 'Clear password',

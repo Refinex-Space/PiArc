@@ -16203,6 +16203,10 @@
         "environmentAvailable": {
           "description": "Core found usable resources in the current session's trusted environment.",
           "type": "boolean"
+        },
+        "selectedEnvironment": {
+          "description": "Display name of the trusted main session's selection, including an empty usable scope.",
+          "type": ["string", "null"]
         }
       },
       "required": ["denied"],

@@ -534,6 +534,20 @@
 .environment-fields .settings-row-control {
   padding-inline-end: var(--piarc-space-1);
 }
+.environment-security > summary {
+  cursor: pointer;
+  padding-block: var(--piarc-space-3);
+  color: var(--piarc-text-secondary);
+}
+.environment-security .settings-row.is-wide .settings-row-control {
+  display: grid;
+  justify-items: start;
+  gap: var(--piarc-space-2);
+}
+.environment-security textarea.input {
+  width: 100%;
+  box-sizing: border-box;
+}
 /* Short values share a trailing column. The description uses the page measure. */
 .environment-metadata .settings-row:not(.is-wide) > .settings-row-control:has(> .input) {
   inline-size: min(48%, calc(var(--piarc-settings-measure) / 3));

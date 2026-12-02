@@ -142,6 +142,7 @@ function sourceTexts() {
   }
   for (const file of [
     'agent-host/src/harness/environments.ts',
+    'agent-host/src/harness/prompts/environments.ts',
     'agent-host/src/harness/computer.ts',
     'agent-host/src/providers/computer-locate.ts',
     'agent-host/src/providers/environment-analysis.ts',

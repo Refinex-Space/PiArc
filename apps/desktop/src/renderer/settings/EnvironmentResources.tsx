@@ -4,7 +4,7 @@ import type { MenuItem } from '../shell/Menu.js';
 import { Dialog } from '../shell/Dialog.js';
 // The settings window can replace or clear credentials but never receives a password field.
 import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
-import { useApp } from '../app/app-context.js';
+import { useApp, type AppContextValue } from '../app/app-context.js';
 import { Button } from '../app/Button.js';
 import { SettingsItem, SettingsRow } from './layout.js';
 import { reason } from '../shell/errors.js';
@@ -32,6 +32,30 @@ const resourceIcons = {
   nacos: LayersIcon,
   custom: PlugGlyph,
 };
+
+function connectionStatus(row: ResourceRow, t: AppContextValue['t']) {
+  if (row.kind === 'custom') return undefined;
+  if (!row.hasSecret) return t('env.resource.unconfigured');
+  const { host, port } = row.config;
+  switch (row.lastCheck) {
+    case null:
+      return t('env.resource.unchecked');
+    case 'authenticated':
+      return t('env.resource.authenticated');
+    case 'reachable':
+      return t('env.resource.reachable');
+    case 'NetworkUnreachable':
+      return t('env.resource.unreachable', { host, port: String(port) });
+    case 'ConnectionTimeout':
+      return t('env.resource.timeout', { host, port: String(port) });
+    case 'TlsFailed':
+      return t('env.resource.tlsFailed');
+    case 'AuthFailed':
+      return t('env.resource.authFailed');
+    default:
+      return t('env.resource.failed', { code: row.lastCheck });
+  }
+}
 
 export function EnvironmentResources({
   target,
@@ -182,18 +206,7 @@ export function EnvironmentResources({
                 ? 'env.resource.setToken'
                 : 'env.resource.setSecret',
           );
-          const state =
-            row.kind === 'custom'
-              ? undefined
-              : !row.hasSecret
-                ? t('env.resource.unconfigured')
-                : row.lastCheck === null
-                  ? t('env.resource.unchecked')
-                  : row.lastCheck === 'authenticated'
-                    ? t('env.resource.authenticated')
-                    : row.lastCheck === 'reachable'
-                      ? t('env.resource.reachable')
-                      : t('env.resource.failed', { code: row.lastCheck });
+          const state = connectionStatus(row, t);
           const name = row.fields.name;
           const openEditor = () => {
             setError('');
@@ -279,10 +292,18 @@ export function EnvironmentResources({
                 <span
                   className="environment-resource-state"
                   data-checked={row.lastCheck ?? undefined}
+                  title={
+                    row.lastCheck &&
+                    row.lastCheck !== 'authenticated' &&
+                    row.lastCheck !== 'reachable'
+                      ? row.lastCheck
+                      : undefined
+                  }
                 >
                   {state}
                 </span>
               )}
+              {!row.fields.agentAccess && <span>{t('env.resource.accessOff')}</span>}
               {!row.fields.enabled && <span>{t('env.disabled')}</span>}
               {row.checkedAt !== null && <span>{format.dateTime(row.checkedAt)}</span>}
             </span>
@@ -428,10 +449,32 @@ function ResourceEditor({
   const [tableScope, setTableScope] = useState(
     (sqlResource(kind) ? cfg.tables : cfg.objects)?.join(', ') ?? '',
   );
+  const caFile = useRef<HTMLInputElement>(null);
+  const [readingCa, setReadingCa] = useState(false);
+  const [caError, setCaError] = useState(false);
+  async function importCa(file: File) {
+    setReadingCa(true);
+    try {
+      const ca = file.size <= 65536 ? (await file.text()).trim() : '';
+      if (
+        !/^-----BEGIN CERTIFICATE-----\s+[A-Za-z0-9+/=\s]+\s+-----END CERTIFICATE-----$/u.test(ca)
+      ) {
+        setCaError(true);
+        return;
+      }
+      setCaError(false);
+      setCfg((current) => ({ ...current, ca }));
+    } catch {
+      setCaError(true);
+    } finally {
+      setReadingCa(false);
+    }
+  }
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        if (readingCa) return;
         const config = {
           ...cfg,
           [sqlResource(kind) ? 'tables' : 'objects']: tableScope
@@ -446,7 +489,7 @@ function ResourceEditor({
         );
       }}
     >
-      <fieldset className="environment-fields" disabled={busy}>
+      <fieldset className="environment-fields" disabled={busy || readingCa}>
         <SettingsRow label={t('env.resource.type')} htmlFor={id + 'type'}>
           <select
             className="input"
@@ -457,6 +500,7 @@ function ResourceEditor({
               const next = e.target.value;
               if (isResourceType(next)) {
                 setKind(next);
+                setCaError(false);
                 setCfg(initialConfig(next));
                 setTableScope('');
               }
@@ -528,32 +572,69 @@ function ResourceEditor({
                   />
                 </SettingsRow>
               ))}
-            <SettingsRow label={t('env.resource.ca')} htmlFor={id + 'ca'} wide>
-              <textarea
-                className="input"
-                id={id + 'ca'}
-                value={cfg.ca ?? ''}
-                spellCheck={false}
-                maxLength={65536}
-                onChange={(e) => {
-                  const ca = e.target.value;
-                  setCfg({ ...cfg, ca });
-                }}
-              />
-            </SettingsRow>
-            {allowPlain && (
-              <SettingsRow label={t('env.resource.allowPlain')} htmlFor={id + 'plain'}>
-                <input
-                  type="checkbox"
-                  className="preference-switch"
-                  id={id + 'plain'}
-                  checked={cfg.developmentPlaintext}
+            <details
+              key={kind}
+              className="environment-security"
+              open={
+                Boolean(row?.config.ca) ||
+                row?.config.developmentPlaintext === true ||
+                row?.lastCheck === 'TlsFailed'
+              }
+            >
+              <summary>{t('env.resource.security')}</summary>
+              <SettingsRow
+                label={t('env.resource.ca')}
+                htmlFor={id + 'ca'}
+                description={t('env.resource.caHint')}
+                descriptionId={id + 'ca-hint'}
+                wide
+              >
+                <textarea
+                  className="input"
+                  id={id + 'ca'}
+                  aria-describedby={id + 'ca-hint'}
+                  value={cfg.ca ?? ''}
+                  spellCheck={false}
+                  maxLength={65536}
                   onChange={(e) => {
-                    setCfg({ ...cfg, developmentPlaintext: e.target.checked });
+                    setCaError(false);
+                    setCfg({ ...cfg, ca: e.target.value });
                   }}
                 />
+                <input
+                  hidden
+                  type="file"
+                  accept=".pem,.crt,.cer"
+                  ref={caFile}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = '';
+                    if (file) void importCa(file);
+                  }}
+                />
+                <Button size="small" onClick={() => caFile.current?.click()}>
+                  {t('env.resource.chooseCa')}
+                </Button>
+                {caError && (
+                  <p role="alert" className="error-text">
+                    {t('env.resource.caFileFailed')}
+                  </p>
+                )}
               </SettingsRow>
-            )}
+              {allowPlain && (
+                <SettingsRow label={t('env.resource.allowPlain')} htmlFor={id + 'plain'}>
+                  <input
+                    type="checkbox"
+                    className="preference-switch"
+                    id={id + 'plain'}
+                    checked={cfg.developmentPlaintext}
+                    onChange={(e) => {
+                      setCfg({ ...cfg, developmentPlaintext: e.target.checked });
+                    }}
+                  />
+                </SettingsRow>
+              )}
+            </details>
           </>
         )}
         <SettingsRow label={t('env.enabled')} htmlFor={id + 'enabled'}>
@@ -624,7 +705,7 @@ function ResourceEditor({
         <Button disabled={busy} onClick={onCancel}>
           {t('env.cancel')}
         </Button>
-        <Button type="submit" variant="primary" disabled={busy}>
+        <Button type="submit" variant="primary" disabled={busy || readingCa}>
           {t('env.save')}
         </Button>
       </div>

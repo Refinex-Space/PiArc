@@ -14,6 +14,8 @@ import { wellFormedJson } from '../protocol/well-formed.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject, parseReview } from '../runtime/items.js';
 import { readPathCandidates, resolveToolPath } from '../tools/paths.js';
+import { reminderMessage } from './reminders.js';
+import { environmentNotice } from './prompts/environments.js';
 import type { HookNote } from './hooks.js';
 
 export const DECLINED_ENTRY = 'piarc.toolDeclined';
@@ -269,7 +271,28 @@ export function policyGate(
     const removed = new Set<string>();
     let environmentRegistered = false;
     let computerRegistered = false;
+    let environmentContext: string | undefined;
+    // This selection belongs to this run only. Rebuild it on resume or change,
+    // without persisting old availability or resource details in the conversation.
+    pi.on('context', ({ messages }) => {
+      if (!environmentContext) return;
+      const user = messages.findLastIndex((message) => message.role === 'user');
+      const entry = {
+        role: 'custom' as const,
+        timestamp: Date.now(),
+        ...reminderMessage([
+          {
+            key: 'environment:selection',
+            type: 'inputReferences',
+            source: 'session environment',
+            text: environmentContext,
+          },
+        ]),
+      };
+      return { messages: [...messages.slice(0, user + 1), entry, ...messages.slice(user + 1)] };
+    });
     pi.on('before_agent_start', async () => {
+      environmentContext = undefined;
       const active = pi.getActiveTools();
       const names = [...new Set([...active, ...removed])];
       try {
@@ -283,6 +306,10 @@ export function policyGate(
               ? {
                   denied: new Set<string>(value.denied),
                   environment: value.environmentAvailable === true,
+                  selection:
+                    typeof value.selectedEnvironment === 'string'
+                      ? value.selectedEnvironment
+                      : undefined,
                   computer: value.computerAvailable === true,
                 }
               : undefined,
@@ -307,6 +334,8 @@ export function policyGate(
         if (result.environment && !result.denied.has('Environment')) next.push('Environment');
         if (next.length !== active.length || next.some((v, i) => active[i] !== v))
           pi.setActiveTools(next);
+        if (result.selection)
+          environmentContext = environmentNotice(result.selection, next.includes('Environment'));
       } catch (error) {
         if (environmentRegistered || computerRegistered)
           pi.setActiveTools(

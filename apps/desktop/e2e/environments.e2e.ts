@@ -89,6 +89,26 @@ test('environment metadata survives navigation and deleting it needs native cons
   await expect(header.getByRole('button', { name: 'Add resource', exact: true })).toBeVisible();
   await pane.getByRole('button', { name: 'Add resource' }).click();
   const editor = pane.locator('form');
+  const security = editor.locator('summary').filter({ hasText: 'Connection security' });
+  const ca = editor.getByLabel('CA certificate (PEM)', { exact: true });
+  await expect(security).toBeVisible();
+  await expect(ca).toBeHidden();
+  await security.press('Enter');
+  await expect(ca).toBeVisible();
+  const file = editor.locator('input[type=file]');
+  await file.setInputFiles({
+    name: 'invalid.pem',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('invalid'),
+  });
+  await expect(editor.getByRole('alert')).toContainText('Could not import');
+  await file.setInputFiles(
+    path.join(import.meta.dirname, '../../../crates/piarc-testkit/fixtures/tls/ca.test.crt'),
+  );
+  await expect(ca).toHaveValue(/-----BEGIN CERTIFICATE-----/);
+  await expect(editor.getByRole('alert')).toHaveCount(0);
+  await security.press('Enter');
+  await expect(ca).toBeHidden();
   await editor.getByLabel('Resource name').fill('Synthetic billing');
   await editor.getByLabel('Stable alias').fill('billing');
   await editor.getByLabel('Host', { exact: true }).fill('localhost');
@@ -125,6 +145,8 @@ test('environment metadata survives navigation and deleting it needs native cons
   expect(placements.child).toBeGreaterThan(placements.group);
   expect(Math.abs(placements.groupMenu - placements.childMenu)).toBeLessThanOrEqual(1);
   await pane.getByRole('button', { name: 'Edit resource Synthetic billing', exact: true }).click();
+  await expect(ca).toBeVisible();
+  await expect(ca).toHaveValue(/-----BEGIN CERTIFICATE-----/);
   await expect(editor.locator('.environment-actions button')).toHaveText(['Cancel', 'Save']);
   await editor.getByRole('button', { name: 'Cancel', exact: true }).click();
   const removeResource = pane.getByRole('menuitem', {

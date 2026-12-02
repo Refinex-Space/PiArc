@@ -3780,6 +3780,10 @@ export interface PolicyToolsResult {
    * Core found usable resources in the current session's trusted environment.
    */
   environmentAvailable?: boolean;
+  /**
+   * Display name of the trusted main session's selection, including an empty usable scope.
+   */
+  selectedEnvironment?: string | null;
 }
 /**
  * Request for `models/list`.

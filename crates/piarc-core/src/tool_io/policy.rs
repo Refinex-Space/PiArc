@@ -378,11 +378,8 @@ impl ToolIo {
                     .is_some()
             })
             .collect();
-        let environment_available = settings.trust().is_trusted()
-            && rules
-                .whole_tool(piarc_policy::rules::Behavior::Deny, "Environment")
-                .is_none()
-            && crate::sessions::environment_runtime::available(
+        let selection = if settings.trust().is_trusted() {
+            crate::sessions::environment_runtime::selection(
                 &services.storage,
                 s.subagent
                     .as_ref()
@@ -390,10 +387,20 @@ impl ToolIo {
                 s.project(),
             )
             .await
-            .map_err(|e| e.to_error_object())?;
+            .map_err(|e| e.to_error_object())?
+        } else {
+            None
+        };
+        let environment_available = selection.as_ref().is_some_and(|(_, available)| *available)
+            && rules
+                .whole_tool(piarc_policy::rules::Behavior::Deny, "Environment")
+                .is_none();
         to_value(&PolicyToolsResult {
             denied,
             environment_available,
+            selected_environment: selection
+                .filter(|_| s.subagent.is_none())
+                .map(|(name, _)| name),
             computer_available: settings.trust().is_trusted()
                 && s.subagent.is_none()
                 && self.computer.ready(s.project())

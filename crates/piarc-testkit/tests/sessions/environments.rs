@@ -57,6 +57,141 @@ async fn create_in(
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn selected_environment_reaches_first_request_without_revealing_private_resources() {
+    let env = Env::new("env-selection-context").await;
+    let (core, _) = env.start(env.config(&[]));
+    let (scope, id) = create(&env, &core, json!({"host":"private-host.invalid","port":3306,"database":"private_schema","user":"private_user","developmentPlaintext":false})).await;
+    request!(
+        core,
+        replace_resource_secret,
+        &scope,
+        id.clone(),
+        1,
+        Some("fixture-private-password".into())
+    )
+    .unwrap();
+    shutdown(core).await;
+    let script = json!({"id":"env-native","steps":[{"text":"Checked."},{"tool_calls":[{"name":"Environment","id":"discover","input":{"op":"list"}}]},{"text":"Found it."},{"text":"Done."}]});
+    let (core, mock, events, session) = start_script(&env, &script).await;
+    let turn = crate::prompt(
+        &core,
+        &session,
+        &crate::support::prompt_text("What is in my development database?", "env-native"),
+    )
+    .await;
+    assert_eq!(
+        events.turn_completed(&session, &turn).await["status"],
+        "completed"
+    );
+    let first = mock.records()[0].body_json().unwrap();
+    assert!(
+        !first["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Environment")
+    );
+    let messages = first["messages"].to_string();
+    assert!(
+        messages.contains("No resources are available to this session"),
+        "missing selected-environment notice"
+    );
+    assert!(messages.contains("Dev") && messages.contains("Docker"));
+    for private in [
+        "business",
+        "private-host.invalid",
+        "private_schema",
+        "private_user",
+        "fixture-private-password",
+        &id,
+    ] {
+        assert!(!messages.contains(private));
+    }
+    let rows = request!(core, environment_resources, &scope).unwrap();
+    let row = &rows[0];
+    let mut fields = row["fields"].clone();
+    fields["agentAccess"] = json!(true);
+    let edit = json!({"op":"update","kind":"mysql","id":id,"revision":row["revision"],"fields":fields,"config":row["config"]});
+    request!(core, edit_environment_resource, &scope, &edit.to_string()).unwrap();
+    let turn = crate::prompt(
+        &core,
+        &session,
+        &crate::support::prompt_text("What services can I use now?", "env-native"),
+    )
+    .await;
+    assert_eq!(
+        events.turn_completed(&session, &turn).await["status"],
+        "completed"
+    );
+    let calls = mock.records();
+    let visible = calls[1].body_json().unwrap();
+    assert!(
+        visible["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Environment")
+    );
+    assert!(
+        visible["messages"]
+            .to_string()
+            .contains("start with Environment list")
+    );
+    assert!(
+        !visible["messages"]
+            .to_string()
+            .contains("No resources are available to this session")
+    );
+    let result = calls[2].body_json().unwrap();
+    let catalog = tool_result(&result["messages"], "discover");
+    assert!(catalog.contains("business") && catalog.contains(&id));
+    for private in [
+        "private-host.invalid",
+        "private_schema",
+        "private_user",
+        "fixture-private-password",
+    ] {
+        assert!(!result["messages"].to_string().contains(private));
+    }
+
+    let target: Value = serde_json::from_str(&scope).unwrap();
+    let path = std::path::PathBuf::from(target["workspace"].as_str().unwrap());
+    let choices = request!(core, environment_choices, path, Some(session.clone()), None).unwrap();
+    let deselect = json!({"environment":null,"owner":target["owner"],"fingerprint":target["fingerprint"],"revision":choices["revision"]});
+    request!(
+        core,
+        select_environment,
+        session.clone(),
+        &deselect.to_string()
+    )
+    .unwrap();
+    let turn = crate::prompt(
+        &core,
+        &session,
+        &crate::support::prompt_text("And now?", "env-native"),
+    )
+    .await;
+    assert_eq!(
+        events.turn_completed(&session, &turn).await["status"],
+        "completed"
+    );
+    let cleared = mock.records().last().unwrap().body_json().unwrap();
+    assert!(
+        !cleared["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Environment")
+    );
+    assert!(
+        !cleared["messages"]
+            .to_string()
+            .contains("Selected PiArc environment (label)")
+    );
+    shutdown(core).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn rotating_and_clearing_resource_credentials_never_returns_them_to_settings() {
     let env = Env::new("env-credentials").await;
     let (core, _) = env.start(env.config(&[]));

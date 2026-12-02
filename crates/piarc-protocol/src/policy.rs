@@ -656,6 +656,9 @@ pub struct PolicyToolsResult {
     /// Core found usable resources in the current session's trusted environment.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub environment_available: bool,
+    /// Display name of the trusted main session's selection, including an empty usable scope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selected_environment: Option<String>,
     /// A paired desktop is available to this trusted local main session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub computer_available: bool,
