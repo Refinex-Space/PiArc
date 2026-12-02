@@ -198,6 +198,8 @@ describe('i18n', () => {
             user: 'reader',
             access: 'off',
             description: 'Read-only reporting',
+            family: 'Purple',
+            hex: '#5f3dc4',
           }),
         ).not.toThrow();
       }
