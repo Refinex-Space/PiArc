@@ -6,18 +6,34 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
+### Added
+
+- Enable Computer Use in Settings to let the agent observe and operate supported desktop apps after your approval. Use `@` to select an app, and pause or take over from the tool card.
+- Attach files to a conversation and work with Word, Excel, PowerPoint and PDF content using built-in skills. Supported Office and PDF files can also be opened in the project preview.
+- Open the conversation outline to jump between your messages in long sessions.
+- Choose a custom accent color from the palette or enter a hex value in Appearance.
+
 ### Changed
 
-- Local hot-reload startup no longer opens a blank window when the browser script host refreshes its Vite dependency cache.
-
 - Browser selection and annotation notes now use the conversation composer’s layout, with a compact add-to-conversation control inside the note.
-
-- Browser verification tasks now use separate temporary site storage. You can review a manual step, hand its page back, collect selections across pages and see the expected and observed text of a browser check.
-
+- Browser verification tasks use separate temporary site storage. You can review a manual step, hand its page back, collect selections across pages and see the expected and observed results of a browser check.
+- The browser start page lets you enter an address or open a local HTML file. The project preview is available before you send the first message.
+- Reference a slash command while writing a message, and see where commands and skills come from. Skills settings offer direct access to the actions available for each skill.
 - Expand an environment in Settings to see its resources, edit one by name, or open its action menu.
 - Manage Oracle, Redis, Elasticsearch, HTTP, Nacos and metadata-only resources alongside MySQL. Review scoped writes, view read results locally, and approve selected data for analysis or transfer.
 - Git Changes defaults to uncommitted changes when the session has no saved comparison. Choose All changes to review the entire branch.
 - Git column dividers, the session rail and the browser console now show a thin line while keeping a wider drag target.
+- Single-choice pickers use consistent styling across the app.
+
+### Fixed
+
+- Fixed a blank window when launching from source in hot-reload mode.
+
+### Security
+
+- Updated the build toolchain’s archive dependency to address high-severity advisories.
 
 ## [1.1.0] - 2026-12-01
 
@@ -58,6 +74,7 @@ Each version's entries are also the release notes shown in the app. How to write
 - English and Simplified Chinese, light and dark themes, keyboard-first and screen-reader friendly.
 - A first-run guide that connects a model in a minute.
 
-[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Refinex-Space/PiArc/releases/tag/v1.0.0

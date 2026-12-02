@@ -17,7 +17,7 @@
 
 macOS 两目标都已构建 Release 应用、DMG 与 ZIP。正式包的布局检查覆盖独立权限宿主签名、worker 哈希、实际目标架构、逐组件 notices 和审计收据。DMG 挂载后独立验签，分别读取 DMG、ZIP 中的 worker 比较 SHA-256。Windows 两目标的交叉检查使用项目的 C 占位工具，仅覆盖 Rust 编译与条件代码；未在 macOS 上链接或运行 Windows 产物。[产品验收记录](evidence/computer-use/product.json)
 
-2026-12-02 已按维护者批准，仅覆盖 `@earendil-works/pi-coding-agent@1.5.2` 的 `minimatch` 到 11.0.8。干净安装后从 Pi 包内解析到该版本。原先阻断发布的 `GHSA-cf2h-pxjq-68xw` 已从 npm 报告消失。重新执行整仓审计时，开发依赖 `node-gyp → tar@7.5.23` 命中另一条高危公告，仍阻断发布。未增加安全例外。[minimatch 公告](https://github.com/advisories/GHSA-cf2h-pxjq-68xw) · [tar 公告](https://github.com/advisories/GHSA-25mm-r35j-6hgm)
+2026-12-02 已按维护者批准，仅覆盖 `@earendil-works/pi-coding-agent@1.5.2` 的 `minimatch` 到 11.0.8。干净安装后从 Pi 包内解析到该版本，整仓 npm 审计不再报告 `GHSA-cf2h-pxjq-68xw`。随后发现构建依赖 `node-gyp → tar@7.5.23` 命中高危公告。1.2.0 的发布分支仅将这条链上的 `tar` 锁到 8.0.5，并回移上游的流式解压改动。整仓依赖审计以及 Node 头文件的真实下载、解压和校验通过。[minimatch 公告](https://github.com/advisories/GHSA-cf2h-pxjq-68xw) · [tar 公告](https://github.com/advisories/GHSA-25mm-r35j-6hgm) · [node-gyp 上游修复](https://github.com/nodejs/node-gyp/pull/3396)
 
 Windows 产品服务和 worker 均核对继承管道的实际创建进程。未获准父进程与公开 CLI 参数应在分派前被拒绝。运行 `windows_probe.py --package <安装包目录>` 检查真实二进制。多个窗口需要额外的本机确认；同名或空标题无法消歧时停止。已观察到验收副本接受启用确认并在重启后保留开关。首轮选择应用时出现 `pairingExpired`。修正后的 Core 分开计时宿主启动和人工选择；自动测试验证在 120 秒后收到有效确认仍能连接，未出现已验证宿主时仍超时。隔离的本机 Qwen 实际生成了符合 Computer 契约的调用。打包应用中从应用提及开始的模型任务另记结果。
 
@@ -55,7 +55,7 @@ Windows 11 Pro 26300、x64、单显示器 1920 × 1080 缩放 150%。按测试�
 
 界面同步改为：桌面操作详情位于展开后的调用正文，候选行右对齐来源并显示应用图标（UWP 图标由服务在进程内读取），输入框与已发送消息的应用胶囊显示本窗口已取得的图标，应用目录按 30 秒缓存供搜索使用。
 
-与测试规范的偏差：只有带 UAC 的管理员账户，PiArc、服务与 worker 运行在 Medium 完整性，独立普通账户未测；只有一台显示器，跨 DPI 移窗未测；Velopack Setup 1.2.161 处理 `-- <参数>` 时 panic，安装时改为只给 Setup 进程设隔离的 `LOCALAPPDATA`，安装位置不受影响；系统缺少 MSVC Spectre 缓解库时 driver 无法构建，已写入[自建配方](../../third-party/cua-driver/README.md)。Windows worker 在随机命名的目录中编译，同一源码两次构建摘要不同，以各自的 `build.json` 为准。未测项目与发布阻塞（`node-gyp → tar@7.5.23` 高危公告，未增加例外）见证据文件。
+与测试规范的偏差：只有带 UAC 的管理员账户，PiArc、服务与 worker 运行在 Medium 完整性，独立普通账户未测；只有一台显示器，跨 DPI 移窗未测；Velopack Setup 1.2.161 处理 `-- <参数>` 时 panic，安装时改为只给 Setup 进程设隔离的 `LOCALAPPDATA`，安装位置不受影响；系统缺少 MSVC Spectre 缓解库时 driver 无法构建，已写入[自建配方](../../third-party/cua-driver/README.md)。Windows worker 在随机命名的目录中编译，同一源码两次构建摘要不同，以各自的 `build.json` 为准。其余未测项目和验收当日发现的依赖告警保留在证据文件中。
 
 复现观察：在测试账号的桌面运行 `powershell -NoProfile -STA -File docs/research/scripts/computer-use/windows-observer.ps1 -Out <decoy.jsonl>` 与 `powershell -NoProfile -File docs/research/scripts/computer-use/windows-observer.ps1 -Display -Hwnd <计算器框架句柄> -Out <display.jsonl>`。前者显示干扰窗口并采样前台与指针，不调用 UI Automation；后者只读取该框架的显示区。两者每 5 秒写心跳，任一记录断档即视为该轮无效。计算器开着时，`cargo test ... --bin piarc-computer-service -- --ignored live_calculator` 复核框架解析与图标读取。
 
