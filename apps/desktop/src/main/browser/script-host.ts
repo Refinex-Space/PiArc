@@ -6,6 +6,7 @@
 
 import { WebContentsView, type Session, type WebContents } from 'electron';
 
+import type { Translator } from '../../shared/i18n/index.js';
 import type { BrowserRunAnswer } from '@piarc/protocol';
 
 import { BROWSER_HOST_RUN_CHANNEL, type BrowserHostRun } from '../../shared/browser-host.js';
@@ -36,6 +37,7 @@ export interface AgentRun {
 }
 
 export interface ScriptHostDeps {
+  translator(): Translator;
   readonly partitions: BrowserPartitions;
   readonly bindings: HostBindings;
   readonly spaces: AgentSpaces;
@@ -53,6 +55,7 @@ interface Active extends HostRun {
   readonly view: WebContentsView;
   output: string;
   ended: boolean;
+  paused?: boolean;
 }
 
 export class ScriptHosts {
@@ -68,13 +71,13 @@ export class ScriptHosts {
   /** Whether `contents` is the host of a run in progress (the IPC channel's check). */
   isHost(contents: WebContents): boolean {
     const active = this.#active.get(contents.id);
-    return active !== undefined && !active.ended;
+    return active !== undefined && !active.ended && !active.paused;
   }
 
   /** A binding call from a host. */
   async call(sender: WebContents, request: unknown): Promise<unknown> {
     const active = this.#active.get(sender.id);
-    if (active === undefined || active.ended) throw new Error('The run has ended');
+    if (active === undefined || active.ended || active.paused) throw new Error('The run has ended');
     if (
       typeof request === 'object' &&
       request !== null &&
@@ -98,6 +101,7 @@ export class ScriptHosts {
         runId: run.runId,
         caller: {
           sessionId: run.sessionId,
+          executor: run.callSessionId,
           ...(run.workspace === undefined ? {} : { workspace: run.workspace }),
           ...(run.agentType === undefined ? {} : { agentType: run.agentType }),
           touched: new Set(),
@@ -143,6 +147,8 @@ export class ScriptHosts {
         resolve({
           ...outcome,
           output: outcome.output + permissionNote(active.refusedPermissions),
+          ...(active.waitingForUser ? { waitingForUser: true } : {}),
+          ...(active.checks?.length ? { checks: active.checks } : {}),
           ...(active.images.length === 0 ? {} : { images: active.images }),
           ...(active.blockedHosts.size === 0 ? {} : { blockedHosts: [...active.blockedHosts] }),
           // For the audit row only: Core keeps both out of the model's result.
@@ -170,6 +176,7 @@ export class ScriptHosts {
         });
       });
       host.once('render-process-gone', (_event, details) => {
+        if (active.paused) return;
         end({
           output: active.output,
           error: {
@@ -219,6 +226,49 @@ export class ScriptHosts {
    */
   stop(run: HostRun): void {
     this.#stops.get(run.runId)?.();
+  }
+
+  /** A takeover interrupts the script. A live child receives the return on its original call. */
+  takenOver(run: HostRun, space: string): void {
+    const active = this.#byRun.get(run.runId);
+    if (!active || active.ended) return;
+    const finish = this.#endings.get(run.runId);
+    if (run.callSessionId === run.caller.sessionId) {
+      finish?.({
+        output: active.output,
+        error: {
+          name: 'ControlError',
+          code: 'EGO_TASK_SPACE_USER_IN_CONTROL',
+          message: this.deps.translator().t('browser.agent.waitForReturn'),
+        },
+      });
+      return;
+    }
+    active.paused = true;
+    const waiting = this.deps.spaces.waitForHandBack(run.caller.sessionId, space);
+    this.#discard(active.view);
+    void waiting.then((returned) => {
+      if (active.ended) return;
+      finish?.(
+        returned
+          ? {
+              output:
+                active.output +
+                '\n' +
+                this.deps
+                  .translator()
+                  .t('browser.agent.handedBack', { space: space.replace(/^agent-/u, '') }),
+            }
+          : {
+              output: active.output,
+              error: {
+                name: 'ControlError',
+                code: 'PIARC_STOPPED',
+                message: this.deps.translator().t('browser.agent.requestCancelled'),
+              },
+            },
+      );
+    });
   }
 
   /** Core cancelled the run (interrupt, session closed, Core's own timeout). */

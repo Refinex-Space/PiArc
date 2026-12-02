@@ -1,0 +1,30 @@
+{
+  "id": "browser-worker-billing",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "ask-billing",
+          "name": "Browser",
+          "input": {
+            "script": "const s=await taskSpace(\"Checkout\");const p=s.page(\"p1\");await p.evaluate(()=>{const h=document.createElement(\"h1\");h.textContent=\"billing\";document.body.append(h);});await s.handOff(\"Check billing\");"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "verify-billing",
+          "name": "Browser",
+          "input": {
+            "script": "const s=await taskSpace(\"Checkout\");const p=s.page(\"p1\");await p.verifyText(\"h1\",\"billing\");await s.finish({keep:[]});"
+          }
+        }
+      ]
+    },
+    {
+      "text": "billing verified."
+    }
+  ]
+}

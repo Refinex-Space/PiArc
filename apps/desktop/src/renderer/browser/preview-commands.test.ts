@@ -71,6 +71,14 @@ describe('preview commands', () => {
     stop();
   });
 
+  it('retains each page and tab when sending picks from different routes', () => {
+    const alpha = pick();
+    const beta = { ...alpha, tab: 'tab-2', context: { ...alpha.context, url: 'http://h/Beta' } };
+    const items = trayItems([alpha, beta].map((entry) => ({ pick: entry, comment: '' })));
+    expect(items[1]?.data).toContainEqual(['page', 'http://h/Beta']);
+    expect(items[1]?.data).toContainEqual(['tab', 'tab-2']);
+  });
+
   it('numbers the tray’s cards in order', () => {
     expect(
       trayItems([

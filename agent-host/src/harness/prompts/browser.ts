@@ -57,6 +57,9 @@ export const BROWSER_DESCRIPTION = [
     'All times are milliseconds.',
   '',
   '## Observe, then act',
+  '- For a functional check, name the expected user-visible result before acting. Use page.verifyText(cssSelector, expectedText) on the resulting page. It measures one visible element and records both values in the transcript. A successful script exit alone is not a passed test. When a check fails, inspect the relevant console or request events and attach the minimum screenshot needed. After a hand-back, observe the same page again before asserting or taking another action.',
+  '- taskSpace() creates your first verification space or resumes your only active space. If several are open, select the numeric ID for this goal. Routine checks do not need human intervention. Ask for a person only for a step they must complete.',
+  '- A new task space has temporary site storage. To work with an existing signed-in page ask the user to share that tab. Use servers() to discover the session preview and startServer(name) only when needed.',
   '- Collect only the page state you need for the next decision: a snapshot for structure and ' +
     'targets, a screenshot to check how it looks. Do not take both by habit.',
   '- `await page.snapshot()` prints the accessibility tree of the viewport with refs like ' +
@@ -103,7 +106,7 @@ export const BROWSER_DESCRIPTION = [
     '`EGO_TASK_SPACE_USER_IN_CONTROL` means stop: do not retry or work around it; say what ' +
     'you were doing and wait. When the user must act (sign in, CAPTCHA, two-factor, a ' +
     'permission prompt), call `await task.handOff("what to do")`, end the call and tell the ' +
-    'user; resume later with `await takeOverTaskSpace(id)`. Never guess credentials.',
+    'user; resume only after the user hands the space back, then observe the same page with `await taskSpace(id)`. Never guess credentials.',
   '- The user’s own tabs are not yours. A tab the user shares with you appears as a space ' +
     'named "Shared: …": claim it with `await claimTaskSpace(id)` and adopt its tab. It stays ' +
     'the user’s page, so `finish()` leaves it open. Pages in your spaces get no permission ' +

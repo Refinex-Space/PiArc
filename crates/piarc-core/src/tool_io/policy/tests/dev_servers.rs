@@ -433,3 +433,102 @@ async fn the_port_scan_finds_a_background_commands_listener() {
         "{after:?}"
     );
 }
+
+#[tokio::test]
+async fn worktree_worker_previews_its_own_checkout_when_the_parent_runs_the_same_config() {
+    use piarc_protocol::subagent::{SubagentIsolation, SubagentStartParams};
+    let f = Fixture::new().await;
+    let port = free_port();
+    launch_file(&f,&json!({"configurations":[{"name":"web","runtimeExecutable":"node","runtimeArgs":["server.js"],"env":{"PORT":port.to_string()},"cwd":"${workspaceFolder}","port":port,"autoPort":true}]}),true).await;
+    init_preview_repository(&f.work);
+    let parent =
+        f.io.start_dev_server(start("web", true))
+            .await
+            .expect("parent ready");
+    assert_eq!(parent.status, DevServerStatus::Ready, "{parent:?}");
+    let child = "browser-worker";
+    let info =
+        f.io.start_subagent(SubagentStartParams {
+            session_id: child.into(),
+            parent_session_id: SESSION.into(),
+            tool_call_id: "fork".into(),
+            agent_type: "general-purpose".into(),
+            description: None,
+            cwd: f.work.display().to_string(),
+            session_file: None,
+            model: None,
+            background: false,
+            isolation: Some(SubagentIsolation::Worktree),
+        })
+        .await
+        .expect("child");
+    let dir = std::path::PathBuf::from(info.cwd.expect("worker cwd"));
+    std::fs::write(
+        dir.join("server.js"),
+        format!("require('node:fs').writeFileSync('worker-served','ok');\n{SERVER}"),
+    )
+    .expect("worker file");
+    let view = f.io.launch_view(child).await.expect("child view");
+    assert_eq!(
+        std::fs::canonicalize(&view.configs[0].cwd).expect("cwd"),
+        std::fs::canonicalize(&dir).expect("tree")
+    );
+    assert!(
+        view.servers.is_empty(),
+        "parent server must not satisfy a child checkout"
+    );
+    let child_io = f.io.session(child).expect("registered");
+    lock(&child_io.running).insert(format!("browser:{CALL}"), CancellationToken::new());
+    let request = DevServerStart {
+        session_id: SessionId(SESSION.into()),
+        agent: Some(DevServerAgent {
+            session_id: SessionId(child.into()),
+            tool_call_id: CALL.into(),
+        }),
+        wait: true,
+        ..start("web", true)
+    };
+    let io = f.io.clone();
+    let job = tokio::spawn(async move { io.start_dev_server(request).await });
+    let card = f.pending_of(child).await;
+    f.io.answer_approval(answer(&card, ApprovalDecision::AllowOnce))
+        .await
+        .expect("approve");
+    let started = job.await.expect("start task").expect("child ready");
+    assert_eq!(started.status, DevServerStatus::Ready, "{started:?}");
+    assert_ne!(started.port, parent.port);
+    assert!(dir.join("worker-served").is_file());
+    f.io.stop_dev_server(child, "web")
+        .await
+        .expect("stop child");
+    assert!(answers(parent.port));
+    f.io.stop_dev_server(SESSION, "web")
+        .await
+        .expect("stop parent");
+}
+
+fn init_preview_repository(root: &std::path::Path) {
+    for args in [
+        vec!["init", "-q"],
+        vec!["add", "."],
+        vec![
+            "-c",
+            "user.email=test@example.invalid",
+            "-c",
+            "user.name=Fixture",
+            "commit",
+            "-qm",
+            "Fixture",
+        ],
+    ] {
+        assert!(
+            std::process::Command::new("git")
+                .current_dir(root)
+                .args(args)
+                .output()
+                .expect("git")
+                .status
+                .success()
+        );
+    }
+}

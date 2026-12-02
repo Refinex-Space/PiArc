@@ -35,7 +35,10 @@ import type { CdpSend } from './snapshot.js';
 /** What the picker needs from the browser service. */
 export interface PickHost {
   /** The tab's page and address, when it has one. */
-  page(sessionId: string, tab: string): { contents: WebContents; url: string } | undefined;
+  page(
+    sessionId: string,
+    tab: string,
+  ): { contents: WebContents; url: string; revision: number } | undefined;
   /** The session's workspace: source files must be inside it. */
   workspace(sessionId: string): string | undefined;
   /** An agent's call drives the tab's Space now (B2.5.1). */
@@ -210,6 +213,25 @@ export class BrowserPicker {
     if (pick !== undefined) this.host.deliver(sessionId, 'collect', pick);
   }
 
+  /** A physical Enter while picking captures the focused page element; Tab moves focus normally. */
+  async pickFocused(sessionId: string): Promise<void> {
+    const active = this.#active.get(sessionId);
+    if (!active || this.host.driven(sessionId, active.tab)) return;
+    const send = sender(active.contents);
+    const doc = await send('DOM.getDocument', { depth: 0 });
+    if (!isRecord(doc) || !isRecord(doc.root)) return;
+    const node = await send('DOM.querySelector', { nodeId: doc.root.nodeId, selector: ':focus' });
+    if (!isRecord(node) || !node.nodeId) return;
+    const reply = await send('DOM.describeNode', { nodeId: node.nodeId });
+    if (
+      this.#active.get(sessionId) === active &&
+      isRecord(reply) &&
+      isRecord(reply.node) &&
+      typeof reply.node.backendNodeId === 'number'
+    )
+      await this.#picked(sessionId, active, reply.node.backendNodeId);
+  }
+
   /** A screenshot of the tab's page (B3.3, B3.4). */
   async capture(sessionId: string, tab: string, kind: BrowserCaptureKind): Promise<BrowserImage> {
     const contents = this.host.page(sessionId, tab)?.contents;
@@ -266,6 +288,7 @@ export class BrowserPicker {
     /** Also the visible page, for the panel's in-place card (collected picks). */
     withFrame: boolean,
   ): Promise<BrowserPick | undefined> {
+    const revision = this.host.page(sessionId, tab)?.revision;
     const send = sender(contents);
     try {
       const isolated = await this.#resolve(send, backendNodeId, true);
@@ -297,8 +320,17 @@ export class BrowserPicker {
       const image =
         clip === undefined ? undefined : await captureClip(send, clip).catch(() => undefined);
       const frame = withFrame ? await captureVisible(send).catch(() => undefined) : undefined;
+      if (revision === undefined || this.host.page(sessionId, tab)?.revision !== revision)
+        return undefined;
       return {
         id: randomUUID(),
+        documentRevision: revision,
+        capturedAt: new Date().toISOString(),
+        ...(frame && facts.dpr > 0
+          ? {
+              viewport: `${String(Math.round(frame.width / facts.dpr))} × ${String(Math.round(frame.height / facts.dpr))} CSS px`,
+            }
+          : {}),
         tab,
         context: buildContext(url, facts, framework, accessibility, box, source),
         ...(image === undefined ? {} : { image }),

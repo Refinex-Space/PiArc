@@ -27,12 +27,15 @@ import {
 import { embedAppIntents } from './packaging/app-intents.mjs';
 import { copySpeechAssets, SPEECH_DIR } from './packaging/speech-layout.mjs';
 import { MakerHdiutilDmg } from './packaging/maker-dmg.mjs';
+import { applyNodeGypTarBackport } from './packaging/node-gyp-tar.mjs';
 import { copyVelopackRuntime } from './packaging/velopack-runtime.mjs';
 import { resealElectron, signResourcesAndBundle } from './packaging/macos-sign.mjs';
 import { stripLocalSymbols, trimElectronLocales } from './packaging/trim.mjs';
 
 const flavor = parseBuildFlavor(process.env.PIARC_BUILD_FLAVOR);
 const repoRoot = path.join(import.meta.dirname, '..', '..');
+
+applyNodeGypTarBackport();
 
 /**
  * Copies the Core module of this flavor into the app as `native/<name>`. The main process

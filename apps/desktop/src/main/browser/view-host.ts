@@ -102,13 +102,13 @@ export class ViewHost {
   }
 
   /** Keeps `view` running in the hidden parking window at `size`. */
-  park(view: WebContentsView, size?: { width: number; height: number }): void {
+  park(view: WebContentsView, size?: { width: number; height: number }, rendering = true): void {
     const parking = this.parking();
     this.attach(view, parking);
     const width = size?.width ?? 1280;
     const height = size?.height ?? 800;
     view.setBounds({ x: 0, y: 0, width: Math.max(width, 1), height: Math.max(height, 1) });
-    view.setVisible(true);
+    view.setVisible(rendering);
   }
 
   /** Removes `view` from whatever window holds it. */

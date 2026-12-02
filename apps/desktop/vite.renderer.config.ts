@@ -15,6 +15,8 @@ import { defineConfig } from 'vite';
 const RELEASE_BUILD = process.env.PIARC_BUILD_FLAVOR === 'release';
 
 export default defineConfig({
+  // Forge serves both renderers at once. Vite replaces the optimizer metadata in this directory.
+  cacheDir: path.join(import.meta.dirname, 'node_modules', '.vite', 'main_window'),
   define: { __PIARC_RELEASE_BUILD__: JSON.stringify(RELEASE_BUILD) },
   root: path.join(import.meta.dirname, 'src', 'renderer'),
   build: {

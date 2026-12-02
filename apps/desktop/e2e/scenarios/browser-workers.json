@@ -1,0 +1,30 @@
+{
+  "id": "browser-workers",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "start-billing",
+          "name": "Agent",
+          "input": {
+            "description": "Check billing",
+            "prompt": "Review billing. [[piarc-scenario:browser-worker-billing]]",
+            "subagent_type": "reviewer"
+          }
+        },
+        {
+          "id": "start-shipping",
+          "name": "Agent",
+          "input": {
+            "description": "Check shipping",
+            "prompt": "Review shipping. [[piarc-scenario:browser-worker-shipping]]",
+            "subagent_type": "reviewer"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Both workers returned."
+    }
+  ]
+}

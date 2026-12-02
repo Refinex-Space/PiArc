@@ -973,9 +973,21 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
 }
 
 /* Accent (ADR-0104): a quiet trigger with the swatch, the menu's swatches, and for a custom
-   color the system picker behind a swatch plus a short hex field. Swatches follow the color
+   color an anchored palette (ADR-0130). Swatches follow the color
    mode through `light-dark()` (the token sheet sets `color-scheme` per mode). */
+.settings-row:has(.accent-control) {
+  flex-wrap: wrap;
+  row-gap: var(--piarc-space-2);
+}
+.settings-row:has(.accent-control) > .settings-row-copy {
+  flex-basis: 12rem;
+}
+.settings-row-control:has(> .accent-control) {
+  flex-shrink: 0;
+  max-width: 100%;
+}
 .accent-control {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: var(--piarc-space-2);
@@ -1012,47 +1024,233 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
 .accent-trigger > svg {
   color: var(--piarc-text-secondary);
 }
-.accent-picker {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--piarc-radius-md);
-  transition: background-color var(--piarc-motion-fast) var(--piarc-motion-easing);
-}
-.accent-picker:hover {
+/* The trigger is also the current raw hex value. The top-layer popover uses its
+   invoker as its implicit anchor, including when the settings column scrolls. */
+.accent-picker,
+.palette-native {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--piarc-space-2);
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
   background: var(--piarc-session-fill);
+  cursor: pointer;
 }
-.accent-picker .accent-swatch {
-  width: 16px;
-  height: 16px;
+.accent-picker {
+  height: var(--piarc-c-button-height);
+  padding-inline: var(--piarc-space-2);
 }
-.accent-picker-input {
+.accent-picker > span:last-child,
+.palette-field input {
+  font: var(--piarc-font-size-small) var(--piarc-font-mono);
+}
+.accent-picker:is(:hover, [aria-expanded='true']):enabled,
+.palette-native:hover {
+  background-color: var(--piarc-surface-hover);
+}
+.accent-picker:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.palette-sample {
+  display: block;
+  flex: none;
+  width: var(--piarc-session-mark-size);
+  aspect-ratio: 1;
+  border-radius: var(--piarc-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+}
+.accent-palette {
+  position: fixed;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline,
+    --accent-palette-center;
+  position-try-order: most-block-size;
+  justify-self: end;
+  box-sizing: border-box;
+  width: min(25rem, calc(100vw - 2 * var(--piarc-space-2)));
+  max-height: min(28rem, calc(100% - 2 * var(--piarc-space-2)));
+  margin: var(--piarc-space-2) 0;
+  padding: var(--piarc-session-pad-md);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius-card);
+  box-shadow: var(--piarc-session-popover-shadow);
+  background: var(--piarc-surface-raised);
+  color: var(--piarc-text-primary);
+  font: var(--piarc-font-size-small) var(--piarc-font-ui);
+  text-align: start;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+@position-try --accent-palette-center {
+  position-area: block-end span-all;
+  justify-self: center;
+}
+.accent-palette:popover-open {
+  display: flex;
+  flex-direction: column;
+  gap: var(--piarc-space-3);
+}
+.palette-edit,
+.palette-tools,
+.palette-presets {
+  flex: none;
+  display: flex;
+  gap: var(--piarc-space-2);
+  align-items: center;
+}
+.palette-edit > .palette-sample {
+  width: var(--piarc-size-row-height);
+  border-radius: var(--piarc-radius-button);
+}
+.palette-field,
+.palette-search,
+.palette-native {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  box-sizing: border-box;
+  height: var(--piarc-size-row-height);
+  padding-inline: var(--piarc-session-pad-sm);
+  border-radius: var(--piarc-radius-button);
+  background: var(--piarc-session-fill);
+  color: var(--piarc-text-secondary);
+}
+.palette-field,
+.palette-search {
+  flex: 1;
+  min-width: 0;
+}
+.palette-field input {
+  text-transform: uppercase;
+}
+.palette-field span {
+  font-size: var(--piarc-font-size-caption);
+}
+.palette-field input,
+.palette-search input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--piarc-text-primary);
+}
+.palette-field:focus-within,
+.palette-search:focus-within,
+.palette-native:has(:focus-visible) {
+  outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
+}
+.palette-field input[aria-invalid='true'] {
+  color: var(--piarc-text-danger);
+}
+.palette-native {
+  position: relative;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.palette-native input {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
-  border: 0;
   opacity: 0;
   cursor: pointer;
 }
-:root[data-app] .accent-picker:has(.accent-picker-input:focus-visible) {
-  outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
-  outline-offset: 1px;
+.palette-native svg,
+.palette-search svg {
+  flex: none;
+  width: var(--piarc-session-icon);
+  height: var(--piarc-session-icon);
 }
-:root[data-app][data-pointer-focus] .accent-picker:has(.accent-picker-input:focus-visible) {
-  outline: none;
+.palette-shades {
+  min-height: 3rem;
+  overflow: auto;
+  overscroll-behavior: contain;
 }
-.settings-surface .accent-hex {
-  width: 9ch;
-  font-family: var(--piarc-font-mono);
-  font-size: var(--piarc-font-size-small);
+.palette-scale,
+.palette-family {
+  display: grid;
+  grid-template-columns: 3.25rem repeat(12, minmax(0, 1fr));
+  gap: calc(var(--piarc-space-1) / 2);
+  align-items: center;
 }
-.settings-surface .accent-hex[aria-invalid='true'] {
-  color: var(--piarc-text-danger);
+.palette-scale {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding-bottom: var(--piarc-space-1);
+  background: var(--piarc-surface-raised);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-caption);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.palette-family + .palette-family {
+  margin-top: calc(var(--piarc-space-1) / 2);
+}
+.palette-family-name {
+  color: var(--piarc-text-secondary);
+}
+.palette-color {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  height: var(--piarc-session-row-small);
+  padding: 0;
+  border: 0;
+  border-radius: var(--piarc-radius-sm);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+  cursor: pointer;
+}
+.palette-color:hover {
+  outline: 1px solid var(--piarc-text-secondary);
+  outline-offset: -2px;
+}
+.palette-color svg {
+  width: var(--piarc-session-icon);
+  height: var(--piarc-session-icon);
+}
+.palette-tools > .palette-color {
+  flex: none;
+  width: var(--piarc-session-row);
+  height: var(--piarc-session-row);
+}
+.palette-presets {
+  flex-wrap: wrap;
+  padding-top: var(--piarc-space-3);
+  border-top: 1px solid var(--piarc-session-line);
+  gap: var(--piarc-space-1);
+}
+.palette-presets > span {
+  margin-inline-end: auto;
+  color: var(--piarc-text-secondary);
+}
+.palette-presets .palette-color {
+  width: var(--piarc-session-row-small);
+  border-radius: var(--piarc-radius-md);
+}
+.palette-empty {
+  padding: var(--piarc-space-3);
+  margin: 0;
+  text-align: center;
+  color: var(--piarc-text-secondary);
+}
+@media (forced-colors: active) {
+  .palette-color,
+  .palette-sample {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
 }
 .menu-item-line > .accent-swatch {
   margin-inline-end: var(--piarc-space-1);

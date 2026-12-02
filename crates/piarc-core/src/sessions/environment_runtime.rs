@@ -17,11 +17,11 @@ use super::environment_resources::Target;
 use crate::error::Result;
 use crate::storage::Storage;
 
-pub(crate) async fn bound(
+async fn bound(
     storage: &Storage,
     session: &str,
     workspace: &Path,
-) -> Result<Option<(Target, i64)>> {
+) -> Result<Option<(Target, i64, String)>> {
     let project = workspace.to_owned();
     let id = session.to_owned();
     storage
@@ -60,26 +60,33 @@ pub(crate) async fn bound(
                     environment_revision: env.revision,
                 },
                 binding.revision,
+                env.fields.name,
             )))
         })
         .await?
 }
 
-pub(crate) async fn available(storage: &Storage, session: &str, workspace: &Path) -> Result<bool> {
-    let Some((t, _)) = bound(storage, session, workspace).await? else {
-        return Ok(false);
+/// Only the selected label and availability leave Core before an authorized list call.
+pub(crate) async fn selection(
+    storage: &Storage,
+    session: &str,
+    workspace: &Path,
+) -> Result<Option<(String, bool)>> {
+    let Some((target, _, name)) = bound(storage, session, workspace).await? else {
+        return Ok(None);
     };
     storage
         .run(move |s| {
-            Ok(s.resources(&t.scope()?)?.is_some_and(|rows| {
-                rows.iter().any(|r| {
-                    r.fields.agent_access
-                        && r.fields.enabled
-                        && (r.secret_id.is_some() || r.kind == "custom")
-                })
-            }))
+            let Some(rows) = s.resources(&target.scope()?)? else {
+                return Ok(None);
+            };
+            Ok(Some((name, rows.iter().any(agent_visible))))
         })
         .await?
+}
+
+fn agent_visible(r: &Resource) -> bool {
+    r.fields.enabled && r.fields.agent_access && (r.secret_id.is_some() || r.kind == "custom")
 }
 
 pub(super) fn summary(r: &piarc_store::environment_resources::Resource) -> Value {
@@ -121,7 +128,7 @@ pub(super) async fn invoke(
     if serde_json::to_value(&parsed).map_err(|_| invalid())? != raw {
         return Err(invalid());
     }
-    let (target, revision) = bound(&ctx.storage, &owner, &project)
+    let (target, revision, _) = bound(&ctx.storage, &owner, &project)
         .await
         .map_err(|e| e.to_error_object())?
         .ok_or_else(unavailable)?;
@@ -129,9 +136,7 @@ pub(super) async fn invoke(
         .resource_rows(&target)
         .await
         .map_err(|e| e.to_error_object())?;
-    let permitted = resources.into_iter().filter(|r| {
-        r.fields.enabled && r.fields.agent_access && (r.secret_id.is_some() || r.kind == "custom")
-    });
+    let permitted = resources.into_iter().filter(agent_visible);
     if matches!(parsed, EnvironmentInput::List) {
         return Ok(
             json!({"status":"success","data":{"untrusted":true,"resources":permitted.map(|r|summary(&r)).collect::<Vec<_>>()}}),
@@ -250,7 +255,7 @@ async fn check_context(ctx: &super::Ctx, c: &Call<'_>, write: bool) -> Result<()
     {
         return Err(denied("ScopeDenied"));
     }
-    let (t, b) = bound(&ctx.storage, c.root, &c.target.workspace)
+    let (t, b, _) = bound(&ctx.storage, c.root, &c.target.workspace)
         .await?
         .ok_or_else(|| denied("NoEnvironment"))?;
     if b != c.binding || &t != c.target {

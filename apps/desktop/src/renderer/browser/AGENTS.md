@@ -29,3 +29,5 @@
 |---|---|
 | `npx vitest run apps/desktop/src/renderer/browser` | 纯逻辑：console 的筛选与附件文本、标注模型、起始页模型、预览命令、就地卡片的位置、Chrome 提示的条件与组件 |
 | `PIARC_EVIDENCE_TASK=browser npx playwright test -c apps/desktop/playwright.config.ts browser- --project dev` | L4：`browser-basic`、`browser-panel`（重试、缩放、console、热刷新）、`browser-files`、`browser-agent`、`browser-picker`、`browser-annotate`、`browser-screenshot`、`browser-devserver`、`browser-import`；先 `npm run package:desktop -- --flavor development` |
+
+ADR-0128：拾取默认在活动页面连续收集；点击查看后冻结并显示详情。每项上下文携带页面来源，圈画可和已有选取一起进入输入器。人工步骤需要用户显式交还；切换标签和后台会话均可看到待办。

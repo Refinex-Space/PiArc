@@ -42,6 +42,16 @@ export function inputMention(value: unknown): InputMention | undefined {
   ) {
     return { resource: value.resource, label: value.label, start, end };
   }
+  if (
+    'application' in value &&
+    typeof value.application === 'string' &&
+    value.application &&
+    'label' in value &&
+    typeof value.label === 'string' &&
+    value.label
+  ) {
+    return { application: value.application, label: value.label, start, end };
+  }
   if ('path' in value && typeof value.path === 'string' && value.path)
     return { path: value.path, start, end };
   return undefined;

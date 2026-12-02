@@ -67,7 +67,7 @@ export const PUBLIC_API_SCHEMA: readonly PublicApiEntry[] = [
   },
   {
     name: 'taskSpace',
-    signature: 'await taskSpace(nameOrId, { profileId? })',
+    signature: 'await taskSpace(nameOrId?, { profileId? })',
     summary:
       'Reuse or create an Agent-owned task space; a name held by a user-owned space fails with EGO_TASK_SPACE_NAME_IN_USE. A new space starts with managed Page p1, and profileId applies only when creating it.',
     options: {
@@ -168,7 +168,7 @@ export const PUBLIC_API_SCHEMA: readonly PublicApiEntry[] = [
   },
   {
     name: 'TaskSpace.handOff',
-    signature: 'await task.handOff()',
+    signature: 'await task.handOff(reason?)',
     summary: 'Give control of this space to the user.',
   },
   {
@@ -274,6 +274,12 @@ export const PUBLIC_API_SCHEMA: readonly PublicApiEntry[] = [
       ]),
       raw: option('boolean', 'Bypass device-pixel-ratio correction.'),
     },
+  },
+  {
+    name: 'Page.verifyText',
+    signature: 'await page.verifyText(cssSelector, expectedText)',
+    summary:
+      'Measure the visible text of one CSS target and record its expected and actual result.',
   },
   {
     name: 'Page.url',

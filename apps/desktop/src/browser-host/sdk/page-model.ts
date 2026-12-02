@@ -488,7 +488,7 @@ interface PageModelServices {
   createTab(url: string): Promise<string>;
   listTabs(): Promise<RuntimeTab[]>;
   probeAgentControl(): Promise<boolean>;
-  handOffTaskSpace(): Promise<void>;
+  handOffTaskSpace(reason?: string): Promise<void>;
   completeTaskSpace(): Promise<void>;
   closeTaskSpace(): Promise<void>;
   cdp: CdpCall;
@@ -882,12 +882,12 @@ const baseDefaultServices: Omit<PageModelServices, 'ledger' | 'pageBudget'> = {
     // expected waiting state, not a hard-stop signal.
     return probeAgentControl(() => browserEgo().snapshot({ maxResultLength: 1 }));
   },
-  async handOffTaskSpace() {
+  async handOffTaskSpace(reason?: string) {
     const ego = browserEgo();
     if (typeof ego.handOffTaskSpace !== 'function') {
       throw new Error('task.handOff requires ego.handOffTaskSpace');
     }
-    await invokeEgo('task.handOff', () => ego.handOffTaskSpace());
+    await invokeEgo('task.handOff', () => ego.handOffTaskSpace(reason));
   },
   async completeTaskSpace() {
     const ego = browserEgo();
@@ -1174,12 +1174,12 @@ class TaskSpace {
   }
 
   /** Give control of this task space to the user while keeping Page state. */
-  async handOff(): Promise<void> {
+  async handOff(reason?: string): Promise<void> {
     await this.#services.gate.withSpace(this.spaceId, async () => {
       await this.#reconcilePages();
       await this.#services.ledger.beginUserControl(this.spaceId);
       try {
-        await this.#services.handOffTaskSpace();
+        await this.#services.handOffTaskSpace(reason);
         this.#stopBackgroundPageDiscovery();
       } catch (error) {
         await this.#services.ledger.cancelUserControl(this.spaceId);
@@ -2066,6 +2066,17 @@ class Page {
     }
     await this.#resolve();
     await this.#services.sleep(timeout);
+  }
+
+  /** Record an independent observation of one visible DOM target in the transcript. */
+  async verifyText(selector: string, expected: string): Promise<string> {
+    const page = await this.#resolve();
+    return this.#withPage(page, async () => {
+      const ego = browserEgo();
+      const verify = ego.verifyText;
+      if (!verify) throw new Error('Page verification unavailable');
+      return invokeEgo('page.verifyText', () => verify(page.targetId, selector, expected));
+    });
   }
 
   async title(): Promise<string> {

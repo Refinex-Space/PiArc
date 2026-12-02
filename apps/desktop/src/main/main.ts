@@ -358,16 +358,10 @@ function startBrowserAgent(
     importedHost: async (sessionId, host) =>
       imports.covers((await service.agentModel(sessionId)).workspace, host),
     userAgent: chromeUserAgent(app.userAgentFallback),
-    handedOff: () => {
-      // The panel shows the hand-off from the Space's state (B2.5.3).
-    },
-    handedBack: (sessionId) => {
-      // The agent asked the user to act in the browser; it goes on when the user says so.
-      core.runtime
-        .followUp(sessionId, shell?.t().t('browser.agent.handedBack') ?? '')
-        .catch((error: unknown) => {
-          console.warn('[browser] could not tell the agent the browser is back', error);
-        });
+    handedBack: async (sessionId, space) => {
+      const locale = shell?.t();
+      if (!locale) throw new Error('Browser session unavailable');
+      await core.runtime.followUp(sessionId, locale.t('browser.agent.handedBack', { space }));
     },
   });
   registerHostHandler(

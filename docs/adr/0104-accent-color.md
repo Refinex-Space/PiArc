@@ -15,7 +15,7 @@
 2. **生成器**把默认预设写进 `:root` 与各 `data-color-mode` 块，其他预设只写有差异的 9 个令牌（`ACCENT_TOKENS`），选择器是 `[data-accent][data-color-mode]` 加没有模式属性时的媒体查询回退；强制颜色块的选择器与它们同特异度且排在最后，系统色仍然生效。verify 对每个预设、每种模式检查全部对比度对（74 对 × 4 模式 × 7 预设）。
 3. **品牌规则只约束默认强调色**：色相 10°–50° 的检查只看 `ramps.accent`（即默认预设）。用户主动选的橙色、黄色等预设不受限制。
 4. **状态色不随强调色变化**：运行中、未读的状态点与提交图的第 0、5 条泳道改读 `link`（indigo），保持原来的颜色。
-5. **自定义**：偏好 `appearance.accent` 取预设 id 或 `custom`，`appearance.accentColor` 是 `#rrggbb`（PiArc 用户 `settings.json`，Core 的 schema 只认这两个形状）。外观页的色块打开系统取色器，旁边可直接输入十六进制。渲染进程（`app/accent.ts`）按 `ACCENT_PAIRS` 修正：实底在画布上至少 3:1，实底上的文字取黑或白，悬停与按下向远离文字的方向加深，选中底色淡到正文与状态点仍达标，链接 4.5:1、焦点环 3:1。规则经构造的样式表只作用于浅色与深色模式，并包在 `@media not (forced-colors: active)` 里；高对比度模式与强制颜色继续用默认强调色。弹出的工具窗口同步 `data-accent` 与样式表。
+5. **自定义**：偏好 `appearance.accent` 取预设 id 或 `custom`，`appearance.accentColor` 是 `#rrggbb`（PiArc 用户 `settings.json`，Core 的 schema 只认这两个形状）。选色入口经 [ADR-0130](0130-custom-accent-palette.md) 修订，外观页色块打开应用内纯色调色板，可直接输入十六进制，“更多颜色”打开系统取色器。渲染进程（`app/accent.ts`）按 `ACCENT_PAIRS` 修正：实底在画布上至少 3:1，实底上的文字取黑或白，悬停与按下向远离文字的方向加深，选中底色淡到正文与状态点仍达标，链接 4.5:1、焦点环 3:1。规则经构造的样式表只作用于浅色与深色模式，并包在 `@media not (forced-colors: active)` 里；高对比度模式与强制颜色继续用默认强调色。弹出的工具窗口同步 `data-accent` 与样式表。
 
 ## 备选方案
 

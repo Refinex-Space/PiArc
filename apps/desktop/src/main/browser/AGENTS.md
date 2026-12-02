@@ -54,3 +54,5 @@
 - guest 的回环流量也经 Core 的浏览器代理（`<-loopback>`）：本地服务没起来时 Chromium 看到的是代理带 `x-piarc-proxy-error: connection-refused` 的 `502`，不是 -102；`guest-session.ts` 的 `onHeadersReceived` 把它变回连接被拒（`tab.ts` 的 `refusedLoad`）。一个分区的 `webRequest` 每种事件只能有一个监听器，新的判断加在已有的监听器里。
 - Chromium 在页面会话里也会发自己的 `Page.downloadWillBegin`/`downloadProgress`：`cdp-policy.ts` 的 `pageEvent` 丢掉它们，SDK 只认 `agent-downloads.ts` 发的（guid 与暂存一致）。
 - 智能体经 CDP 设的设备模拟由面板施加（`cdp-proxy.ts` 的 `#emulate`）：不在屏上的标签同样施加，`mobile: true` 且页面没有 viewport 标签时布局宽度是 980，断言用 `screen.width`。
+
+ADR-0128：新建任务 Space 使用临时分区，与用户主动共享的标签分别处理。执行者用调用会话 ID，显示归根会话。退出保存任务线索，恢复后由人复核；不恢复临时身份或重放动作。

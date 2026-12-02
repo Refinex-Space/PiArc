@@ -56,7 +56,9 @@ export function BrowserCard({ id, item }: { readonly id: string; readonly item: 
   const [open, setOpen] = useExpanded(id, false);
   const images = item.images ?? [];
   const blocked = item.blockedHosts ?? [];
-  const failed = item.status === 'failed' || item.errorCode != null;
+  const checks = item.checks ?? [];
+  const failed =
+    checks.some((c) => !c.passed) || item.status === 'failed' || item.errorCode != null;
   const state: StepState = item.status === 'inProgress' ? 'busy' : failed ? 'failed' : 'done';
   const label = item.description ?? t('transcript.browser.default');
   const script = typeof item.arguments.script === 'string' ? item.arguments.script : '';
@@ -72,7 +74,15 @@ export function BrowserCard({ id, item }: { readonly id: string; readonly item: 
         meta={<span className="browser-run-label">{revealBidi(label)}</span>}
         metaTitle={label}
         state={state}
-        outcome={failed ? t('transcript.tool.status.failed') : undefined}
+        outcome={
+          failed
+            ? t('transcript.tool.status.failed')
+            : item.waitingForUser
+              ? t('browser.verify.waiting')
+              : checks.length
+                ? t('browser.verify.passed')
+                : undefined
+        }
         trail={
           images.length === 0 ? undefined : (
             <span className="browser-run-shots">
@@ -85,6 +95,31 @@ export function BrowserCard({ id, item }: { readonly id: string; readonly item: 
           setOpen(!open);
         }}
       >
+        {checks.map((c, index) => (
+          <div key={index} data-testid="browser-verification">
+            <strong>{t(c.passed ? 'browser.verify.passed' : 'browser.verify.failed')}</strong>{' '}
+            <code>{revealBidi(c.selector)}</code>
+            <div>
+              {t('browser.verify.observation', {
+                expected: revealBidi(c.expected),
+                actual: revealBidi(c.actual),
+              })}
+            </div>
+            <small>
+              {t('browser.verify.context', {
+                origin: revealBidi(c.origin),
+                width: c.width,
+                errors: c.consoleErrors,
+              })}
+            </small>
+            {!c.passed &&
+              c.failedRequests?.map((request, i) => (
+                <div key={i}>
+                  <code>{revealBidi(request)}</code>
+                </div>
+              ))}
+          </div>
+        ))}
         <ReviewNote review={item.review} />
         {script !== '' && (
           <pre

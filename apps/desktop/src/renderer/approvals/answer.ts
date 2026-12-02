@@ -5,17 +5,29 @@ import type { ApprovalAnswer, ApprovalRequest } from '@piarc/protocol';
 /** How an answer went: applied, cancelled at the native confirmation, or no longer current. */
 export type AnswerOutcome = 'applied' | 'cancelled' | 'handled';
 
+/**
+ * Sends an answer the way Core accepts it. Allowing a desktop or environment operation goes
+ * through the main process's native confirmation; Core refuses it from the page alone.
+ */
+export function sendAnswer(tool: string, answer: ApprovalAnswer): Promise<string> {
+  return (tool === 'EnvironmentChange' || tool === 'ComputerControl') &&
+    answer.decision === 'allowOnce'
+    ? window.piarc.confirmEnvironmentOperation(answer)
+    : window.piarc.answerApproval(answer);
+}
+
 export async function answerRequest(
   request: ApprovalRequest,
   answer: Omit<ApprovalAnswer, 'sessionId' | 'requestId' | 'revision' | 'connectionEpoch'>,
 ): Promise<AnswerOutcome> {
   const { sessionId, requestId, revision, connectionEpoch } = request;
-  const body = { sessionId, requestId, revision, connectionEpoch, ...answer };
-  const raw =
-    (request.tool === 'EnvironmentChange' || request.tool === 'ComputerControl') &&
-    answer.decision === 'allowOnce'
-      ? await window.piarc.confirmEnvironmentOperation(body)
-      : await window.piarc.answerApproval(body);
+  const raw = await sendAnswer(request.tool, {
+    sessionId,
+    requestId,
+    revision,
+    connectionEpoch,
+    ...answer,
+  });
   const value: unknown = JSON.parse(raw);
   const status = value && typeof value === 'object' && 'status' in value ? value.status : undefined;
   if (status === 'applied') return 'applied';

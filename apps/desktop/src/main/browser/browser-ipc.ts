@@ -95,6 +95,10 @@ export function parseBrowserRequest(value: unknown): BrowserRequest {
   const fields = record(value);
   const tab = () => tabId(fields.tab);
   switch (fields.op) {
+    case 'recoverTask':
+      if (typeof fields.id !== 'string' || !/^[a-f0-9-]{36}$/u.test(fields.id))
+        throw new TypeError('Invalid checkpoint');
+      return { op: 'recoverTask', id: fields.id, discard: flag(fields.discard, 'discard') };
     case 'state':
     case 'reopenClosed':
     case 'clearData':
@@ -181,13 +185,30 @@ export function parseBrowserRequest(value: unknown): BrowserRequest {
       return parseAnswer(fields);
     case 'control': {
       const action = fields.action;
-      if (action !== 'takeOver' && action !== 'handBack' && action !== 'stop') {
+      if (
+        action !== 'takeOver' &&
+        action !== 'handBack' &&
+        action !== 'stop' &&
+        action !== 'cancelRequest'
+      ) {
         throw new TypeError('Invalid control');
       }
       if (typeof fields.space !== 'string' || !/^agent-\d{1,9}$/.test(fields.space)) {
         throw new TypeError('Invalid space');
       }
-      return { op: 'control', space: fields.space, action };
+      if ((action === 'handBack' || action === 'cancelRequest') && fields.requestId === undefined)
+        throw new TypeError('Missing handoff identifier');
+      if (
+        fields.requestId !== undefined &&
+        (typeof fields.requestId !== 'string' || !/^[a-f0-9-]{36}$/u.test(fields.requestId))
+      )
+        throw new TypeError('Invalid handoff');
+      return {
+        op: 'control',
+        space: fields.space,
+        action,
+        ...(typeof fields.requestId === 'string' ? { requestId: fields.requestId } : {}),
+      };
     }
     case 'download':
       if (typeof fields.download !== 'string' || !/^[0-9a-f-]{36}$/.test(fields.download)) {

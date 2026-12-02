@@ -4,10 +4,11 @@
 // main process sends each port once per session.
 import { useEffect } from 'react';
 
+import { revealBidi } from '../transcript/reveal.js';
 import { useT } from '../app/app-context.js';
 import { showPanel } from '../shell/registry.js';
 import { useUi } from '../shell/ui.js';
-import { markPreview } from './attention.js';
+import { markPreview, updateHumanSteps } from './attention.js';
 
 export function BrowserNotices() {
   const t = useT();
@@ -15,6 +16,33 @@ export function BrowserNotices() {
   useEffect(
     () =>
       window.piarc.onAppEvent((event) => {
+        if (event.type === 'browser') {
+          for (const step of updateHumanSteps(event.state)) {
+            const id = event.sessionId;
+            ui.addToast({
+              sessionId: id,
+              text: t('browser.agent.pending', {
+                name: revealBidi(step.name),
+                reason: revealBidi(step.reason || t('browser.agent.inControl')),
+              }),
+              action: {
+                label: t('browser.agent.openRequest'),
+                run: () => {
+                  ui.show({ kind: 'session', id });
+                  requestAnimationFrame(() => {
+                    showPanel('preview');
+                  });
+                  void window.piarc
+                    .browser(id, { op: 'selectTab', tab: step.tab })
+                    .catch((error: unknown) => {
+                      console.warn('[browser] opening manual step failed', error);
+                    });
+                },
+              },
+            });
+          }
+          return;
+        }
         if (event.type === 'browserServerFailed') {
           markPreview(event.sessionId);
           return;

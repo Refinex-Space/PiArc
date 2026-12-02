@@ -24,6 +24,15 @@ export function elementTitle(context: BrowserElementContext): string {
 export function elementItem(n: number, pick: BrowserPick, comment: string): BrowserContextItem {
   const context = pick.context;
   const data: [string, string][] = [
+    ['page', context.url],
+    ['tab', pick.tab],
+    ...(pick.documentRevision === undefined
+      ? []
+      : [['navigation', String(pick.documentRevision)] as [string, string]]),
+    ...(pick.capturedAt === undefined
+      ? []
+      : [['captured at', pick.capturedAt] as [string, string]]),
+    ...(pick.viewport === undefined ? [] : [['viewport', pick.viewport] as [string, string]]),
     ['selector', context.selector],
     ['xpath', context.xpath],
   ];

@@ -7,7 +7,7 @@ import path from 'node:path';
 
 import type { Page } from '@playwright/test';
 
-import { COLORS } from '../src/shared/design-tokens.js';
+import { ACCENT_SWATCHES, COLORS } from '../src/shared/design-tokens.js';
 import { expect, test } from './fixtures.js';
 import { closeSettings, openSettings } from './settings-panel.js';
 
@@ -67,12 +67,50 @@ test('the accent menu applies presets and a corrected custom color', async ({
       accent: 'custom',
       accentColor: orange.solid,
     });
-  const hex = row.getByTestId('accent-color-input');
+  const picker = row.getByTestId('accent-color-picker');
+  await picker.click();
+  const panel = row.getByRole('dialog');
+  const hex = panel.getByTestId('accent-color-input');
   await expect(hex).toHaveValue(orange.solid);
-  await expect(row.getByTestId('accent-color-picker')).toBeAttached();
+  const filter = panel.getByRole('searchbox');
+  await expect(filter).toBeFocused();
+  await filter.fill('紫');
+  await expect(panel.locator('.palette-family')).toHaveCount(1);
+  await filter.fill('PURPLE');
+  const shades = panel.locator('.palette-family button');
+  await expect(shades).toHaveCount(12);
+  await shades.nth(5).focus();
+  await settings.keyboard.press('ArrowRight');
+  await expect(shades.nth(6)).toBeFocused();
+  await settings.keyboard.press('Enter');
+  const picked = await shades.nth(6).getAttribute('data-color');
+  await expect.poll(async () => (await appearance(userDataDir)).accentColor).toBe(picked);
+  await expect(shades.nth(6)).toHaveAttribute('aria-pressed', 'true');
+  await filter.fill('not-a-family');
+  await expect(panel.getByRole('status')).toBeVisible();
+  await filter.fill('');
+  await expect(panel.locator('.palette-family')).toHaveCount(9);
+  await expect(panel.locator('input[type="color"]')).toHaveCount(1);
+  // The OS owns the picker window. Exercise its native accepted-change event here.
+  const native = panel.locator('input[type="color"]');
+  await native.evaluate((el) => {
+    if (!(el instanceof HTMLInputElement)) throw new Error('Missing system color control');
+    el.value = '#398164';
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect.poll(async () => (await appearance(userDataDir)).accentColor).toBe('#398164');
+  await panel.locator('.palette-tools [data-color="#ffffff"]').click();
+  await expect.poll(async () => (await appearance(userDataDir)).accentColor).toBe('#ffffff');
+  await panel.locator('.palette-presets button').last().click();
+  await expect
+    .poll(async () => (await appearance(userDataDir)).accentColor)
+    .toBe(ACCENT_SWATCHES.purple.light);
 
   await hex.fill('#12');
   await expect(hex).toHaveAttribute('aria-invalid', 'true');
+  await expect
+    .poll(async () => (await appearance(userDataDir)).accentColor)
+    .toBe(ACCENT_SWATCHES.purple.light);
   await hex.fill('#FFE600');
   await expect.poll(() => appearance(userDataDir)).toMatchObject({ accentColor: '#ffe600' });
   await expect.poll(async () => (await accentState(page)).accent).toBe('custom');
@@ -81,13 +119,20 @@ test('the accent menu applies presets and a corrected custom color', async ({
   expect(custom.solid).not.toBe('#ffe600');
   expect(custom.onAccent).toBe('#000000');
   await page.screenshot({ path: testInfo.outputPath('accent-custom-light.png') });
+  await hex.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(picker).toBeFocused();
 
   await settings
     .locator('label')
     .filter({ has: settings.getByTestId('theme-dark') })
     .click();
   await expect.poll(async () => (await accentState(page)).solid).not.toBe(custom.solid);
+  await picker.click();
+  await expect(hex).toHaveValue('#ffe600');
   await page.screenshot({ path: testInfo.outputPath('accent-custom-dark.png') });
+  await row.locator('.settings-row-name').click();
+  await expect(panel).toBeHidden();
 
   // High contrast keeps the default accent.
   await settings
@@ -97,5 +142,27 @@ test('the accent menu applies presets and a corrected custom color', async ({
   await expect
     .poll(async () => (await accentState(page)).solid)
     .toBe(COLORS.darkHighContrast['accent.solid']);
+  await closeSettings(settings);
+  await openSettings(page);
+  await page.getByTestId('settings-nav-appearance').click();
+  await expect(picker).toContainText('#FFE600');
+  const column = settings.locator('.settings-column').filter({ has: row });
+  await column.evaluate((el) => {
+    el.style.maxWidth = '302px';
+  });
+  // The preset name remains on one line beside the custom color in a narrow settings column.
+  const presetName = trigger.locator('span[id]');
+  await expect
+    .poll(() =>
+      presetName.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return range.getClientRects().length;
+      }),
+    )
+    .toBe(1);
+  await picker.click();
+  await expect(hex).toHaveValue('#ffe600');
+  await hex.press('Escape');
   await closeSettings(settings);
 });

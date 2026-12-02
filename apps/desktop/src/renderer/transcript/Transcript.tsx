@@ -36,6 +36,8 @@ export function Transcript({
   const [content, setContent] = useState<HTMLElement | null>(null);
   useScrollFollow(follow, scroller, content);
   const view = useFollowView(follow);
+  const finishNavigation = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => finishNavigation.current?.(), []);
   // Moving to a found message is like the user scrolling: it stops following the end.
   useEffect(() => {
     if (focus === undefined) return;
@@ -105,6 +107,10 @@ export function Transcript({
         onScroller={setScroller}
         onContent={setContent}
         onRowCommitted={onRowCommitted}
+        onNavigate={() => {
+          finishNavigation.current?.();
+          finishNavigation.current = markUserInput(follow);
+        }}
         loadEarlier={onReachTop}
         focus={focus}
       />

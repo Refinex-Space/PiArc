@@ -1325,6 +1325,60 @@
   color: var(--piarc-text-danger);
 }
 
+/* The desktop activity of an expanded Computer call: target and controls on one line, then
+   the window preview and the recent steps. No border; the code fill already frames the output. */
+.computer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--piarc-session-gap-sm);
+  min-width: 0;
+  margin-top: var(--piarc-session-gap-sm);
+}
+.computer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--piarc-session-gap-sm);
+  min-width: 0;
+}
+.computer-panel-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+  line-height: var(--piarc-session-caption-line);
+}
+.computer-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-session-gap-xs);
+  margin-inline-start: auto;
+}
+.computer-panel-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: var(--piarc-session-radius);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+}
+.computer-panel-steps {
+  margin: 0;
+  padding-inline-start: var(--piarc-session-pad-lg);
+  color: var(--piarc-text-secondary);
+  font-family: var(--piarc-font-mono);
+  font-size: var(--piarc-session-code);
+  line-height: var(--piarc-session-code-line);
+}
+.computer-panel-problem {
+  margin: 0;
+  color: var(--piarc-text-danger);
+  font-size: var(--piarc-session-caption);
+}
+
 .tool-output.is-live {
   max-height: calc(var(--piarc-session-code-line) * 10 + 2 * var(--piarc-session-pad-sm));
   margin-top: var(--piarc-session-pad-xs);
@@ -3030,4 +3084,125 @@
 }
 .attachment-preview .md-media-expand {
   display: none;
+}
+
+/* The outline lives in the conversation gutter. Only the ticks scroll; the preview
+   can extend into the reading column without moving it or intercepting the feed. */
+/* The main pane gets its height from the workbench. Use its whole height, including
+   the composer, for the midpoint; a tall composer still leaves the ticks in the feed. */
+.main > .conversation {
+  container-type: size;
+}
+.main > .conversation .message-outline {
+  top: min(50cqh, 75%);
+}
+
+.message-outline {
+  position: absolute;
+  z-index: 2;
+  inset-inline-start: var(--piarc-session-pad-md);
+  top: 50%;
+  translate: 0 -50%;
+  width: calc(var(--piarc-session-gutter) + var(--piarc-session-pad-sm));
+  max-height: 48%;
+  display: flex;
+  flex-direction: column;
+  user-select: none;
+  anchor-scope: --message-marker;
+}
+
+.outline-scroll {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  max-height: 14rem;
+}
+
+.outline-track {
+  position: relative;
+}
+
+.outline-marker {
+  position: absolute;
+  inset-inline: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 var(--piarc-space-1);
+  border: 0;
+  border-radius: var(--piarc-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.outline-marker:focus-visible {
+  outline-offset: -1px;
+}
+.outline-marker > span {
+  width: var(--piarc-session-pad-sm);
+  height: 2px;
+  border-radius: var(--piarc-radius-pill);
+  background: var(--piarc-border-strong);
+  transform-origin: left center;
+  transition:
+    transform var(--piarc-motion-normal) var(--piarc-motion-curve-out),
+    background-color var(--piarc-motion-fast);
+}
+.outline-marker[aria-current] > span {
+  background: var(--piarc-text-secondary);
+}
+.outline-marker[data-preview] {
+  anchor-name: --message-marker;
+}
+.outline-marker[data-preview] > span {
+  background: var(--piarc-text-primary);
+}
+
+.outline-preview {
+  position: absolute;
+  position-anchor: --message-marker;
+  position-visibility: anchors-visible;
+  inset-inline-start: 100%;
+  top: anchor(center);
+  translate: 0 -50%;
+  box-sizing: border-box;
+  width: 17rem;
+  padding: var(--piarc-session-pad-md);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius-card);
+  background: var(--piarc-surface-raised);
+  box-shadow: var(--piarc-session-popover-shadow);
+  color: var(--piarc-text-primary);
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-body-line);
+  overflow-wrap: anywhere;
+  animation: transcript-chip-in var(--piarc-motion-fast) var(--piarc-motion-curve-out);
+}
+.outline-question,
+.outline-reply {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.outline-question {
+  font-weight: var(--piarc-font-weight-medium);
+}
+.outline-reply {
+  -webkit-line-clamp: 3;
+  margin-top: var(--piarc-session-pad-xs);
+  color: var(--piarc-text-secondary);
+}
+:root[data-reduce-motion='true'] .outline-marker > span {
+  transition: none;
+}
+:root[data-reduce-motion='true'] .outline-preview {
+  animation: none;
+}
+@media (forced-colors: active) {
+  .outline-marker > span {
+    forced-color-adjust: none;
+    background: GrayText;
+  }
+  .outline-marker:is([aria-current], [data-preview]) > span {
+    background: Highlight;
+  }
 }

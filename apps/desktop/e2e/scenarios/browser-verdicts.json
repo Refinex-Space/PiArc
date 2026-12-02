@@ -1,0 +1,20 @@
+{
+  "id": "browser-verdicts",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "verify-receipt",
+          "name": "Browser",
+          "input": {
+            "script": "const task = await taskSpace(\"Verify receipt\");\nconst p = task.page(\"p1\");\nawait p.evaluate(() => {const el = document.createElement(\"h1\"); el.textContent = \"Saved\"; document.body.append(el);});\nawait p.verifyText(\"h1\",\"Saved\");\nawait p.verifyText(\"h1\",\"Pending\");\nawait p.verifyText(\"#missing\",\"\");\nawait task.finish({keep:[]});",
+            "description": "Verify receipt"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The application displayed Saved. The other checks failed."
+    }
+  ]
+}

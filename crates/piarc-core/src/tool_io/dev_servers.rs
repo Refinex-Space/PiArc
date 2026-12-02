@@ -155,6 +155,36 @@ impl ToolIo {
         }
     }
 
+    /// A worker in a different checkout needs its own process and actual cwd. A worker
+    /// sharing its parent's root can reuse the same preview.
+    fn server_scope(
+        &self,
+        caller: &str,
+    ) -> Result<(String, std::sync::Arc<SessionIo>), ErrorObject> {
+        let (root, parent) = self.main_session(caller)?;
+        let worker = self.session(caller)?;
+        if worker.scope.root() == parent.scope.root() {
+            Ok((root, parent))
+        } else {
+            Ok((caller.to_owned(), worker))
+        }
+    }
+
+    pub(super) async fn stop_worker_servers(&self, child: &str) {
+        let servers = {
+            let mut registry = lock(&self.dev_servers.registry);
+            registry.allowed.remove(child);
+            registry.servers.remove(child).unwrap_or_default()
+        };
+        for server in servers {
+            if let Some(id) = server.state.task_id
+                && let Err(error) = self.tasks.stop(&id, StopBy::Session).await
+            {
+                tracing::debug!(target:"piarc_core::browser", kind=?error.data.kind, "worker preview already ended");
+            }
+        }
+    }
+
     /// `launchConfigs`: the configurations of the session's project, their problems, whether
     /// they may run, and the servers the session started.
     ///
@@ -162,7 +192,7 @@ impl ToolIo {
     ///
     /// `sessionNotFound` when the session is not open.
     pub async fn launch_view(&self, session_id: &str) -> Result<LaunchView, ErrorObject> {
-        let (owner, s) = self.main_session(session_id)?;
+        let (owner, s) = self.server_scope(session_id)?;
         let project = s.project().to_owned();
         let root = s.scope.root().to_owned();
         let loaded = tokio::task::spawn_blocking(move || launch::load(&project))
@@ -219,7 +249,7 @@ impl ToolIo {
         &self,
         request: DevServerStart,
     ) -> Result<DevServerState, ErrorObject> {
-        let (owner, s) = self.main_session(&request.session_id.0)?;
+        let (owner, _) = self.main_session(&request.session_id.0)?;
         if owner != request.session_id.0 {
             return Err(ErrorObject::new(
                 ErrorKind::InvalidParams,
@@ -227,9 +257,31 @@ impl ToolIo {
                 false,
             ));
         }
-        if let Some(state) = self.running_server(&owner, &request.name) {
+        let caller = request
+            .agent
+            .as_ref()
+            .map_or(request.session_id.0.as_str(), |a| a.session_id.0.as_str());
+        if self.main_session(caller)?.0 != owner {
+            return Err(ErrorObject::new(
+                ErrorKind::PermissionDenied,
+                "Browser call belongs to another conversation",
+                false,
+            ));
+        }
+        let (registry_key, s) = self.server_scope(caller)?;
+        let check_run = || -> Result<(),ErrorObject> {
+            if let Some(agent) = &request.agent {
+                let session=self.session(caller)?;
+                if !lock(&session.running).get(&format!("browser:{}",agent.tool_call_id)).is_some_and(|token|!token.is_cancelled()){
+                    return Err(refused_start(&request.name));
+                }
+            }
+            Ok(())
+        };
+        check_run()?;
+        if let Some(state) = self.running_server(&registry_key, &request.name) {
             return self
-                .answer(&owner, &request.name, state, request.wait)
+                .answer(&registry_key, &request.name, state, request.wait)
                 .await;
         }
         if !self.project_trusted(&s).await {
@@ -248,9 +300,10 @@ impl ToolIo {
             self.agent_may_start(&owner, &config, &root, agent).await?;
         }
         let starting = self.dev_servers.starting.lock().await;
-        if let Some(state) = self.running_server(&owner, &request.name) {
+        check_run()?;
+        if let Some(state) = self.running_server(&registry_key, &request.name) {
             return self
-                .answer(&owner, &request.name, state, request.wait)
+                .answer(&registry_key, &request.name, state, request.wait)
                 .await;
         }
         let config = self.free_port(config).await;
@@ -262,7 +315,7 @@ impl ToolIo {
         let tool_call = request.agent.as_ref().map(|a| a.tool_call_id.clone());
         let state = self
             .launch_server(
-                &owner,
+                &registry_key,
                 &s,
                 &config,
                 started_by,
@@ -271,7 +324,7 @@ impl ToolIo {
             )
             .await?;
         drop(starting);
-        self.answer(&owner, &request.name, state, request.wait)
+        self.answer(&registry_key, &request.name, state, request.wait)
             .await
     }
 
@@ -333,10 +386,11 @@ impl ToolIo {
                 false,
             ));
         }
+        let (grant_scope, _) = self.server_scope(&agent.session_id.0)?;
         let fingerprint = config.fingerprint();
         let known = lock(&self.dev_servers.registry)
             .allowed
-            .get(owner)
+            .get(&grant_scope)
             .is_some_and(|set| set.contains(&fingerprint));
         if known {
             return Ok(());
@@ -363,7 +417,7 @@ impl ToolIo {
             ServerDecision::Allowed => {
                 lock(&self.dev_servers.registry)
                     .allowed
-                    .entry(owner.to_owned())
+                    .entry(grant_scope)
                     .or_default()
                     .insert(fingerprint);
                 Ok(())
@@ -378,10 +432,22 @@ impl ToolIo {
         }
         let limits = self.dev_limits();
         let first = config.port();
+        let reserved: HashSet<u16> = lock(&self.dev_servers.registry)
+            .servers
+            .values()
+            .flatten()
+            .filter(|s| {
+                matches!(
+                    s.state.status,
+                    DevServerStatus::Starting | DevServerStatus::Ready
+                )
+            })
+            .map(|s| s.state.port)
+            .collect();
         let found = tokio::task::spawn_blocking(move || {
             (0..=limits.port_tries)
                 .filter_map(|step| first.checked_add(step))
-                .find(|port| port_free(*port, limits.connect_timeout))
+                .find(|port| !reserved.contains(port) && port_free(*port, limits.connect_timeout))
         })
         .await
         .ok()
@@ -602,7 +668,7 @@ impl ToolIo {
         session_id: &str,
         name: &str,
     ) -> Result<DevServerState, ErrorObject> {
-        let (owner, _) = self.main_session(session_id)?;
+        let (owner, _) = self.server_scope(session_id)?;
         let task_id = self
             .with_server(&owner, name, |server| {
                 server.stopping = true;
@@ -673,18 +739,22 @@ impl ToolIo {
             .map_or_else(|| session_id.to_owned(), |link| link.root_id.clone());
         let hit = {
             let mut registry = lock(&self.dev_servers.registry);
-            let server = registry.servers.get(&owner).and_then(|list| {
-                list.iter()
-                    .find(|server| {
-                        server.auto_verify
-                            && matches!(
-                                server.state.status,
-                                DevServerStatus::Starting | DevServerStatus::Ready
-                            )
-                            && written.starts_with(&server.dir)
-                    })
-                    .map(|server| (server.state.name.clone(), server.state.url.clone()))
-            });
+            let server = registry
+                .servers
+                .get(session_id)
+                .or_else(|| registry.servers.get(&owner))
+                .and_then(|list| {
+                    list.iter()
+                        .find(|server| {
+                            server.auto_verify
+                                && matches!(
+                                    server.state.status,
+                                    DevServerStatus::Starting | DevServerStatus::Ready
+                                )
+                                && written.starts_with(&server.dir)
+                        })
+                        .map(|server| (server.state.name.clone(), server.state.url.clone()))
+                });
             server.map(|found| {
                 registry.reminders += 1;
                 (found, registry.reminders)

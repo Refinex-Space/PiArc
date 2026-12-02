@@ -5,8 +5,10 @@
 # ---------------------------------------------------------------------------
 # Local read-only reference repositories (see docs/research/REFERENCES.md).
 # Cloned locally for design study; never committed, never copied into source.
+# Ignore contents, not the directory itself, so the catalog README can be tracked.
 # ---------------------------------------------------------------------------
-/reference/
+/reference/*
+!/reference/README.md
 
 # ---------------------------------------------------------------------------
 # OS / editors

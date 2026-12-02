@@ -5,7 +5,7 @@
 
 import type { WebContents } from 'electron';
 
-import type { BrowserImage } from '@piarc/protocol';
+import type { BrowserCheck, BrowserImage } from '@piarc/protocol';
 
 import {
   BROWSER_HOST_CDP_CHANNEL,
@@ -109,6 +109,8 @@ export function noteRefused(refused: Set<string>, method: string): void {
 /** One run in a host. */
 export interface HostRun {
   readonly runId: string;
+  checks?: BrowserCheck[];
+  waitingForUser?: boolean;
   readonly caller: SpaceCaller;
   /** The `Browser` call's session and id (site cards bind to them). */
   readonly callSessionId: string;
@@ -266,8 +268,59 @@ export class HostBindings {
         return this.spaces.close(caller, space());
       case 'completeTaskSpace':
         return this.spaces.complete(caller, space());
-      case 'handOffTaskSpace':
-        return this.spaces.handOff(caller, space(), text(r.reason, REASON_CHARS) ?? '');
+      case 'handOffTaskSpace': {
+        const status = await this.spaces.handOff(
+          caller,
+          space(),
+          text(r.reason, REASON_CHARS) ?? '',
+        );
+        run.waitingForUser = caller.executor === undefined || caller.executor === caller.sessionId;
+        return status;
+      }
+      case 'verifyText': {
+        const id = space();
+        const selector = need(text(r.selector, 512), 'CSS selector');
+        const expected = need(text(r.expected, 2048), 'expected text');
+        const checks = (run.checks ??= []);
+        if (checks.length >= 16) throw new BadRequest('At most 16 checks per call');
+        const { tab, contents } = await this.spaces.tab(
+          caller,
+          id,
+          need(text(r.targetId, 256), 'target'),
+        );
+        const at = contents.getURL();
+        const revision = tab.revision;
+        const result: unknown = await contents.executeJavaScriptInIsolatedWorld(999, [
+          {
+            code: `(() => { const nodes = document.querySelectorAll(${JSON.stringify(selector)});
+            const el = nodes[0]; const visible = nodes.length === 1 && el instanceof HTMLElement && el.checkVisibility({checkOpacity:true,checkVisibilityCSS:true}) && el.getClientRects().length > 0;
+            return {visible,actual:visible ? el.innerText.trim().slice(0,2049) : String(nodes.length) + " matches; expected one visible element",width:innerWidth,origin:location.origin}; })()`,
+          },
+        ]);
+        await this.spaces.control(caller, id);
+        if (
+          contents.isDestroyed() ||
+          at !== contents.getURL() ||
+          revision !== tab.revision ||
+          !isRecord(result) ||
+          typeof result.actual !== 'string' ||
+          typeof result.origin !== 'string' ||
+          typeof result.width !== 'number'
+        )
+          throw new BadRequest('Page changed during verification; observe again');
+        const check = {
+          selector,
+          expected,
+          actual: result.actual,
+          passed: result.visible === true && result.actual === expected,
+          origin: result.origin.slice(0, 256),
+          width: Math.max(0, Math.floor(result.width)),
+          consoleErrors: tab.console.summary().errors,
+          failedRequests: [...tab.failedRequests],
+        };
+        checks.push(check);
+        return JSON.stringify(check);
+      }
       case 'takeOverTaskSpace':
         return this.spaces.takeOver(caller, space());
       case 'setAgentTaskState':

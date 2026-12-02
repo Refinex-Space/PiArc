@@ -17,6 +17,7 @@ function fixture() {
     spaces,
     tabs,
     active: () => undefined,
+    isolate: (space: string) => Promise.resolve(space),
     newTab: (space: string, url: string) => {
       const openedBy = space === 'user' ? 'user' : 'agent';
       const tab = {
@@ -37,7 +38,6 @@ function fixture() {
   } as unknown as AgentModel;
   const spacesOf = new AgentSpaces({
     model: () => Promise.resolve(model),
-    handedOff: () => undefined,
   });
   const caller = (): SpaceCaller => ({ sessionId: 's', touched: new Set() });
   return { spaces: spacesOf, model, caller };
@@ -67,12 +67,53 @@ describe('taking a Space back (B2.5.2, B2.5.3)', () => {
     expect(model.spaces.find((s) => s.id === 'agent-1')?.ownership).toBe('agent');
   });
 
+  it('ignores stale or repeated returns and keeps a failed notification retryable', async () => {
+    const { spaces, caller, model } = fixture();
+    const { id } = await spaces.create(caller(), 'checkout');
+    await spaces.handOff(caller(), id, 'Review receipt');
+    const ticket = model.spaces[1]?.requestId;
+    expect(ticket).toBeDefined();
+    let wakes = 0;
+    const wake = () => {
+      wakes += 1;
+      return Promise.resolve();
+    };
+    expect(await spaces.userHandBack('s', 'agent-1', wake, 'old')).toBe(false);
+    await expect(
+      spaces.userHandBack('s', 'agent-1', () => Promise.reject(new Error('offline')), ticket),
+    ).rejects.toThrow('offline');
+    expect(model.spaces[1]?.handOff).toBe('Review receipt');
+    await Promise.all([
+      spaces.userHandBack('s', 'agent-1', wake, ticket),
+      spaces.userHandBack('s', 'agent-1', wake, ticket),
+    ]);
+    expect(wakes).toBe(1);
+    await spaces.handOff(caller(), id, 'Review again');
+    await spaces.cancelRequest('s', 'agent-1', model.spaces[1]?.requestId);
+    expect((await spaces.list(caller())).some((s) => s.id === id)).toBe(false);
+  });
+
+  it('reserves distinct spaces for sibling workers with the same role and goal', async () => {
+    const { spaces, caller } = fixture();
+    const first = { ...caller(), executor: 'child-a', agentType: 'test' };
+    const second = { ...caller(), executor: 'child-b', agentType: 'test' };
+    const a = await spaces.create(first, 'checkout');
+    const b = await spaces.create(second, 'checkout');
+    expect(a.id).not.toBe(b.id);
+    expect((await spaces.list(second)).some((s) => s.id === a.id)).toBe(false);
+    expect((await refusal(spaces.setState(second, a.id, 'typing'))).code).toBe(
+      'EGO_TASK_SPACE_NOT_FOUND',
+    );
+  });
+
   it('lets the agent resume a Space it handed off', async () => {
     const { spaces, model, caller } = fixture();
     const { id } = await spaces.create(caller(), 'login');
     await spaces.handOff(caller(), id, 'Sign in please');
     const error = await refusal(spaces.setState(caller(), id, 'typing'));
     expect(error.reason).toBe('handoff');
+    expect((await refusal(spaces.takeOver(caller(), id))).reason).toBe('handoff');
+    await spaces.userHandBack('s', 'agent-1');
     await spaces.takeOver(caller(), id);
     const space = model.spaces.find((s) => s.id === 'agent-1');
     expect(space?.ownership).toBe('agent');

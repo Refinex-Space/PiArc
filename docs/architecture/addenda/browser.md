@@ -443,3 +443,5 @@ testkit 的假客户端实现 `BrowserClient`：订阅 `core/browser`，按场�
 | 35 | 先 spike DevTools 共存、OOPIF、webRequest 异步 | architect、test | 采纳（已完成） | 2026-11-26 spike：共存、flatten 会话与每 frame 无障碍树、异步 `webRequest` 带 `webContentsId`、隐藏窗口 `capturePage` 失败而 CDP 截图可用、PDF 需 `plugins`、CDP 输入触发 `input-event`、本地网络访问保护未生效 |
 | 36 | dev server 作为新 `TaskKind`，launch 配置放 `piarc-config` 并受信任门控 | architect | 采纳 | B4、ADR-0092 |
 | 37 | Chrome 导入单独 crate，新依赖过 deny | architect | 采纳 | `piarc-browser-import` |
+
+2026-12-02 起，B1.1、B2.3、B2.5、B3.1 的空间存储、恢复、交接与连续拾取以 [ADR-0128](../../adr/0128-browser-task-verification.md) 和[验证任务增补](browser-task-verification.md)为准。

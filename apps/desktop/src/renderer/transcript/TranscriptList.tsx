@@ -12,6 +12,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
 import { useT } from '../app/app-context.js';
+import { MessageOutline } from './MessageOutline.js';
 import { LOCATED_MS, VIRTUAL_LIST } from './constants.js';
 import { useWorkDisclosures } from './use-work-disclosures.js';
 import { loadExchange } from './copy.js';
@@ -92,6 +93,7 @@ export function TranscriptList({
   onScroller,
   onContent,
   onRowCommitted,
+  onNavigate,
   loadEarlier,
   focus,
 }: {
@@ -105,6 +107,7 @@ export function TranscriptList({
   onContent: (element: HTMLElement | null) => void;
   /** A row committed new content (layout phase, before paint). */
   onRowCommitted: () => void;
+  onNavigate: () => void;
   loadEarlier: (() => Promise<void>) | undefined;
 }) {
   const t = useT();
@@ -156,12 +159,52 @@ export function TranscriptList({
     },
   });
   instance.current = virtualizer;
+  // An outline jump may load an older page while it travels. TanStack reconciles dynamic
+  // heights by index, so retarget the same message if a prepend or disclosure moves it.
+  const [outlineRequest, setOutlineRequest] = useState<{ id: string }>();
+  const previousRequest = useRef<typeof outlineRequest>(undefined);
+  const outlineIndex = useMemo(
+    () => (outlineRequest ? ids.indexOf(outlineRequest.id) : -1),
+    [ids, outlineRequest],
+  );
+  useLayoutEffect(() => {
+    if (!outlineRequest) return;
+    if (outlineIndex < 0) {
+      setOutlineRequest(undefined);
+      virtualizer.cancelScroll();
+      return;
+    }
+    const reduced = scroller?.ownerDocument.documentElement.dataset.reduceMotion === 'true';
+    const animate = !reduced && previousRequest.current !== outlineRequest;
+    previousRequest.current = outlineRequest;
+    virtualizer.scrollToIndex(outlineIndex, {
+      align: 'start',
+      behavior: animate ? 'smooth' : 'auto',
+    });
+  }, [outlineRequest, outlineIndex, virtualizer, scroller]);
+  useEffect(() => {
+    if (!outlineRequest || !scroller) return;
+    const release = () => {
+      virtualizer.cancelScroll();
+      setOutlineRequest(undefined);
+    };
+    const inputs = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+    for (const event of inputs) scroller.addEventListener(event, release, { passive: true });
+    return () => {
+      for (const event of inputs) scroller.removeEventListener(event, release);
+    };
+  }, [scroller, virtualizer, outlineRequest]);
+  const lastRow = ids.at(-1);
+  useEffect(() => {
+    if (following) setOutlineRequest(undefined);
+  }, [following, lastRow]);
   const [located, setLocated] = useState<string | undefined>(undefined);
   const focusVisible = focus !== undefined && ids.includes(focus.rowId);
   useEffect(() => {
     if (focus === undefined || !focusVisible) return;
     const index = ids.indexOf(focus.rowId);
     if (index === -1) return;
+    setOutlineRequest(undefined);
     virtualizer.scrollToIndex(index, { align: 'center' });
     setLocated(focus.rowId);
     const timer = setTimeout(() => {
@@ -311,6 +354,25 @@ export function TranscriptList({
           })}
         </div>
       </div>
+      {width >= VIRTUAL_LIST.outlineMinWidthPx ? (
+        <MessageOutline
+          ids={ids}
+          readingRow={
+            outlineIndex >= 0
+              ? outlineIndex
+              : following
+                ? ids.length - 1
+                : (virtualizer.range?.startIndex ?? 0)
+          }
+          jump={(index) => {
+            const id = ids[index];
+            if (id === undefined) return;
+            onNavigate();
+            setOutlineRequest({ id });
+            scroller?.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
     </ListActionsContext.Provider>
   );
 }

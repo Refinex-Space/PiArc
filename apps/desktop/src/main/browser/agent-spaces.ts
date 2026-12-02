@@ -5,6 +5,7 @@
 // agent controls the Space. The user's own tabs ("My tabs") are listed only by count and can
 // never be claimed by a script (B2.3.4).
 
+import { randomUUID } from 'node:crypto';
 import type { WebContents } from 'electron';
 
 import { BROWSER_LIMITS } from '../../shared/browser.js';
@@ -46,6 +47,7 @@ interface SpaceData {
 
 /** Who calls: the session whose Spaces they are, and the subagent type if any. */
 export interface SpaceCaller {
+  readonly executor?: string;
   readonly sessionId: string;
   /** The session's workspace, when the run named it. */
   readonly workspace?: string;
@@ -56,8 +58,6 @@ export interface SpaceCaller {
 
 export interface AgentSpacesDeps {
   model(sessionId: string, workspace?: string): Promise<AgentModel>;
-  /** The agent handed a Space to the user (B2.5.3): reveal it and tell the user. */
-  handedOff(sessionId: string, space: string, reason: string): void;
 }
 
 /**
@@ -79,12 +79,34 @@ export class AgentSpaces {
   /** Page ledgers by `<session>/<space id>`, in insertion order. */
   readonly #ledgers = new Map<string, string>();
   #next = 1;
+  readonly #creating = new Set<Space>();
+  readonly #awaiting = new Map<string, (returned: boolean) => void>();
+
+  /** A child has no top-level follow-up actor. Keep its own Browser call as its continuation. */
+  waitForHandBack(session: string, space: string): Promise<boolean> {
+    return new Promise((resolve) => this.#awaiting.set(`${session}/${space}`, resolve));
+  }
+
+  releaseWait(session: string, space: string, returned = false): boolean {
+    const key = `${session}/${space}`;
+    const wake = this.#awaiting.get(key);
+    this.#awaiting.delete(key);
+    wake?.(returned);
+    return wake !== undefined;
+  }
 
   constructor(private readonly deps: AgentSpacesDeps) {}
 
   async list(caller: SpaceCaller): Promise<TaskSpaceInfo[]> {
     const model = await this.deps.model(caller.sessionId, caller.workspace);
-    return model.spaces.map((space) => this.#info(model, space));
+    return model.spaces
+      .filter(
+        (s) =>
+          !this.#creating.has(s) &&
+          !s.cancelled &&
+          (!s.executor || s.executor === (caller.executor ?? caller.sessionId)),
+      )
+      .map((space) => this.#info(model, space));
   }
 
   async create(caller: SpaceCaller, name: string): Promise<TaskSpaceInfo> {
@@ -96,7 +118,14 @@ export class AgentSpaces {
         `A task space name has 1-${String(NAME_CHARS)} characters`,
       );
     }
-    if (model.spaces.some((s) => s.kind === 'agent' && s.name === trimmed)) {
+    if (
+      model.spaces.some(
+        (s) =>
+          s.kind === 'agent' &&
+          s.name === trimmed &&
+          s.executor === (caller.executor ?? caller.sessionId),
+      )
+    ) {
       throw new SpaceError('EGO_TASK_SPACE_NAME_IN_USE', `Task space name in use: ${trimmed}`);
     }
     if (model.spaces.filter((s) => s.kind === 'agent').length >= MAX_AGENT_SPACES) {
@@ -113,22 +142,32 @@ export class AgentSpaces {
       ownership: 'agent',
       running: true,
     };
+    space.executor = caller.executor ?? caller.sessionId;
+    if (caller.agentType !== undefined) space.agentType = caller.agentType;
+    if (model.tabs.length >= BROWSER_LIMITS.tabs)
+      throw new SpaceError('PIARC_LIMIT', 'Tab limit reached');
     model.spaces.push(space);
-    const data: SpaceData = {
-      numeric,
-      createdBy: 'agent',
-      ...(caller.agentType === undefined ? {} : { agentType: caller.agentType }),
-      activeTab: undefined,
-    };
-    this.#numeric.set(numeric, { sessionId: model.sessionId, space: space.id });
-    this.#data.set(this.#key(model, space.id), data);
-    caller.touched.add(space.id);
-    // A new Space starts with one blank page (ego's `p1`).
-    const tab = model.newTab(space.id, 'about:blank');
-    model.contents(tab);
-    data.activeTab = tab.id;
-    model.changed();
-    return this.#info(model, space);
+    this.#creating.add(space);
+    try {
+      space.partition = await model.isolate(space.id);
+      if (!model.spaces.includes(space))
+        throw new SpaceError('PIARC_RUN_ENDED', 'Task space closed');
+      const data: SpaceData = { numeric, createdBy: 'agent', activeTab: undefined };
+      this.#numeric.set(numeric, { sessionId: model.sessionId, space: space.id });
+      this.#data.set(this.#key(model, space.id), data);
+      caller.touched.add(space.id);
+      const tab = model.newTab(space.id, 'about:blank');
+      model.contents(tab);
+      data.activeTab = tab.id;
+      model.changed();
+      return this.#info(model, space);
+    } catch (error) {
+      for (const tab of model.tabs.filter((t) => t.space === space.id)) model.closeTab(tab.id);
+      this.#remove(model, space);
+      throw error;
+    } finally {
+      this.#creating.delete(space);
+    }
   }
 
   /**
@@ -150,7 +189,10 @@ export class AgentSpaces {
     const title = clip(`Shared: ${tab.title === '' ? tab.url : tab.title}`, NAME_CHARS);
     const taken = (name: string) => model.spaces.some((s) => s.kind === 'agent' && s.name === name);
     let name = title;
-    for (let n = 2; taken(name); n += 1) name = clip(`${title} (${String(n)})`, NAME_CHARS);
+    for (let n = 2; taken(name); n += 1) {
+      const suffix = ` (${String(n)})`;
+      name = title.slice(0, NAME_CHARS - suffix.length) + suffix;
+    }
     const numeric = this.#next++;
     const space: Space = {
       id: `agent-${String(numeric)}`,
@@ -173,6 +215,9 @@ export class AgentSpaces {
 
   async claim(caller: SpaceCaller, id: number, name?: string): Promise<TaskSpaceInfo> {
     const { model, space } = await this.#find(caller, id);
+    if (space.executor && space.executor !== (caller.executor ?? caller.sessionId)) {
+      throw new SpaceError('EGO_TASK_SPACE_NOT_FOUND', 'Task space belongs to another worker');
+    }
     if (space.id === USER_SPACE) {
       throw new SpaceError(
         'EGO_TASK_SPACE_USER_IN_CONTROL',
@@ -187,12 +232,49 @@ export class AgentSpaces {
         'manual_takeover',
       );
     }
+    space.executor = caller.executor ?? caller.sessionId;
     space.ownership = 'agent';
     space.running = true;
     if (name !== undefined && name.trim() !== '') space.name = clip(name.trim(), NAME_CHARS);
     caller.touched.add(space.id);
     model.changed();
     return this.#info(model, space);
+  }
+
+  /** Reclaim an ended worker's temporary tabs; a user-held page stays with the parent. */
+  async retire(root: string, child: string): Promise<void> {
+    const model = await this.deps.model(root);
+    for (const space of [...model.spaces].filter((s) => s.executor === child)) {
+      this.releaseWait(root, space.id);
+      if (
+        space.ownership !== 'agent' ||
+        model.tabs.some((t) => t.space === space.id && t.openedBy === 'user')
+      ) {
+        space.executor = root;
+        if (space.ownership === 'agent') space.ownership = 'user';
+        space.running = false;
+        model.changed();
+      } else {
+        for (const tab of model.tabs.filter((t) => t.space === space.id)) model.closeTab(tab.id);
+        this.#remove(model, space);
+      }
+    }
+  }
+
+  closeEmpty(model: AgentModel, spaceId: string): void {
+    const s = model.spaces.find((space) => space.id === spaceId);
+    if (s?.kind === 'agent' && !model.tabs.some((t) => t.space === spaceId)) this.#remove(model, s);
+  }
+
+  forget(session: string): void {
+    for (const [id, location] of this.#numeric)
+      if (location.sessionId === session) {
+        this.releaseWait(session, location.space);
+        this.#numeric.delete(id);
+        this.#data.delete(`${session}/${location.space}`);
+      }
+    for (const key of this.#ledgers.keys())
+      if (key.startsWith(`${session}/`)) this.#ledgers.delete(key);
   }
 
   async close(caller: SpaceCaller, id: number): Promise<string> {
@@ -219,10 +301,21 @@ export class AgentSpaces {
     const { model, space } = await this.#controlled(caller, id);
     space.ownership = 'agentDelegatedToUser';
     space.running = false;
+    const tab = this.#data.get(this.#key(model, space.id))?.activeTab;
+    if (tab !== undefined) space.handOffTab = tab;
+    space.requestId = randomUUID();
     space.handOff = clip(reason.trim(), STATE_CHARS);
     delete space.action;
     model.changed();
-    this.deps.handedOff(model.sessionId, space.id, space.handOff);
+    const waiting =
+      caller.executor !== undefined && caller.executor !== model.sessionId
+        ? this.waitForHandBack(model.sessionId, space.id)
+        : undefined;
+    await model.flush?.();
+    if (waiting) {
+      if (!(await waiting))
+        throw new SpaceError('PIARC_RUN_ENDED', 'Manual step ended without a return. Stop here.');
+    }
     return `${String(id)} has been handed off to the user.`;
   }
 
@@ -236,11 +329,11 @@ export class AgentSpaces {
     }
     // Only a hand-off the agent asked for may be resumed by the agent; a Space the user took
     // over stays theirs until they hand it back in the panel (B2.5.2).
-    if (space.ownership === 'agentDelegatedToUser' && space.handOff === undefined) {
+    if (space.ownership === 'agentDelegatedToUser') {
       throw new SpaceError(
         'EGO_TASK_SPACE_USER_IN_CONTROL',
         `The user took control of task space ${String(id)}; it comes back when they hand it back. Do not retry.`,
-        'manual_takeover',
+        space.handOff === undefined ? 'manual_takeover' : 'handoff',
       );
     }
     space.ownership = 'agent';
@@ -256,6 +349,7 @@ export class AgentSpaces {
     const model = await this.deps.model(sessionId);
     const space = model.spaces.find((s) => s.id === spaceId && s.kind === 'agent');
     if (space?.ownership !== 'agent') return;
+    space.requestId = randomUUID();
     space.ownership = 'agentDelegatedToUser';
     space.running = false;
     delete space.action;
@@ -263,15 +357,55 @@ export class AgentSpaces {
   }
 
   /** The user gave a Space back (B2.5.3); whether the agent had asked for it (a hand-off). */
-  async userHandBack(sessionId: string, spaceId: string): Promise<boolean> {
+  async userHandBack(
+    sessionId: string,
+    spaceId: string,
+    notify?: (id: number) => Promise<void>,
+    requestId?: string,
+  ): Promise<boolean> {
     const model = await this.deps.model(sessionId);
     const space = model.spaces.find((s) => s.id === spaceId && s.kind === 'agent');
     if (space?.ownership !== 'agentDelegatedToUser') return false;
-    const asked = space.handOff !== undefined;
+    if (requestId !== undefined && space.requestId !== requestId) return false;
+    const reason = space.handOff;
+    const ticket = space.requestId;
+    const resumedChild = this.releaseWait(sessionId, spaceId, true);
+    const asked = reason !== undefined && !resumedChild;
     space.ownership = 'agent';
     delete space.handOff;
     model.changed();
+    if (!resumedChild && notify) {
+      try {
+        await notify(this.#numericOf(model, space));
+      } catch (error) {
+        const current = model.spaces.find((s) => s.id === spaceId);
+        if (current?.ownership === 'agent' && current.requestId === ticket && !current.running) {
+          space.ownership = 'agentDelegatedToUser';
+          if (reason !== undefined) space.handOff = reason;
+          model.changed();
+        }
+        throw error;
+      }
+    }
     return asked;
+  }
+
+  async cancelRequest(
+    session: string,
+    spaceId: string,
+    requestId: string | undefined,
+  ): Promise<void> {
+    const model = await this.deps.model(session);
+    const space = model.spaces.find((s) => s.id === spaceId);
+    if (space?.ownership !== 'agentDelegatedToUser' || !requestId || requestId !== space.requestId)
+      return;
+    this.releaseWait(session, spaceId);
+    space.cancelled = true;
+    delete space.handOff;
+    delete space.requestId;
+    space.ownership = 'user';
+    space.running = false;
+    model.changed();
   }
 
   async setState(caller: SpaceCaller, id: number, state: string): Promise<string> {
@@ -324,12 +458,16 @@ export class AgentSpaces {
    * discards it after closing one) and does not depend on who controls the Space.
    */
   ledger(caller: SpaceCaller, id: number): string | null {
-    return this.#ledgers.get(`${caller.sessionId}/${String(id)}`) ?? null;
+    return (
+      this.#ledgers.get(
+        `${caller.sessionId}/${caller.executor ?? caller.sessionId}/${String(id)}`,
+      ) ?? null
+    );
   }
 
   /** Replaces the ledger of Space `id`; an empty text discards it. */
   saveLedger(caller: SpaceCaller, id: number, ledger: string): void {
-    const key = `${caller.sessionId}/${String(id)}`;
+    const key = `${caller.sessionId}/${caller.executor ?? caller.sessionId}/${String(id)}`;
     this.#ledgers.delete(key);
     if (ledger === '') return;
     this.#ledgers.set(key, ledger);
@@ -471,6 +609,7 @@ export class AgentSpaces {
     const model = await this.deps.model(caller.sessionId, caller.workspace);
     for (const id of caller.touched) {
       const space = model.spaces.find((s) => s.id === id);
+      this.releaseWait(model.sessionId, id);
       if (space === undefined) continue;
       space.running = false;
       delete space.action;
@@ -562,7 +701,12 @@ export class AgentSpaces {
         ? model.spaces.find((s) => s.id === located.space)
         : undefined;
     const data = space === undefined ? undefined : this.#data.get(this.#key(model, space.id));
-    if (space === undefined || data === undefined) {
+    if (
+      space === undefined ||
+      space.cancelled ||
+      data === undefined ||
+      (space.executor !== undefined && space.executor !== (caller.executor ?? caller.sessionId))
+    ) {
       throw new SpaceError('EGO_TASK_SPACE_NOT_FOUND', `Task space not found: ${String(id)}`);
     }
     return { model, space, data };
@@ -595,6 +739,8 @@ export class AgentSpaces {
   }
 
   #remove(model: AgentModel, space: Space): void {
+    this.releaseWait(model.sessionId, space.id);
+    model.release?.(space);
     const index = model.spaces.indexOf(space);
     if (index >= 0) model.spaces.splice(index, 1);
     const data = this.#data.get(this.#key(model, space.id));

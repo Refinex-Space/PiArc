@@ -77,6 +77,11 @@ export const A11Y_STATES = [
     page: 'markdown',
     note: 'Local Markdown image handling and reference paths',
   },
+  {
+    id: 'state:accent-palette',
+    area: 'state',
+    note: 'Custom accent palette with named shades and a hex field',
+  },
   { id: 'settings:appearance', area: 'settings', page: 'appearance', note: 'Appearance' },
   {
     id: 'settings:voice',
@@ -388,6 +393,21 @@ export const A11Y_STATES = [
 
   { id: 'panel:preview', area: 'panel', panel: 'preview', note: 'session preview tile' },
   {
+    id: 'state:browser-human-step',
+    area: 'state',
+    note: 'background space requests a manual step',
+  },
+  {
+    id: 'state:browser-handoff',
+    area: 'state',
+    note: 'explicit return and cancellation of a manual step',
+  },
+  {
+    id: 'state:browser-selection',
+    area: 'state',
+    note: 'live multi-element selection tray',
+  },
+  {
     id: 'state:browser-picks',
     area: 'state',
     note: 'preview: frozen page, picked element outlined, its card beside it (B3.1)',
@@ -468,6 +488,12 @@ export const A11Y_STATES = [
     area: 'dialog',
     source: 'settings/EnvironmentResources.tsx',
     note: 'Create or edit resource metadata',
+  },
+  {
+    id: 'dialog:environment-access',
+    area: 'dialog',
+    source: 'settings/EnvironmentResources.tsx',
+    note: 'Scoped agent access to one resource',
   },
   {
     id: 'state:environment-resource-history',

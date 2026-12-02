@@ -96,9 +96,15 @@ export function useCapture({
   const [annotation, setAnnotation] = useState<{
     image: BrowserImage;
     mode: 'annotate' | 'region';
+    tab: string;
+    url: string;
+    time: string;
+    revision: number;
   }>();
   const [copiedShot, setCopiedShot] = useState<{ source: BrowserImage | Box }>();
   const [shot, setShot] = useState<{ image: BrowserImage; kind: ShotKind }>();
+  const [copiedSelector, setCopiedSelector] = useState<string>();
+  const [inspect, setInspect] = useState(false);
   const [stage, setStage] = useState<PickStage>();
   const picking =
     state?.picking !== undefined && state.picking.tab === tab?.id ? state.picking.mode : undefined;
@@ -113,6 +119,8 @@ export function useCapture({
     [ui, sessionId],
   );
 
+  const stateRef = useRef(state);
+  stateRef.current = state;
   // Picks from the main process: cards for the tray, or the element of the screenshot menu.
   useEffect(
     () =>
@@ -129,6 +137,7 @@ export function useCapture({
         if (!addPick(sessionId, card)) {
           toast(t('browser.picks.full', { max: BROWSER_CONTEXT_LIMITS.picks }));
         } else if (frame !== undefined) {
+          if (stateRef.current?.picking?.mode !== 'collect') setInspect(true);
           setStage({
             frame: frame.image,
             focus: pick.id,
@@ -152,7 +161,13 @@ export function useCapture({
       if (tab === undefined) return undefined;
       try {
         const value = await window.piarc.browser(sessionId, { op: 'capture', tab: tab.id, kind });
-        return isImage(value) ? value : undefined;
+        const now = stateRef.current;
+        const latest = now?.tabs.find((t) => t.id === now.activeTab);
+        return isImage(value) &&
+          latest?.id === tab.id &&
+          latest.documentRevision === tab.documentRevision
+          ? value
+          : undefined;
       } catch (error) {
         report(error);
         return undefined;
@@ -171,9 +186,17 @@ export function useCapture({
     setStage(undefined);
     if (picking !== undefined) call({ op: 'pick', tab: tab.id, mode: 'off' });
     void capture('visible').then((image) => {
-      if (image !== undefined) setAnnotation({ image, mode: 'annotate' });
+      if (image !== undefined)
+        setAnnotation({
+          tab: tab.id,
+          url,
+          time: new Date().toISOString(),
+          revision: tab.documentRevision ?? 0,
+          image,
+          mode: 'annotate',
+        });
     });
-  }, [tab, annotation, picking, call, capture]);
+  }, [tab, url, annotation, picking, call, capture]);
 
   // The workbench's Mod+Shift+S and Mod+Shift+X (and the command palette) arrive here.
   const commands = useRef({ pick, annotate });
@@ -199,24 +222,29 @@ export function useCapture({
     const last = picksOf(sessionId).at(-1);
     if (last === undefined) return;
     void capture('visible').then((image) => {
-      if (image !== undefined)
+      if (image !== undefined) {
+        setInspect(true);
         setStage((current) => current ?? { frame: image, focus: last.pick.id });
+      }
     });
   }, [picking, sessionId, capture]);
 
   // Another tab or page: the frozen frame is no longer what the panel shows.
   useEffect(() => {
     setStage(undefined);
+    setInspect(false);
   }, [tab?.id, url]);
 
   const resume = () => {
+    setInspect(false);
+    setCopiedSelector(undefined);
     setStage(undefined);
     if (picking !== 'collect' && tab !== undefined) {
       call({ op: 'pick', tab: tab.id, mode: 'collect' });
     }
   };
 
-  const addCards = async () => {
+  const addCards = async (stay = false) => {
     const current = picksOf(sessionId);
     if (current.length === 0) return;
     const images: { blob: Blob; name: string }[] = [];
@@ -225,7 +253,9 @@ export function useCapture({
       const blob = await attachableBlob(card.pick.image);
       images.push({ blob, name: imageName('element', index + 1, extensionOf(blob)) });
     }
-    handOff({ url: current[0]?.pick.context.url ?? url, items: trayItems(current), images });
+    const draft = { url: current[0]?.pick.context.url ?? url, items: trayItems(current), images };
+    if (stay) attachBrowserContext(sessionId, draft);
+    else handOff(draft);
     clearPicks(sessionId);
     setStage(undefined);
     if (picking !== undefined && tab !== undefined) call({ op: 'pick', tab: tab.id, mode: 'off' });
@@ -237,7 +267,28 @@ export function useCapture({
     items: BrowserContextDraft['items'],
   ) => {
     const blob = await attachableBlob(image);
-    handOff({ url, items, images: [{ blob, name: imageName(kind, 1, extensionOf(blob)) }] });
+    if (annotation && cards.length) await addCards(true);
+    const annotated = annotation
+      ? items.map((item) => ({
+          ...item,
+          data: [
+            ...item.data,
+            ['page', annotation.url] as [string, string],
+            ['tab', annotation.tab] as [string, string],
+            ['navigation', String(annotation.revision)] as [string, string],
+            ['captured at', annotation.time] as [string, string],
+            [
+              'viewport image',
+              `${String(annotation.image.width)} × ${String(annotation.image.height)} px`,
+            ] as [string, string],
+          ],
+        }))
+      : items;
+    handOff({
+      url: annotation?.url ?? url,
+      items: annotated,
+      images: [{ blob, name: imageName(kind, 1, extensionOf(blob)) }],
+    });
   };
 
   const screenshot = (anchor: HTMLElement) => {
@@ -273,7 +324,15 @@ export function useCapture({
         // The region gets its own card on the frozen page; an earlier result goes away.
         setShot(undefined);
         void capture('visible').then((image) => {
-          if (image !== undefined) setAnnotation({ image, mode: 'region' });
+          if (image !== undefined && tab !== undefined)
+            setAnnotation({
+              tab: tab.id,
+              url,
+              time: new Date().toISOString(),
+              revision: tab.documentRevision ?? 0,
+              image,
+              mode: 'region',
+            });
         });
       },
     },
@@ -332,6 +391,7 @@ export function useCapture({
     annotation !== undefined ? (
       <AnnotateSurface
         image={annotation.image}
+        selectionCount={cards.length}
         mode={annotation.mode}
         copiedRegion={copiedShot && 'x' in copiedShot.source ? copiedShot.source : undefined}
         onClose={() => {
@@ -345,25 +405,22 @@ export function useCapture({
               else if (action === 'save') saveShot(image);
               else {
                 setAnnotation(undefined);
-                await addImage(
-                  image,
-                  'screenshot',
-                  comment === '' ? [] : [regionItem(rect, comment)],
-                );
+                await addImage(image, 'screenshot', [regionItem(rect, comment)]);
               }
             })
             .catch(report);
         }}
         onAdd={(image, items) => {
-          void addImage(image, 'annotation', items)
+          return addImage(image, 'annotation', items)
             .then(() => {
               setAnnotation(undefined);
             })
             .catch(report);
         }}
       />
-    ) : stage !== undefined && cards.length > 0 ? (
+    ) : inspect && stage !== undefined && cards.length > 0 ? (
       <PickSurface
+        copiedSelector={copiedSelector}
         stage={stage}
         cards={cards}
         onFocus={(id) => {
@@ -384,6 +441,7 @@ export function useCapture({
         }}
         onContinue={resume}
         onHide={() => {
+          setInspect(false);
           setStage(undefined);
         }}
         onAdd={() => {
@@ -394,35 +452,70 @@ export function useCapture({
           void navigator.clipboard
             .writeText(card.pick.context.selector)
             .then(() => {
-              toast(t('browser.picks.copied'));
+              setCopiedSelector(card.pick.id);
             })
             .catch(report);
         }}
       />
     ) : null;
 
-  const strips =
-    shot === undefined ? null : (
-      <ShotBar
-        image={shot.image}
-        kind={shot.kind}
-        copied={copiedShot?.source === shot.image}
-        onCopy={() => {
-          copyShot(shot.image);
-        }}
-        onSave={() => {
-          saveShot(shot.image);
-        }}
-        onAdd={() => {
-          const image = shot.image;
-          setShot(undefined);
-          void addImage(image, 'screenshot', []).catch(report);
-        }}
-        onClose={() => {
-          setShot(undefined);
-        }}
-      />
-    );
+  const compact =
+    !annotation && !inspect && cards.length > 0 ? (
+      <div className="browser-agent" data-testid="browser-selection-tray">
+        <span role="status">{t('browser.picks.pending', { count: cards.length })}</span>
+        <button
+          type="button"
+          data-testid="browser-picks-inspect"
+          onClick={() => {
+            if (stage) setInspect(true);
+            else
+              void capture('visible').then((frame) => {
+                const last = cards.at(-1);
+                if (frame && last) {
+                  setStage({ frame, focus: last.pick.id });
+                  setInspect(true);
+                }
+              });
+          }}
+        >
+          {t('browser.picks.inspect')}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            void addCards().catch(report);
+          }}
+        >
+          {t('browser.picks.add', { count: cards.length })}
+        </button>
+      </div>
+    ) : null;
+  const strips = (
+    <>
+      {compact}
+      {shot === undefined ? null : (
+        <ShotBar
+          image={shot.image}
+          kind={shot.kind}
+          copied={copiedShot?.source === shot.image}
+          onCopy={() => {
+            copyShot(shot.image);
+          }}
+          onSave={() => {
+            saveShot(shot.image);
+          }}
+          onAdd={() => {
+            const image = shot.image;
+            setShot(undefined);
+            void addImage(image, 'screenshot', []).catch(report);
+          }}
+          onClose={() => {
+            setShot(undefined);
+          }}
+        />
+      )}
+    </>
+  );
 
   const menu =
     shotMenu.open === null ? null : (
@@ -438,7 +531,7 @@ export function useCapture({
   return {
     picking: picking === 'collect',
     annotating: annotation !== undefined,
-    frozen: annotation !== undefined || (stage !== undefined && cards.length > 0),
+    frozen: annotation !== undefined || (inspect && stage !== undefined && cards.length > 0),
     pending: cards.length,
     pick,
     annotate,

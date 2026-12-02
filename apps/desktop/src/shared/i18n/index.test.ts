@@ -93,6 +93,11 @@ describe('i18n', () => {
             active: 1,
             matches: 3,
             origin: 'https://example.com',
+            space: '2',
+            expected: 'Saved',
+            actual: 'Pending',
+            width: 390,
+            errors: 1,
             permission: 'use your camera',
             realm: 'Staging',
             error: 'ERR_CERT_DATE_INVALID',
@@ -193,6 +198,8 @@ describe('i18n', () => {
             user: 'reader',
             access: 'off',
             description: 'Read-only reporting',
+            family: 'Purple',
+            hex: '#5f3dc4',
           }),
         ).not.toThrow();
       }

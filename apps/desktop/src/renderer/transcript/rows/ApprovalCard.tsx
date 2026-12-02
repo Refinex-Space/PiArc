@@ -4,6 +4,7 @@
 // Core snapshot can remove the row. In particular, cancelling the native confirmation leaves
 // it actionable.
 import { approvalLabel } from '../../approvals/approval-label.js';
+import { sendAnswer } from '../../approvals/answer.js';
 import type { ApprovalRequest } from '@piarc/protocol';
 import { useRef, useState } from 'react';
 import type { ApprovalAnswer } from '../../../shared/ipc.js';
@@ -53,6 +54,7 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
   // ADR-0092: the agent's script starts a launch configuration; the card names it.
   const ownCard =
     network || site != null || browserFile !== undefined || request.tool === 'BrowserServer';
+  const computer = request.tool === 'ComputerControl';
   const allowPersistent =
     !network && request.protectedPath !== true && (offered.length > 0 || request.directory != null);
   function answer(decision: ApprovalAnswer['decision']) {
@@ -61,20 +63,19 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
     setWaiting(true);
     setError('');
     const { sessionId, requestId, revision, connectionEpoch } = request;
-    window.piarc
-      .answerApproval({
-        sessionId,
-        requestId,
-        revision,
-        connectionEpoch,
-        decision,
-        ...(decision === 'deny' && feedback ? { feedback } : {}),
-        ...(decision === 'allowAlways' && offered.length > 0 ? { rules: edited } : {}),
-        ...(decision === 'allowAlways' && request.directory != null ? { directory } : {}),
-        ...(decision === 'allowAlways' && network && request.domain != null
-          ? { domain: request.domain }
-          : {}),
-      })
+    sendAnswer(request.tool, {
+      sessionId,
+      requestId,
+      revision,
+      connectionEpoch,
+      decision,
+      ...(decision === 'deny' && feedback ? { feedback } : {}),
+      ...(decision === 'allowAlways' && offered.length > 0 ? { rules: edited } : {}),
+      ...(decision === 'allowAlways' && request.directory != null ? { directory } : {}),
+      ...(decision === 'allowAlways' && network && request.domain != null
+        ? { domain: request.domain }
+        : {}),
+    })
       .then(async (raw) => {
         const value: unknown = JSON.parse(raw);
         const status =
@@ -113,11 +114,13 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
           ? t('approval.browserSave')
           : request.tool === 'BrowserServer'
             ? t('approval.browserServer')
-            : request.kind === 'command'
-              ? t('approval.title.command')
-              : request.kind === 'fileChange' && request.path
-                ? t('approval.title.edit', { name: revealBidi(baseName(request.path)) })
-                : t(`approval.kind.${request.kind}`);
+            : computer
+              ? t('computer.confirmAction')
+              : request.kind === 'command'
+                ? t('approval.title.command')
+                : request.kind === 'fileChange' && request.path
+                  ? t('approval.title.edit', { name: revealBidi(baseName(request.path)) })
+                  : t(`approval.kind.${request.kind}`);
   return (
     <section
       ref={card}
@@ -169,7 +172,10 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
             )}
             {request.cwd && (
               <div className="approval-path">
-                {t('approval.cwd', { path: revealBidi(request.cwd) })}
+                {/* A desktop card names its target app here, not a directory. */}
+                {computer
+                  ? revealBidi(request.cwd)
+                  : t('approval.cwd', { path: revealBidi(request.cwd) })}
               </div>
             )}
             {request.path && <div className="approval-path">{revealBidi(request.path)}</div>}

@@ -51,6 +51,16 @@ test.beforeAll(async () => {
   await Promise.all(markers.map((f) => rm(path.join(AXE_DIR, f), { force: true })));
 });
 
+test('custom accent palette in both themes', async ({ page }) => {
+  const settings = await openSettings(page);
+  await settings.getByTestId('settings-nav-appearance').click();
+  await settings.getByTestId('accent-select').click();
+  await settings.getByTestId('accent-custom').click();
+  await settings.getByTestId('accent-color-picker').click();
+  await expect(settings.getByTestId('accent-color-input')).toBeVisible();
+  await checkState(settings, 'state:accent-palette');
+});
+
 test('the three composer pickers in light and dark themes', async ({ app, page, workspaces }) => {
   const workspace = await makeWorkspace(workspaces, 'Composer accessibility', {
     'notes.md': 'Local fixture.',
@@ -214,6 +224,9 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await expect(page.getByTestId('browser-tab').first()).toHaveText('B3');
   await page.getByTestId('browser-pick-toggle').click();
   await clickInPage(app, 'b3.html', '#save');
+  await expect(page.getByTestId('browser-selection-tray')).toBeVisible();
+  await checkState(page, 'state:browser-selection');
+  await page.getByTestId('browser-picks-inspect').click();
   await expect(page.getByTestId('browser-pick-card')).toHaveCount(1);
   await expect(page.getByTestId('browser-pick-comment')).toBeFocused();
   await checkState(page, 'state:browser-picks');
@@ -362,33 +375,6 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await checkState(settings, 'dialog:mcp-add');
   await settings.keyboard.press('Escape');
   await expect(settings.getByTestId('mcp-add-dialog')).toHaveCount(0);
-  await settings.getByTestId('settings-nav-environments').click();
-  const envPage = settings.getByTestId('environments-settings');
-  await envPage.getByRole('button', { name: 'New environment', exact: true }).click();
-  const envEditor = settings.getByTestId('environment-editor');
-  await checkState(settings, 'dialog:environment-edit');
-  await envEditor.getByLabel('Name', { exact: true }).fill('Accessibility fixture');
-  await envEditor.getByRole('button', { name: 'Save', exact: true }).click();
-  await envPage.getByRole('button', { name: 'Accessibility fixture', exact: true }).click();
-  const resources = envPage.getByRole('region', {
-    name: 'Resources in Accessibility fixture',
-    exact: true,
-  });
-  await checkState(settings, 'state:environment-resources');
-  await envPage.getByRole('button', { name: 'Add resource', exact: true }).click();
-  const resourceEditor = settings.getByTestId('environment-resource-editor');
-  await checkState(settings, 'dialog:environment-resource-edit');
-  await resourceEditor.getByLabel('Resource name').fill('HTTP fixture');
-  await resourceEditor.getByLabel('Stable alias').fill('sample');
-  await resourceEditor.getByLabel('Resource type').selectOption('http');
-  await resourceEditor.getByLabel('Host', { exact: true }).fill('127.0.0.1');
-  await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
-  await resourceEditor.getByRole('button', { name: 'Save', exact: true }).click();
-  await resources.getByRole('button', { name: 'More actions for HTTP fixture' }).click();
-  await resources.getByRole('menuitem', { name: 'Operation history' }).click();
-  await checkState(settings, 'state:environment-resource-history');
-  await resources.getByRole('button', { name: 'Close', exact: true }).click();
-  await envPage.getByRole('button', { name: 'Accessibility fixture', exact: true }).click();
   // B5.1: the Chrome import dialog (the test home has no Chrome).
   await settings.getByTestId('settings-nav-browser').click();
   await settings.getByTestId('browser-import-open').click();
@@ -414,6 +400,48 @@ async function allowOnce(page: Page, kind: string): Promise<void> {
     .first()
     .click();
 }
+
+test('environment resource maintenance and scoped access in light and dark themes', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  await prefer(page, { key: 'language', value: 'en' });
+  const workspace = await makeWorkspace(workspaces, 'Environment accessibility', {});
+  await openFolder(page, app, workspace);
+  const settings = await openSettings(page);
+  await settings.getByTestId('settings-nav-environments').click();
+  await checkState(settings, 'settings:environments');
+  const envPage = settings.getByTestId('environments-settings');
+  await envPage.getByRole('button', { name: 'New environment', exact: true }).click();
+  const envEditor = settings.getByTestId('environment-editor');
+  await checkState(settings, 'dialog:environment-edit');
+  await envEditor.getByLabel('Name', { exact: true }).fill('Accessibility fixture');
+  await envEditor.getByRole('button', { name: 'Save', exact: true }).click();
+  await envPage.getByRole('tab', { name: 'Accessibility fixture', exact: true }).click();
+  const resources = envPage.getByRole('region', {
+    name: 'Resources in Accessibility fixture',
+    exact: true,
+  });
+  await checkState(settings, 'state:environment-resources');
+  await envPage.getByRole('button', { name: 'Add resource', exact: true }).click();
+  const resourceEditor = settings.getByTestId('environment-resource-editor');
+  await checkState(settings, 'dialog:environment-resource-edit');
+  await resourceEditor.getByLabel('Resource name').fill('HTTP fixture');
+  await resourceEditor.getByLabel('Stable alias').fill('sample');
+  await resourceEditor.getByLabel('Resource type').selectOption('http');
+  await resourceEditor.getByLabel('Host', { exact: true }).fill('127.0.0.1');
+  await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
+  await resourceEditor.getByRole('button', { name: 'Review and save', exact: true }).click();
+  await resources.getByRole('button', { name: 'More actions for HTTP fixture' }).click();
+  await resources.getByRole('menuitem', { name: 'Operation history' }).click();
+  await checkState(settings, 'state:environment-resource-history');
+  await resources.getByRole('button', { name: 'Access scope', exact: true }).click();
+  await resources.getByRole('button', { name: 'Configure access', exact: true }).click();
+  await checkState(settings, 'dialog:environment-access');
+  await settings.keyboard.press('Escape');
+  await envPage.getByRole('tab', { name: 'Accessibility fixture', exact: true }).click();
+});
 
 test('approval cards of each kind and the rows of tools and the harness', async ({
   app,
@@ -653,6 +681,38 @@ test.describe('web search', () => {
     await expect(page.getByTestId('web-search-card')).toHaveAttribute('data-status', 'completed');
     await checkState(page, 'row:webSearch');
   });
+});
+
+test('manual browser handoff, the pending step and tab groups in light and dark themes', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { id } = await openSession(
+    app,
+    page,
+    workspaces,
+    'Manual browser review',
+    't18-chat',
+    'Hello',
+  );
+  await idle(page);
+  await page.getByTestId('tool-preview').click();
+  await page.getByTestId('browser-new-tab').click();
+  await app.evaluate(async (_e, id) => {
+    const reply = await globalThis.__piarcTestHooks?.browserScript(
+      id,
+      'const s=await taskSpace();await s.handOff("Review the receipt");',
+      20000,
+    );
+    if (reply?.error) throw new Error(reply.error.message);
+  }, id);
+  const step = page.getByTestId('browser-human-step');
+  await expect(step).toBeVisible();
+  await checkState(page, 'state:browser-human-step');
+  await step.click();
+  await expect(page.getByTestId('browser-agent-bar')).toContainText('Review the receipt');
+  await checkState(page, 'state:browser-handoff');
 });
 
 test('a Browser call with its screenshot, and the preview console', async ({
