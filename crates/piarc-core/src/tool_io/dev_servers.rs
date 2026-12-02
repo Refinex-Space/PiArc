@@ -502,6 +502,7 @@ impl ToolIo {
             timeout: None,
         };
         let judge = Judge {
+            _route: None,
             attempt: None,
             report: None,
             shell: ExecShell::Bash,

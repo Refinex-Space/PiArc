@@ -21,24 +21,13 @@ use std::path::Path;
 pub fn sandbox_env(session_tmp: &Path, proxy_port: u16) -> Vec<(OsString, OsString)> {
     let proxy = OsString::from(format!("http://127.0.0.1:{proxy_port}"));
     let cache = session_tmp.join("cache");
-    let mut env: Vec<(OsString, OsString)> = [
-        "HTTP_PROXY",
-        "HTTPS_PROXY",
-        "ALL_PROXY",
-        "http_proxy",
-        "https_proxy",
-        "all_proxy",
-    ]
-    .into_iter()
-    .map(|name| (OsString::from(name), proxy.clone()))
-    .collect();
+    let mut env = command_proxy_env(proxy_port, "");
+
     // Tools whose own configuration outranks the variables above: Cargo and git read
     // `http.proxy` from the user's git configuration before the environment, npm reads
     // `.npmrc`. Their environment overrides win over every configuration file.
     let overrides = [
         ("CARGO_HTTP_PROXY", proxy.clone()),
-        ("npm_config_proxy", proxy.clone()),
-        ("npm_config_https_proxy", proxy.clone()),
         ("PIP_PROXY", proxy.clone()),
         ("GIT_CONFIG_COUNT", OsString::from("2")),
         ("GIT_CONFIG_KEY_0", OsString::from("http.proxy")),
@@ -52,12 +41,6 @@ pub fn sandbox_env(session_tmp: &Path, proxy_port: u16) -> Vec<(OsString, OsStri
             .map(|(name, value)| (OsString::from(name), value)),
     );
     let fixed = [
-        // An inherited bypass list must not send anything around the proxy (it would fail
-        // anyway: the sandbox allows no other connection).
-        ("NO_PROXY", OsString::new()),
-        ("no_proxy", OsString::new()),
-        // Node's built-in fetch reads the proxy variables only with this (Node 24).
-        ("NODE_USE_ENV_PROXY", OsString::from("1")),
         ("TMPDIR", session_tmp.as_os_str().to_owned()),
         ("XDG_CACHE_HOME", cache.as_os_str().to_owned()),
         ("npm_config_cache", cache.join("npm").into_os_string()),
@@ -71,6 +54,35 @@ pub fn sandbox_env(session_tmp: &Path, proxy_port: u16) -> Vec<(OsString, OsStri
             .into_iter()
             .map(|(name, value)| (OsString::from(name), value)),
     );
+    env
+}
+
+/// Process-local proxy adapter for Node and npm. Neither the upstream address nor any
+/// credentials enter the child. Sandbox callers supply an empty bypass list.
+#[must_use]
+pub fn command_proxy_env(proxy_port: u16, bypass: &str) -> Vec<(OsString, OsString)> {
+    let proxy = OsString::from(format!("http://127.0.0.1:{proxy_port}"));
+    let mut env: Vec<(OsString, OsString)> = [
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "npm_config_proxy",
+        "npm_config_https_proxy",
+    ]
+    .into_iter()
+    .map(|name| (OsString::from(name), proxy.clone()))
+    .collect();
+    for name in ["NO_PROXY", "no_proxy"] {
+        env.push((name.into(), bypass.into()));
+    }
+    // npm ignores an empty environment option and would use a project `.npmrc` instead.
+    // A comma is an explicit list of zero host entries in npm's proxy matcher.
+    let npm_bypass = if bypass.is_empty() { "," } else { bypass };
+    env.push(("npm_config_noproxy".into(), npm_bypass.into()));
+    env.push(("NODE_USE_ENV_PROXY".into(), "1".into()));
     env
 }
 

@@ -348,7 +348,17 @@ impl ToolIo {
         }
     }
 
-    /// Shares the system proxy updates from the main process with WebFetch.
+    /// The Core-owned route source used by commands and locked toolchain downloads (ADR-0131).
+    #[must_use]
+    pub fn network_routes(&self) -> crate::network::TargetRoutes {
+        crate::network::TargetRoutes {
+            data: self.config.data_dir.clone(),
+            managed: self.config.managed.clone(),
+            proxy: self.proxy.clone(),
+        }
+    }
+
+    /// Shares the provider probe and target resolver with the appropriate Core network consumers.
     pub(crate) fn with_proxy(mut self, proxy: Arc<crate::network::Proxy>) -> Self {
         self.proxy = proxy;
         self
@@ -1032,7 +1042,7 @@ impl ToolIo {
             let (wrap, run) = self.sandbox_launch(&session, &p.session_id.0).await?;
             (wrap, Some(run))
         } else {
-            (exec::Wrap::default(), None)
+            (self.command_route().await?, None)
         };
         self.track_effect(&p.session_id.0, &peer).await?;
         if p.terminal {

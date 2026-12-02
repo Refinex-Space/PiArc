@@ -735,7 +735,10 @@ fn open_state(
     }
     let worktrees = state_worktrees(config, handle, cancel, &storage, &tool_io, &snapshots);
     let ports_io = tool_io.clone();
-    let proxies = Arc::new(BrowserProxies::new(config.sandbox.network.clone()));
+    let proxies = Arc::new(BrowserProxies::with_command_ports(
+        config.sandbox.network.clone(),
+        proxy.ports.clone(),
+    ));
     let sessions = Hub::new(crate::sessions::Ctx {
         handle: handle.clone(),
         events: events.clone(),

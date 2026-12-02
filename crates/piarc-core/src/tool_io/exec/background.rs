@@ -30,6 +30,8 @@ use crate::tool_io::lock;
 /// How a command's exit code is read.
 #[derive(Debug, Clone)]
 pub(in crate::tool_io) struct Judge {
+    /// Keeps the approved ordinary process's adapter alive through foreground-to-background promotion.
+    pub _route: Option<Arc<piarc_sandbox::proxy::NetworkProxy>>,
     pub shell: ExecShell,
     pub command: String,
     pub attempt: Option<crate::tool_io::verification::Attempt>,

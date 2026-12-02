@@ -271,6 +271,7 @@ impl Exec {
     ) -> Result<ExecRunResult, ErrorObject> {
         let kind = p.shell.unwrap_or(ExecShell::Bash);
         let tracked = launch.tracked && !p.background;
+        let route = wrap.route.clone();
         let (mut spec, probe) = self.spec(session, &p, &launch, wrap, tracked).await?;
         let report = place.attempt.as_ref().and_then(|a| {
             let r = a.runner.as_ref()?;
@@ -279,6 +280,7 @@ impl Exec {
         let program = spec.program.clone();
         let timeout = self.limits.timeout(p.timeout_ms.map(Duration::from_millis));
         let judge = background::Judge {
+            _route: route,
             shell: kind,
             command: p.command.clone(),
             attempt: place.attempt.clone(),

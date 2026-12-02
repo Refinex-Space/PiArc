@@ -400,6 +400,7 @@ async fn the_port_scan_finds_a_background_commands_listener() {
             timeout: None,
         },
         super::super::exec::background::Judge {
+            _route: None,
             attempt: None,
             report: None,
             shell: piarc_protocol::exec::ExecShell::Bash,

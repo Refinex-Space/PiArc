@@ -5,9 +5,12 @@
 //! more bytes than expected, the whole file hashed once complete (a resumed file included),
 //! resumable with `Range`, and cancellable at any point. A file that does not match its size and SHA-256 is removed.
 
+use std::future::Future;
 use std::io;
 use std::path::Path;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::time::Duration;
 
 use http::header::{CONNECTION, CONTENT_LENGTH, CONTENT_RANGE, HOST, LOCATION, RANGE, USER_AGENT};
 use http::{Request, StatusCode};
@@ -21,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use crate::connect::{Connector, STALL, host_header, platform_tls, target, trusting_tls};
 use crate::fetch::{Resolve, SystemResolver};
 use crate::ssrf::Allowlist;
+use url::Url;
 
 /// Most redirects one download follows.
 pub const MAX_REDIRECTS: u8 = 5;
@@ -103,6 +107,73 @@ pub struct DownloadJob<'a> {
     pub proxy: Option<&'a str>,
 }
 
+/// A trusted distribution record. `origins` are exact HTTPS origins (including any
+/// non-default port), e.g. `https://nodejs.org`. The caller owns the private staging path.
+pub struct LockedArtifact<'a> {
+    pub url: &'a str,
+    pub origins: &'a [String],
+    pub size: u64,
+    pub sha256: &'a str,
+}
+
+/// Supplies an HTTP(S) upstream for a checked destination, or explicit direct. Only Core's
+/// native route service supplies this policy in production.
+pub trait DownloadRoute: Send + Sync {
+    fn proxy_for<'a>(
+        &'a self,
+        url: &'a str,
+    ) -> Pin<Box<dyn Future<Output = Result<Option<String>, DownloadError>> + Send + 'a>>;
+}
+
+struct LockedRoute<'a> {
+    origins: &'a [String],
+    route: &'a dyn DownloadRoute,
+}
+
+impl LockedRoute<'_> {
+    async fn open(
+        &self,
+        connector: &Connector,
+        url: &Url,
+    ) -> Result<crate::connect::Stream, DownloadError> {
+        self.admits(url)?;
+        let addrs = connector.checked_addresses(url).await?;
+        let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+            && addrs.iter().all(|a| a.ip().to_canonical().is_loopback());
+        let proxy = if local {
+            None
+        } else {
+            self.route.proxy_for(url.as_str()).await?
+        };
+        let stream = connector
+            .dial_checked(&addrs, proxy.as_deref())
+            .await
+            .map_err(|error| match error {
+                DownloadError::Tls(_) => {
+                    DownloadError::Tls("upstream proxy certificate or handshake failed".into())
+                }
+                other => other,
+            })?;
+        connector
+            .target_tls(url, stream)
+            .await
+            .map_err(|error| match error {
+                DownloadError::Tls(_) => {
+                    DownloadError::Tls("destination certificate or handshake failed".into())
+                }
+                other => other,
+            })
+    }
+
+    fn admits(&self, url: &Url) -> Result<(), DownloadError> {
+        if self.origins.contains(&url.origin().ascii_serialization()) {
+            Ok(())
+        } else {
+            Err(DownloadError::Refused("artifact origin"))
+        }
+    }
+}
+
 /// Downloads files.
 pub struct Downloader {
     connector: Connector,
@@ -174,6 +245,57 @@ impl Downloader {
         cancel: &CancellationToken,
         progress: &(dyn Fn(u64) + Send + Sync),
     ) -> Result<(), DownloadError> {
+        self.download_inner(job, None, cancel, progress).await
+    }
+
+    /// Download a fixed artifact, checking every origin, all resolved IPs, original-host TLS,
+    /// exact size and hash. The cancellation and ten-minute deadline include DNS and hashing.
+    pub async fn download_locked(
+        &self,
+        artifact: &LockedArtifact<'_>,
+        dest: &Path,
+        route: &dyn DownloadRoute,
+        cancel: &CancellationToken,
+        progress: &(dyn Fn(u64) + Send + Sync),
+    ) -> Result<(), DownloadError> {
+        let policy = LockedRoute {
+            origins: artifact.origins,
+            route,
+        };
+        if artifact.size == 0
+            || artifact.sha256.len() != 64
+            || !artifact
+                .sha256
+                .bytes()
+                .all(|c| c.is_ascii_digit() || (b'a'..=b'f').contains(&c))
+        {
+            return Err(DownloadError::Refused("invalid artifact lock"));
+        }
+        // The locked path checks the exact origin, including the port, before every connection.
+        let job = DownloadJob {
+            url: artifact.url,
+            dest,
+            size: artifact.size,
+            sha256: artifact.sha256,
+            allows_host: &|_| true,
+            proxy: None,
+        };
+        policy.admits(&target(job.url, job.allows_host)?)?;
+        tokio::select! {
+            biased;
+            () = cancel.cancelled() => Err(DownloadError::Cancelled),
+            result = tokio::time::timeout(Duration::from_secs(600), self.download_inner(&job, Some(&policy), cancel, progress)) =>
+                result.map_err(|_| DownloadError::Network("download deadline exceeded".into()))?,
+        }
+    }
+
+    async fn download_inner(
+        &self,
+        job: &DownloadJob<'_>,
+        route: Option<&LockedRoute<'_>>,
+        cancel: &CancellationToken,
+        progress: &(dyn Fn(u64) + Send + Sync),
+    ) -> Result<(), DownloadError> {
         let have = match tokio::fs::metadata(job.dest).await {
             Ok(meta) if meta.len() <= job.size => meta.len(),
             Ok(_) => {
@@ -186,7 +308,7 @@ impl Downloader {
         if have < job.size {
             tokio::select! {
                 () = cancel.cancelled() => return Err(DownloadError::Cancelled),
-                result = self.fetch(job, have, progress) => result?,
+                result = self.fetch(job, have, route, progress) => result?,
             }
         }
         let digest = hash_file(job.dest)
@@ -203,15 +325,22 @@ impl Downloader {
         &self,
         job: &DownloadJob<'_>,
         have: u64,
+        route: Option<&LockedRoute<'_>>,
         progress: &(dyn Fn(u64) + Send + Sync),
     ) -> Result<(), DownloadError> {
         let mut url = target(job.url, job.allows_host)?;
         for _ in 0..=MAX_REDIRECTS {
-            let stream = self.connector.open(&url, job.proxy).await?;
+            let stream = if let Some(policy) = route {
+                policy.open(&self.connector, &url).await?
+            } else {
+                self.connector.open(&url, job.proxy).await?
+            };
             let (mut sender, conn) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
                 .await
                 .map_err(|e| DownloadError::Network(e.to_string()))?;
-            let driver = tokio::spawn(conn);
+            // Dropping the request (including cancellation while waiting for headers) closes the driver and TCP tunnel.
+            let mut driver = tokio::task::JoinSet::new();
+            driver.spawn(conn);
             let path = match url.query() {
                 Some(q) => format!("{}?{q}", url.path()),
                 None => url.path().to_owned(),
@@ -241,7 +370,6 @@ impl Downloader {
                 let next = url
                     .join(location)
                     .map_err(|_| DownloadError::Refused("redirect location"))?;
-                driver.abort();
                 url = target(next.as_str(), job.allows_host)?;
                 continue;
             }
@@ -253,14 +381,12 @@ impl Downloader {
                         .and_then(|v| v.to_str().ok())
                         .unwrap_or_default();
                     if !range.starts_with(&format!("bytes {have}-")) {
-                        driver.abort();
                         return Err(DownloadError::Status(206));
                     }
                     true
                 }
                 StatusCode::OK => false,
                 other => {
-                    driver.abort();
                     return Err(DownloadError::Status(other.as_u16()));
                 }
             };
@@ -270,13 +396,11 @@ impl Downloader {
                 .get(CONTENT_LENGTH)
                 .and_then(|v| v.to_str().ok())
                 .and_then(|v| v.parse::<u64>().ok())
-                && start + length > job.size
+                && length > job.size.saturating_sub(start)
             {
-                driver.abort();
                 return Err(DownloadError::TooLarge);
             }
             let result = write_body(response.into_body(), job, start, progress).await;
-            driver.abort();
             return result;
         }
         Err(DownloadError::Redirects)
@@ -312,7 +436,7 @@ async fn write_body(
         let Ok(data) = frame.into_data() else {
             continue;
         };
-        if written + data.len() as u64 > job.size {
+        if data.len() as u64 > job.size.saturating_sub(written) {
             drop(file);
             remove(job.dest).await;
             return Err(DownloadError::TooLarge);

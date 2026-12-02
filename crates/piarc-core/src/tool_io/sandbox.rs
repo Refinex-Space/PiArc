@@ -44,6 +44,7 @@ use super::exec::Wrap;
 use super::policy::Services;
 use super::{SandboxSettings, SessionIo, ToolIo, lock};
 use crate::events::Event;
+use crate::network::routes::{Choice, CommandNetwork, RouteSource};
 use crate::route::RouteKey;
 
 /// How long a network-domain card waits for the user before the connection is refused.
@@ -294,6 +295,7 @@ impl ToolIo {
                 args: launch.args,
             }),
             env: launch.env,
+            route: None,
         };
         Ok((
             wrap,
@@ -302,6 +304,41 @@ impl ToolIo {
                 started: Instant::now(),
             },
         ))
+    }
+
+    /// Adapt an approved ordinary process to the selected route for its lifetime. A raw
+    /// socket of that process is still under the ordinary OS permissions (ADR-0057).
+    pub(super) async fn command_route(&self) -> Result<Wrap, ErrorObject> {
+        let choice = self.network_routes().choice().await;
+        if matches!(choice, Choice::Direct) {
+            return Ok(Wrap::default());
+        }
+        let network = Arc::new(CommandNetwork::new(
+            self.config.sandbox.network.clone(),
+            RouteSource::Command(choice),
+        ));
+        let proxy = piarc_sandbox::proxy::NetworkProxy::start_with(
+            Allowlist::default(),
+            network,
+            Arc::new(Ordinary {
+                ports: self.proxy.ports.clone(),
+                port: std::sync::OnceLock::new(),
+            }),
+            Default::default(),
+        )
+        .await
+        .map_err(|_| {
+            ErrorObject::new(
+                ErrorKind::IoError,
+                "cannot start the command's proxy adapter",
+                false,
+            )
+        })?;
+        Ok(Wrap {
+            env: piarc_sandbox::command_proxy_env(proxy.port(), crate::network::NO_PROXY),
+            route: Some(Arc::new(proxy)),
+            launcher: None,
+        })
     }
 
     /// The session's proxy, started on first use.
@@ -327,7 +364,10 @@ impl ToolIo {
         let started = SessionSandbox::start(
             platform,
             Allowlist::default(),
-            Arc::clone(&self.config.sandbox.network),
+            Arc::new(CommandNetwork::new(
+                self.config.sandbox.network.clone(),
+                RouteSource::Live(self.network_routes()),
+            )),
             gate,
         )
         .await
@@ -522,4 +562,29 @@ impl ProxyHooks for Gate {
 
 fn sandbox_error(error: &piarc_sandbox::Error) -> ErrorObject {
     ErrorObject::new(error.kind(), error.to_string(), error.retryable())
+}
+
+/// Ordinary commands already have OS access to the network. Their opt-in adapter keeps the
+/// proxy's existing address checks; it never delegates ordinary connections to a sandbox card.
+struct Ordinary {
+    ports: Arc<crate::network::routes::CommandPorts>,
+    port: std::sync::OnceLock<u16>,
+}
+impl Drop for Ordinary {
+    fn drop(&mut self) {
+        if let Some(&port) = self.port.get() {
+            self.ports.remove(port);
+        }
+    }
+}
+impl ProxyHooks for Ordinary {
+    fn listening(&self, port: u16) {
+        if self.port.set(port).is_ok() {
+            self.ports.add(port);
+        }
+    }
+    fn unlisted<'a>(&'a self, _: &'a str, _: u16) -> piarc_ports::BoxFuture<'a, bool> {
+        Box::pin(async { true })
+    }
+    fn refused(&self, _: &Refused) {}
 }

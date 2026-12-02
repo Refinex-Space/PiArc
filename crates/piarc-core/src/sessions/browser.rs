@@ -6,7 +6,16 @@ use crate::error::{Error, Result};
 
 impl Hub {
     pub(crate) fn install_browser_resolver(&self, resolver: crate::browser::RouteResolver) -> bool {
-        self.ctx.browser.install_resolver(resolver)
+        let routes = self.ctx.tool_io.network_routes();
+        if !routes.install_system_resolver(resolver) {
+            return false;
+        }
+        self.ctx
+            .browser
+            .install_resolver(std::sync::Arc::new(move |url| {
+                let routes = routes.clone();
+                Box::pin(async move { routes.browser_routes(url).await })
+            }))
     }
 
     /// The port of a browser partition's proxy; JSON `{ partition, localNames, deniedPorts }`

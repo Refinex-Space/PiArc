@@ -56,6 +56,7 @@ pub(crate) struct BoundSpec {
     pub env: Vec<(String, String)>,
     /// A sandboxed session's wrapper program and its arguments.
     pub launcher: Option<(String, Vec<String>)>,
+    pub route: Option<Arc<piarc_sandbox::proxy::NetworkProxy>>,
     /// The shell; the user's shell when unset.
     pub shell: Option<String>,
     pub cursor_style: Option<piarc_protocol::term_frame::CursorStyle>,
@@ -138,6 +139,7 @@ pub(super) struct Bound {
     pub(super) task_id: String,
     pub(super) session_id: String,
     origin: TerminalOrigin,
+    route: Mutex<Option<Arc<piarc_sandbox::proxy::NetworkProxy>>>,
     shared: AtomicBool,
     title: String,
     command: Option<String>,
@@ -470,6 +472,7 @@ impl Bound {
             task_id: reserved.task_id.clone(),
             session_id: spec.session_id.clone(),
             origin: spec.origin,
+            route: Mutex::new(spec.route.clone()),
             shared: AtomicBool::new(false),
             title: spec.title.clone(),
             command: spec.command.clone(),
@@ -598,6 +601,7 @@ impl Bound {
     /// The shell exited (blocking pool): the screen file shows the end, the task ends with
     /// the exit code (its stop reason, when it was stopped, decides the status).
     fn exited(&self) {
+        lock(&self.route).take();
         let code = self.session().and_then(|session| {
             self.write_view(&session);
             session.exit().flatten()

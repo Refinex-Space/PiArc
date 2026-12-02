@@ -12,7 +12,11 @@
 //!
 //! Proxy addresses carry no credentials: a user name or password would put a secret into a
 //! settings file and a process environment (architecture section 10), so such an address is
-//! refused.
+//! refused. [`TargetRoutes`] supplies the independently resolved, checked routes of commands,
+//! browser partitions and locked toolchain downloads (ADR-0131).
+
+pub(crate) mod routes;
+pub use routes::TargetRoutes;
 
 use std::ffi::OsString;
 use std::path::Path;
@@ -22,7 +26,7 @@ use serde_json::Value;
 
 /// Hosts the Agent Host reaches directly whatever the proxy: the loopback (a local model server,
 /// the test providers).
-pub const NO_PROXY: &str = "localhost,127.0.0.1,::1";
+pub const NO_PROXY: &str = "localhost,127.0.0.1,::1,[::1]";
 
 /// Why a proxy address is refused.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -196,10 +200,18 @@ pub fn check_setting(pointer: &str, value: Option<&Value>) -> Result<(), String>
 
 /// The proxy state Core keeps: the system's proxy as the main process last resolved it, and
 /// the effective proxy the Agent Hosts were last told about.
-#[derive(Debug, Default)]
+#[derive(Default)]
 pub struct Proxy {
+    pub(crate) ports: std::sync::Arc<routes::CommandPorts>,
+    targets: std::sync::OnceLock<crate::browser::RouteResolver>,
     system: Mutex<Option<String>>,
     applied: Mutex<Option<String>>,
+}
+
+impl std::fmt::Debug for Proxy {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Proxy").finish_non_exhaustive()
+    }
 }
 
 impl Proxy {

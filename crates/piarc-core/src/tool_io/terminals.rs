@@ -226,6 +226,7 @@ impl ToolIo {
             workspace: place.workspace,
             cwd,
             env,
+            route: wrap.route,
             launcher: wrap.launcher.map(|l| {
                 (
                     l.program.to_string_lossy().into_owned(),

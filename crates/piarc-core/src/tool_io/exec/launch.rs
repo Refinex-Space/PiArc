@@ -10,10 +10,11 @@ use piarc_protocol::exec::{CwdReset, CwdResetReason};
 
 use crate::tool_io::{SessionIo, lock};
 
-/// What a sandbox adds around a command: its wrapper program and variables.
+/// Core-owned launch additions: a sandbox wrapper or a process-scoped network adapter.
 #[derive(Default)]
 pub(in crate::tool_io) struct Wrap {
     pub launcher: Option<Launcher>,
+    pub route: Option<std::sync::Arc<piarc_sandbox::proxy::NetworkProxy>>,
     pub env: Vec<(OsString, OsString)>,
 }
 

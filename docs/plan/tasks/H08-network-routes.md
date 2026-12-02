@@ -44,6 +44,40 @@ cargo test -p piarc-core --test harness_network_routes
 
 向 [H10](H10-isolated-toolchain.md) 交付可用的下载入口、测试 CA/目标/代理夹具、受支持工具与平台清单、失败类别和分阶段计数。向 [H15](H15-qualification.md) 交付网络断言及未覆盖的网络栈，下一张按总计划进入 [H09](H09-scoped-preparation.md)。
 
+### 交付记录（2026-12-03）
+
+macOS arm64 在 `6588686d` 的 H08 工作树上完成。生产前后对照使用同一份项目发行物 Node 24.22.3 和 npm 11.19.1。两个监听器独立记录上游 CONNECT 与源站请求，TLS 夹具另记源站 TCP。红测中的受控映射让旧直连也到达计数源站，另用生产默认 `SystemNetwork` 和只许回环的外层系统限制验证真实拨号。所有对端都绑定回环，TLS 使用仓库测试 CA；用于受检地址断言的文档及内网字面量只在测试代理内映射。npm 的独立 ping 计数使用隔离的用户/全局配置，项目夹具关闭更新提示与请求重试。早期未关闭更新提示的一次试跑在相同上游见到两个 CONNECT。运行费用为零。
+
+| 入口 / 发起方 | 设置与粒度 | 准入、失败与所获证据 |
+|---|---|---|
+| 模型、登录、服务商设置 Host / 独立 Node | Core 的用户设置；自动模式由 Electron 对固定模型 URL 解析，选该探测的 HTTP(S) 代理或 DIRECT；宿主进程一生一组变量 | HTTP(S) 代理无凭据，回环有 IPv4 和 IPv6 例外。真实工作区 Host 的运行中回合结束后换进程，重复设置不重启。`sessions network::` 与 dispatcher Vitest 覆盖。其他域名的系统规则须单独解析。 |
+| 普通 Bash / PowerShell、后台命令及 Monitor / Core 启动的子进程 | Core 合并用户与受管 `proxy`，普通进程启动时固定选择。桌面自动模式通过本次本地端口按实际 HTTP URL 或 HTTPS 目标源询问 Electron。进程只得到本地 HTTP(S) 代理、Node 和 npm 的适配值 | 启动授权仍由 Core 为实际命令作出。监听先登记到浏览器受保护端口，再接收连接；会话中已经打开的分区也拒绝访问。正常结束、取消前台、停止 Monitor 后端口关闭。实测 Node `http.get`、`https.get` 和 npm `ping`。项目 `.npmrc` 写有自己的代理和 `noproxy` 时，只有 Core 选定的上游收到请求。手动设置无效时本地命令成功，受支持的外部请求返回 `proxy-route`。普通原始 socket 仍有 OS 授予的网络权限。 |
+| macOS Seatbelt / 命令经 Core 会话代理 | 沙箱内只给既有会话端口，绕过列表为空。每个新连接在域名许可、DNS 及全部地址检查后取当时的上游。固定工具专用设置继续覆盖项目配置 | CONNECT 只提交已检查的地址。真实 Seatbelt Node 的选定代理计数从 0 变为 1；未准入域名与子进程自行连接受控回环的对照均为 0 个上游请求。真实网络卡另测允许、拒绝、超时和白名单变更。npm 忽略空的配置环境变量，Core 给其传显式空列表，带项目例外仍能完成沙箱内的实际请求。macOS 的普通命令另用系统只许回环的外层 Seatbelt 验证默认 `SystemNetwork` 对公用和允许的内网地址都只经选定上游。 |
+| Chromium 用户/智能体分区 / Electron 与 Core | 每个目标单独评估系统 PAC。按顺序使用浏览器支持的 HTTP(S)、SOCKS4/5 或明确 DIRECT。手动、企业选择在 Core 应用 | 保留回环名称、保护端口与已解析地址检查。未知后备项不会丢失此前的有效路由。前面是未知项时浏览器继续尝试系统所列的已知项。实际分区中 HTTP 407、429、502、SOCKS 拒绝及上游 TLS 失败后源站请求均为 0。两项开发包 Electron E2E 实测 Chromium 分流/切换与 WebFetch。最终包复测中，Chromium 的 mock 启动一次超时；单独重跑后 1/1 通过，WebFetch 在该包也通过。 |
+| WebFetch、WebSearch / Core 或模型服务商 | WebFetch 每次取既有生效 HTTP(S) 代理，逐跳 SSRF 和已检查地址建连。原生搜索用模型路径。第三方搜索的 `Fetcher::call` 走已有配置端点连接 | 保留 WebFetch 的 URL 授权绑定、原主机 TLS 与本机例外。第三方搜索持有单独服务密钥，本卡没有变更其路由。实测 `piarc-web` 网络回归与桌面 WebFetch。 |
+| 更新、语音、市场、插件 / 既有 Core 服务及子进程 | 更新与语音沿用各自 Downloader；市场元数据用 Getter；npm 插件用独立 `npm_config_*`；Git clone 用插件的 `git_runner` | 各入口沿用自己的受信目标、校验和代理粒度。已有 Get/Download 测试实测；本卡没有用市场元数据的结果推断插件 Git、Cargo、pip、JDK、Gradle 或其他第三方客户端的实际出口。 |
+| 工具链下载 / Rust Core | H10 的 `ToolIo::network_routes().download_toolchain` 接收 `Downloader` 和 Core 的 `LockedArtifact`。一次下载固定用户/受管选择，自动路由对每个合格的 HTTPS 跳转单独解析 | 每跳先检查精确源（含非默认端口）、所有解析地址，再拨已查 IP。TLS 校验原始主机，逐段检查实际字节数并在完成时核对 SHA-256。存在明确目标和地址例外时，字面回环或 `localhost` 的受准本机服务可以直连。生产 `Downloader::new()` 默认只接受公网。常规请求与下载只使用 PAC 首选 HTTP(S) 或明确 DIRECT，首选 SOCKS、未知或失败时携带原因结束。 |
+
+**边界。** 代理地址、凭据和系统环境没有进入新工具参数或配置文件。沙箱许可先于上游拨号。HTTP CONNECT 的目标是 IP，依赖远端 DNS 或域名分流的上游需要自行支持该方式。HTTPS 隧道只暴露目标源，依赖加密路径的 PAC 无法精确求值。无原生回调的独立 Core 继续支持原有无代理运行；已知模型端点有代理而目标规则不可得时，依赖该路线的请求明确失败。项目工具的显式命令行开关、自定义网络库、原始 socket 以及其他普通进程遵守各自程序和 OS 的规则。Windows 11 上的 Bash/PowerShell 普通进程使用 [ADR-0057](../../adr/0057-windows-command-isolation.md) 的隔离边界。
+
+### 红绿与平台
+
+| 对照 | CONNECT / 源站结果 |
+|---|---|
+| 优化前同一合法目的地 | 普通 Node 未获适配，0 / 1。真实 Seatbelt 的 Node 已获会话代理，0 / 1。两条期望上游收到请求的断言都失败。 |
+| 优化后 | 普通 Node 和真实 Seatbelt 各 1 / 1。npm 项目内访问时选定代理 1、项目代理 0、TLS 源站 GET 1。受管锁存在时受管上游 1、用户与项目上游 0。 |
+| PAC 与拒绝 | 命令首选可用上游后跟未知项为 1 / 1。明确 DIRECT 为 0 / 1。407 后跟 DIRECT 为 1 / 0。未知首选后跟 DIRECT 为 0 / 0。受控 TLS 服务器的证书不受客户端信任时 1 个 CONNECT、1 次 TCP、0 次 HTTP。 |
+| 下载与后备 | 允许的两跳为 2 次路由选择、1 次 CONNECT、1 次明确 DIRECT、2 次成功 TLS 请求。非清单源及同主机另一端口均未拨第二跳。混合受禁地址和 DNS 失败在代理选择前被拒。错误证书名称为 1 次 CONNECT、1 次 TCP、0 次 HTTP。407 为 1 次 CONNECT、0 次 TCP。 |
+| 开发包与平台 | macOS arm64 实际 Node、npm、Seatbelt、完整 mock 会话与打包桌面已测。Windows x64 Rust 类型与 Clippy 交叉检查通过。Windows 11 原生 PowerShell、Node/npm、系统 PAC 和 Windows ARM64 为 `NOT RUN`。实机上先暂存对应平台的固定 Node，再运行下表的 Core 和会话用例，交 H15 记录原生结果。 |
+
+`cargo test -p piarc-core --test harness_network_routes` 14 项通过。`cargo test -p piarc-testkit --test sessions network::` 3 项通过，另外单跑 `sandbox::hosts_outside_the_allowlist_ask_and_a_changed_allowlist_applies_to_the_next_command` 1 项通过。`cargo test -p piarc-web --test fetch --test get --test download` 24 项通过，`cargo test -p piarc-sandbox --test proxy` 20 项通过。固定 Node 的 Host/系统代理 Vitest 5 项通过；桌面 TypeScript 构建及 macOS、Windows x64 相关 Rust 检查通过。监督复跑完整 L2，275 项通过、4 个 Windows 专项按平台跳过、216/216 能力匹配。扩大到 `cargo clippy -p piarc-core --all-targets -- -D warnings` 时，H07 提交中已存在的 `workspace_capabilities.rs` 第 237 行测试为 93/80 行，本卡未改该文件。H08 的库和新增集成目标 Clippy 通过。对完整 `piarc-testkit --test sessions` 做 Clippy 还会报告更早基线中 `environments.rs:60`、`input.rs:142` 两个已有测试超过行数限制，均与当前基线文件相同。原始失败对照与分阶段记录在 `tmp/evidence/harness/H08/`，汇总入口为 `summary.md`。
+
+### H10 与 H15 的复用入口
+
+H10 从 Core 管理的锁记录构造 `piarc_web::download::LockedArtifact { url, origins, size, sha256 }`，`origins` 是不带尾斜杠的 HTTPS 原点（包括非默认端口）。调用 `ToolIo::network_routes().download_toolchain(&downloader, &artifact, dest, cancel, progress)`。生产用 `Downloader::new()` 取平台根证书；`Downloader::trusting` 和本地解析器仅用于受控夹具。所有网络动作、缓存核验与哈希都在取消范围和十分钟总限内。HTTP 状态、代理 407、代理不可达、TLS、目标/地址拒绝、DNS/时限、截断/超长、校验、磁盘与取消均有 `DownloadError` 类型或受限的原因。系统路由首选不可用时由调用方报告原因并等待用户决定。
+
+`dest` 是调用方为这一次获准操作独占的 Core 私有暂存文件。H10 须在调用前绑定 checkout、发行物与操作身份并取得同目标写入权；用户现有文件和已激活的工具链保持在暂存目录外。实测取消时留下 1/2 字节，下一次以 `Range` 补齐并校验。等长但摘要错误的已有暂存文件被删除，源站请求数为 0。传输中发现超长的部分文件可被删除，连接、证书或提前结束时可能保留既有部分；仅在 `Ok(())` 后解包或激活。H15 可直接复用 [Core 入口测试](../../../crates/piarc-core/tests/harness_network_routes.rs)、[HTTPS/重定向与续传](../../../crates/piarc-core/tests/harness_network_routes/locked.rs)、[会话与分区](../../../crates/piarc-testkit/tests/sessions/network.rs)。
+
 ## 执行提示词
 
 请执行 `docs/plan/tasks/H08-network-routes.md`，先读完整卡片、`docs/plan/plan.md`、`docs/plan/protocol.md`、H07 交接与 ADR-0131 当前状态。沿生产构造分别追踪 Host、普通命令、沙箱、Browser、WebFetch 与下载。用本地代理和源站计数建立失败对照。按已接受条款改变出网语义，保持目的准入、证书、代理凭据与平台边界，通过真实会话验证普通命令和沙箱切片。执行卡上定向测试，交付受支持客户端、分阶段证据、未验平台与 H10 使用入口。本次只处理 H08。
