@@ -4,6 +4,7 @@ import type { PendingBrowserContext } from './browser-context.js';
 import type { ComposerSubmission, MentionSource } from './Composer.js';
 import type { Draft } from '../shell/session-input.js';
 import type { MentionData, ResourceMention } from './schema.js';
+import { rememberAppIcon } from './app-icons.js';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -42,6 +43,12 @@ export function coreMentions(
       ]);
       const value: unknown = JSON.parse(fileResult);
       const catalog: unknown = JSON.parse(appResult);
+      if (Array.isArray(catalog)) {
+        catalog.forEach((a: unknown) => {
+          if (isRecord(a) && typeof a.id === 'string' && typeof a.icon === 'string')
+            rememberAppIcon(a.id, a.icon);
+        });
+      }
       const apps: MentionData[] = Array.isArray(catalog)
         ? catalog.flatMap((a: unknown): MentionData[] =>
             isRecord(a) && typeof a.id === 'string' && typeof a.name === 'string'

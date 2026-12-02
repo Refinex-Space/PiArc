@@ -68,6 +68,36 @@ struct Scene {
     complete: bool,
 }
 
+/// The independent postcondition read after an action, when the action has one.
+enum Readback {
+    /// The typed text is now the element's value.
+    Typed(usize, String),
+    /// A calculator button changed the display.
+    Display(usize),
+}
+
+impl Readback {
+    fn holds(&self, s: &Scene, next: &Scene) -> bool {
+        match self {
+            Readback::Typed(index, expected) => {
+                let (Some(before), Some(after)) =
+                    (s.evidence.get(*index), next.evidence.get(*index))
+                else {
+                    return false;
+                };
+                before.0 == after.0
+                    && before.1 != after.1
+                    && s.evidence.iter().filter(|r| r.0 == before.0).count() == 1
+                    && next.evidence.iter().filter(|r| r.0 == before.0).count() == 1
+                    && hash(&json!(expected)).is_ok_and(|value| value == after.1)
+            }
+            Readback::Display(clicked) => {
+                display_changed(&s.rows, &s.evidence, &next.rows, &next.evidence, *clicked)
+            }
+        }
+    }
+}
+
 fn sensitive(row: &Value) -> bool {
     if row["is_password"].as_bool() == Some(true) {
         return true;
@@ -173,6 +203,7 @@ impl Scene {
             let search_field = windows_find_field(e, native);
             rows.push(
                 json!({"element":rows.len(),"role":text(role,64),"label":text(label,160),
+                "alias":digit_of(label).map(String::from),
                 "value":text(value,180),"enabled":e["enabled"],"selected":e["selected"],"pixelFrame":e["screenshot_frame"]}),
             );
             #[cfg(windows)]
@@ -348,8 +379,8 @@ impl Adapter {
         image: bool,
         crop: Option<Crop>,
     ) -> Result<Value> {
-        let (instance, wid, bounds) = self.live(app, window).await?;
-        let mut s = self.read_scene(instance.pid, wid, image).await?;
+        let (_instance, wid, bounds, owner) = self.live(app, window).await?;
+        let mut s = self.read_scene(owner, wid, image).await?;
         let geometry = s.coordinate_frame(&bounds, wid);
         if let Some(crop) = crop {
             if !image || crop.width == 0 || crop.height == 0 {
@@ -406,7 +437,7 @@ impl Adapter {
         foreground: bool,
         check_only: bool,
     ) -> Result<Value> {
-        let (instance, wid, bounds) = self.live(app, window).await?;
+        let (instance, wid, bounds, owner) = self.live(app, window).await?;
         let old = if check_only {
             self.observations.get(window).cloned()
         } else {
@@ -416,9 +447,7 @@ impl Adapter {
         if old.id != observation || Instant::now() >= old.expires {
             return Err("staleObservation");
         }
-        let mut s = self
-            .read_scene(instance.pid, wid, old.pixels.is_some())
-            .await?;
+        let mut s = self.read_scene(owner, wid, old.pixels.is_some()).await?;
         let geometry = s.coordinate_frame(&bounds, wid);
         if !s.complete
             || s.digest != old.digest
@@ -430,10 +459,13 @@ impl Adapter {
         if !allowed_action(instance.profile(), &s, &action) {
             return Err("scopeDenied");
         }
+        let calculator = instance.profile() == "calculator";
         let (tool, mut args, readback) = match action {
-            Action::ClickElement { element } => {
-                ("click", json!({"element_token":s.token(element)?}), None)
-            }
+            Action::ClickElement { element } => (
+                "click",
+                json!({"element_token":s.token(element)?}),
+                calculator.then_some(Readback::Display(element)),
+            ),
             Action::ClickPoint { x, y } => {
                 s.point(x, y)?;
                 ("click", json!({"x":x,"y":y,"capture_id":s.capture}), None)
@@ -452,7 +484,7 @@ impl Adapter {
                 (
                     "type_text",
                     json!({"text":text,"element_token":s.token(element)?}),
-                    Some((element, text)),
+                    Some(Readback::Typed(element, text)),
                 )
             }
             Action::Key { key } => {
@@ -492,7 +524,7 @@ impl Adapter {
         if identity::resolve(instance.pid).as_ref() != Some(&instance) {
             return Err("staleWindow");
         }
-        args["target"] = json!({"kind":"window","pid":instance.pid,"window_id":wid});
+        args["target"] = json!({"kind":"window","pid":owner,"window_id":wid});
         args["delivery_mode"] = json!(if foreground {
             "foreground"
         } else {
@@ -505,29 +537,19 @@ impl Adapter {
             Ok(r) => r,
             Err(_) => return Ok(json!({"delivery":"possiblySent","effect":"unknown"})),
         };
-        let sent = reply
-            .action
-            .as_ref()
-            .and_then(|a| a.delivery.as_ref())
-            .and_then(|d| d.delivered_count)
-            .is_some_and(|n| n > 0);
+        let sent = reply.action.as_ref().is_some_and(|a| {
+            delivered(
+                a.delivery.as_ref().and_then(|d| d.delivered_count),
+                a.route == cua_driver_contract::ActionRoute::Accessibility,
+                !reply.is_error && a.effect != cua_driver_contract::ActionEffect::Refused,
+            )
+        });
         let mut effect = "unknown";
         if !reply.is_error && identity::resolve(instance.pid).as_ref() == Some(&instance) {
-            if let Some((index, expected)) = readback {
-                if let Ok(next) = self.read_scene(instance.pid, wid, false).await {
-                    if next.complete {
-                        if let (Some(before), Some(after)) =
-                            (s.evidence.get(index), next.evidence.get(index))
-                        {
-                            if before.0 == after.0
-                                && before.1 != after.1
-                                && s.evidence.iter().filter(|r| r.0 == before.0).count() == 1
-                                && next.evidence.iter().filter(|r| r.0 == before.0).count() == 1
-                                && hash(&json!(expected)).is_ok_and(|value| value == after.1)
-                            {
-                                effect = "confirmed";
-                            }
-                        }
+            if let Some(readback) = readback {
+                if let Ok(next) = self.read_scene(owner, wid, false).await {
+                    if next.complete && readback.holds(&s, &next) {
+                        effect = "confirmed";
                     }
                 }
             }
@@ -539,33 +561,96 @@ impl Adapter {
     }
 }
 
+/// Whether the driver's receipt shows the input reached the control: a delivered count, or an
+/// accessibility call (UIA Invoke, AX press) the provider accepted. A synchronous accessibility
+/// call that returned success has no lost acknowledgement to recover from.
+fn delivered(count: Option<u32>, accessibility: bool, accepted: bool) -> bool {
+    count.is_some_and(|n| n > 0) || (accessibility && accepted)
+}
+
+/// Whether a calculator click changed the display: the same controls in the same order, and a
+/// text element other than the clicked one now reads differently. Only local hashes are
+/// compared; the display text never leaves this process.
+fn display_changed(
+    before: &[Value],
+    before_evidence: &[(Vec<u8>, Vec<u8>)],
+    after: &[Value],
+    after_evidence: &[(Vec<u8>, Vec<u8>)],
+    clicked: usize,
+) -> bool {
+    before.len() == after.len()
+        && before_evidence.len() == before.len()
+        && after_evidence.len() == after.len()
+        && before
+            .iter()
+            .zip(after)
+            .all(|(a, b)| a["role"] == b["role"])
+        && (0..before.len()).any(|i| {
+            i != clicked
+                && matches!(after[i]["role"].as_str(), Some("Text" | "AXStaticText"))
+                && before_evidence[i] != after_evidence[i]
+        })
+        && before_evidence.get(clicked) == after_evidence.get(clicked)
+}
+
+/// The plain digit a calculator button stands for when its accessible name is the digit's word
+/// in the UI language: Windows Calculator names them "七" or "Seven", macOS uses "7".
+pub(super) fn digit_of(label: &str) -> Option<char> {
+    const WORDS: [(&str, &str, char); 10] = [
+        ("零", "zero", '0'),
+        ("一", "one", '1'),
+        ("二", "two", '2'),
+        ("三", "three", '3'),
+        ("四", "four", '4'),
+        ("五", "five", '5'),
+        ("六", "six", '6'),
+        ("七", "seven", '7'),
+        ("八", "eight", '8'),
+        ("九", "nine", '9'),
+    ];
+    let label = label.trim();
+    WORDS
+        .iter()
+        .find(|(zh, en, _)| label == *zh || label.eq_ignore_ascii_case(en))
+        .map(|(_, _, d)| *d)
+}
+
+/// A calculator button that only enters a number or applies arithmetic.
+fn numeric(label: &str) -> bool {
+    !label.is_empty()
+        && label.chars().count() <= 32
+        && (label
+            .chars()
+            .all(|c| c.is_ascii_digit() || "+-−÷×*/.=%,()".contains(c))
+            || digit_of(label).is_some()
+            || matches!(
+                label.to_lowercase().as_str(),
+                "plus"
+                    | "minus"
+                    | "equals"
+                    | "multiply"
+                    | "multiply by"
+                    | "divide"
+                    | "divide by"
+                    | "clear"
+                    | "add"
+                    | "subtract"
+                    | "decimal separator"
+                    | "加"
+                    | "减"
+                    | "乘"
+                    | "乘以"
+                    | "除"
+                    | "除以"
+                    | "等于"
+                    | "清除"
+                    | "十进制分隔符"
+            ))
+}
+
 /// Unknown app surfaces cannot establish what a GUI write would do to files, commands or
 /// network destinations. Only native, constrained actions on identified OS apps participate.
 fn allowed_action(profile: &str, s: &Scene, action: &Action) -> bool {
-    fn numeric(label: &str) -> bool {
-        !label.is_empty()
-            && label.chars().count() <= 32
-            && (label
-                .chars()
-                .all(|c| c.is_ascii_digit() || "+-−÷×*/.=%,()".contains(c))
-                || matches!(
-                    label.to_lowercase().as_str(),
-                    "plus"
-                        | "minus"
-                        | "equals"
-                        | "multiply"
-                        | "divide"
-                        | "clear"
-                        | "add"
-                        | "subtract"
-                        | "加"
-                        | "减"
-                        | "乘"
-                        | "除"
-                        | "等于"
-                        | "清除"
-                ))
-    }
     let numeric_button = |v: &Value| {
         matches!(v["role"].as_str(), Some("AXButton" | "Button"))
             && v["label"].as_str().is_some_and(numeric)
@@ -651,4 +736,82 @@ fn windows_find_field(row: &Value, native: &[Value]) -> bool {
         parent = ancestor["parent_index"].as_u64();
     }
     false
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{delivered, digit_of, display_changed, numeric};
+    use serde_json::{Value, json};
+
+    fn rows(cells: &[(&str, &str)]) -> (Vec<Value>, Vec<(Vec<u8>, Vec<u8>)>) {
+        let rows = cells
+            .iter()
+            .map(|(role, label)| json!({"role":role,"label":label}))
+            .collect();
+        let evidence = cells
+            .iter()
+            .map(|(role, label)| (format!("{role}|{label}").into_bytes(), Vec::new()))
+            .collect();
+        (rows, evidence)
+    }
+
+    // A UIA Invoke is a synchronous accessibility call: success means the control accepted it.
+    // It reports no delivered count, so the click was recorded as possiblySent and stopped
+    // the call although the Calculator display had changed.
+    #[test]
+    fn an_accepted_accessibility_invoke_is_sent() {
+        assert!(delivered(Some(1), false, true));
+        assert!(delivered(None, true, true));
+        assert!(!delivered(None, true, false));
+        assert!(!delivered(None, false, true));
+        assert!(!delivered(Some(0), false, true));
+    }
+
+    #[test]
+    fn a_calculator_click_is_confirmed_by_its_display_changing() {
+        let (before, bev) = rows(&[("Button", "七"), ("Text", "显示为 0")]);
+        let (after, aev) = rows(&[("Button", "七"), ("Text", "显示为 7")]);
+        assert!(display_changed(&before, &bev, &after, &aev, 0));
+        // Pressing 0 on a 0 display changes nothing: the effect stays unknown.
+        assert!(!display_changed(&before, &bev, &before, &bev, 0));
+        // A different window structure is not evidence about this click.
+        let (moved, mev) = rows(&[("Button", "七"), ("Text", "显示为 7"), ("Button", "x")]);
+        assert!(!display_changed(&before, &bev, &moved, &mev, 0));
+        // Only a text element other than the clicked control counts.
+        let (relabel, rev) = rows(&[("Button", "八"), ("Text", "显示为 0")]);
+        assert!(!display_changed(&before, &bev, &relabel, &rev, 0));
+    }
+
+    // Windows Calculator in Chinese: every digit button was refused as out of scope, so no
+    // number could ever be entered. English Windows names them "One" ... "Nine".
+    #[test]
+    fn localized_calculator_digits_and_operators_are_arithmetic() {
+        assert_eq!(digit_of("七"), Some('7'));
+        assert_eq!(digit_of("Seven"), Some('7'));
+        assert_eq!(digit_of("零"), Some('0'));
+        assert_eq!(digit_of("七十"), None);
+        assert_eq!(digit_of("平方"), None);
+        for label in [
+            "7",
+            "七",
+            "Seven",
+            "加",
+            "乘以",
+            "除以",
+            "等于",
+            "Divide by",
+            "十进制分隔符",
+        ] {
+            assert!(numeric(label), "{label}");
+        }
+        for label in [
+            "",
+            "平方根",
+            "打开历史记录浮出控件",
+            "关闭 计算器",
+            "Close Calculator",
+        ] {
+            assert!(!numeric(label), "{label}");
+        }
+    }
 }

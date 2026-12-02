@@ -8,7 +8,7 @@
 |---|---|---|
 | macOS arm64 | 自建 worker 23,228,880 字节，SHA-256 `95752e5ab6e1e15349e96505a3202a7b14fd475ab763cb0c5dbf762ac8c15d58`。未授权对照无输入。授权后双窗口独立夹具两轮共 10 次，9 次通过；第二轮 5 次均通过且观察到的 HID 指针事件数为零。10 次 SDK 握手 15–35 毫秒 | 第一轮一次前台变化原因未定。夹具结果不能直接外推至其他应用或正式包中的模型任务 |
 | macOS x64 | 构建出 26,317,696 字节的原生 worker，SHA-256 `fbd851d2b5c640f00ec8eb5927796183c2de2ccb47ee37b148acedbc9b73e6b8` | Intel 实机运行、安装后配对及升级 |
-| Windows x64 | 自建 worker、PiArc 服务和 Core 通过 x86_64-pc-windows-msvc 目标 Rust 检查。两种 Windows 上游二进制的 PE 清单已用解析器核验 | 原生链接、安装包、UIA、中文输入、DPI、UIPI、前台与接管等待 Windows 11 实机 |
+| Windows x64 | 2026-12-02 在 Windows 11 26300 原生构建正式包与 Velopack 安装包并安装。布局检查 25 项与私有入口探针通过。安装版 PiArc 中经 `@Windows 计算器` 由真实模型操作：首次读取被拒后计算器未变；新调用经原生确认允许后，后台点击数字 7 一次，收据 `sent`/`confirmed`，独立 UIA 读数 0→7，干扰窗口零事件，计算器未进前台，物理指针未进入目标窗口。主进程被强制结束后服务与 worker 在 500 ms 内退出 | 中文输入、紧急停止、接管、并发会话、多窗口、跨 DPI、worker 崩溃、独立普通账户。点击刚结束时一次截图观察返回 `incompleteObservation`，待查 |
 | Windows arm64 | 自建 worker、服务和 PiArc Core 通过 aarch64-pc-windows-msvc 目标 Rust 检查；依赖树已审计 | Windows 原生链接、安装及同一组 Windows 11 图形验收 |
 
 固定版本为上游 0.68.0 加 PiArc 分发补丁。RustSec 核对四目标运行和构建依赖，cargo-deny 核对 advisories、licenses、bans 和 sources。分发图审计通过。每份产物携带自己的哈希和组件清单。编译目录发生变化时得到过不同的二进制摘要，因此以实际参与验收的文件和收据标识结果。后文的上游公告表与首次升级实验保留作历史对照。[自建配方与许可证](../../third-party/cua-driver/README.md) · [自建实机原始结果](evidence/computer-use/selfbuilt.json)
@@ -32,10 +32,32 @@ Windows 产品服务和 worker 均核对继承管道的实际创建进程。未�
 | 单窗口截图 | 通过像素与几何核验 | 只开 AX 时未请求像素；两项授权后针对同一 PID 和窗口号收到图像。未向模型或外部服务发送任何截图。扩展夹具为 320 × 227 点，2 倍缩放下图像 640 × 454 像素，目标窗口内的独立颜色样点匹配 |
 | 光标 | 能读取 worker 光标状态 | 该读数只能证明接口可用。重授后返回了虚拟指针位置。跨 Space 和叠加层实际绘制需另验；焦点与物理鼠标有独立的夹具观察 |
 | 升级与授权 | 同路径升级后两项都失效 | 测试应用标识始终是 `cn.piarc.spike.computer`，1.0.0 和 1.1.0 两次 ad-hoc 签名的指定要求不同。新版首次返回 AX false、录屏 denied，夹具未收输入。用户重授后两项均生效，真实操作恢复 |
-| macOS x64 与 Windows 两架构 | 已核验原生文件，设备行为待测 | x64 Mach-O 未在 Intel 机运行；PE 的架构、体积和清单不能证明 Windows 11 的 UIA、DPI 或 UIPI 行为。维护者安排随后在 Windows 拉代码验收 |
+| macOS x64 与 Windows arm64 | 已核验原生文件，设备行为待测 | x64 Mach-O 未在 Intel 机运行；Windows arm64 未在设备上构建与运行。Windows x64 的设备结果见下节 |
 | 模型、性能与安全验收 | 尚无产品级结论 | 初始无授权、仅 AX、两项授权、升级未重授、升级重授五次独立运行的 SDK 握手分别为 29、67、54、35、30 ms。每组 1 次；此处不统计 P95。任务成功率、四项零容忍指标需另测 |
 
 用户授权针对独立的测试应用。生产 PiArc 标识为 `cn.piarc.desktop`。两者的系统授权分别生效。用 LaunchServices 启动测试宿主后，宿主直接派生 Rust 客户端，由 SDK 派生 worker。Electron 和 worker 的 AX/录屏预检在不同授权组合下相符。上游返回的 `source.attribution=host` 单独不能证明权限归属。`direct_capture_status=not_checked` 指只读预检没有另做实时探针；窗口观察的 image 块单独记录。Apple 说明 ad-hoc 指定要求绑定具体版本。[Embedding](https://github.com/trycua/cua/blob/cua-driver-rs-v0.68.0/libs/cua-driver/rust/Skills/cua-driver/EMBEDDING.md) · [Apple TN3127](https://developer.apple.com/documentation/technotes/tn3127-inside-code-signing-requirements)
+
+## Windows 11 x64 实机验收（2026-12-02）
+
+Windows 11 Pro 26300、x64、单显示器 1920 × 1080 缩放 150%。按测试规范打正式包，用 Velopack 静默安装，以隔离数据目录启动安装版 PiArc，并配置用户自选的可调用工具的真实模型（OpenAI GPT-6.1 Sol，手动审批模式）。核心任务通过：在输入框选中 `@Windows 计算器` 后，首次读取被拒绝，计算器保持不变；新调用经主进程原生确认允许，模型以 `observe` 加 `query` 在本地定位按钮，后台点击数字 7 一次。收据为 `sent`/`confirmed`，账本状态 `confirmed`。独立观察器以 UIA 读到显示从 0 变为 7，干扰窗口没有收到事件，计算器始终未进入前台，投递前后 3 秒内物理指针未进入目标窗口。[原始结构化数据](evidence/computer-use/windows-x64.json)
+
+验收中修复七项缺陷，均先补回归测试：
+
+| 编号 | 现象 | 原因与处理 |
+|---|---|---|
+| W-CU-1 | Windows 上打包报自建 driver 源码树与锁定值不符 | Git for Windows 的 `core.autocrlf=true` 与 `core.eol=native` 把导出和打补丁后的文件改成 CRLF；构建脚本的 git 调用固定 LF |
+| W-CU-2 | 带应用提及的消息被 Agent Host 拒收，各平台均受影响 | 协议包的 `inputMention` 不认应用提及；补上该分支 |
+| W-CU-3 | 运行中的计算器返回 `appNotRunning` | UWP 应用的顶层框架属于 `ApplicationFrameHost.exe`。服务只信任 System32 下的框架宿主，按框架内 `CoreWindow` 找到应用进程核对身份，驱动按框架所有者操作；执行前复核框架仍承载同一进程 |
+| W-CU-4 | 审批卡「仅本次允许」被 Core 拒绝 | 通用审批卡绕过了原生确认；桌面与环境卡片的允许统一经主进程确认 |
+| W-CU-5 | 计算器数字按钮会被判越权 | Windows 按界面语言命名按钮（「七」、Seven）；规则改认本地化数字与运算名，本地别名让查询「7」命中「七」，名称仍不外发 |
+| W-CU-6 | 成功的 UIA Invoke 点击记为 `possiblySent`，调用被中止 | 无障碍路线的成功调用记为已送达；计算器点击后显示区文本变化记为 `confirmed`，只比对本地哈希 |
+| W-CU-7 | `@微信`、`@逸集控` 搜不到，运行中的微信只显示为 Weixin | 驱动按 `%ProgramData%`、`%APPDATA%` 扫描开始菜单，服务没有前者且把后者指向临时目录。worker 现在取得 Shell 已知文件夹给出的真实路径；私有 worker 中 `%APPDATA%` 只用于这项扫描，可写位置仍在临时目录。搜索同时匹配程序文件名 |
+
+界面同步改为：桌面操作详情位于展开后的调用正文，候选行右对齐来源并显示应用图标（UWP 图标由服务在进程内读取），输入框与已发送消息的应用胶囊显示本窗口已取得的图标，应用目录按 30 秒缓存供搜索使用。
+
+与测试规范的偏差：只有带 UAC 的管理员账户，PiArc、服务与 worker 运行在 Medium 完整性，独立普通账户未测；只有一台显示器，跨 DPI 移窗未测；Velopack Setup 1.2.161 处理 `-- <参数>` 时 panic，安装时改为只给 Setup 进程设隔离的 `LOCALAPPDATA`，安装位置不受影响；系统缺少 MSVC Spectre 缓解库时 driver 无法构建，已写入[自建配方](../../third-party/cua-driver/README.md)。Windows worker 在随机命名的目录中编译，同一源码两次构建摘要不同，以各自的 `build.json` 为准。未测项目与发布阻塞（`node-gyp → tar@7.5.23` 高危公告，未增加例外）见证据文件。
+
+复现观察：在测试账号的桌面运行 `powershell -NoProfile -STA -File docs/research/scripts/computer-use/windows-observer.ps1 -Out <decoy.jsonl>` 与 `powershell -NoProfile -File docs/research/scripts/computer-use/windows-observer.ps1 -Display -Hwnd <计算器框架句柄> -Out <display.jsonl>`。前者显示干扰窗口并采样前台与指针，不调用 UI Automation；后者只读取该框架的显示区。两者每 5 秒写心跳，任一记录断档即视为该轮无效。计算器开着时，`cargo test ... --bin piarc-computer-service -- --ignored live_calculator` 复核框架解析与图标读取。
 
 ## 独立权限宿主与故障恢复（2026-12-01 至 12-02）
 

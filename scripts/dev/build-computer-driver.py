@@ -91,24 +91,37 @@ def tree_digest(source, omit=None):
     return result.hexdigest()
 
 
+# The pinned tree digest is byte-exact. Git for Windows sets core.autocrlf=true system-wide and
+# defaults core.eol to native, which would rewrite the archived and patched files to CRLF.
+GIT = ["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf"]
+
+
+def export_tree(repo, revision, paths, destination):
+    with tempfile.TemporaryFile() as archive:
+        subprocess.run([*GIT, "-C", repo, "archive", "--format=tar", revision, *paths],
+                       stdout=archive, check=True)
+        archive.seek(0)
+        with tarfile.open(fileobj=archive) as tar:
+            tar.extractall(destination, filter="data")
+
+
+def apply_patch(directory, patch):
+    # An independent repository keeps git apply relative to the extracted root.
+    subprocess.run([*GIT, "-C", directory, "init", "--quiet"], check=True)
+    subprocess.run([*GIT, "-C", directory, "apply", "--whitespace=error-all", patch], check=True)
+
+
 def prepare(source):
     check(RECIPE / "driver.patch", SPEC["patchSha256"])
     check(RECIPE / "Cargo.lock", SPEC["cargoLockSha256"])
     source.mkdir(parents=True, exist_ok=True)
     if any(source.iterdir()):
         raise ValueError("Source destination must be empty")
-    with tempfile.TemporaryFile() as archive:
-        subprocess.run(["git", "-C", upstream(), "archive", "--format=tar", SPEC["commit"], *SPEC["paths"]],
-                       stdout=archive, check=True)
-        archive.seek(0)
-        with tarfile.open(fileobj=archive) as tar:
-            tar.extractall(source, filter="data")
+    export_tree(upstream(), SPEC["commit"], SPEC["paths"], source)
     ws = source / SPEC["workspace"]
     with tarfile.open(parser_archive()) as tar:
         tar.extractall(ws / "vendor", filter="data")
-    # An independent repository keeps git apply relative to the extracted root.
-    subprocess.run(["git", "-C", source, "init", "--quiet"], check=True)
-    subprocess.run(["git", "-C", source, "apply", "--whitespace=error-all", RECIPE / "driver.patch"], check=True)
+    apply_patch(source, RECIPE / "driver.patch")
     shutil.copyfile(RECIPE / "Cargo.lock", ws / "Cargo.lock")
     if tree_digest(source) != SPEC["sourceTreeSha256"]:
         raise ValueError("Prepared sources do not match the pinned tree")
@@ -170,8 +183,7 @@ def windows_worker_source(baseline, destination):
     check(patch, pin["patchSha256"])
     check(peer, pin["peerSha256"])
     shutil.copytree(baseline, destination, ignore=shutil.ignore_patterns(".git"))
-    subprocess.run(["git","-C",destination,"init","--quiet"],check=True)
-    subprocess.run(["git","-C",destination,"apply","--whitespace=error-all",patch],check=True)
+    apply_patch(destination, patch)
     shutil.copyfile(peer, destination / SPEC["workspace"] / "crates/cua-driver/src/piarc_windows_peer.rs")
     return destination
 

@@ -105,11 +105,15 @@
     "visionTransport": "Pi SDK OpenAI-compatible loopback; no image sent to changed receiver, one valid pixel reply, out-of-bounds rejected"
   },
   "windows": {
-    "x64": "Rust Core/NAPI clippy and private adapter/worker cargo check",
-    "arm64": "Rust Core/NAPI clippy and private adapter/worker cargo check",
-    "buildEnvironment": "macOS cross-target type checks with repository C placeholders; no Windows C linking or binary execution",
-    "interactiveWindows11": "not run",
-    "nativeInstallers": "not built here"
+    "x64": {
+      "evidence": "windows-x64.json",
+      "nativeBuild": "release package, Velopack installer and per-user install on Windows 11 x64; 25 layout checks, private entry probe on the package and the installed copy",
+      "interactiveWindows11": "packaged PiArc, @Windows 计算器, real model: denial and native-confirmation allow pass; digit 7 clicked once in the background, receipt sent/confirmed, independent UIA readback, decoy, foreground and pointer records pass",
+      "notRun": "Chinese input, emergency stop, take over, concurrent sessions, multiple windows, cross-DPI, worker crash, standard account"
+    },
+    "arm64": "Rust Core/NAPI clippy and private adapter/worker cargo check; Windows 11 arm64 device not run",
+    "buildEnvironment": "x64 built natively on Windows; arm64 only cross-target type checks",
+    "nativeInstallers": "x64 built and installed locally, not published"
   },
   "dependencyGate": {
     "driverRustsec": {

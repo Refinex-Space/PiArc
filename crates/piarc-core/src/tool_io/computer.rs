@@ -392,7 +392,7 @@ impl ToolIo {
             .to_owned();
         let needle = query.unwrap_or("").to_lowercase();
         let elements=r["elements"].as_array().ok_or_else(||refusal("invalidResponse"))?.iter()
-            .filter(|e|needle.is_empty()||e["label"].as_str().is_some_and(|v|v.to_lowercase().contains(&needle)))
+            .filter(|e|matches_query(e,&needle))
             .map(|e|json!({"element":e["element"],"role":e["role"],"enabled":e["enabled"],"selected":e["selected"]}))
             .collect::<Vec<_>>();
         if !self
@@ -588,6 +588,33 @@ fn window_choice<'a>(
         return Err(refusal("ambiguousWindow"));
     }
     Ok(Some((index + 1, rows.len(), title)))
+}
+
+/// Whether an observed element matches the model's lowercase label query. The label and the
+/// service's alias (the plain digit of a localized digit button) stay in Core.
+fn matches_query(element: &Value, needle: &str) -> bool {
+    needle.is_empty()
+        || element["label"]
+            .as_str()
+            .is_some_and(|v| v.to_lowercase().contains(needle))
+        || element["alias"].as_str() == Some(needle)
+}
+
+#[cfg(test)]
+mod query_tests {
+    use super::*;
+    // Windows Calculator names its digit buttons in the UI language ("七", "Seven"). The
+    // model asks for "7"; the service's alias lets that match without the label leaving Core.
+    #[test]
+    fn a_digit_query_matches_a_localized_digit_button_by_its_alias() {
+        let seven = json!({"label":"七","alias":"7"});
+        assert!(matches_query(&seven, "7"));
+        assert!(matches_query(&seven, "七"));
+        assert!(!matches_query(&seven, "1"));
+        assert!(!matches_query(&json!({"label":"平方","alias":null}), "2"));
+        assert!(matches_query(&json!({"label":"Divide by"}), "divide"));
+        assert!(matches_query(&json!({"label":"x"}), ""));
+    }
 }
 
 #[cfg(test)]

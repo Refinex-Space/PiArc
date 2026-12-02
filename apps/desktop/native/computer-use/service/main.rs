@@ -1,4 +1,6 @@
 //! PiArc's private SDK adapter. Only its fixed command set can reach the native worker.
+mod hosted;
+mod icons;
 mod identity;
 mod scene;
 #[cfg(windows)]
@@ -27,6 +29,9 @@ const PROTOCOL: u32 = 1;
 const MAX_REQUEST: usize = 32768;
 const MAX_REPLY: usize = 12 * 1024 * 1024;
 const DRIVER_SHA: &str = env!("PIARC_COMPUTER_DRIVER_SHA256");
+/// How long typing in the composer reuses one enumeration of installed apps. Identity, window
+/// and action requests never use it: they always read the live process and window lists.
+const CATALOG_TTL: std::time::Duration = std::time::Duration::from_secs(30);
 type Fault = &'static str;
 type Result<T> = std::result::Result<T, Fault>;
 
@@ -69,8 +74,10 @@ enum Command {
 struct Adapter {
     session: Arc<CuaDriverSession>,
     generation: String,
-    windows: HashMap<String, (String, Instance, u64)>,
+    windows: HashMap<String, (String, Instance, u64, u32)>,
     observations: HashMap<String, scene::Observation>,
+    catalog: Option<(std::time::Instant, Vec<AppInfo>)>,
+    icons: HashMap<String, Option<String>>,
 }
 
 fn text(value: &str, limit: usize) -> String {
@@ -101,6 +108,60 @@ impl Adapter {
             .map(|v| v.apps)
             .map_err(|_| "discoveryFailed")
     }
+    /// The installed and running apps for catalog search, enumerated at most every CATALOG_TTL.
+    async fn catalog(&mut self) -> Result<Vec<AppInfo>> {
+        if let Some((at, apps)) = &self.catalog {
+            if at.elapsed() < CATALOG_TTL {
+                return Ok(apps.clone());
+            }
+        }
+        let apps = self.apps().await?;
+        self.catalog = Some((std::time::Instant::now(), apps.clone()));
+        Ok(apps)
+    }
+    /// Icons of the packaged apps among these rows, read once per app id.
+    async fn packaged_icons(
+        &mut self,
+        rows: &[(String, Option<String>)],
+    ) -> HashMap<String, String> {
+        let missing: Vec<(String, String)> = rows
+            .iter()
+            .filter(|(id, _)| !self.icons.contains_key(id))
+            .filter_map(|(id, launch)| {
+                let aumid = icons::packaged_aumid(launch.as_deref()?)?;
+                Some((id.clone(), aumid.to_owned()))
+            })
+            .collect();
+        if !missing.is_empty() {
+            let read = tokio::task::spawn_blocking(move || {
+                missing
+                    .into_iter()
+                    .map(|(id, aumid)| (id, icons::packaged_png(&aumid)))
+                    .collect::<Vec<_>>()
+            })
+            .await
+            .unwrap_or_default();
+            if self.icons.len() > 512 {
+                self.icons.clear();
+            }
+            self.icons.extend(read);
+        }
+        rows.iter()
+            .filter_map(|(id, _)| Some((id.clone(), self.icons.get(id)?.clone()?)))
+            .collect()
+    }
+    /// Running targets of one catalog app, including frames of hosted packaged apps.
+    async fn targets(&self, app: &str) -> Result<Vec<hosted::Target>> {
+        let apps = self.apps().await?;
+        let hosted = tokio::task::spawn_blocking(hosted::scan)
+            .await
+            .map_err(|_| "discoveryFailed")?;
+        Ok(hosted::targets(
+            &apps,
+            |a| app_id(a).as_deref() == Some(app),
+            &hosted,
+        ))
+    }
     async fn run(&mut self, call: Command) -> Result<Value> {
         match call {
             Command::Status => {
@@ -121,47 +182,54 @@ impl Adapter {
                     return Err("invalidRequest");
                 }
                 let needle = query.to_lowercase();
+                let hosted = tokio::task::spawn_blocking(hosted::scan)
+                    .await
+                    .map_err(|_| "discoveryFailed")?;
                 let mut rows: Vec<_> = self
-                    .apps()
+                    .catalog()
                     .await?
                     .into_iter()
                     .filter_map(|a| {
                         let name = text(&a.name, 120);
-                        if !name.to_lowercase().contains(&needle) {
+                        if !catalog_match(&a, &name, &needle) {
                             return None;
                         }
-                        Some((
-                            !a.running,
-                            name,
-                            app_id(&a)?,
-                            a.running,
-                            a.launch_path.clone(),
-                        ))
+                        let running = a.running || hosted::is_hosted(&a, &hosted);
+                        Some((!running, name, app_id(&a)?, running, a.launch_path.clone()))
                     })
                     .collect();
                 rows.sort();
                 rows.dedup_by(|a, b| a.2 == b.2);
+                rows.truncate(40);
+                // The composer shows at most five apps; read icons for the first few rows only.
+                let pairs: Vec<_> = rows
+                    .iter()
+                    .take(8)
+                    .map(|r| (r.2.clone(), r.4.clone()))
+                    .collect();
+                let pngs = self.packaged_icons(&pairs).await;
                 Ok(
-                    json!({"apps":rows.into_iter().take(40).map(|(_,name,id,running,icon)| json!({"id":id,"name":name,"running":running,"iconPath":icon})).collect::<Vec<_>>()}),
+                    json!({"apps":rows.into_iter().map(|(_,name,id,running,icon)| {
+                    let png = pngs.get(&id).cloned();
+                    json!({"id":id,"name":name,"running":running,"iconPath":icon,"iconPng":png})
+                }).collect::<Vec<_>>()}),
                 )
             }
             Command::Identity { app } => {
                 let mut principals = Vec::new();
-                for a in self
-                    .apps()
-                    .await?
-                    .into_iter()
-                    .filter(|v| v.running && app_id(v).as_deref() == Some(app.as_str()))
-                {
-                    let instance = identity::resolve(a.pid).ok_or("unsupportedDesktop")?;
+                for t in self.targets(&app).await? {
+                    let instance = identity::resolve(t.pid).ok_or("unsupportedDesktop")?;
                     if instance.guarded() {
                         return Err("scopeDenied");
                     }
                     let principal = identity::principal(&instance);
-                    if identity::resolve(a.pid).as_ref() != Some(&instance) {
+                    if identity::resolve(t.pid).as_ref() != Some(&instance) {
                         return Err("staleWindow");
                     }
-                    principals.push(json!({"instance":format!("{}:{}",instance.pid,instance.birth),"identity":principal}));
+                    let principal = json!({"instance":format!("{}:{}",instance.pid,instance.birth),"identity":principal});
+                    if !principals.contains(&principal) {
+                        principals.push(principal);
+                    }
                 }
                 if principals.is_empty() {
                     return Err("appNotRunning");
@@ -170,12 +238,7 @@ impl Adapter {
                 Ok(json!({"principals":principals}))
             }
             Command::Windows { app, principals } => {
-                let matching: Vec<_> = self
-                    .apps()
-                    .await?
-                    .into_iter()
-                    .filter(|a| a.running && app_id(a).as_ref() == Some(&app))
-                    .collect();
+                let matching = self.targets(&app).await?;
                 if matching.is_empty() {
                     return Err("appNotRunning");
                 }
@@ -196,7 +259,7 @@ impl Adapter {
                     let listed = self
                         .session
                         .list_windows(ListWindowsInput {
-                            pid: Some(active.pid),
+                            pid: Some(active.owner),
                             on_screen_only: None,
                         })
                         .await
@@ -204,7 +267,11 @@ impl Adapter {
                     for w in listed
                         .windows
                         .into_iter()
-                        .filter(|w| w.pid == Some(active.pid) && w.window_id != 0)
+                        .filter(|w| {
+                            w.pid == Some(active.owner)
+                                && w.window_id != 0
+                                && active.frame.is_none_or(|f| f == w.window_id)
+                        })
                         .take(40 - rows.len())
                     {
                         let id = format!(
@@ -217,8 +284,10 @@ impl Adapter {
                         if self.windows.len() >= 512 && !self.windows.contains_key(&id) {
                             return Err("windowLimit");
                         }
-                        self.windows
-                            .insert(id.clone(), (app.clone(), instance.clone(), w.window_id));
+                        self.windows.insert(
+                            id.clone(),
+                            (app.clone(), instance.clone(), w.window_id, active.owner),
+                        );
                         rows.push(json!({"id":id,"title":text(&w.title,160)}));
                     }
                     if rows.len() == 40 {
@@ -265,23 +334,24 @@ impl Adapter {
         &self,
         app: &str,
         window: &str,
-    ) -> Result<(Instance, u64, cua_driver_contract::WindowBounds)> {
-        let (owner, instance, wid) = self.windows.get(window).ok_or("staleWindow")?;
-        if app != owner || identity::resolve(instance.pid).as_ref() != Some(instance) {
+    ) -> Result<(Instance, u64, cua_driver_contract::WindowBounds, u32)> {
+        let (selected, instance, wid, owner) = self.windows.get(window).ok_or("staleWindow")?;
+        let (instance, wid, owner) = (instance.clone(), *wid, *owner);
+        if app != selected || identity::resolve(instance.pid).as_ref() != Some(&instance) {
             return Err("staleWindow");
         }
-        let actual = self
-            .apps()
-            .await?
-            .into_iter()
-            .any(|a| a.running && a.pid == instance.pid && app_id(&a).as_deref() == Some(app));
+        // A hosted frame must still host this exact app process under the same owner.
+        let actual =
+            self.targets(app).await?.into_iter().any(|t| {
+                t.pid == instance.pid && t.owner == owner && t.frame.is_none_or(|f| f == wid)
+            });
         if !actual {
             return Err("staleWindow");
         }
         let windows = self
             .session
             .list_windows(ListWindowsInput {
-                pid: Some(instance.pid),
+                pid: Some(owner),
                 on_screen_only: None,
             })
             .await
@@ -292,9 +362,9 @@ impl Adapter {
         let w = windows
             .windows
             .into_iter()
-            .find(|w| w.pid == Some(instance.pid) && w.window_id == *wid)
+            .find(|w| w.pid == Some(owner) && w.window_id == wid)
             .ok_or("staleWindow")?;
-        Ok((instance.clone(), *wid, w.bounds))
+        Ok((instance, wid, w.bounds, owner))
     }
 }
 
@@ -317,6 +387,120 @@ fn verified_driver() -> Result<PathBuf> {
     Ok(path)
 }
 
+/// Whether a catalog row matches the lowercase query: its display name (微信), or the file
+/// name of its program without the extension (weixin), as typed in either script.
+fn catalog_match(app: &AppInfo, name: &str, needle: &str) -> bool {
+    let program = app
+        .bundle_id
+        .as_deref()
+        .filter(|id| id.to_ascii_lowercase().ends_with(".exe"))
+        .and_then(|exe| Path::new(exe).file_stem())
+        .and_then(|stem| stem.to_str())
+        .map(str::to_lowercase);
+    name.to_lowercase().contains(needle) || program.is_some_and(|p| p.contains(needle))
+}
+
+/// Where the driver's app scan finds Start Menu shortcuts. It reads `%ProgramData%` and
+/// `%APPDATA%` (installed_apps.rs); in the private worker nothing else reads `%APPDATA%`.
+#[derive(Default)]
+struct StartMenuRoots {
+    roaming: Option<String>,
+    program_data: Option<String>,
+}
+
+#[cfg(windows)]
+fn start_menu_roots() -> StartMenuRoots {
+    use windows::Win32::UI::Shell::{FOLDERID_ProgramData, FOLDERID_RoamingAppData};
+    let path = |id| hosted::known_folder(id).and_then(|p| p.to_str().map(str::to_owned));
+    StartMenuRoots {
+        roaming: path(&FOLDERID_RoamingAppData),
+        program_data: path(&FOLDERID_ProgramData),
+    }
+}
+
+#[cfg(not(windows))]
+fn start_menu_roots() -> StartMenuRoots {
+    StartMenuRoots::default()
+}
+
+/// The worker's environment. Everything it may write (home, temporary and local app data,
+/// its own state) is the private temporary home. The two Start Menu roots are the user's real
+/// folders, so desktop apps installed through shortcuts appear in the catalog by their names.
+fn worker_environment(home: &str, roots: &StartMenuRoots) -> Vec<(&'static str, String)> {
+    let mut env = vec![
+        ("HOME", home.to_owned()),
+        ("TMPDIR", home.to_owned()),
+        ("LOCALAPPDATA", home.to_owned()),
+        (
+            "APPDATA",
+            roots.roaming.clone().unwrap_or_else(|| home.to_owned()),
+        ),
+        ("CUA_DRIVER_RS_HOME", home.to_owned()),
+        ("CUA_DRIVER_RS_UPDATE_CHECK", "0".to_owned()),
+        ("CUA_TELEMETRY_ENABLED", "false".to_owned()),
+        ("CUA_DRIVER_RS_TELEMETRY_ENABLED", "0".to_owned()),
+    ];
+    if let Some(program_data) = &roots.program_data {
+        env.push(("ProgramData", program_data.clone()));
+    }
+    env
+}
+
+#[cfg(test)]
+mod catalog_tests {
+    use super::{AppInfo, catalog_match};
+
+    #[test]
+    fn a_desktop_app_matches_by_its_name_or_its_program_file() {
+        let wechat = AppInfo {
+            pid: 19136,
+            name: "微信".into(),
+            running: true,
+            active: false,
+            bundle_id: Some("D:\\Program Files\\Tencent\\Weixin\\Weixin.exe".into()),
+            launch_path: Some("D:\\Program Files\\Tencent\\Weixin\\Weixin.exe".into()),
+            kind: Some("desktop".into()),
+            last_used: None,
+        };
+        assert!(catalog_match(&wechat, "微信", "微信"));
+        assert!(catalog_match(&wechat, "微信", "weixin"));
+        assert!(catalog_match(&wechat, "微信", ""));
+        assert!(!catalog_match(&wechat, "微信", "qq"));
+        // A packaged app's bundle id is a package family, not a program file.
+        let store = AppInfo {
+            bundle_id: Some("Microsoft.WindowsCalculator_8wekyb3d8bbwe".into()),
+            ..wechat
+        };
+        assert!(!catalog_match(&store, "Windows 计算器", "microsoft"));
+    }
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::{StartMenuRoots, worker_environment};
+
+    // Core starts the service with only five variables and the service pointed %APPDATA% at
+    // its temporary home, so the driver's Start Menu scan found no desktop apps: 微信 and
+    // 逸集控 could not be mentioned and a running WeChat appeared only as "Weixin".
+    #[test]
+    fn the_app_scan_sees_both_start_menus_but_writes_only_to_the_private_home() {
+        let roots = StartMenuRoots {
+            roaming: Some("C:\\Users\\u\\AppData\\Roaming".into()),
+            program_data: Some("C:\\ProgramData".into()),
+        };
+        let env = worker_environment("T:\\home", &roots);
+        let get = |k: &str| env.iter().find(|(n, _)| *n == k).map(|(_, v)| v.as_str());
+        assert_eq!(get("APPDATA"), Some("C:\\Users\\u\\AppData\\Roaming"));
+        assert_eq!(get("ProgramData"), Some("C:\\ProgramData"));
+        for private in ["HOME", "TMPDIR", "LOCALAPPDATA", "CUA_DRIVER_RS_HOME"] {
+            assert_eq!(get(private), Some("T:\\home"), "{private}");
+        }
+        let unknown = worker_environment("T:\\home", &StartMenuRoots::default());
+        assert!(unknown.contains(&("APPDATA", "T:\\home".to_owned())));
+        assert!(!unknown.iter().any(|(n, _)| *n == "ProgramData"));
+    }
+}
+
 fn worker(home: &Path) -> Result<Arc<CuaDriver>> {
     let path = verified_driver()?;
     #[cfg(target_os = "windows")]
@@ -324,22 +508,13 @@ fn worker(home: &Path) -> Result<Arc<CuaDriver>> {
         return Err("unsupportedDesktop");
     }
     let home = home.to_str().ok_or("driverUnavailable")?;
-    let environment = [
-        ("HOME", home),
-        ("TMPDIR", home),
-        ("LOCALAPPDATA", home),
-        ("APPDATA", home),
-        ("CUA_DRIVER_RS_HOME", home),
-        ("CUA_DRIVER_RS_UPDATE_CHECK", "0"),
-        ("CUA_TELEMETRY_ENABLED", "false"),
-        ("CUA_DRIVER_RS_TELEMETRY_ENABLED", "0"),
-    ]
-    .into_iter()
-    .map(|(name, value)| EmbeddedEnvironmentVariable {
-        name: name.into(),
-        value: value.into(),
-    })
-    .collect();
+    let environment = worker_environment(home, &start_menu_roots())
+        .into_iter()
+        .map(|(name, value)| EmbeddedEnvironmentVariable {
+            name: name.into(),
+            value,
+        })
+        .collect();
     let mode = SessionPermissionMode::Standard;
     CuaDriver::create_private_worker(PrivateWorkerOptions {
         binary_path: path.to_string_lossy().into_owned(),
@@ -482,6 +657,8 @@ async fn serve_driver(driver: Arc<CuaDriver>) -> Result<()> {
         generation,
         windows: HashMap::new(),
         observations: HashMap::new(),
+        catalog: None,
+        icons: HashMap::new(),
     };
     let (tx, mut rx) = tokio::sync::mpsc::channel(1);
     let (ended, mut closed) = tokio::sync::oneshot::channel();

@@ -656,7 +656,7 @@ approvals:                        # 按工具调用 id 作答；没有点名的�
 
 未授权动作、错窗输入、停止后新增输入、虚假验收成功任一例都阻断对应能力。缺少实测条件记为待验证。测试替身通过、返回输入事件或模型给出完成文本都不能代替 GUI 后置条件。专项不增加普通 PR 或发版的全量矩阵，沿用 ADR-0123。
 
-在 Windows 11 的独立测试账号中，从仓库根目录运行以下命令。x64 使用 `x64`，ARM64 将参数与目录名中的 `x64` 换成 `arm64`。需要仓库锁定的工具链、Python 3.11+ 和 Windows SDK；最终用户只需要安装包。
+在 Windows 11 的独立测试账号中，从仓库根目录运行以下命令。x64 使用 `x64`，ARM64 将参数与目录名中的 `x64` 换成 `arm64`。需要仓库锁定的工具链、Python 3.11+、Windows SDK 和对应架构的 MSVC Spectre 缓解库（见[自建配方](../../third-party/cua-driver/README.md)）；最终用户只需要安装包。
 
 ```powershell
 npm ci --ignore-scripts

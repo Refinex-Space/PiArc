@@ -7,6 +7,7 @@ import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react
 import { useApp, useT } from '../../app/app-context.js';
 import type { AttachmentChip } from '../../store/transcript.js';
 import { FileGlyph } from '../../shell/icons.js';
+import { appIcon } from '../../composer/app-icons.js';
 import { baseName } from './summary.js';
 
 /** How long a copy button shows its confirmation (ms). */
@@ -245,8 +246,15 @@ export function MentionText({
       const literal = text.slice(mention.start, mention.end);
       const command = 'command' in mention;
       const expected = command ? '/' + mention.command : '@' + mention.label;
+      // An app seen in this window's catalog shows its own icon in place of the `@`.
+      const icon = 'application' in mention ? appIcon(mention.application) : undefined;
       parts.push(
-        literal === expected ? (
+        literal === expected && icon !== undefined ? (
+          <span key={index} className="reference-chip">
+            <img className="reference-chip-icon" src={icon} alt="" draggable={false} />
+            {literal.slice(1)}
+          </span>
+        ) : literal === expected ? (
           <span key={index} className={command ? 'command-chip' : 'reference-chip'}>
             <span className="command-chip-slash">{literal[0]}</span>
             {literal.slice(1)}

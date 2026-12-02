@@ -9,7 +9,7 @@ node scripts/dev/install-tools.mjs
 python3 scripts/dev/build-computer-driver.py --target darwin-arm64
 ```
 
-可选目标为 `darwin-arm64`、`darwin-x64`、`win32-x64`、`win32-arm64`。在对应操作系统安装目标 Rust 标准库。Windows 原生构建还需要相应架构的 Visual Studio C++ 工具和 Windows SDK。每个输出目录包含可执行文件、构建收据、RustSec 报告、逐组件来源及许可证正文。用 `--prepare <空目录>` 可得到相同补丁与锁下的源码树，用于独立核验。
+可选目标为 `darwin-arm64`、`darwin-x64`、`win32-x64`、`win32-arm64`。在对应操作系统安装目标 Rust 标准库。Windows 原生构建还需要相应架构的 Visual Studio C++ 工具、Spectre 缓解库和 Windows SDK。Rego 引擎 regorus 以 `error` 特性依赖 `msvc_spectre_libs`，缺少 `VC\Tools\MSVC\<版本>\lib\spectre\<架构>` 时构建失败；x64 组件为 `Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`，ARM64 另装 `Microsoft.VisualStudio.Component.VC.Runtimes.ARM64.Spectre`。Git for Windows 默认的 `core.autocrlf=true` 不影响构建，脚本对导出与打补丁固定 LF。每个输出目录包含可执行文件、构建收据、RustSec 报告、逐组件来源及许可证正文。用 `--prepare <空目录>` 可得到相同补丁与锁下的源码树，用于独立核验。
 
 ## 安全与行为变化
 

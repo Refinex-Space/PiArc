@@ -2,6 +2,7 @@ import path from 'node:path';
 import { app, BrowserWindow, dialog, globalShortcut } from 'electron';
 import { IPC_CHANNELS } from '../../shared/ipc.js';
 import { parseComputerAdmin, type ComputerApp } from '../../shared/computer.js';
+import { packagedIconUrl } from './computer-icons.js';
 import { holdSessionImage, imageType, revokeComputerImages } from './session-images.js';
 import type { Translator } from '../../shared/i18n/index.js';
 import type { RegisterHandler } from '../ipc/register.js';
@@ -98,7 +99,7 @@ export function registerComputerHandlers(
           typeof raw.running !== 'boolean'
         )
           throw new TypeError('invalid computer app');
-        let icon = icons.get(raw.id);
+        let icon = icons.get(raw.id) ?? packagedIconUrl(raw.iconPng);
         if (
           !icon &&
           typeof raw.iconPath === 'string' &&
@@ -109,9 +110,10 @@ export function registerComputerHandlers(
             raw.iconPath.startsWith('/System/Applications/'))
         ) {
           try {
-            const image = await app.getFileIcon(raw.iconPath, { size: 'small' });
+            // 32 px drawn in a 16 px box stays sharp on high-DPI displays.
+            const image = await app.getFileIcon(raw.iconPath, { size: 'normal' });
             if (!image.isEmpty()) {
-              icon = image.resize({ width: 16, height: 16 }).toDataURL();
+              icon = image.toDataURL();
               if (icons.size >= 256) icons.clear();
               icons.set(raw.id, icon);
             }

@@ -1325,6 +1325,60 @@
   color: var(--piarc-text-danger);
 }
 
+/* The desktop activity of an expanded Computer call: target and controls on one line, then
+   the window preview and the recent steps. No border; the code fill already frames the output. */
+.computer-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--piarc-session-gap-sm);
+  min-width: 0;
+  margin-top: var(--piarc-session-gap-sm);
+}
+.computer-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--piarc-session-gap-sm);
+  min-width: 0;
+}
+.computer-panel-target {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+  line-height: var(--piarc-session-caption-line);
+}
+.computer-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-session-gap-xs);
+  margin-inline-start: auto;
+}
+.computer-panel-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  border-radius: var(--piarc-session-radius);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+}
+.computer-panel-steps {
+  margin: 0;
+  padding-inline-start: var(--piarc-session-pad-lg);
+  color: var(--piarc-text-secondary);
+  font-family: var(--piarc-font-mono);
+  font-size: var(--piarc-session-code);
+  line-height: var(--piarc-session-code-line);
+}
+.computer-panel-problem {
+  margin: 0;
+  color: var(--piarc-text-danger);
+  font-size: var(--piarc-session-caption);
+}
+
 .tool-output.is-live {
   max-height: calc(var(--piarc-session-code-line) * 10 + 2 * var(--piarc-session-pad-sm));
   margin-top: var(--piarc-session-pad-xs);

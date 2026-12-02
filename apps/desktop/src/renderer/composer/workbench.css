@@ -340,6 +340,16 @@
 .command-chip-slash {
   opacity: 0.5;
 }
+/* A local app's own icon in its chip, sized to the line's text. */
+.reference-chip-icon {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-inline-end: 0.3em;
+  vertical-align: -0.2em;
+  border-radius: var(--piarc-radius-sm);
+  user-select: none;
+}
 .composer-editor .snippet-chip {
   padding: 0 var(--piarc-space-1);
   background: var(--piarc-session-fill);
@@ -646,6 +656,17 @@
   color: var(--piarc-text-secondary);
   font-size: var(--piarc-session-caption);
   text-align: start;
+}
+/* Where an app or resource comes from sits at the row's end, so the names line up as a column. */
+.composer-popup .mention-origin {
+  flex: none;
+  margin-inline-start: auto;
+  padding-inline-start: var(--piarc-session-gap-sm);
+  text-align: end;
+}
+.composer-popup .mention-icon {
+  flex-shrink: 0;
+  border-radius: var(--piarc-radius-sm);
 }
 /* One section per source. Its heading stays at the top while its own commands scroll under it
    and the next section's heading pushes it away; a hairline across the list and some air
