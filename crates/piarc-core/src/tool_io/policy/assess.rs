@@ -465,6 +465,7 @@ pub(super) fn other_call(
         | "Browser"
         | "Environment"
         | "Computer"
+        | "PrepareWorkspace"
         | "WorkspaceCapabilities" => {
             ladder.read_only = true;
             return Assessment::new(ladder, Vec::new());

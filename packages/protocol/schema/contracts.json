@@ -177,6 +177,18 @@
     },
     {
       "kind": "request",
+      "method": "workspace/prepare",
+      "name": "workspace/prepare",
+      "schema": "WorkspacePrepareRequest"
+    },
+    {
+      "kind": "response",
+      "method": "workspace/prepare",
+      "name": "workspace/prepare/result",
+      "schema": "WorkspacePrepareResponse"
+    },
+    {
+      "kind": "request",
       "method": "workspace/capabilities",
       "name": "workspace/capabilities",
       "schema": "WorkspaceCapabilitiesRequest"

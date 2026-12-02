@@ -1063,5 +1063,50 @@ async fn session_settings(
     ToolIo::apply_pins(s, &mut settings);
     Ok(settings)
 }
+impl ToolIo {
+    pub(super) async fn preparation_allowed(
+        &self,
+        session: &SessionIo,
+        input: &piarc_protocol::preparation::PreparationInput,
+    ) -> Result<bool, ErrorObject> {
+        use piarc_policy::rules::{Behavior, Subject};
+        let settings = session_settings(self.services()?, session).await?;
+        let rules = rules_of(session, &settings);
+        let places = assess::Places::new(&session.scope);
+        let context = places.context();
+        let mut assessment =
+            assess::other_call(&rules, &places, "PrepareWorkspace", &serde_json::Map::new());
+        let params = to_value(input)?.as_object().cloned().unwrap_or_default();
+        assess::param_rules(&rules, "PrepareWorkspace", &params, &mut assessment.input);
+        let target = session.scope.root().join(".git");
+        let paths = [
+            target.clone(),
+            target.join("config"),
+            target.join("HEAD"),
+            target.join("objects"),
+            target.join("refs"),
+            target.join("objects/info"),
+            target.join("objects/pack"),
+            target.join("refs/heads"),
+            target.join("refs/tags"),
+        ];
+        let git_denied = ["git init", "git init --template= --initial-branch=main"]
+            .iter()
+            .any(|s| {
+                rules
+                    .find(Behavior::Deny, "Bash", Subject::Command(s), Some(&context))
+                    .is_some()
+            });
+        Ok(
+            super::subagents::current_mode(session) != PermissionMode::Plan
+                && assessment.input.enterprise.is_none()
+                && assessment.input.deny.is_none()
+                && !git_denied
+                && !paths
+                    .iter()
+                    .any(|p| browser_files::edit_denied(&rules, &places, p)),
+        )
+    }
+}
 #[cfg(test)]
 mod tests;

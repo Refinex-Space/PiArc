@@ -107,6 +107,7 @@ impl HostConfig {
                 Capability::new("models"),
                 Capability::new("memory"),
                 Capability::new("workspaceCapabilities"),
+                Capability::new("workspacePreparation"),
                 Capability::new("hooks"),
                 Capability::new("planMode"),
                 Capability::new("todo"),

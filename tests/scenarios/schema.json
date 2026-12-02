@@ -1250,6 +1250,16 @@
             }
           }
         },
+        "decide_preparation": {
+          "description": "Supply the desktop decision for the exact latest Core-owned plan.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["decision"],
+          "properties": {
+            "session": { "$ref": "#/$defs/label" },
+            "decision": { "enum": ["approve", "decline", "reconsider"] }
+          }
+        },
         "check_files": {
           "description": "Checks workspace files in the middle of the actions (T28): content, or null for absent.",
           "type": "object",

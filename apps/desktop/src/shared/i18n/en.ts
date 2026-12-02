@@ -2,6 +2,31 @@
 // same keys (the type checker enforces it). Values are ICU MessageFormat.
 
 export const en = {
+  'transcript.reminder.preparationResult': 'Environment preparation result',
+  'preparation.reconsider': 'Request a new plan',
+  'preparation.reconsidered': 'A fresh plan has been requested.',
+  'preparation.title': 'Initialize a Git repository',
+  'preparation.effect':
+    'Create .git metadata here on branch main. Existing files stay as they are. No files will be staged or committed.',
+  'preparation.verify':
+    'PiArc uses the local Git program without templates or network access, then verifies the repository root and working tree.',
+  'preparation.busy': 'Waiting for sessions using this directory to finish.',
+  'preparation.pending': 'You can continue editing without Git.',
+  'preparation.approve': 'Review initialization…',
+  'preparation.decline': 'Continue without Git',
+  'preparation.declined': 'Initialization declined. The session can continue with the files.',
+  'preparation.succeeded': 'Repository created and verified. The session can continue.',
+  'preparation.changed':
+    'The directory or repository changed. Review its current state before preparing it again.',
+  'preparation.expired': 'This plan expired. Request a fresh plan in the conversation.',
+  'preparation.blocked': 'Current trust or permission settings prevent initialization.',
+  'preparation.unknown':
+    'Delivery is uncertain. Inspect the repository before taking another action.',
+  'preparation.dispatching': 'Preparing and verifying the repository…',
+  'preparation.unavailable': 'Git initialization is unavailable here.',
+  'preparation.error': 'The decision could not be delivered. Check the current plan and try again.',
+  'preparation.native': 'Initialize a Git repository in this directory?',
+  'preparation.confirm': 'Initialize repository',
   'app.name': 'PiArc',
   'settings.providers': 'Models & providers',
   'settings.permissions': 'Permissions',

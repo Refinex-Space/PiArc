@@ -507,6 +507,12 @@ impl SessionActor {
                     self.fail(message);
                 }
                 SessionMsg::Close(reply) => {
+                    self.ctx
+                        .git
+                        .active
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .remove(&self.id);
                     self.close(reply);
                     return;
                 }
@@ -706,6 +712,7 @@ impl SessionActor {
                 self.active_turn = None;
                 self.ctx.tool_io.turn_completed(&self.id);
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
+                self.send_notices();
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
                     SessionStatus::Error
@@ -920,6 +927,19 @@ impl SessionActor {
 
     fn report_busy(&mut self) {
         let busy = self.ops > 0 || self.active_turn.is_some();
+        {
+            let mut active = self
+                .ctx
+                .git
+                .active
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if self.starting > 0 || self.exclusive || self.active_turn.is_some() {
+                active.insert(self.id.clone(), self.cwd.clone());
+            } else {
+                active.remove(&self.id);
+            }
+        }
         if busy != self.busy {
             self.busy = busy;
             self.ws.busy(&self.id, busy);
@@ -1101,7 +1121,7 @@ impl Request {
         let supervisor = self.host().await?;
         // A turn starting now takes every finished task's notice with it (ADR-0049 rule 5).
         if matches!(op, Op::Prompt(_) | Op::Steer(_) | Op::FollowUp(_)) {
-            notices::deliver(&supervisor, &self.id.0, &self.tool_io).await;
+            notices::deliver(&supervisor, &self.id.0, &self.tool_io, false).await;
         }
         match op {
             Op::Prompt(input) => {

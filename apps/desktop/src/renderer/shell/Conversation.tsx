@@ -54,6 +54,7 @@ import { openProjectFile, projectFileRoot } from '../files/navigation.js';
 import { onCommandRequest, takeCommand } from './command-requests.js';
 import { parseWindow } from '../store/history-window.js';
 import { rememberMemoryTarget } from '../settings/memory-target.js';
+import { PreparationCard } from '../approvals/PreparationCard.js';
 import { replyToPlan } from '../approvals/plan-reply.js';
 
 /** The pane while its history loads: the shape of a message and a reply, gently breathing. */
@@ -609,6 +610,7 @@ export function Conversation({
       </DetailContext.Provider>
       <div className="conversation-composer">
         <NoticeBar />
+        <PreparationCard key={id} sessionId={id} running={turn.running} transcript={transcript} />
         <Composer
           sessionId={id}
           fileScope={{ root: fileRoot, directory: fileDirectory }}

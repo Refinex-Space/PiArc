@@ -35,3 +35,21 @@ export function createWorkspaceCapabilitiesTool({ io, presentation }: ToolSetup)
     },
   });
 }
+
+export function createPreparationTool({ io, presentation }: ToolSetup): ToolDefinition {
+  return defineTool({
+    ...presentationOf(presentation),
+    parameters: Type.Object({
+      action: Type.Literal('gitInit'),
+      purpose: Type.String({ minLength: 1, maxLength: 160 }),
+    }),
+    async execute(toolCallId, input, signal) {
+      const result = await io.prepareWorkspace(input, toolCallId, signal);
+      return {
+        content: [{ type: 'text', text: JSON.stringify(result) }],
+        details: undefined,
+        terminate: result.status === 'pending',
+      };
+    },
+  });
+}

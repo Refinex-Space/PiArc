@@ -33,6 +33,7 @@ pub enum Applicability {
 pub enum VerificationKind {
     Command,
     Browser,
+    Preparation,
 }
 
 /// Case-level conclusion, restricted to the cases observed by the named runner.

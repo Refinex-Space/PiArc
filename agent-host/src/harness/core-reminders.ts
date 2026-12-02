@@ -8,7 +8,7 @@ import type { ReminderType } from '@piarc/protocol';
 import { AhpError } from '../protocol/errors.js';
 import { browserStateNotice } from './browser.js';
 import { browserVerifyNotice } from './prompts/browser-notices.js';
-import { backgroundTaskNotice } from './prompts/notices.js';
+import { backgroundTaskNotice, preparationNotice } from './prompts/notices.js';
 
 /** The reminder types `session/remind` accepts. */
 export const REMIND_TYPES = [
@@ -16,6 +16,7 @@ export const REMIND_TYPES = [
   'monitorOutput',
   'browserVerify',
   'browserState',
+  'preparationResult',
 ] as const satisfies readonly ReminderType[];
 
 export type RemindType = (typeof REMIND_TYPES)[number];
@@ -35,6 +36,8 @@ export function formatRemind(
   keyed: boolean,
 ): string {
   switch (type) {
+    case 'preparationResult':
+      return preparationNotice(text, source.endsWith(':reconsider'));
     case 'backgroundTask':
     case 'monitorOutput':
       return keyed ? text : backgroundTaskNotice(source, text);

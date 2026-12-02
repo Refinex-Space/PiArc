@@ -3206,3 +3206,7 @@
     background: Highlight;
   }
 }
+
+.preparation-card .approval-details > p {
+  margin: 0;
+}

@@ -41,6 +41,10 @@ export const TOOL_GUIDANCE = {
       'Supply paths for the current invocation. A directory change within the command ends with that invocation.',
     ],
   },
+  PrepareWorkspace: {
+    snippet: 'PrepareWorkspace: propose Git initialization in this checkout',
+    guidelines: [],
+  },
   WorkspaceCapabilities: {
     snippet: 'WorkspaceCapabilities: inspect one existing project capability',
     guidelines: [],

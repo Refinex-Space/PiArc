@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": "p",
+  "result": {
+    "status": "pending",
+    "topology": "nonRepository",
+    "availability": "available",
+    "id": "plan-1"
+  }
+}

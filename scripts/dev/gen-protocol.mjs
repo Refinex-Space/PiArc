@@ -179,6 +179,7 @@ async function buildFiles() {
       'LaunchView',
       'DevServerStart',
       'GitCall',
+      'PreparationPlan',
       'GitStatus',
       'GitProbe',
       'GitChanges',

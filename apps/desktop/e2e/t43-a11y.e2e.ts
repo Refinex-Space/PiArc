@@ -51,6 +51,19 @@ test.beforeAll(async () => {
   await Promise.all(markers.map((f) => rm(path.join(AXE_DIR, f), { force: true })));
 });
 
+test('scoped Git preparation in the conversation', async ({ page, app, workspaces }) => {
+  await openSession(
+    app,
+    page,
+    workspaces,
+    'a11y preparation',
+    'h09-preparation',
+    'Track this directory.',
+  );
+  await expect(page.getByTestId('preparation-card')).toHaveAttribute('data-status', 'pending');
+  await checkState(page, 'approval:preparation');
+});
+
 test('custom accent palette in both themes', async ({ page }) => {
   const settings = await openSettings(page);
   await settings.getByTestId('settings-nav-appearance').click();

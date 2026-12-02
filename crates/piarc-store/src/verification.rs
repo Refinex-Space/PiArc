@@ -74,7 +74,7 @@ impl Store {
              AND json_extract(v.observation,'$.kind')=?3 AND json_extract(v.observation,'$.targetDigest')=?4
              AND json_extract(v.observation,'$.checkoutId') IS ?5 AND json_extract(v.observation,'$.cwd') IS ?6
              ORDER BY v.rowid DESC LIMIT 1",
-            params![fact.root_session_id,fact.session_id,match fact.kind {piarc_protocol::verification::VerificationKind::Command=>"command",piarc_protocol::verification::VerificationKind::Browser=>"browser"},fact.target_digest,fact.checkout_id,fact.cwd],|r|r.get(0)).optional().map_err(Error::sqlite("cannot reconcile prior effect"))?;
+            params![fact.root_session_id,fact.session_id,match fact.kind {piarc_protocol::verification::VerificationKind::Command=>"command",piarc_protocol::verification::VerificationKind::Browser=>"browser",piarc_protocol::verification::VerificationKind::Preparation=>"preparation"},fact.target_digest,fact.checkout_id,fact.cwd],|r|r.get(0)).optional().map_err(Error::sqlite("cannot reconcile prior effect"))?;
         match prior {
             Some(id) => self.verification(&fact.root_session_id, &fact.session_id, &id),
             None => Ok(None),

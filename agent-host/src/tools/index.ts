@@ -26,7 +26,10 @@ import { createReadTool } from './read.js';
 import type { ToolSetup } from './presentation.js';
 import { createBashTool, createPowerShellTool } from './shell.js';
 import { createWriteTool } from './write.js';
-import { createWorkspaceCapabilitiesTool } from './workspace-capabilities.js';
+import {
+  createWorkspaceCapabilitiesTool,
+  createPreparationTool,
+} from './workspace-capabilities.js';
 
 export {
   CoreIo,
@@ -60,6 +63,7 @@ const FACTORIES: Record<CoreTool, (setup: ToolSetup) => ToolDefinition> = {
   Glob: createGlobTool,
   Grep: createGrepTool,
   WorkspaceCapabilities: createWorkspaceCapabilitiesTool,
+  PrepareWorkspace: createPreparationTool,
 };
 
 /** The session's tool definitions, presented as `profile` says: `Bash` only with bash,
@@ -71,12 +75,14 @@ export function createToolSet(
   autoResizeImages = true,
   searched?: ToolSetup['searched'],
   workspaceCapabilities = false,
+  workspacePreparation = false,
 ): ToolDefinition[] {
   return CORE_TOOLS.filter(
     (tool) =>
       (tool !== 'Bash' || shells.bash) &&
       (tool !== 'PowerShell' || shells.powershell) &&
-      (tool !== 'WorkspaceCapabilities' || workspaceCapabilities),
+      (tool !== 'WorkspaceCapabilities' || workspaceCapabilities) &&
+      (tool !== 'PrepareWorkspace' || workspacePreparation),
   ).map((tool) =>
     FACTORIES[tool]({
       io,
@@ -101,6 +107,7 @@ export function toolOptions(
   searched?: ToolSetup['searched'],
   hostTools: readonly ToolDefinition[] = [],
   workspaceCapabilities = false,
+  workspacePreparation = false,
 ): {
   customTools: ToolDefinition[];
   noTools: 'builtin';
@@ -108,7 +115,15 @@ export function toolOptions(
 } {
   return {
     customTools: [
-      ...createToolSet(io, profile, shells, autoResizeImages, searched, workspaceCapabilities),
+      ...createToolSet(
+        io,
+        profile,
+        shells,
+        autoResizeImages,
+        searched,
+        workspaceCapabilities,
+        workspacePreparation,
+      ),
       ...hostTools,
     ],
     noTools: 'builtin',

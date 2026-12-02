@@ -45,6 +45,36 @@ fn check_outcomes(
 }
 
 impl Driver<'_> {
+    pub(super) async fn decide_preparation(
+        &self,
+        session: Option<&str>,
+        decision: piarc_protocol::preparation::PreparationDecision,
+    ) -> Result<(), String> {
+        let id = self.session_id(session)?;
+        let fetch = serde_json::json!({"request":{"op":"preparation"}}).to_string();
+        let current = call(
+            |done| self.core.git_request(id.clone(), fetch, done),
+            "reading preparation plan",
+        )
+        .await?;
+        let plan = &current["result"];
+        let request=serde_json::json!({"request":{"op":"decidePreparation","decision":decision,"id":plan["id"],"fingerprint":plan["fingerprint"]}}).to_string();
+        let result = call(
+            |done| self.core.git_request(id, request, done),
+            "deciding preparation plan",
+        )
+        .await?;
+        let expected = match decision {
+            piarc_protocol::preparation::PreparationDecision::Approve => "succeeded",
+            piarc_protocol::preparation::PreparationDecision::Decline => "declined",
+            piarc_protocol::preparation::PreparationDecision::Reconsider => "reconsidered",
+        };
+        if result["result"]["status"] != expected {
+            return Err(format!("expected {expected}, got {result}"));
+        }
+        Ok(())
+    }
+
     async fn checkpoint<T: DeserializeOwned>(
         &self,
         session: Option<&str>,

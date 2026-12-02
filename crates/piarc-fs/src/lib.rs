@@ -78,7 +78,7 @@ pub mod watch;
 mod write;
 
 pub use access::{Access, ApprovalReason};
-pub use bound::DirectoryBinding;
+pub use bound::{DirectoryBinding, GitMetadataStage};
 pub use content::{DETECT_BYTES, EncodingCache, mkdir, read_blob, read_text};
 pub use entry::{MAX_LIST_ENTRIES, list, stat};
 pub use error::{Error, Result};

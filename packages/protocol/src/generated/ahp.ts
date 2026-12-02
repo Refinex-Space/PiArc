@@ -36,6 +36,7 @@ export type ProtocolValue =
   | LaunchView
   | DevServerStart
   | GitCall
+  | PreparationPlan
   | GitStatus
   | GitProbe
   | GitChanges
@@ -98,6 +99,8 @@ export type AhpMessage =
   | PolicyRecoverRequest
   | PolicyRecoverResponse
   | PolicyToolsRequest
+  | WorkspacePrepareRequest
+  | WorkspacePrepareResponse
   | WorkspaceCapabilitiesRequest
   | WorkspaceCapabilitiesResponse
   | PolicyToolsResponse
@@ -516,7 +519,7 @@ export type PolicyCancelled = Record<string, never>;
 /**
  * The observation source.
  */
-export type VerificationKind = 'command' | 'browser';
+export type VerificationKind = 'command' | 'browser' | 'preparation';
 export type RecoveryAction =
   'retryDelivery' | 'useResult' | 'queryTask' | 'verifyWithUser' | 'changeInput' | 'stop';
 export type Delivery = 'notDispatched' | 'unknown' | 'dispatched' | 'resultKnown';
@@ -537,6 +540,29 @@ export type RecoveryReason =
  */
 export type VerificationStatus =
   'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
+export type PreparationAction = 'gitInit';
+export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
+export type PreparationStatus =
+  | 'pending'
+  | 'unavailable'
+  | 'declined'
+  | 'reconsidered'
+  | 'expired'
+  | 'changed'
+  | 'blocked'
+  | 'dispatching'
+  | 'succeeded'
+  | 'unknown';
+export type GitTopology =
+  | 'repository'
+  | 'linkedWorktree'
+  | 'submodule'
+  | 'separateGitDir'
+  | 'independent'
+  | 'bare'
+  | 'nonRepository'
+  | 'metadataUnreadable'
+  | 'unknown';
 export type Capability2 = 'git' | 'node' | 'java';
 export type Relevance = 'required' | 'recommended' | 'optional';
 export type WorkspaceCapabilitiesResult = {
@@ -556,7 +582,6 @@ export type WorkspaceCapabilitiesResult1 =
   | {
       java: ToolchainFact;
     };
-export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
 export type ProbeLimit =
   | 'customResolution'
   | 'unverifiedProgram'
@@ -566,16 +591,6 @@ export type ProbeLimit =
   | 'unsupportedConstraint'
   | 'conflictingConstraints';
 export type ProgramSource = 'commandPath' | 'developerTools' | 'javaHome';
-export type GitTopology =
-  | 'repository'
-  | 'linkedWorktree'
-  | 'submodule'
-  | 'separateGitDir'
-  | 'independent'
-  | 'bare'
-  | 'nonRepository'
-  | 'metadataUnreadable'
-  | 'unknown';
 export type WrapperKind = 'maven' | 'gradle';
 /**
  * Acknowledges a successful provider operation.
@@ -1135,6 +1150,7 @@ export type ReminderType =
   | 'inputReferences'
   | 'outputStyle'
   | 'browserVerify'
+  | 'preparationResult'
   | 'browserState';
 /**
  * Why a review has no answer (T46).
@@ -1940,6 +1956,24 @@ export type LaunchSource = 'piarc' | 'claude';
  */
 export type GitRequest =
   | {
+      op: 'preparation';
+    }
+  | {
+      /**
+       * One user decision.
+       */
+      decision: PreparationDecision;
+      /**
+       * Revision displayed in the trusted dialog.
+       */
+      fingerprint: string;
+      /**
+       * Opaque Core proposal identity.
+       */
+      id: string;
+      op: 'decidePreparation';
+    }
+  | {
       op: 'probe';
     }
   | {
@@ -2521,6 +2555,7 @@ export type GitRequest =
        */
       remote: string;
     };
+export type PreparationDecision = 'approve' | 'decline' | 'reconsider';
 /**
  * A range of changes the panel shows (ADR-0084 rule 1). The session scope is not a Git
  * range: the client reads it from `sessionChanges`.
@@ -3847,6 +3882,44 @@ export interface PolicyToolsParams {
    * Canonical tool names.
    */
   tools: string[];
+}
+/**
+ * Request for `workspace/prepare`.
+ */
+export interface WorkspacePrepareRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'workspace/prepare';
+  params: WorkspacePrepareParams;
+}
+export interface WorkspacePrepareParams {
+  input: PreparationInput;
+  sessionId: string;
+  toolCallId: string;
+}
+export interface PreparationInput {
+  action: PreparationAction;
+  purpose: string;
+}
+/**
+ * Successful response to `workspace/prepare`.
+ */
+export interface WorkspacePrepareResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: WorkspacePrepareResult;
+}
+/**
+ * Only observed proposal facts cross AHP. The model has no method for consuming the plan.
+ */
+export interface WorkspacePrepareResult {
+  availability: Availability;
+  dirty?: boolean | null;
+  existingRoot?: string | null;
+  id?: string | null;
+  status: PreparationStatus;
+  topology: GitTopology;
 }
 /**
  * Request for `workspace/capabilities`.
@@ -12918,6 +12991,31 @@ export interface GitRebaseStep {
    * The full commit id.
    */
   sha: string;
+}
+/**
+ * Immutable display and binding fields with bounded facts filled in after the decision.
+ */
+export interface PreparationPlan {
+  action: PreparationAction;
+  attemptId?: string | null;
+  checkoutId: string;
+  directory: string;
+  dirty?: boolean | null;
+  expiresAt: number;
+  fingerprint: string;
+  id: string;
+  platform: string;
+  program: string;
+  purpose: string;
+  ready?: boolean;
+  reason?: string | null;
+  rootSessionId: string;
+  sessionId: string;
+  status: PreparationStatus;
+  toolCallId: string;
+  topLevel?: string | null;
+  turnId: string;
+  version: string;
 }
 /**
  * `status`: the repository and its uncommitted files.

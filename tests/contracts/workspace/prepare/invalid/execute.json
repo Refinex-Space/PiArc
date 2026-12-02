@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": "p",
+  "method": "workspace/prepare",
+  "params": {
+    "sessionId": "s",
+    "toolCallId": "offer",
+    "input": { "action": "execute", "purpose": "Track changes" }
+  }
+}

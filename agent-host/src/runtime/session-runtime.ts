@@ -95,6 +95,7 @@ export async function createSessionRuntime(
                 options.memoryBridge ? memory.searched : undefined,
                 harness.tools(),
                 options.workspaceCapabilities,
+                options.workspacePreparation,
               ),
               spec.conservative,
               canonical,

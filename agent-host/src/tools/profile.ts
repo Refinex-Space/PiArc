@@ -27,6 +27,7 @@ export const CORE_TOOLS = [
   'Glob',
   'Grep',
   'WorkspaceCapabilities',
+  'PrepareWorkspace',
 ] as const;
 
 /** The Harness Kit's host tools (T26, `harness/session-harness.ts`), after the Core tools. */
@@ -216,6 +217,12 @@ export const DEFAULT_PROFILE: ToolProfile = {
       'run through normal command permissions. A candidate with an unverified version may still ' +
       'be usable. Do not initialize or install from this observation alone.',
     ...TOOL_GUIDANCE.WorkspaceCapabilities,
+  },
+  PrepareWorkspace: {
+    name: 'PrepareWorkspace',
+    description:
+      'Offer to initialize Git in this session’s checkout when the current task needs version control. Core checks the existing Git program and repository first. A pending proposal ends this tool batch and waits for a desktop decision. If unavailable or declined, continue independent file work.',
+    ...TOOL_GUIDANCE.PrepareWorkspace,
   },
   WebFetch: {
     name: 'WebFetch',

@@ -12,9 +12,14 @@ use crate::tool_io::ToolIo;
 
 /// Sends every notice waiting for session `id`; stops at the first failure (the session is not
 /// open in the Agent Host yet, or the connection ended: the next open or restart sends them).
-pub(crate) async fn deliver(supervisor: &HostSupervisor, id: &str, io: &ToolIo) {
+pub(crate) async fn deliver(supervisor: &HostSupervisor, id: &str, io: &ToolIo, idle: bool) {
     for notice in io.tasks().pending(id) {
-        let wake = notice.wake && io.monitor_wake_allowed(id).await;
+        if notice.kind == piarc_protocol::context::ReminderType::PreparationResult && !idle {
+            continue;
+        }
+        let wake = notice.wake
+            && (notice.kind == piarc_protocol::context::ReminderType::PreparationResult
+                || io.monitor_wake_allowed(id).await);
         let params = SessionRemindParams {
             session_id: SessionId(id.to_owned()),
             kind: notice.kind,
@@ -53,6 +58,7 @@ impl SessionActor {
                 Some("backgroundTask") => ReminderType::BackgroundTask,
                 Some("monitorOutput") => ReminderType::MonitorOutput,
                 Some("browserState") => ReminderType::BrowserState,
+                Some("preparationResult") => ReminderType::PreparationResult,
                 Some("browserVerify") => ReminderType::BrowserVerify,
                 _ => continue,
             };
@@ -72,6 +78,7 @@ impl SessionActor {
             return;
         }
         self.notifying = true;
+        let idle = self.active_turn.is_none() && self.starting == 0 && !self.exclusive;
         let (ws, tx, id, io) = (
             self.ws.clone(),
             self.tx.clone(),
@@ -80,7 +87,7 @@ impl SessionActor {
         );
         self.ctx.handle.spawn(async move {
             if let Some(supervisor) = ws.peek().await {
-                deliver(&supervisor, &id, &io).await;
+                deliver(&supervisor, &id, &io, idle).await;
             }
             let _ = tx.send(SessionMsg::NoticesSent).await;
         });

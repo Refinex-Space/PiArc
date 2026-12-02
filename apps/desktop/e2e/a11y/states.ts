@@ -30,6 +30,11 @@ export type A11yState =
   | (Base & { readonly area: 'row'; readonly row: string });
 
 export const A11Y_STATES = [
+  {
+    id: 'approval:preparation',
+    area: 'approval',
+    note: 'Idle session with a scoped Git initialization proposal',
+  },
   // Windows.
   { id: 'window:welcome', area: 'window', note: 'main window without a workspace' },
   { id: 'state:composer-add', area: 'state', note: 'Grouped composer actions' },

@@ -114,6 +114,17 @@ impl ToolIo {
     }
 }
 
+impl ToolIo {
+    pub(super) async fn preparation_facts(
+        &self,
+        s: &SessionIo,
+    ) -> Result<(String, GitFact), ErrorObject> {
+        let context = Observation::new(self, s, Some(&piarc_fs::display(s.scope.root()))).await?;
+        let git = context.git(&self.config.data_dir).await;
+        Ok((context.checkout_id, git))
+    }
+}
+
 impl<'a> Observation<'a> {
     async fn new(
         io: &ToolIo,
@@ -481,7 +492,7 @@ fn java_candidate(env: &Env, roots: &[&Path], path: Lookup) -> Lookup {
     ))
 }
 
-fn identity(path: &Path) -> Option<String> {
+pub(super) fn identity(path: &Path) -> Option<String> {
     let m = fs::metadata(path).ok()?;
     #[cfg(unix)]
     let file_id = {
@@ -497,7 +508,7 @@ fn identity(path: &Path) -> Option<String> {
     ))
 }
 
-fn git_env(env: &Env) -> Vec<(OsString, OsString)> {
+pub(super) fn git_env(env: &Env) -> Vec<(OsString, OsString)> {
     let mut filtered = piarc_git::env::readonly_env(env, &[]);
     filtered
         .retain(|(k, _)| !k.eq_ignore_ascii_case("HOME") && !k.eq_ignore_ascii_case("USERPROFILE"));

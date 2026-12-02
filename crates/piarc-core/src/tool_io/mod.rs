@@ -48,6 +48,7 @@ mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
 pub(crate) mod policy;
+pub(crate) mod preparation;
 mod recovery;
 mod sandbox;
 mod skills;
@@ -98,6 +99,11 @@ pub trait ToolIoObserver: Send + Sync {
         method: &str,
         tool_call_id: Option<&str>,
     ) -> piarc_ports::BoxFuture<'static, ()>;
+
+    /// Stops an explicitly observed preparation after staging and before the final publication.
+    fn before_preparation_publish(&self) -> piarc_ports::BoxFuture<'_, ()> {
+        Box::pin(std::future::ready(()))
+    }
 
     /// Simulates an operating-system error at one file probe in integration tests.
     fn stat_error(&self, _call: &str) -> Option<std::io::ErrorKind> {
@@ -243,6 +249,7 @@ struct SessionIo {
     /// Hosts the user let the agent’s pages reach for this session (ADR-0089, site cards);
     /// a subagent uses its main session’s.
     browser_hosts: Mutex<Vec<String>>,
+    proposal_lock: tokio::sync::Mutex<()>,
     capability_versions: tokio::sync::Mutex<workspace_capabilities::Versions>,
 }
 
@@ -269,6 +276,7 @@ pub struct SandboxSettings {
 pub struct ToolIo {
     pub(crate) computer: Arc<crate::computer::Desktop>,
     verification_binaries: verification::node::BinaryCache,
+    preparations: Arc<Mutex<HashMap<String, preparation::Live>>>,
     sessions: Arc<Mutex<HashMap<String, Arc<SessionIo>>>>,
     config: Arc<ToolIoConfig>,
     /// One file is written by one request at a time, whichever session sends it.
@@ -324,6 +332,7 @@ impl ToolIo {
         );
         Self {
             verification_binaries: Default::default(),
+            preparations: Arc::default(),
             sessions: Arc::default(),
             computer: Arc::new(crate::computer::Desktop::new(
                 config.computer_dir.clone(),
@@ -393,6 +402,7 @@ impl ToolIo {
                 method,
                 "memory/status"
                     | "workspace/capabilities"
+                    | "workspace/prepare"
                     | "memory/apply"
                     | "policy/evaluate"
                     | "policy/recover"
@@ -610,6 +620,7 @@ impl ToolIo {
                 project: project.to_owned(),
                 memory: memory::State::default(),
                 capability_versions: Default::default(),
+                proposal_lock: Default::default(),
                 policy: Mutex::default(),
                 blob_dir,
                 tmp_dir,
@@ -790,6 +801,7 @@ impl ToolIo {
 
     /// Forgets the session and terminates its running commands.
     pub fn close_session(&self, session_id: &str) {
+        self.invalidate_preparation(session_id);
         self.computer.forget(session_id);
         self.clear_approvals(session_id, policy::Cleanup::Interrupted);
         // The hooks of the skills it invoked stop with it (T37).
@@ -847,7 +859,7 @@ impl ToolIo {
                 .get("origin")
                 .and_then(|origin| origin.get("toolCallId"))
                 .or_else(|| {
-                    (method == "workspace/capabilities")
+                    matches!(method, "workspace/capabilities" | "workspace/prepare")
                         .then(|| params.get("toolCallId"))
                         .flatten()
                 })
@@ -855,6 +867,11 @@ impl ToolIo {
             observer.before(text("sessionId"), method, call).await;
         }
         match method {
+            "workspace/prepare" => {
+                return self
+                    .propose_preparation(parse(method, params)?, &peer)
+                    .await;
+            }
             "workspace/capabilities" => {
                 return self
                     .workspace_capabilities(parse(method, params)?, &peer)

@@ -13,7 +13,7 @@ use crate::harness::{
     Env, now_ms, offered_tools, open, prompt_text, spy_report, tool_results_in, with_io_spy,
 };
 
-const CANONICAL: [&str; 8] = [
+const CANONICAL: [&str; 9] = [
     "Read",
     "Write",
     "Edit",
@@ -23,12 +23,26 @@ const CANONICAL: [&str; 8] = [
     "Glob",
     "Grep",
     "WorkspaceCapabilities",
+    "PrepareWorkspace",
 ];
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_core_without_the_workspace_capability_keeps_the_legacy_tool_set() {
+    check_old_workspace_tools(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_core_with_only_workspace_observations_keeps_its_tool_and_never_offers_preparation() {
+    check_old_workspace_tools(true).await;
+}
+
+async fn check_old_workspace_tools(keep_observations: bool) {
     let env = Env::new(
-        "legacy-workspace-capabilities",
+        if keep_observations {
+            "legacy-h07-only"
+        } else {
+            "legacy-workspace-capabilities"
+        },
         &[r#"
 id: legacy-workspace-capabilities
 steps:
@@ -39,10 +53,14 @@ steps:
     .await;
     let mut config = env.config();
     let before = config.capabilities.len();
-    config
-        .capabilities
-        .retain(|c| c.as_str() != "workspaceCapabilities");
-    assert_eq!(config.capabilities.len() + 1, before);
+    config.capabilities.retain(|c| {
+        c.as_str() != "workspacePreparation"
+            && (keep_observations || c.as_str() != "workspaceCapabilities")
+    });
+    assert_eq!(
+        config.capabilities.len() + 1 + usize::from(!keep_observations),
+        before
+    );
     let (supervisor, mut events, core) = env.start_with(config, &[]);
     events
         .until(|e| matches!(e, HostEvent::Connected { .. }))
@@ -71,14 +89,15 @@ steps:
         .collect();
     let expected: Vec<&str> = offered_canonical()
         .into_iter()
-        .filter(|name| *name != "WorkspaceCapabilities")
+        .filter(|name| {
+            *name != "PrepareWorkspace" && (keep_observations || *name != "WorkspaceCapabilities")
+        })
         .collect();
     assert_eq!(names, expected);
-    assert!(
-        core.calls_of(&session.0)
-            .iter()
-            .all(|c| c.method != "workspace/capabilities")
-    );
+    assert!(core.calls_of(&session.0).iter().all(|c| !matches!(
+        c.method.as_str(),
+        "workspace/capabilities" | "workspace/prepare"
+    )));
     supervisor.shutdown().await;
 }
 
@@ -369,6 +388,7 @@ async fn a_tool_profile_renames_tools_for_the_model_only() {
         ("Glob", "find_files"),
         ("Grep", "search_text"),
         ("WorkspaceCapabilities", "check_workspace"),
+        ("PrepareWorkspace", "offer_preparation"),
     ];
     let profile: serde_json::Map<String, Value> = renamed
         .iter()

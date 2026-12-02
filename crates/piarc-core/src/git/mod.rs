@@ -37,6 +37,8 @@ const MAX_OP_ID: usize = 128;
 pub(crate) struct GitState {
     locks: Mutex<HashMap<PathBuf, Arc<tokio::sync::Mutex<()>>>>,
     ops: Mutex<HashMap<String, Cancel>>,
+    /// Synchronous publication interlock with actors admitting a turn or switching branches.
+    pub(crate) active: Mutex<HashMap<String, PathBuf>>,
     repos: Mutex<HashMap<PathBuf, Repo>>,
     /// Rollbacks that can be undone.
     pub(crate) restores: restore::Restores,

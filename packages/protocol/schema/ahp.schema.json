@@ -8778,6 +8778,40 @@
       "description": "A request of `gitRequest`.",
       "oneOf": [
         {
+          "description": "Read the session's latest scoped environment plan, including a durable receipt.",
+          "properties": {
+            "op": {
+              "const": "preparation",
+              "type": "string"
+            }
+          },
+          "required": ["op"],
+          "type": "object"
+        },
+        {
+          "description": "The trusted desktop answers the plan it displayed.",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/PreparationDecision",
+              "description": "One user decision."
+            },
+            "fingerprint": {
+              "description": "Revision displayed in the trusted dialog.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Opaque Core proposal identity.",
+              "type": "string"
+            },
+            "op": {
+              "const": "decidePreparation",
+              "type": "string"
+            }
+          },
+          "required": ["op", "id", "fingerprint", "decision"],
+          "type": "object"
+        },
+        {
           "description": "The repository's fingerprint: cheap, polled while the panel is visible.",
           "properties": {
             "op": {
@@ -16454,6 +16488,129 @@
       "required": ["denied"],
       "type": "object"
     },
+    "PreparationAction": {
+      "enum": ["gitInit"],
+      "type": "string"
+    },
+    "PreparationDecision": {
+      "enum": ["approve", "decline", "reconsider"],
+      "type": "string"
+    },
+    "PreparationInput": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PreparationAction"
+        },
+        "purpose": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["action", "purpose"],
+      "type": "object"
+    },
+    "PreparationPlan": {
+      "description": "Immutable display and binding fields with bounded facts filled in after the decision.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PreparationAction"
+        },
+        "attemptId": {
+          "type": ["string", "null"]
+        },
+        "checkoutId": {
+          "type": "string"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "dirty": {
+          "type": ["boolean", "null"]
+        },
+        "expiresAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "ready": {
+          "default": false,
+          "type": "boolean"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "rootSessionId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PreparationStatus"
+        },
+        "toolCallId": {
+          "type": "string"
+        },
+        "topLevel": {
+          "type": ["string", "null"]
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "purpose",
+        "rootSessionId",
+        "sessionId",
+        "turnId",
+        "toolCallId",
+        "checkoutId",
+        "directory",
+        "program",
+        "version",
+        "platform",
+        "fingerprint",
+        "expiresAt",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PreparationStatus": {
+      "enum": [
+        "pending",
+        "unavailable",
+        "declined",
+        "reconsidered",
+        "expired",
+        "changed",
+        "blocked",
+        "dispatching",
+        "succeeded",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "PriceSource": {
       "description": "Where a model's price comes from.",
       "oneOf": [
@@ -17233,6 +17390,11 @@
         {
           "const": "browserVerify",
           "description": "The agent changed front-end files a running development server serves: look at the\npage (ADR-0092 rule 6, `autoVerify`).",
+          "type": "string"
+        },
+        {
+          "const": "preparationResult",
+          "description": "Core outcome of a user-decided preparation.",
           "type": "string"
         },
         {
@@ -23966,7 +24128,7 @@
     },
     "VerificationKind": {
       "description": "The observation source.",
-      "enum": ["command", "browser"],
+      "enum": ["command", "browser", "preparation"],
       "type": "string"
     },
     "VerificationStatus": {
@@ -24464,6 +24626,84 @@
       "required": ["query", "cwd", "scopeRoot", "checkoutId", "observedAtMs"],
       "type": "object"
     },
+    "WorkspacePrepareParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/PreparationInput"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "WorkspacePrepareRequest": {
+      "description": "Request for `workspace/prepare`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "workspace/prepare",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspacePrepareParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "WorkspacePrepareResponse": {
+      "description": "Successful response to `workspace/prepare`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/WorkspacePrepareResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "WorkspacePrepareResult": {
+      "description": "Only observed proposal facts cross AHP. The model has no method for consuming the plan.",
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        },
+        "dirty": {
+          "type": ["boolean", "null"]
+        },
+        "existingRoot": {
+          "type": ["string", "null"]
+        },
+        "id": {
+          "type": ["string", "null"]
+        },
+        "status": {
+          "$ref": "#/$defs/PreparationStatus"
+        },
+        "topology": {
+          "$ref": "#/$defs/GitTopology"
+        }
+      },
+      "required": ["status", "topology", "availability"],
+      "type": "object"
+    },
     "WrapperEntry": {
       "properties": {
         "cwd": {
@@ -24582,6 +24822,12 @@
     },
     {
       "$ref": "#/$defs/PolicyToolsRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspacePrepareRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspacePrepareResponse"
     },
     {
       "$ref": "#/$defs/WorkspaceCapabilitiesRequest"

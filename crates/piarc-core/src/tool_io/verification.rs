@@ -120,6 +120,27 @@ impl ToolIo {
             .await
             .map_err(|e| e.to_error_object())
     }
+    pub(super) async fn preparation_observation(
+        &self,
+        s: &SessionIo,
+        plan: &piarc_protocol::preparation::PreparationPlan,
+    ) -> Result<Option<Attempt>> {
+        self.begin_observation(
+            s,
+            s.scope.root(),
+            Target {
+                id: &plan.session_id,
+                call: &plan.tool_call_id,
+                kind: Kind::Preparation,
+                target: &plan.fingerprint,
+                sandboxed: None,
+                declared: None,
+                allow_node: false,
+            },
+        )
+        .await
+    }
+
     pub(super) async fn browser_observation(
         &self,
         session: &SessionIo,
@@ -178,7 +199,7 @@ impl ToolIo {
             tool_call_id: input.call.into(),
             kind: input.kind,
             status: Status::Running,
-            applicability: if input.kind == Kind::Browser {
+            applicability: if matches!(input.kind, Kind::Browser | Kind::Preparation) {
                 A::ObservationOnly
             } else {
                 A::ScopeUnknown
@@ -428,6 +449,36 @@ impl ToolIo {
     }
 }
 
+fn preparation_on_page(
+    store: &piarc_store::Store,
+    root: &str,
+    session: &str,
+    entry: &piarc_protocol::history::HistoryItem,
+) -> piarc_store::Result<Option<Fact>> {
+    if let Item::DynamicToolCall {
+        tool,
+        arguments,
+        output: Some(output),
+        item_id,
+        ..
+    } = &entry.item
+        && tool == "PrepareWorkspace"
+        && let Some(turn) = entry.turn_id.as_ref()
+        && let Some(plan) = store.preparation(root, Some((session, &turn.0, &item_id.0)))?
+        && serde_json::from_str::<serde_json::Value>(output).is_ok_and(|v| v["id"] == plan.id)
+        && arguments.get("action") == Some(&serde_json::json!(plan.action))
+        && arguments.get("purpose").and_then(serde_json::Value::as_str) == Some(&plan.purpose)
+        && let Some(id) = plan.attempt_id.as_deref()
+        && let Some(fact) = store.verification(root, session, id)?
+        && fact.kind == Kind::Preparation
+        && fact.turn_id.as_ref() == Some(&turn.0)
+        && fact.target_digest == digest(plan.fingerprint.as_bytes())
+    {
+        return Ok(Some(fact));
+    }
+    Ok(None)
+}
+
 fn owned_page(
     store: &piarc_store::Store,
     root: &str,
@@ -438,6 +489,13 @@ fn owned_page(
     let mut seen = HashSet::new();
     for entry in &mut history.items {
         let reference = entry.verification_id.take();
+        if let Some(fact) = preparation_on_page(store, root, session, entry)?
+            && seen.insert(fact.attempt_id.clone())
+        {
+            entry.verification_id = Some(fact.attempt_id.clone());
+            rows.push(fact);
+            continue;
+        }
         let (kind, target) = match &entry.item {
             Item::CommandExecution { command, .. } => (Kind::Command, command.as_str()),
             Item::Browser { arguments, .. } => {

@@ -82,6 +82,7 @@ pub mod method;
 pub mod models;
 pub mod plugins;
 pub mod policy;
+pub mod preparation;
 pub mod queue;
 pub mod recovery;
 pub mod rpc_error;

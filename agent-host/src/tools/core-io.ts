@@ -249,6 +249,19 @@ export class CoreIo {
     return this.#options.sessionId;
   }
 
+  async prepareWorkspace(
+    input: { action: 'gitInit'; purpose: string },
+    toolCallId: string,
+    signal?: AbortSignal,
+  ) {
+    return this.#request(
+      'workspace/prepare',
+      { input, toolCallId },
+      (result) => (isRecord(result) && typeof result.status === 'string' ? result : undefined),
+      signal,
+    );
+  }
+
   async workspaceCapabilities(
     input: WorkspaceCapabilitiesParams['input'],
     toolCallId: string,

@@ -413,3 +413,223 @@ mod tests {
         assert!(answer.is_ok(), "opening a FIFO waited for a writer");
     }
 }
+
+/// A snapshot of Git's empty-template output in an exclusively created Core directory.
+/// Retaining the parent permits a directory rename on Windows.
+pub struct GitMetadataStage {
+    parent: DirectoryBinding,
+    metadata_id: (u64, u64),
+    head: Vec<u8>,
+    config: Vec<u8>,
+}
+
+fn git_stage_file(dir: &Dir, name: &str) -> io::Result<Vec<u8>> {
+    use std::io::Read as _;
+    let file = open_regular_at(dir, OsStr::new(name))?;
+    let mut bytes = Vec::new();
+    file.take(16 * 1024 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > 16 * 1024 {
+        return Err(changed());
+    }
+    Ok(bytes)
+}
+
+fn exact_git_members(dir: &Dir, files: &[&str], directories: &[&str]) -> io::Result<()> {
+    let mut found = 0;
+    for item in dir.entries()? {
+        let name = item?.file_name();
+        let metadata = dir.symlink_metadata(&name)?;
+        let kind = metadata.file_type();
+        if is_redirect(&metadata)
+            || !(kind.is_file() && files.iter().any(|n| name == *n)
+                || kind.is_dir() && directories.iter().any(|n| name == *n))
+        {
+            return Err(changed());
+        }
+        found += 1;
+    }
+    if found != files.len() + directories.len() {
+        return Err(changed());
+    }
+    Ok(())
+}
+
+impl GitMetadataStage {
+    /// Capture the filesystem identity and generated files before any publication delay.
+    ///
+    /// # Errors
+    /// Private Git staging is missing, replaced or unreadable.
+    pub fn capture(private: &Path) -> Result<Self> {
+        let canonical = std::fs::canonicalize(private).map_err(|e| Error::io(private, e))?;
+        let parent = DirectoryBinding::existing_directory(&canonical)?;
+        let git = parent
+            .dir
+            .open_dir_nofollow(".git")
+            .map_err(|e| Error::io(private, e))?;
+        let metadata = git.dir_metadata().map_err(|e| Error::io(private, e))?;
+        let head = git_stage_file(&git, "HEAD").map_err(|e| Error::io(private, e))?;
+        let config = git_stage_file(&git, "config").map_err(|e| Error::io(private, e))?;
+        Ok(Self {
+            parent,
+            metadata_id: (metadata.dev(), metadata.ino()),
+            head,
+            config,
+        })
+    }
+
+    fn matches(&self, git: &Dir) -> io::Result<()> {
+        let meta = git.dir_metadata()?;
+        if (meta.dev(), meta.ino()) != self.metadata_id {
+            return Err(changed());
+        }
+        self.check_contents(git)
+    }
+
+    fn check_contents(&self, git: &Dir) -> io::Result<()> {
+        exact_git_members(git, &["HEAD", "config"], &["objects", "refs"])?;
+        for (name, child_names) in [("objects", ["info", "pack"]), ("refs", ["heads", "tags"])] {
+            let parent = git.open_dir_nofollow(name)?;
+            exact_git_members(&parent, &[], &child_names)?;
+            for child in child_names {
+                exact_git_members(&parent.open_dir_nofollow(child)?, &[], &[])?;
+            }
+        }
+        if git_stage_file(git, "HEAD")? != self.head
+            || git_stage_file(git, "config")? != self.config
+        {
+            return Err(changed());
+        }
+        Ok(())
+    }
+
+    /// Remove only the files and empty directories positively attributed to this private stage.
+    /// A replacement or extra user entry survives. No recursive deletion follows a pathname.
+    ///
+    /// # Errors
+    /// An unexpected entry, replacement or failure requires inspection of the private staging.
+    pub fn cleanup(self) -> Result<()> {
+        let clean = || -> io::Result<()> {
+            self.parent.verify_io()?;
+            match self.parent.dir.open_dir_nofollow(".git") {
+                Ok(git) => {
+                    self.matches(&git)?;
+                    for name in ["HEAD", "config"] {
+                        git.remove_file(name)?;
+                    }
+                    for name in [
+                        "objects/info",
+                        "objects/pack",
+                        "refs/heads",
+                        "refs/tags",
+                        "objects",
+                        "refs",
+                    ] {
+                        git.remove_dir(name)?;
+                    }
+                    git.remove_open_dir()?;
+                }
+                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+                Err(e) => return Err(e),
+            }
+            Ok(())
+        };
+        clean().map_err(|e| Error::io(&self.parent.path, e))?;
+        self.parent.verify()?;
+        Arc::try_unwrap(self.parent.dir)
+            .map_err(|_| Error::coded(&self.parent.path, "EBUSY", "staging is still open"))?
+            .remove_open_dir()
+            .map_err(|e| Error::io(&self.parent.path, e))
+    }
+}
+
+impl DirectoryBinding {
+    /// Publish the real Git metadata with an OS no-replace rename into the pinned checkout.
+    /// A different volume needs a same-volume copy first. Only fresh staging entries are
+    /// touched; an externally modified staging directory is left for inspection on failure.
+    ///
+    /// # Errors
+    /// Either root changed, the destination already exists, or the filesystem cannot perform
+    /// an exclusive rename. No existing destination is replaced, including an empty directory.
+    pub fn create_git_metadata(&self, stage: &GitMetadataStage, staging_name: &str) -> Result<()> {
+        if Path::new(staging_name).file_name() != Some(OsStr::new(staging_name)) {
+            return Err(Error::coded(
+                &self.path,
+                "EINVAL",
+                "invalid preparation staging name",
+            ));
+        }
+        let source = &stage.parent;
+        let metadata = source
+            .dir
+            .open_dir_nofollow(".git")
+            .map_err(|e| Error::io(&source.path, e))?;
+        stage
+            .matches(&metadata)
+            .map_err(|e| Error::io(&source.path, e))?;
+        drop(metadata);
+        let target = self.path.join(".git");
+        self.verify()?;
+        // Publish a fresh copy of just Git's observed bytes. Even a late addition to the
+        // original private directory never gets moved into the developer's checkout.
+        let location = if self.identity.0 == source.identity.0 {
+            source
+        } else {
+            self
+        };
+        let publish = || -> io::Result<()> {
+            location.copy_git_stage(stage, staging_name)?;
+            let checked = location.dir.open_dir_nofollow(staging_name)?;
+            stage.check_contents(&checked)?;
+            drop(checked);
+            self.publish_new(location, staging_name)
+        };
+        publish().map_err(|e| Error::io(&target, e))?;
+        self.verify()
+    }
+
+    #[cfg(unix)]
+    fn publish_new(&self, source: &Self, name: &str) -> io::Result<()> {
+        self.verify_io()?;
+        source.verify_io()?;
+        rustix::fs::renameat_with(
+            &*source.dir,
+            name,
+            &*self.dir,
+            ".git",
+            rustix::fs::RenameFlags::NOREPLACE,
+        )?;
+        Ok(())
+    }
+
+    #[cfg(windows)]
+    fn publish_new(&self, source: &Self, name: &str) -> io::Result<()> {
+        with_pinned_windows_path(&self.dir, &self.path, |to| {
+            with_pinned_windows_path(&source.dir, &source.path, |from| {
+                renamore::rename_exclusive(from.join(name), to.join(".git"))
+            })
+        })
+    }
+
+    fn copy_git_stage(&self, source: &GitMetadataStage, stage: &str) -> io::Result<()> {
+        use std::io::Write as _;
+
+        self.dir.create_dir(stage)?;
+        let metadata = self.dir.open_dir_nofollow(stage)?;
+        for (parent, children) in [("objects", ["info", "pack"]), ("refs", ["heads", "tags"])] {
+            metadata.create_dir(parent)?;
+            let dir = metadata.open_dir_nofollow(parent)?;
+            for child in children {
+                dir.create_dir(child)?;
+            }
+        }
+        for (name, bytes) in [("config", &source.config), ("HEAD", &source.head)] {
+            let mut options = OpenOptions::new();
+            options
+                .write(true)
+                .create_new(true)
+                .follow(FollowSymlinks::No);
+            metadata.open_with(name, &options)?.write_all(bytes)?;
+        }
+        Ok(())
+    }
+}

@@ -560,6 +560,14 @@ pub enum Action {
     SwitchBranch(super::checkpoint_spec::SwitchBranchSpec),
     /// Checks the current branch's conversation (T28).
     CheckBranch(super::checkpoint_spec::CheckBranchSpec),
+    /// Decide the scoped plan displayed by Core after the proposing turn ends.
+    DecidePreparation {
+        /// Session owning the displayed plan.
+        #[serde(default)]
+        session: Option<String>,
+        /// Explicit desktop action supplied by the fixture.
+        decision: piarc_protocol::preparation::PreparationDecision,
+    },
     /// Checks workspace files mid-scenario (T28).
     CheckFiles(super::checkpoint_spec::CheckFilesSpec),
     /// Runs one worktree cleanup now (T35).
@@ -670,6 +678,7 @@ impl Action {
             Self::Discard(_) => "discard",
             Self::SwitchBranch(_) => "switch_branch",
             Self::CheckBranch(_) => "check_branch",
+            Self::DecidePreparation { .. } => "decide_preparation",
             Self::CheckFiles(_) => "check_files",
             Self::SweepWorktrees(_) => "sweep_worktrees",
             Self::CheckWorktree(_) => "check_worktree",
@@ -697,6 +706,7 @@ impl Action {
             Self::QueueEdit { session, .. }
             | Self::QueueDelete { session, .. }
             | Self::QueueReorder { session, .. }
+            | Self::DecidePreparation { session, .. }
             | Self::SideChat { session, .. }
             | Self::Compact { session, .. }
             | Self::SetModel { session, .. }

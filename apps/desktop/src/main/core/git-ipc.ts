@@ -36,6 +36,7 @@ const MAX_OP_ID = 128;
 const LISTED = 10;
 
 const READ_ONLY = new Set([
+  'preparation',
   'probe',
   'status',
   'changes',
@@ -206,6 +207,14 @@ export function gitRequest(raw: unknown): Json {
   if (!isRecord(raw)) throw new TypeError('request must be an object');
   const op = text(raw.op, 'op', 32);
   switch (op) {
+    case 'decidePreparation':
+      return {
+        op,
+        id: name(raw.id, 'id'),
+        fingerprint: name(raw.fingerprint, 'fingerprint'),
+        decision: oneOf(raw.decision, 'decision', ['approve', 'decline', 'reconsider'] as const),
+      };
+    case 'preparation':
     case 'probe':
     case 'status':
     case 'branches':
@@ -672,9 +681,44 @@ export function registerGitHandlers(
     // An automatic fetch (H5) runs without a click; everything else that writes needs one.
     const background = request.op === 'fetch' && request.background === true;
     if (!READ_ONLY.has(String(request.op)) && !background) {
-      input.requireInput(event.sender, session, 'changes');
+      if (request.op === 'decidePreparation') input.requireInput(event.sender);
+      else input.requireInput(event.sender, session, 'changes');
     }
     if (LANGUAGE.has(String(request.op))) request.language = locale() === 'zh-CN' ? 'zh-CN' : 'en';
+    if (request.op === 'decidePreparation' && request.decision === 'approve') {
+      const current = parse(
+        await core.gitRequest(session, JSON.stringify({ request: { op: 'preparation' } })),
+      );
+      const p = current.result;
+      if (
+        !isRecord(p) ||
+        p.id !== request.id ||
+        p.fingerprint !== request.fingerprint ||
+        p.status !== 'pending' ||
+        p.ready !== true ||
+        typeof p.directory !== 'string' ||
+        typeof p.program !== 'string' ||
+        typeof p.version !== 'string'
+      )
+        return CANCELLED;
+      const t = translator();
+      const shown = {
+        message: t.t('preparation.native'),
+        detail: [
+          reveal(p.directory),
+          reveal(p.program) + ' · ' + reveal(p.version),
+          t.t('preparation.effect'),
+          t.t('preparation.verify'),
+        ].join('\n\n'),
+      };
+      if (
+        !(await confirm.ask(BrowserWindow.fromWebContents(event.sender), shown, [
+          t.t('preparation.confirm'),
+          t.t('dialog.cancel'),
+        ]))
+      )
+        return CANCELLED;
+    }
     const action = confirmationFor(request);
     if (action !== undefined) {
       const described = parse(

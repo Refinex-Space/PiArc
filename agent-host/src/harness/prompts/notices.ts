@@ -148,3 +148,11 @@ export function omittedFiles(paths: readonly string[]): string {
 export function cutNote(tokens: number): string {
   return `[about ${String(tokens)} more tokens left out]`;
 }
+
+/** Core sends only the scoped preparation facts. Its decision stays in the desktop. */
+export function preparationNotice(facts: string, reconsider: boolean): string {
+  const next = reconsider
+    ? 'The developer requested a new plan. Use PrepareWorkspace to offer the currently available operation for a separate decision.'
+    : 'Continue the original task with these observations. Leave a declined or uncertain operation alone.';
+  return facts + '\n' + next;
+}

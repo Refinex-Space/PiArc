@@ -958,3 +958,6 @@ async fn a_missing_gh_is_reported_only_for_a_github_remote() {
     assert_eq!(elsewhere["result"]["gh"], "notGithub", "{elsewhere}");
     shutdown(core).await;
 }
+
+#[path = "git/preparation.rs"]
+mod preparation;

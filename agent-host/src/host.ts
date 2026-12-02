@@ -51,6 +51,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'models',
   'memory',
   'workspaceCapabilities',
+  'workspacePreparation',
   'hooks',
   'planMode',
   'todo',
@@ -804,6 +805,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         ...(mcp === undefined ? {} : { mcp }),
         ...(welcome.enabled.includes('memory') ? { memoryBridge: connection.bridge } : {}),
         workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
+        workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,

@@ -621,6 +621,11 @@ impl Store {
         )
         .map_err(Error::sqlite("cannot remove stopped operations"))?;
         tx.execute(
+            "DELETE FROM workspace_preparations WHERE owner=?1 OR session=?1",
+            [id],
+        )
+        .map_err(Error::sqlite("cannot remove workspace preparations"))?;
+        tx.execute(
             "DELETE FROM verification_evidence WHERE root_session=?1 OR session=?1",
             [id],
         )

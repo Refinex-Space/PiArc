@@ -409,6 +409,12 @@ capabilities:
     refs: [ARCH-6.11]
     task: H07
     status: active
+  - id: CAP-HARNESS-PREPARATION-001
+    title: '会话按需提议具体 Git 初始化，空闲时经用户确认执行并核验、交还原任务'
+    milestone: M1
+    refs: [ARCH-6.11]
+    task: H09
+    status: active
   - id: CAP-EXEC-STREAM-001
     title: '命令输出在结束前以条目增量到达客户端；完成的条目带 bash 卡的结构化字段'
     milestone: M1

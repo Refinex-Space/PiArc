@@ -2,6 +2,29 @@
 import type { MessageId } from './en.js';
 
 export const zhCN: Readonly<Record<MessageId, string>> = {
+  'transcript.reminder.preparationResult': '环境准备结果',
+  'preparation.reconsider': '重新考虑初始化',
+  'preparation.reconsidered': '已请求一份新的准备计划。',
+  'preparation.title': '初始化 Git 仓库',
+  'preparation.effect':
+    '在此目录创建 .git 元数据，初始分支为 main。保留现有文件，不暂存或提交文件。',
+  'preparation.verify':
+    'PiArc 使用本机 Git，不加载模板或访问网络。完成后核验仓库顶层目录和工作树状态。',
+  'preparation.busy': '正在等待使用此目录的会话结束。',
+  'preparation.pending': '你也可以继续编辑文件，暂不使用 Git。',
+  'preparation.approve': '确认初始化…',
+  'preparation.decline': '继续处理，不初始化',
+  'preparation.declined': '已拒绝初始化，会话可继续处理文件。',
+  'preparation.succeeded': '仓库已创建并核验，会话可继续原任务。',
+  'preparation.changed': '目录或仓库状态已变化。请核实现状后再发起准备。',
+  'preparation.expired': '计划已失效，可在会话中重新提议。',
+  'preparation.blocked': '当前信任或权限设置阻止初始化。',
+  'preparation.unknown': '执行结果待核查，请先检查仓库现状。',
+  'preparation.dispatching': '正在准备并核验仓库…',
+  'preparation.unavailable': '此处无法初始化 Git 仓库。',
+  'preparation.error': '决定未能送达。请核对当前计划后重试。',
+  'preparation.native': '要在此目录初始化 Git 仓库吗？',
+  'preparation.confirm': '初始化仓库',
   'app.name': 'PiArc',
   'settings.providers': '模型与服务商',
   'settings.permissions': '权限',

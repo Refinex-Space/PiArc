@@ -62,7 +62,11 @@ fn decide(scope: &Scope, requested: &str, access: Access) -> Result<Need, ErrorO
     }
 }
 
-fn edit_denied(rules: &piarc_policy::rules::RuleSet, places: &Places, path: &Path) -> bool {
+pub(super) fn edit_denied(
+    rules: &piarc_policy::rules::RuleSet,
+    places: &Places,
+    path: &Path,
+) -> bool {
     let paths = [posix(path)];
     matches!(
         rules.find(

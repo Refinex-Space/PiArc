@@ -138,6 +138,7 @@ fn git_types(generator: &mut schemars::SchemaGenerator) {
     generator.subschema_for::<crate::updates::UpdateStatus>();
     generator.subschema_for::<crate::updates::UpdateInstall>();
     generator.subschema_for::<crate::git::GitCall>();
+    generator.subschema_for::<crate::preparation::PreparationPlan>();
     generator.subschema_for::<crate::git::GitStatus>();
     generator.subschema_for::<crate::git::GitProbe>();
     generator.subschema_for::<crate::git::GitChanges>();

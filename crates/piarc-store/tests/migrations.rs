@@ -19,7 +19,7 @@ fn tables(path: &std::path::Path) -> Vec<String> {
         .expect("names")
 }
 
-const EXPECTED_TABLES: [&str; 36] = [
+const EXPECTED_TABLES: [&str; 37] = [
     "audit_events",
     "background_tasks",
     "browser_imports",
@@ -55,6 +55,7 @@ const EXPECTED_TABLES: [&str; 36] = [
     "uncertain_inputs",
     "usage_records",
     "verification_evidence",
+    "workspace_preparations",
     "workspaces",
 ];
 
@@ -88,6 +89,7 @@ fn migrating_twice_from_empty_and_from_migrated_gives_the_same_schema() {
         (21, "computer_operations".to_owned()),
         (22, "verification_evidence".to_owned()),
         (23, "recovery".to_owned()),
+        (24, "workspace_preparations".to_owned()),
     ];
     assert_eq!(first.migrations().expect("ledger"), ledger);
     drop(first);
@@ -98,7 +100,7 @@ fn migrating_twice_from_empty_and_from_migrated_gives_the_same_schema() {
     // Opening an already migrated database applies nothing and keeps the ledger as it was.
     for _ in 0..2 {
         let again = Store::open(&path, 2000).expect("migrated database opens");
-        assert_eq!(again.schema_version().expect("version"), 23);
+        assert_eq!(again.schema_version().expect("version"), 24);
         assert_eq!(again.migrations().expect("ledger"), ledger);
         drop(again);
         assert_eq!(tables(&path), schema_after_first);
@@ -119,7 +121,7 @@ fn migrating_twice_from_empty_and_from_migrated_gives_the_same_schema() {
     assert_eq!(
         migrate::apply(&mut conn, MIGRATIONS, 5).expect("first"),
         vec![
-            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23
+            1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24
         ]
     );
     assert_eq!(
@@ -213,20 +215,21 @@ fn a_database_from_a_newer_build_is_refused() {
         MIGRATIONS[20],
         MIGRATIONS[21],
         MIGRATIONS[22],
+        MIGRATIONS[23],
         Migration {
-            version: 24,
+            version: 25,
             name: "future",
             sql: "CREATE TABLE future (x INTEGER) STRICT;",
         },
     ];
     Store::open_with(&path, &newer, 1).expect("newer build migrates");
-    let error = Store::open(&path, 2).expect_err("this build does not know version 24");
+    let error = Store::open(&path, 2).expect_err("this build does not know version 25");
     assert!(
         matches!(
             error,
             Error::SchemaTooNew {
-                found: 24,
-                known: 23
+                found: 25,
+                known: 24
             }
         ),
         "{error:?}"

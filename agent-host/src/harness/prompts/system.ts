@@ -32,6 +32,8 @@ function toolGuidance(active: readonly string[], profile: ToolProfile | undefine
     // Capability selection lives in the tool description and results, outside the frozen prompt.
     if (
       key === 'WorkspaceCapabilities' ||
+      key === 'PrepareWorkspace' ||
+      (profile === undefined && name === 'PrepareWorkspace') ||
       (profile === undefined && name === 'WorkspaceCapabilities')
     )
       continue;

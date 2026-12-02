@@ -404,6 +404,7 @@ expect: { events, files, fixtures, requests, request_counts, tool_batches, core_
 | `discard` | `path`、`hunk`、`stale` | 按文件或按 hunk 丢弃；`stale: true` 发送过期版本，必须被拒绝 |
 | `switch_branch` | `to` | 切到首条用户消息以 `to` 开头的分支 |
 | `check_branch` | `texts`、`branches` | 当前分支的用户与回复文本按序比较，分支点做字段子集比较（`null` 表示没有） |
+| `decide_preparation` | `session`、`decision` | 读取当前会话的真实准备计划，用相同标识和指纹提交桌面同意或拒绝，并检查 Core 的终态 |
 | `check_files` | `files` | 动作中途检查工作区文件内容（`null` 表示不存在） |
 | `sign_in` | `behavior`（`approve`/`deny`/`expire`）、`cancel`、`outcome`（`succeeded`/`failed`/`cancelled`）、`message` | 经 Core 登录测试服务商（T29，需要顶层 `oauth`）：运行器代替浏览器跟随授权页的重定向到 Agent Host 的回环端口，或在第一步取消；断言 `core/login` 的结束状态与消息，以及之后是否已登录 |
 | `sign_out` | — | 退出测试服务商的登录并确认凭据已删除 |
