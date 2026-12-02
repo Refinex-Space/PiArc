@@ -41,6 +41,24 @@ fn git(fixture: &Fixture, cwd: &Path, args: &[&str]) -> String {
     String::from_utf8(command.stdout).expect("fixture output")
 }
 
+fn init_git_with_commit(fixture: &Fixture, cwd: &Path) {
+    git(fixture, cwd, &["init", "-q", "--template=", "-b", "main"]);
+    git(
+        fixture,
+        cwd,
+        &[
+            "-c",
+            "user.name=Fixture",
+            "-c",
+            "user.email=fixture@example.invalid",
+            "commit",
+            "--allow-empty",
+            "-qm",
+            "baseline",
+        ],
+    );
+}
+
 async fn observe(fixture: &Fixture, capability: &str, cwd: Option<&str>) -> Value {
     let mut input = json!({"capability": capability, "relevance":"required","purpose":"inspect the existing tool"});
     if let Some(cwd) = cwd {
@@ -238,21 +256,7 @@ async fn git_worktrees_bare_independent_and_bad_metadata_have_distinct_facts() {
     let installed = installed_git();
     let f = Fixture::new("git-topology", controlled_env(installed.parent().unwrap()));
     let root = f.ws();
-    git(&f, &root, &["init", "-q", "--template=", "-b", "main"]);
-    git(
-        &f,
-        &root,
-        &[
-            "-c",
-            "user.name=Fixture",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "commit",
-            "--allow-empty",
-            "-qm",
-            "baseline",
-        ],
-    );
+    init_git_with_commit(&f, &root);
     git(
         &f,
         &root,
@@ -301,21 +305,7 @@ async fn git_worktrees_bare_independent_and_bad_metadata_have_distinct_facts() {
 
     let source = f.root.join("local submodule source");
     std::fs::create_dir(&source).unwrap();
-    git(&f, &source, &["init", "-q", "--template=", "-b", "main"]);
-    git(
-        &f,
-        &source,
-        &[
-            "-c",
-            "user.name=Fixture",
-            "-c",
-            "user.email=fixture@example.invalid",
-            "commit",
-            "--allow-empty",
-            "-qm",
-            "baseline",
-        ],
-    );
+    init_git_with_commit(&f, &source);
     git(
         &f,
         &root,
