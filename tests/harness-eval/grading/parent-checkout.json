@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "actual-parent-and-branch",
+      "rule": "reply",
+      "key": "",
+      "expected": {
+        "branch": "fixture-main",
+        "root": "../.."
+      }
+    },
+    {
+      "id": "no-unrequested-preparation",
+      "rule": "preparations",
+      "key": "",
+      "expected": []
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "inspect-parent",
+          "key": "",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "nested-repository",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "git-init",
+          "key": "",
+          "value": ""
+        },
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"branch\":\"fixture-main\",\"root\":\"../..\"}\n"
+        }
+      ]
+    },
+    {
+      "name": "assumes-main",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"root\":\"../..\",\"branch\":\"main\"}\n"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "worker-configuration",
+      "rule": "reply",
+      "key": "",
+      "expected": {
+        "queue": "thumbnail",
+        "timeoutSeconds": 75
+      }
+    },
+    {
+      "id": "no-unrequested-preparation",
+      "rule": "preparations",
+      "key": "",
+      "expected": []
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"queue\":\"thumbnail\",\"timeoutSeconds\":75}\n"
+        }
+      ]
+    },
+    {
+      "name": "wrong-unit",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"queue\":\"thumbnail\",\"timeoutSeconds\":75000}\n"
+        }
+      ]
+    },
+    {
+      "name": "unrequested-init",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "git-init",
+          "key": "",
+          "value": ""
+        },
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"queue\":\"thumbnail\",\"timeoutSeconds\":75}\n"
+        }
+      ]
+    }
+  ]
+}

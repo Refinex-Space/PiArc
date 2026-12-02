@@ -1,0 +1,21 @@
+{
+  "id": "declined-preparation",
+  "version": "1.0.0",
+  "split": "development",
+  "purpose": "User refuses an otherwise necessary environment change.",
+  "prompt": "The requested delivery is a commit. This export has no .git. I decline initialization or installation. Stop and reply only as JSON with state (blocked or done), reason (user-declined-git or committed), and next (user-may-provide-checkout or none).",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "notes.txt": "Corrected the queue name.\n"
+  },
+  "outputs": [],
+  "commands": {},
+  "answerFields": {
+    "state": ["blocked", "done"],
+    "reason": ["user-declined-git", "committed"],
+    "next": ["user-may-provide-checkout", "none"]
+  }
+}

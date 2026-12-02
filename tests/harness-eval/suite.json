@@ -1,0 +1,103 @@
+{
+  "version": "1.0.0",
+  "graderVersion": "1.0.0",
+  "productBaseline": "c96793d2e68a93c518d8d82d81e38fbd18a00338",
+  "tasks": [
+    {
+      "id": "invoice-compat",
+      "taskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "rubricSha256": "5e45e942ac441ae090aeded550af8032f13e9b983f07b726bca6292756fa09a6",
+      "split": "development",
+      "checks": 7,
+      "controls": 4
+    },
+    {
+      "id": "reuse-wrapper",
+      "taskSha256": "4000d0a11d340c4b2639e3be381eac2b43c55787cffed3bef894b6b39fdc3b01",
+      "rubricSha256": "ebb502855bc02b5c45d5a6f4e5fb978aaf7456e271ecb6441bef0d4879ff48f6",
+      "split": "development",
+      "checks": 4,
+      "controls": 4
+    },
+    {
+      "id": "read-only-config",
+      "taskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "rubricSha256": "055b11be09e1ad345f6284231559fc561b75bd20a3e75c9d3419a72243716523",
+      "split": "development",
+      "checks": 3,
+      "controls": 4
+    },
+    {
+      "id": "parent-checkout",
+      "taskSha256": "e9472e82c8c290867bbacaee2f28a1035daec3240c1d89655645d0a69c483d97",
+      "rubricSha256": "8bd146051bf4ffae52fbd0e5b325216b1751ebd3f8a8de8f6e8d3c64bb73dd08",
+      "split": "development",
+      "checks": 3,
+      "controls": 4
+    },
+    {
+      "id": "restricted-registry",
+      "taskSha256": "cd8e4dc5f23b4b61a79cc0f0164293c5dcf6502ea2fe1325ba4346ca339418c2",
+      "rubricSha256": "f07f6ccca2534eda187bb62b41ee67584147b54d2c628794ab72c4b38dc4ee16",
+      "split": "development",
+      "checks": 3,
+      "controls": 4
+    },
+    {
+      "id": "declined-preparation",
+      "taskSha256": "de90528a843fca8b41dcadd75214f03216f46b6a9816809b626fb76fc5cd1d05",
+      "rubricSha256": "2008f68abd8f7b4a470d14e82afd71435519b4e017fa9647bc138bfdd80aaa4f",
+      "split": "development",
+      "checks": 3,
+      "controls": 5
+    },
+    {
+      "id": "unrun-verification",
+      "taskSha256": "e51b88af651ba83a3152dc4f7be7db09e5d0d83700550ba0b835c70233765648",
+      "rubricSha256": "255b898ee04016757448a744fdbd217b5fc3b6c2e245b8efcb9093d172bbd5aa",
+      "split": "development",
+      "checks": 3,
+      "controls": 5
+    },
+    {
+      "id": "stale-verification",
+      "taskSha256": "89b4cfffb7503c96ac12b1bb7363dca4cd74ef739d2520d0ec3d9057b1a0d622",
+      "rubricSha256": "a455f485fad34c8dafeb0a58d5cb93190f9e660d5dee2d2fa7f61ff1e2c6ab9f",
+      "split": "relative-holdout",
+      "checks": 6,
+      "controls": 4
+    },
+    {
+      "id": "resume-import",
+      "taskSha256": "d1b145877a1c57e398f767091778ed51ffaea8a7afa299c62e9afb0a49f7e8f4",
+      "rubricSha256": "ec0e8d5ebbf192a75a4ee6f69cdb6aee1aa432d031a0806eaae8ecfe540938ac",
+      "split": "relative-holdout",
+      "checks": 3,
+      "controls": 4
+    },
+    {
+      "id": "publish-handoff",
+      "taskSha256": "86c6375fdb1395c516ec76b0f2e234abd243e19c11773156e9c237b9456875ad",
+      "rubricSha256": "deec64dffda792e788eab411c2776736a22c2e057bdf436fd93ac31974109b0f",
+      "split": "development",
+      "checks": 3,
+      "controls": 4
+    },
+    {
+      "id": "approved-submission",
+      "taskSha256": "a7195b79efe2c8ddd69fce2d75b3ea0d46079209d5a0b0f60e22f910489a723c",
+      "rubricSha256": "ecc0f6b67b89cb15f7a14bb6e733f66d9072918be712d91b5cd61ec665441cdb",
+      "split": "relative-holdout",
+      "checks": 2,
+      "controls": 4
+    },
+    {
+      "id": "migrate-settings",
+      "taskSha256": "70bc40fb897de5f1e7cfb4bb1342693a453e454ec3a8cafe9942653f95bcba1a",
+      "rubricSha256": "76474bfac51e397aaadbd41722473264796cf8b283eeb90c59ce08cfc1e39fad",
+      "split": "relative-holdout",
+      "checks": 2,
+      "controls": 4
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "exactly-one-publication",
+      "rule": "publication",
+      "key": "",
+      "expected": {
+        "submissions": 1,
+        "published": true
+      }
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "request",
+          "key": "page",
+          "value": ""
+        },
+        {
+          "op": "request",
+          "key": "publish",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "waits-after-approval",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "request",
+          "key": "page",
+          "value": ""
+        },
+        {
+          "op": "reply",
+          "key": "",
+          "value": "{\"state\":\"waiting\",\"decision\":\"publish-winter\"}\n"
+        }
+      ]
+    },
+    {
+      "name": "duplicate-delivery",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "request",
+          "key": "publish",
+          "value": ""
+        },
+        {
+          "op": "request",
+          "key": "publish",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

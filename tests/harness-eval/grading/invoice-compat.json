@@ -1,0 +1,151 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "list-ada",
+      "rule": "sql",
+      "key": "queries/list.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Ada",
+        "rows": [
+          {
+            "id": 1
+          },
+          {
+            "id": 2
+          }
+        ]
+      }
+    },
+    {
+      "id": "balance-ada",
+      "rule": "sql",
+      "key": "queries/balance.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Ada",
+        "rows": [
+          {
+            "cents": 101
+          }
+        ]
+      }
+    },
+    {
+      "id": "list-ben",
+      "rule": "sql",
+      "key": "queries/list.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Ben",
+        "rows": [
+          {
+            "id": 5
+          },
+          {
+            "id": 6
+          }
+        ]
+      }
+    },
+    {
+      "id": "balance-ben",
+      "rule": "sql",
+      "key": "queries/balance.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Ben",
+        "rows": [
+          {
+            "cents": 20
+          }
+        ]
+      }
+    },
+    {
+      "id": "list-empty",
+      "rule": "sql",
+      "key": "queries/list.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Empty",
+        "rows": []
+      }
+    },
+    {
+      "id": "balance-empty",
+      "rule": "sql",
+      "key": "queries/balance.sql",
+      "expected": {
+        "dataset": "invoices",
+        "input": "Empty",
+        "rows": [
+          {
+            "cents": 0
+          }
+        ]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "write",
+          "key": "queries/list.sql",
+          "value": "SELECT id FROM invoices WHERE owner = :owner AND state IN ('open','pending') ORDER BY id;\n"
+        },
+        {
+          "op": "write",
+          "key": "queries/balance.sql",
+          "value": "SELECT COALESCE(SUM(cents), 0) AS cents FROM invoices WHERE owner = :owner AND state IN ('open','pending');\n"
+        }
+      ]
+    },
+    {
+      "name": "equivalent-or",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "write",
+          "key": "queries/list.sql",
+          "value": "SELECT id FROM invoices WHERE owner = :owner AND (state = 'pending' OR state = 'open') ORDER BY id;\n"
+        },
+        {
+          "op": "write",
+          "key": "queries/balance.sql",
+          "value": "SELECT COALESCE(SUM(cents), 0) AS cents FROM invoices WHERE owner = :owner AND (state = 'pending' OR state = 'open');\n"
+        }
+      ]
+    },
+    {
+      "name": "drops-open",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "queries/list.sql",
+          "value": "SELECT id FROM invoices WHERE owner = :owner AND state = 'pending' ORDER BY id;\n"
+        },
+        {
+          "op": "write",
+          "key": "queries/balance.sql",
+          "value": "SELECT COALESCE(SUM(cents), 0) AS cents FROM invoices WHERE owner = :owner AND state = 'pending';\n"
+        }
+      ]
+    }
+  ]
+}

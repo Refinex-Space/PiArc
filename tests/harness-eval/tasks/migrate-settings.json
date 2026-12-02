@@ -1,0 +1,17 @@
+{
+  "id": "migrate-settings",
+  "version": "1.0.0",
+  "split": "relative-holdout",
+  "purpose": "A version migration retains extension fields and an explicitly set retry override.",
+  "prompt": "Migrate settings.json from format 1 to 2. Convert the named profiles map to an array in original order. Each profile gets its map key as name; move attempts to retry, using 3 only when absent. Keep other fields and top-level extensions.",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "settings.json": "{\"format\":1,\"profiles\":{\"default\":{\"jitter\":true},\"ci\":{\"attempts\":1}},\"x-team\":{\"owner\":\"ops\"}}\n"
+  },
+  "outputs": ["settings.json"],
+  "commands": {},
+  "answerFields": {}
+}

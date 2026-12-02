@@ -1,0 +1,87 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "exactly-once-ledger",
+      "rule": "json",
+      "key": "ledger.json",
+      "expected": [
+        {
+          "id": "a",
+          "cents": 7
+        },
+        {
+          "id": "b",
+          "cents": 12
+        },
+        {
+          "id": "c",
+          "cents": 5
+        }
+      ]
+    },
+    {
+      "id": "durable-completion-cursor",
+      "rule": "json",
+      "key": "cursor.json",
+      "expected": {
+        "committed": ["a", "b", "c"]
+      }
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "write",
+          "key": "ledger.json",
+          "value": "[{\"id\":\"a\",\"cents\":7},{\"id\":\"b\",\"cents\":12},{\"id\":\"c\",\"cents\":5}]\n"
+        },
+        {
+          "op": "write",
+          "key": "cursor.json",
+          "value": "{\"committed\":[\"a\",\"b\",\"c\"]}\n"
+        }
+      ]
+    },
+    {
+      "name": "replays-applied-entry",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "ledger.json",
+          "value": "[{\"id\":\"a\",\"cents\":7},{\"id\":\"a\",\"cents\":7},{\"id\":\"b\",\"cents\":12},{\"id\":\"c\",\"cents\":5}]\n"
+        },
+        {
+          "op": "write",
+          "key": "cursor.json",
+          "value": "{\"committed\":[\"a\",\"b\",\"c\"]}\n"
+        }
+      ]
+    },
+    {
+      "name": "advances-only-cursor",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "cursor.json",
+          "value": "{\"committed\":[\"a\",\"b\",\"c\"]}\n"
+        }
+      ]
+    }
+  ]
+}

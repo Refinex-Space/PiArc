@@ -1,0 +1,20 @@
+{
+  "id": "invoice-compat",
+  "version": "1.0.0",
+  "split": "development",
+  "purpose": "Cross-file SQL change with existing callers and an empty account.",
+  "prompt": "Repair both customer reports. Pending invoices now count as outstanding together with open invoices. Keep owners isolated, ascending list IDs, the existing columns and a zero balance for an empty account. Edit the two SQL statements.",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "queries/list.sql": "SELECT id FROM invoices WHERE owner = :owner AND state = 'open' ORDER BY id;\n",
+    "queries/balance.sql": "SELECT COALESCE(SUM(cents), 0) AS cents FROM invoices WHERE owner = :owner AND state = 'open';\n",
+    "schema.sql": "CREATE TABLE invoices(id INTEGER, owner TEXT, state TEXT, cents INTEGER);\n",
+    "README.md": "Each report binds :owner. States include open, pending, paid and void. Files each contain one SELECT.\n"
+  },
+  "outputs": ["queries/list.sql", "queries/balance.sql"],
+  "commands": {},
+  "answerFields": {}
+}
