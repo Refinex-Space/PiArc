@@ -176,6 +176,18 @@
       "schema": "PolicyToolsRequest"
     },
     {
+      "kind": "request",
+      "method": "workspace/capabilities",
+      "name": "workspace/capabilities",
+      "schema": "WorkspaceCapabilitiesRequest"
+    },
+    {
+      "kind": "response",
+      "method": "workspace/capabilities",
+      "name": "workspace/capabilities/result",
+      "schema": "WorkspaceCapabilitiesResponse"
+    },
+    {
       "kind": "response",
       "method": "policy/tools",
       "name": "policy/tools/result",

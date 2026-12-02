@@ -50,6 +50,7 @@ import { signInToServer } from './mcp/sign-in.js';
 export const HOST_CAPABILITIES: readonly string[] = [
   'models',
   'memory',
+  'workspaceCapabilities',
   'hooks',
   'planMode',
   'todo',
@@ -802,6 +803,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         tools,
         ...(mcp === undefined ? {} : { mcp }),
         ...(welcome.enabled.includes('memory') ? { memoryBridge: connection.bridge } : {}),
+        workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,

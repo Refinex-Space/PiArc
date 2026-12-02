@@ -94,6 +94,7 @@ export async function createSessionRuntime(
                 settingsManager.getImageAutoResize(),
                 options.memoryBridge ? memory.searched : undefined,
                 harness.tools(),
+                options.workspaceCapabilities,
               ),
               spec.conservative,
               canonical,

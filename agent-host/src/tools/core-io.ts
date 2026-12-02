@@ -40,6 +40,7 @@ import type {
   LineEndings,
   ReadRange,
   SandboxReport,
+  WorkspaceCapabilitiesParams,
 } from '@piarc/protocol';
 
 import { parseMemoryFile } from '../harness/memory-io.js';
@@ -246,6 +247,22 @@ export class CoreIo {
 
   get sessionId(): string {
     return this.#options.sessionId;
+  }
+
+  async workspaceCapabilities(
+    input: WorkspaceCapabilitiesParams['input'],
+    toolCallId: string,
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    return this.#request(
+      'workspace/capabilities',
+      { input, toolCallId },
+      (result) =>
+        isRecord(result) && isRecord(result[input.capability]) && typeof result.cwd === 'string'
+          ? result
+          : undefined,
+      signal,
+    );
   }
 
   /** The content of a blob Core made (an attachment, a file read in blob mode). */

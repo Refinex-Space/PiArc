@@ -69,12 +69,18 @@ impl State {
         to_value(&page)
     }
 
-    async fn git_status(&self, session: &SessionIo) -> &str {
+    async fn git_status(&self, io: &ToolIo, session: &SessionIo) -> &str {
         self.git
             .get_or_init(|| {
+                let env = match &io.config.command_env {
+                    super::CommandEnv::Fixed(env) | super::CommandEnv::LoginShell { base: env } => {
+                        env
+                    }
+                };
                 git_status::snapshot(
                     session.scope.root().to_owned(),
                     session.scope.cwd().to_owned(),
+                    env,
                 )
             })
             .await
@@ -93,7 +99,7 @@ impl ToolIo {
                 memory_reader::RuleQuery::default(),
                 HashMap::new()
             ),
-            session.memory.git_status(&session)
+            session.memory.git_status(self, &session)
         );
         *lock(&session.memory.opening) = Some(files?);
         Ok(())
@@ -186,7 +192,7 @@ impl ToolIo {
             _ => (latest, None),
         };
         let git_status = if p.include_git == Some(true) {
-            Some(session.memory.git_status(&session).await.to_owned())
+            Some(session.memory.git_status(self, &session).await.to_owned())
         } else {
             None
         };

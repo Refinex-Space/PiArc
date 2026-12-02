@@ -106,6 +106,7 @@ impl HostConfig {
             capabilities: vec![
                 Capability::new("models"),
                 Capability::new("memory"),
+                Capability::new("workspaceCapabilities"),
                 Capability::new("hooks"),
                 Capability::new("planMode"),
                 Capability::new("todo"),

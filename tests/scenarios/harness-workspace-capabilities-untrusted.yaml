@@ -1,0 +1,38 @@
+id: harness-workspace-capabilities-untrusted
+description: Locating a wrapper in an untrusted project does not execute it or require installation. An ordinary explanatory turn invokes no capability lookup.
+capabilities: [CAP-HARNESS-WORKSPACE-001]
+platforms: [macos]
+platform_reason: The local fixture tests the Unix wrapper; the Windows native wrapper has a separate scenario.
+workspace:
+  files:
+    pom.xml: '<project><properties><maven.compiler.release>17</maven.compiler.release></properties></project>'
+    .mvn/wrapper/maven-wrapper.properties: '# offline fixture'
+  fixtures:
+    mvnw: workspace-capabilities/mvnw
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: untrusted-java, name: WorkspaceCapabilities, input: {capability: java, relevance: required, purpose: Inspect the build entry without executing it}}
+      - text: The wrapper exists and the project is untrusted.
+      - text: The Maven wrapper provides a project-local build entry point.
+actions:
+  - prompt: {text: 'Identify the existing build entry without running it.', turn: inspect}
+  - wait: {method: turn/completed, turn: inspect}
+  - prompt: {text: 'What is a Maven wrapper?', turn: explain}
+expect:
+  files: {'.wrapper-calls': null, 'build-result.txt': null}
+  events:
+    - {method: turn/completed, turn: explain, params: {status: completed}}
+  core_io:
+    - {call: untrusted-java, method: workspace/capabilities}
+  requests:
+    - index: 1
+      tool_results:
+        - {id: untrusted-java, is_error: false, contains: '"projectTrusted":false'}
+    - index: 2
+      same_system_as: 0
+      tool_results:
+        - {id: untrusted-java}
+  request_counts: {main: 3}

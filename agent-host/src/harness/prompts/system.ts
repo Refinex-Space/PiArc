@@ -29,6 +29,12 @@ function toolGuidance(active: readonly string[], profile: ToolProfile | undefine
     );
   for (const name of active) {
     const key = CANONICAL_TOOLS.find((tool) => profile?.[tool].name === name);
+    // Capability selection lives in the tool description and results, outside the frozen prompt.
+    if (
+      key === 'WorkspaceCapabilities' ||
+      (profile === undefined && name === 'WorkspaceCapabilities')
+    )
+      continue;
     const entry = key === undefined ? undefined : profile?.[key];
     if (entry === undefined) {
       rows.push(`- ${name}`);

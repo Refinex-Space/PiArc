@@ -98,6 +98,8 @@ export type AhpMessage =
   | PolicyRecoverRequest
   | PolicyRecoverResponse
   | PolicyToolsRequest
+  | WorkspaceCapabilitiesRequest
+  | WorkspaceCapabilitiesResponse
   | PolicyToolsResponse
   | ModelsListRequest
   | ModelsListResponse
@@ -535,6 +537,46 @@ export type RecoveryReason =
  */
 export type VerificationStatus =
   'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
+export type Capability2 = 'git' | 'node' | 'java';
+export type Relevance = 'required' | 'recommended' | 'optional';
+export type WorkspaceCapabilitiesResult = {
+  checkoutId: string;
+  cwd: string;
+  observedAtMs: number;
+  query: CapabilityQuery;
+  scopeRoot: string;
+} & WorkspaceCapabilitiesResult1;
+export type WorkspaceCapabilitiesResult1 =
+  | {
+      git: GitFact;
+    }
+  | {
+      node: ToolchainFact;
+    }
+  | {
+      java: ToolchainFact;
+    };
+export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
+export type ProbeLimit =
+  | 'customResolution'
+  | 'unverifiedProgram'
+  | 'launchFailed'
+  | 'invalidVersion'
+  | 'unreadableDeclaration'
+  | 'unsupportedConstraint'
+  | 'conflictingConstraints';
+export type ProgramSource = 'commandPath' | 'developerTools' | 'javaHome';
+export type GitTopology =
+  | 'repository'
+  | 'linkedWorktree'
+  | 'submodule'
+  | 'separateGitDir'
+  | 'independent'
+  | 'bare'
+  | 'nonRepository'
+  | 'metadataUnreadable'
+  | 'unknown';
+export type WrapperKind = 'maven' | 'gradle';
 /**
  * Acknowledges a successful provider operation.
  */
@@ -3805,6 +3847,85 @@ export interface PolicyToolsParams {
    * Canonical tool names.
    */
   tools: string[];
+}
+/**
+ * Request for `workspace/capabilities`.
+ */
+export interface WorkspaceCapabilitiesRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'workspace/capabilities';
+  params: WorkspaceCapabilitiesParams;
+}
+export interface WorkspaceCapabilitiesParams {
+  input: CapabilityQuery;
+  sessionId: string;
+  toolCallId: string;
+}
+/**
+ * Selects exactly one capability for the current engineering task.
+ */
+export interface CapabilityQuery {
+  capability: Capability2;
+  cwd?: string | null;
+  purpose: string;
+  relevance: Relevance;
+}
+/**
+ * Successful response to `workspace/capabilities`.
+ */
+export interface WorkspaceCapabilitiesResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: WorkspaceCapabilitiesResult;
+}
+export interface GitFact {
+  branch?: string | null;
+  commonDir?: string | null;
+  /**
+   * Scope-limited status. Omitted when it cannot be confirmed.
+   */
+  dirty?: boolean | null;
+  initializationCandidate: boolean;
+  program: ProgramFact;
+  root?: string | null;
+  topology: GitTopology;
+  unborn?: boolean | null;
+}
+export interface ProgramFact {
+  availability: Availability;
+  checkedAtMs?: number | null;
+  /**
+   * Version declared in installation metadata. The program has not verified this value.
+   */
+  declaredVersion?: string | null;
+  limit?: ProbeLimit | null;
+  path?: string | null;
+  source?: ProgramSource | null;
+  version?: string | null;
+}
+export interface ToolchainFact {
+  declarations: VersionDeclaration[];
+  declarationsComplete: boolean;
+  program: ProgramFact;
+  wrappers?: WrapperEntry[];
+}
+export interface VersionDeclaration {
+  field: string;
+  file: string;
+  range: string;
+}
+export interface WrapperEntry {
+  cwd: string;
+  kind: WrapperKind;
+  marker: string;
+  path: string;
+  projectTrusted: boolean;
+  /**
+   * Entry and conventional marker are present. Normal command authorization still applies.
+   */
+  runnableEntry: boolean;
 }
 /**
  * Successful response to `policy/tools`.

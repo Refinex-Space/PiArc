@@ -43,6 +43,8 @@ export interface RegistryOptions {
   readonly tools: ToolBackend;
   /** Available when Core negotiated session memory in the handshake. */
   readonly memoryBridge?: CoreBridge;
+  /** Core and the Agent Host negotiated demand-driven workspace observations. */
+  readonly workspaceCapabilities?: boolean;
   readonly sinkFor: SessionSinkFactory;
   /**
    * Asks Core whether `cwd` is a trusted project (`askCoreTrust`); must resolve `false` on any

@@ -1,0 +1,9 @@
+#!/bin/sh
+set -eu
+printf '%s\n' "$*" >> .wrapper-calls
+if [ "${1-}" = "--version" ]; then
+    printf 'version check unexpectedly ran\n'
+    exit 9
+fi
+[ "${1-}" = verify ]
+node build.cjs

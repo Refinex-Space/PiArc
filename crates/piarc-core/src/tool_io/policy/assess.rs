@@ -453,9 +453,19 @@ pub(super) fn other_call(
         // Core, audited; `Memory` deny and ask rules still apply. `Browser` (ADR-0089) runs a
         // script that can only drive the browser: the hosts, ports and files it reaches are
         // decided while it runs; `Browser` deny and ask rules still apply.
-        "TodoWrite" | "EnterPlanMode" | "SuggestNextSteps" | "AskUserQuestion" | "Agent"
-        | "KillShell" | "ToolSearch" | "Skill" | "Memory" | "Browser" | "Environment"
-        | "Computer" => {
+        "TodoWrite"
+        | "EnterPlanMode"
+        | "SuggestNextSteps"
+        | "AskUserQuestion"
+        | "Agent"
+        | "KillShell"
+        | "ToolSearch"
+        | "Skill"
+        | "Memory"
+        | "Browser"
+        | "Environment"
+        | "Computer"
+        | "WorkspaceCapabilities" => {
             ladder.read_only = true;
             return Assessment::new(ladder, Vec::new());
         }

@@ -57,6 +57,7 @@ mod terminals;
 mod verification;
 mod web;
 mod web_search;
+mod workspace_capabilities;
 mod worktree_hooks;
 pub(crate) use web_search::chosen_backend as chosen_search_backend;
 
@@ -242,6 +243,7 @@ struct SessionIo {
     /// Hosts the user let the agent’s pages reach for this session (ADR-0089, site cards);
     /// a subagent uses its main session’s.
     browser_hosts: Mutex<Vec<String>>,
+    capability_versions: tokio::sync::Mutex<workspace_capabilities::Versions>,
 }
 
 impl SessionIo {
@@ -380,6 +382,7 @@ impl ToolIo {
             || matches!(
                 method,
                 "memory/status"
+                    | "workspace/capabilities"
                     | "memory/apply"
                     | "policy/evaluate"
                     | "policy/recover"
@@ -596,6 +599,7 @@ impl ToolIo {
                 scope,
                 project: project.to_owned(),
                 memory: memory::State::default(),
+                capability_versions: Default::default(),
                 policy: Mutex::default(),
                 blob_dir,
                 tmp_dir,
@@ -832,10 +836,20 @@ impl ToolIo {
             let call = params
                 .get("origin")
                 .and_then(|origin| origin.get("toolCallId"))
+                .or_else(|| {
+                    (method == "workspace/capabilities")
+                        .then(|| params.get("toolCallId"))
+                        .flatten()
+                })
                 .and_then(Value::as_str);
             observer.before(text("sessionId"), method, call).await;
         }
         match method {
+            "workspace/capabilities" => {
+                return self
+                    .workspace_capabilities(parse(method, params)?, &peer)
+                    .await;
+            }
             "fs/memory" => return self.memory_snapshot(parse(method, params)?, &peer).await,
             "memory/status" => return self.memory_status(parse(method, params)?).await,
             "memory/apply" => return self.memory_apply(parse(method, params)?, &peer).await,

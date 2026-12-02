@@ -403,6 +403,12 @@ capabilities:
     refs: [ARCH-6.11]
     task: T17
     status: active
+  - id: CAP-HARNESS-WORKSPACE-001
+    title: '按任务核实 Git、已有运行时和项目 Wrapper，经普通命令授权继续工程任务'
+    milestone: M1
+    refs: [ARCH-6.11]
+    task: H07
+    status: active
   - id: CAP-EXEC-STREAM-001
     title: '命令输出在结束前以条目增量到达客户端；完成的条目带 bash 卡的结构化字段'
     milestone: M1

@@ -43,10 +43,16 @@ struct Frame {
 }
 
 impl ToolIo {
-    pub(in crate::tool_io) async fn node_environment(
-        &self,
-        scope: &Scope,
-    ) -> Option<NodeEnvironment> {
+    pub(in crate::tool_io) async fn is_verification_node(&self, program: &Path) -> bool {
+        let Some(expected) = self.verification_installation() else {
+            return false;
+        };
+        self.verification_binaries
+            .same_build(program, &expected)
+            .await
+    }
+
+    fn verification_installation(&self) -> Option<PathBuf> {
         let installed = self.config.verification_node.as_ref()?;
         let expected = if installed.is_absolute() {
             installed.canonicalize().ok()?
@@ -59,12 +65,15 @@ impl ToolIo {
                 .map(|p| p.join(if cfg!(windows) { "node.exe" } else { "node" }))
                 .find_map(|p| p.canonicalize().ok())?
         };
+        Some(piarc_git::strip_verbatim(expected))
+    }
+
+    pub(in crate::tool_io) async fn node_environment(
+        &self,
+        scope: &Scope,
+    ) -> Option<NodeEnvironment> {
         let program = self.exec.verification_node(scope).await?;
-        if !self
-            .verification_binaries
-            .same_build(&program, &piarc_git::strip_verbatim(expected))
-            .await
-        {
+        if !self.is_verification_node(&program).await {
             return None;
         }
         let mut env = self.exec.hook_launch().await.env;

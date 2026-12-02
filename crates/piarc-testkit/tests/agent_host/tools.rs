@@ -13,7 +13,7 @@ use crate::harness::{
     Env, now_ms, offered_tools, open, prompt_text, spy_report, tool_results_in, with_io_spy,
 };
 
-const CANONICAL: [&str; 7] = [
+const CANONICAL: [&str; 8] = [
     "Read",
     "Write",
     "Edit",
@@ -22,7 +22,65 @@ const CANONICAL: [&str; 7] = [
     "Bash",
     "Glob",
     "Grep",
+    "WorkspaceCapabilities",
 ];
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_core_without_the_workspace_capability_keeps_the_legacy_tool_set() {
+    let env = Env::new(
+        "legacy-workspace-capabilities",
+        &[r#"
+id: legacy-workspace-capabilities
+steps:
+  - text: This is an ordinary answer.
+"#],
+        json!({}),
+    )
+    .await;
+    let mut config = env.config();
+    let before = config.capabilities.len();
+    config
+        .capabilities
+        .retain(|c| c.as_str() != "workspaceCapabilities");
+    assert_eq!(config.capabilities.len() + 1, before);
+    let (supervisor, mut events, core) = env.start_with(config, &[]);
+    events
+        .until(|e| matches!(e, HostEvent::Connected { .. }))
+        .await;
+    let session = open(&supervisor, &core, &env.cwd(0), "mock-large").await;
+    let turn = supervisor
+        .prompt(
+            &session,
+            "legacy",
+            &prompt_text(
+                "What does this setting mean?",
+                "legacy-workspace-capabilities",
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        events.turn_completed(&turn.turn_id.0).await["status"],
+        "completed"
+    );
+    let requests = env.requests("legacy-workspace-capabilities");
+    assert_eq!(requests.len(), 1);
+    let names: Vec<String> = offered_tools(&requests[0].body)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    let expected: Vec<&str> = offered_canonical()
+        .into_iter()
+        .filter(|name| *name != "WorkspaceCapabilities")
+        .collect();
+    assert_eq!(names, expected);
+    assert!(
+        core.calls_of(&session.0)
+            .iter()
+            .all(|c| c.method != "workspace/capabilities")
+    );
+    supervisor.shutdown().await;
+}
 
 /// The Harness Kit's host tools after them (T26): no file or command I/O of their own.
 const HOST_TOOLS: [&str; 9] = [
@@ -310,6 +368,7 @@ async fn a_tool_profile_renames_tools_for_the_model_only() {
         ("Bash", "run_shell"),
         ("Glob", "find_files"),
         ("Grep", "search_text"),
+        ("WorkspaceCapabilities", "check_workspace"),
     ];
     let profile: serde_json::Map<String, Value> = renamed
         .iter()

@@ -57,6 +57,7 @@ const ajv = new Ajv2020({
   formats: {
     int32: { type: 'number', validate: (n: number) => integer(-(2 ** 31))(n) && n < 2 ** 31 },
     int64: { type: 'number', validate: integer(Number.MIN_SAFE_INTEGER) },
+    uint8: { type: 'number', validate: (n: number) => integer(0)(n) && n < 2 ** 8 },
     uint16: { type: 'number', validate: (n: number) => integer(0)(n) && n < 2 ** 16 },
     uint32: { type: 'number', validate: (n: number) => integer(0)(n) && n < 2 ** 32 },
     uint64: { type: 'number', validate: integer(0) },

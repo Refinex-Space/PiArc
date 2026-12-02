@@ -26,6 +26,7 @@ export const CORE_TOOLS = [
   'PowerShell',
   'Glob',
   'Grep',
+  'WorkspaceCapabilities',
 ] as const;
 
 /** The Harness Kit's host tools (T26, `harness/session-harness.ts`), after the Core tools. */
@@ -203,6 +204,18 @@ export const DEFAULT_PROFILE: ToolProfile = {
       '.gitignore are skipped. At most `limit` matches (default 100) or 50 KB are returned, ' +
       'and very long lines are shortened.',
     ...TOOL_GUIDANCE.Grep,
+  },
+  WorkspaceCapabilities: {
+    name: 'WorkspaceCapabilities',
+    description:
+      'Check one existing Git, Node, or Java capability when it affects the current work. ' +
+      'Use it when repository context or selecting a build or verification command matters. ' +
+      'Skip it for questions that can be answered from the supplied code. ' +
+      'Use a confirmed compatible program by its exact path, or prefer a runnable wrapper in a ' +
+      'trusted project. A wrapper entry or installation declaration is only a candidate until ' +
+      'run through normal command permissions. A candidate with an unverified version may still ' +
+      'be usable. Do not initialize or install from this observation alone.',
+    ...TOOL_GUIDANCE.WorkspaceCapabilities,
   },
   WebFetch: {
     name: 'WebFetch',

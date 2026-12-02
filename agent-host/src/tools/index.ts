@@ -26,6 +26,7 @@ import { createReadTool } from './read.js';
 import type { ToolSetup } from './presentation.js';
 import { createBashTool, createPowerShellTool } from './shell.js';
 import { createWriteTool } from './write.js';
+import { createWorkspaceCapabilitiesTool } from './workspace-capabilities.js';
 
 export {
   CoreIo,
@@ -58,6 +59,7 @@ const FACTORIES: Record<CoreTool, (setup: ToolSetup) => ToolDefinition> = {
   PowerShell: createPowerShellTool,
   Glob: createGlobTool,
   Grep: createGrepTool,
+  WorkspaceCapabilities: createWorkspaceCapabilitiesTool,
 };
 
 /** The session's tool definitions, presented as `profile` says: `Bash` only with bash,
@@ -68,9 +70,13 @@ export function createToolSet(
   shells: Shells,
   autoResizeImages = true,
   searched?: ToolSetup['searched'],
+  workspaceCapabilities = false,
 ): ToolDefinition[] {
   return CORE_TOOLS.filter(
-    (tool) => (tool !== 'Bash' || shells.bash) && (tool !== 'PowerShell' || shells.powershell),
+    (tool) =>
+      (tool !== 'Bash' || shells.bash) &&
+      (tool !== 'PowerShell' || shells.powershell) &&
+      (tool !== 'WorkspaceCapabilities' || workspaceCapabilities),
   ).map((tool) =>
     FACTORIES[tool]({
       io,
@@ -94,13 +100,17 @@ export function toolOptions(
   autoResizeImages = true,
   searched?: ToolSetup['searched'],
   hostTools: readonly ToolDefinition[] = [],
+  workspaceCapabilities = false,
 ): {
   customTools: ToolDefinition[];
   noTools: 'builtin';
   excludeTools: string[];
 } {
   return {
-    customTools: [...createToolSet(io, profile, shells, autoResizeImages, searched), ...hostTools],
+    customTools: [
+      ...createToolSet(io, profile, shells, autoResizeImages, searched, workspaceCapabilities),
+      ...hostTools,
+    ],
     noTools: 'builtin',
     excludeTools: [...PI_BUILTIN_TOOL_NAMES],
   };

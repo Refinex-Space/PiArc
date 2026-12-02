@@ -102,6 +102,7 @@ pub mod usage;
 pub mod verification;
 mod version;
 pub mod web;
+pub mod workspace;
 
 pub use contract::{CONTRACTS, Contract, ContractKind, contract};
 pub use error::{Error, Result};

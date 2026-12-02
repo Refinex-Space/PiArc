@@ -11,17 +11,23 @@ use tokio_util::sync::CancellationToken;
 
 const LIMIT: usize = 32 * 1024;
 
-pub(super) async fn snapshot(root: PathBuf, cwd: PathBuf) -> String {
+pub(super) async fn snapshot(root: PathBuf, cwd: PathBuf, env: &[(OsString, OsString)]) -> String {
     let directory = cwd.clone();
-    match tokio::task::spawn_blocking(move || piarc_git::resolve(&directory)).await {
+    let checkout = match tokio::task::spawn_blocking(move || piarc_git::resolve(&directory)).await {
         Ok(Ok(checkout)) if checkout.kind == piarc_git::CheckoutKind::NotGit => {
             return "Not a Git working tree.".into();
         }
-        Ok(Ok(_)) => {}
+        Ok(Ok(checkout)) => checkout,
         _ => return "Git status unavailable (repository metadata could not be read).".into(),
-    }
-    let Some(program) = git_program(&root) else {
+    };
+    let Some(program) = super::workspace_capabilities::opening_git(env, &[&root, &checkout.root])
+    else {
         return "Git status unavailable (git executable not found).".into();
+    };
+    let cwd = if root.starts_with(&checkout.root) {
+        root
+    } else {
+        checkout.root
     };
     let config = [
         "config",
@@ -30,7 +36,8 @@ pub(super) async fn snapshot(root: PathBuf, cwd: PathBuf) -> String {
         "--get-regexp",
         "^filter\\..*\\.(process|clean)$",
     ];
-    let Some((exit, keys, false)) = run(&program, &cwd, config.map(OsString::from).to_vec()).await
+    let Some((exit, keys, false)) =
+        run(&program, &cwd, config.map(OsString::from).to_vec(), env).await
     else {
         return "Git status unavailable (could not inspect Git filters).".into();
     };
@@ -57,10 +64,12 @@ pub(super) async fn snapshot(root: PathBuf, cwd: PathBuf) -> String {
             "--branch",
             "--ignore-submodules=all",
             "--no-ahead-behind",
+            "--",
+            ".",
         ]
         .map(Into::into),
     );
-    match run(&program, &cwd, args).await {
+    match run(&program, &cwd, args, env).await {
         Some((0, status, truncated)) => {
             let mut text = status.trim_end().to_owned();
             if truncated {
@@ -72,20 +81,18 @@ pub(super) async fn snapshot(root: PathBuf, cwd: PathBuf) -> String {
     }
 }
 
-fn git_program(root: &Path) -> Option<PathBuf> {
-    let root = piarc_git::strip_verbatim(root.to_owned());
-    let path = std::env::var_os("PATH")?;
-    let name = if cfg!(windows) { "git.exe" } else { "git" };
-    std::env::split_paths(&path)
-        .filter(|dir| dir.is_absolute())
-        .filter_map(|dir| piarc_git::canonical(&dir.join(name)).ok())
-        .find(|p| p.is_file() && !p.starts_with(&root))
-}
-
-async fn run(program: &Path, cwd: &Path, args: Vec<OsString>) -> Option<(i32, String, bool)> {
+async fn run(
+    program: &Path,
+    cwd: &Path,
+    args: Vec<OsString>,
+    inherited: &[(OsString, OsString)],
+) -> Option<(i32, String, bool)> {
     let mut env: Vec<_> = ["PATH", "SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR"]
         .into_iter()
-        .filter_map(|key| std::env::var_os(key).map(|v| (key.into(), v)))
+        .filter_map(|key| {
+            super::workspace_capabilities::env_value(inherited, key)
+                .map(|v| (key.into(), v.to_owned()))
+        })
         .collect();
     env.extend(
         [

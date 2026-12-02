@@ -977,6 +977,10 @@
       "required": ["purpose", "tokens"],
       "type": "object"
     },
+    "Availability": {
+      "enum": ["available", "incompatible", "missing", "unknown"],
+      "type": "string"
+    },
     "BackgroundTask": {
       "description": "One background task as the task manager knows it.",
       "properties": {
@@ -1932,6 +1936,34 @@
     "Capability": {
       "description": "A named optional protocol feature, for example `planMode`.\n\nCapabilities are open strings rather than an enum: a peer must accept capability names\nit does not know, because that is how newer minor versions announce additions.",
       "type": "string"
+    },
+    "Capability2": {
+      "enum": ["git", "node", "java"],
+      "type": "string"
+    },
+    "CapabilityQuery": {
+      "additionalProperties": false,
+      "description": "Selects exactly one capability for the current engineering task.",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability2"
+        },
+        "cwd": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "purpose": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "relevance": {
+          "$ref": "#/$defs/Relevance"
+        }
+      },
+      "required": ["capability", "relevance", "purpose"],
+      "type": "object"
     },
     "CaseOutcome": {
       "description": "Case-level conclusion, restricted to the cases observed by the named runner.",
@@ -7421,6 +7453,37 @@
         }
       ]
     },
+    "GitFact": {
+      "properties": {
+        "branch": {
+          "type": ["string", "null"]
+        },
+        "commonDir": {
+          "type": ["string", "null"]
+        },
+        "dirty": {
+          "description": "Scope-limited status. Omitted when it cannot be confirmed.",
+          "type": ["boolean", "null"]
+        },
+        "initializationCandidate": {
+          "type": "boolean"
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "root": {
+          "type": ["string", "null"]
+        },
+        "topology": {
+          "$ref": "#/$defs/GitTopology"
+        },
+        "unborn": {
+          "type": ["boolean", "null"]
+        }
+      },
+      "required": ["topology", "program", "initializationCandidate"],
+      "type": "object"
+    },
     "GitFailure": {
       "description": "A failed operation.",
       "properties": {
@@ -10155,6 +10218,20 @@
           "type": "object"
         }
       ]
+    },
+    "GitTopology": {
+      "enum": [
+        "repository",
+        "linkedWorktree",
+        "submodule",
+        "separateGitDir",
+        "independent",
+        "bare",
+        "nonRepository",
+        "metadataUnreadable",
+        "unknown"
+      ],
+      "type": "string"
     },
     "GrepLine": {
       "description": "One line of grep output: a match or a context line.",
@@ -16430,6 +16507,65 @@
       "required": ["inputTokensAbove", "input", "output", "cacheRead", "cacheWrite"],
       "type": "object"
     },
+    "ProbeLimit": {
+      "enum": [
+        "customResolution",
+        "unverifiedProgram",
+        "launchFailed",
+        "invalidVersion",
+        "unreadableDeclaration",
+        "unsupportedConstraint",
+        "conflictingConstraints"
+      ],
+      "type": "string"
+    },
+    "ProgramFact": {
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        },
+        "checkedAtMs": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "declaredVersion": {
+          "description": "Version declared in installation metadata. The program has not verified this value.",
+          "type": ["string", "null"]
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeLimit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": ["string", "null"]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["availability"],
+      "type": "object"
+    },
+    "ProgramSource": {
+      "enum": ["commandPath", "developerTools", "javaHome"],
+      "type": "string"
+    },
     "PromptAccepted": {
       "description": "Result of `session/prompt`: the turn was accepted and will report `turn/started` and\n`turn/completed` with this id.",
       "properties": {
@@ -17005,6 +17141,10 @@
         "programLookupRequired",
         "pendingApprovalExpired"
       ],
+      "type": "string"
+    },
+    "Relevance": {
+      "enum": ["required", "recommended", "optional"],
       "type": "string"
     },
     "ReminderRef": {
@@ -22760,6 +22900,30 @@
       "required": ["verdict", "reason", "model"],
       "type": "object"
     },
+    "ToolchainFact": {
+      "properties": {
+        "declarations": {
+          "items": {
+            "$ref": "#/$defs/VersionDeclaration"
+          },
+          "type": "array"
+        },
+        "declarationsComplete": {
+          "type": "boolean"
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "wrappers": {
+          "items": {
+            "$ref": "#/$defs/WrapperEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["program", "declarations", "declarationsComplete"],
+      "type": "object"
+    },
     "TranscriptWindow": {
       "description": "Only Core produces this desktop response. The Host's HistoryWindow has no evidence field.",
       "properties": {
@@ -23818,6 +23982,21 @@
       ],
       "type": "string"
     },
+    "VersionDeclaration": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "range": {
+          "type": "string"
+        }
+      },
+      "required": ["file", "field", "range"],
+      "type": "object"
+    },
     "WebContentFormat": {
       "description": "How `content` was produced.",
       "oneOf": [
@@ -24180,6 +24359,139 @@
           "type": "string"
         }
       ]
+    },
+    "WorkspaceCapabilitiesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/CapabilityQuery"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesRequest": {
+      "description": "Request for `workspace/capabilities`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "workspace/capabilities",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceCapabilitiesParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesResponse": {
+      "description": "Successful response to `workspace/capabilities`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/WorkspaceCapabilitiesResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesResult": {
+      "oneOf": [
+        {
+          "properties": {
+            "git": {
+              "$ref": "#/$defs/GitFact"
+            }
+          },
+          "required": ["git"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/ToolchainFact"
+            }
+          },
+          "required": ["node"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "java": {
+              "$ref": "#/$defs/ToolchainFact"
+            }
+          },
+          "required": ["java"],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "checkoutId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "observedAtMs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "query": {
+          "$ref": "#/$defs/CapabilityQuery"
+        },
+        "scopeRoot": {
+          "type": "string"
+        }
+      },
+      "required": ["query", "cwd", "scopeRoot", "checkoutId", "observedAtMs"],
+      "type": "object"
+    },
+    "WrapperEntry": {
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/WrapperKind"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "projectTrusted": {
+          "type": "boolean"
+        },
+        "runnableEntry": {
+          "description": "Entry and conventional marker are present. Normal command authorization still applies.",
+          "type": "boolean"
+        }
+      },
+      "required": ["kind", "path", "cwd", "marker", "runnableEntry", "projectTrusted"],
+      "type": "object"
+    },
+    "WrapperKind": {
+      "enum": ["maven", "gradle"],
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -24270,6 +24582,12 @@
     },
     {
       "$ref": "#/$defs/PolicyToolsRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceCapabilitiesRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceCapabilitiesResponse"
     },
     {
       "$ref": "#/$defs/PolicyToolsResponse"

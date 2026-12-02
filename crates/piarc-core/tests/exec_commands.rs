@@ -12,6 +12,10 @@ use piarc_core::agent_host::Peer;
 use piarc_core::tool_io::{CommandEnv, ToolIo, ToolIoConfig};
 use serde_json::{Map, Value, json};
 
+#[cfg(unix)]
+#[path = "exec_commands/workspace_capabilities.rs"]
+mod workspace_capabilities;
+
 struct Fixture {
     root: PathBuf,
     io: ToolIo,

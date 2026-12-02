@@ -38,6 +38,27 @@ cargo test -p piarc-testkit --test scenarios -- harness-workspace-capabilities -
 
 向 [H08](H08-network-routes.md) 交付命令类别、实际运行上下文和可重建的本地测试目录。向 [H09](H09-scoped-preparation.md) 交付 Git 拓扑/程序两维的结构化证据和被拒后的状态。向 [H10](H10-isolated-toolchain.md) 交付 Node 版本判定与重探入口，向 [H11](H11-project-toolchains.md) 交付 Wrapper/JDK 的已观察范围。记录选中和误触发的样本数、两平台结果。本卡只发现与使用已有能力，首次创建仓库或获取工具链由后续任务承担。
 
+### 实现和边界
+
+- `WorkspaceCapabilities` 只在新旧双方协商 `workspaceCapabilities` 成功后注册。模型显式选择一个相关类别，Core 返回用途、来源、授权根、实际 cwd、checkout 身份、观察时间和限制。运行中事实随工具结果进当前对话，原开场提示和旧会话的格式保留。
+- Git 的目录事实和程序事实分开。两个临时空目录的老开场文本相同，新查询分别确认本机合法 Git 可用和受控 PATH 内没有 Git。仅前者可在 Git 受限查询也确认非仓库时成为初始化候选。父仓库、linked worktree、裸库、子模块、独立 git-dir 和坏元数据分别有真实夹具，父目录外的文件名未进入开场，状态仅从授权文件范围计算。`checkoutId` 绑定文件系统目录身份，普通文件新增不改变它，重开的替代目录和不同 worktree 使用各自身份。
+- Node 读取 `engines.node`、`.node-version`、`.nvmrc` 和 `.tool-versions`，按所识别的版本区间检查实际运行时。只自动查询与已知应用 Node 同发行物的外部程序。更复杂的版本语法或没有实测的候选可用正常授权命令验证。Java 观察已声明的目标、Maven/Gradle 项目入口和 JDK 根内的 `release` 字段。JDK 版本元数据保留为声明，Wrapper 与 JDK 的实际执行继续使用普通命令授权和沙箱。macOS 系统安装占位程序与项目 shim 均不作为自动版本查询程序。
+- 查询每次复核相关声明、入口和 Git 状态。程序版本短时复用只在会话、checkout、cwd 和程序身份仍匹配时生效。命令环境仍使用 Core 的现有登录环境生命周期，进程外的 PATH 配置变动要先在同一正式命令上下文中生效。
+
+### macOS 验证
+
+- 基线 `385e2f4c`。两个空目录的新增断言先在旧 Core 因缺 `workspace/capabilities` 失败，原始输出保留于 `tmp/evidence/harness/H07/empty-directories-red.txt`。`cargo test -p piarc-core --test exec_commands` 16 通过，`cargo test -p piarc-git --test checkout --test worktree` 6 通过，Node 版本区间专项 1 通过。
+- `cargo test -p piarc-testkit --test scenarios -- harness-workspace-capabilities --exact` 实际选中 1 项并通过。获准的本地 Maven Wrapper 夹具在 Seatbelt 中运行一次，写出独立构建断言，实测 `process.execPath` 等于所选的隔离 PATH 程序，Node 版本为 24.22.2。拒绝 `--version` 的 1 个机会零执行，未信任项目的 1 个机会零执行，2 个纯问答机会零新增发现调用。外部改写 manifest 后，同一程序的兼容结论更新为冲突。`exec-env-login-path --exact` 选中 1 项并通过。
+- 全量 L2 在 macOS arm64 上 275 项通过，4 项按平台跳过，216/216 能力覆盖。Agent Host 精确工具集及旧握手对照 4 通过，Agent Host Vitest 415 通过，协议 Vitest 1,070 通过，Rust 协议样本 2 通过，243 项契约覆盖完整，生成协议无漂移。TypeScript 类型检查、相关 ESLint、macOS Clippy 通过。H01 离线自检与 11 项产品诊断也通过，费用 0。
+
+### Windows 范围
+
+Windows x64 交叉 Clippy 已通过。`harness-workspace-capabilities-windows` 带有通过 PowerShell 实际执行 `mvnw.cmd` 的夹具，工作目录包含空格和中文。Windows 11 原生 PowerShell/Wrapper、Git Bash 缺失或后续出现、原生 PATH 大小写与分隔符尚待实机运行。在 Windows 用 `cargo test -p piarc-testkit --test scenarios -- harness-workspace-capabilities-windows --exact` 核对，macOS 的 4 项平台跳过包括它。
+
+### 后续入口
+
+[H08](H08-network-routes.md) 使用原有 `exec/run` 命令路由，可复用 Wrapper 夹具。[H09](H09-scoped-preparation.md) 复用 Git 的 `topology`、`program`、`initializationCandidate`、`checkoutId` 与 cwd，拒绝依旧从正式权限结果取得。[H10](H10-isolated-toolchain.md) 复用 Node 约束及同 cwd 的重查入口。[H11](H11-project-toolchains.md) 使用 Java 候选元数据、入口路径及标记，再通过正式命令取得实际版本和构建结果。
+
 ## 执行提示词
 
 请在 Harness 专项 worktree 执行 `docs/plan/tasks/H07-workspace-capabilities.md`。先读完整任务卡、`docs/plan/plan.md`、`docs/plan/protocol.md` 以及 H01 的夹具交接。从当前 Git 快照和真实命令环境写出两个空目录的失败对照，再接通 Git 拓扑、可执行性、版本和 Wrapper 的按需判断。驱动一次真实 Core/Agent Host 的选择与执行，保留只读问答和未受信任目录的负例。运行卡上定向命令，报告平台、路径/版本的脱敏证据、选中用例数和未验事项，只更新 H07 交接。
