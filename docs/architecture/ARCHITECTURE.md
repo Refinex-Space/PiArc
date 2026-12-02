@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.99（2026-12-01） |
+| 版本 | 2.100（2026-12-03） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -578,6 +578,8 @@ T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fe
 T38 落地（ADR-0055）：`WebSearch` 的参数为 `query`、可选的 `allowed_domains`、`blocked_domains`，与其他工具一样经 `tool_call` 闸门（Manual 询问，`WebSearch` 规则与 PreToolUse、PermissionRequest hooks 生效）。会话打开时，模型支持原生搜索（能力表的 `nativeWebSearch`：服务商 `anthropic` 且线协议为 Anthropic Messages，或用户的每模型设置）或 Core 的 `web/searchBackend` 报告第三方后端可用，才注册该工具。执行时：原生后端经辅助模型通道向会话的模型发一次请求，`onPayload` 只加入 `web_search_20250305`（`max_uses` 1），`onProviderStreamEvent` 收集 `web_search_tool_result` 与引用（`agent-host/src/providers/web-search.ts`）；第三方后端经 Core 的 `web/search`（消费同一调用、同一查询的授权，`piarc_web::search` 的 `Backend` 适配，首个为 Brave Search，key 在保险箱 `websearch/<后端>`，Agent Host 读不到，写 `webSearch` 审计）。结果统一为标题、URL、摘要（至多 10 条，按域名过滤），工具结果列出地址并要求回答注明来源，transcript 的 `webSearch` 条目显示来源链接，点击经第 8.5 节的确认后打开。设置是用户级的 `webSearch.backend` 与每模型的 `nativeWebSearch`。
 
 ### 6.2 权限系统
+
+工程环境准备只在 Core 将具体操作、目标 checkout、版本和副作用绑定到用户确认后执行。Git 初始化在目标空闲时重新核实拓扑并取锁，子进程选用私有工具链时重新核实身份。工具链下载和获准的命令按消费者应用用户的出网路由，macOS 沙箱保留本地域名准入。各平台支持范围由专项用例记录。[ADR-0131](../adr/0131-harness-network-routes.md) · [ADR-0132](../adr/0132-scoped-environment-preparation.md) · [设计增补](addenda/harness-refinement.md)
 
 #### 6.2.1 模式
 
@@ -1974,6 +1976,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.100 | 2026-12-03 | 接受 ADR-0131 与 ADR-0132，补充第 6.2 节的命令出网、项目工具链和环境准备授权约定。 |
 | 2.99 | 2026-12-01 | ADR-0123 修订日常 CI、专项验收与正式标签发布的触发方式。 |
 | 2.98 | 2026-12-01 | 输入器加号改用单层分组面板，文件与命令候选和输入卡片等宽（ADR-0122）。 |
 | 2.97 | 2026-11-30 | 记录环境业务数据进入模型、hooks 和会话历史前的披露边界（ADR-0121）。 |

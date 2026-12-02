@@ -10,7 +10,7 @@
 
 仓库已经固定 Node **24.22.3** 的四个发行物，包括 URL、字节数、SHA-256、归档根目录和平台/架构。计划编写时已将四个摘要与 Node.js 官网公布的相同版本清单逐一核对。macOS arm64/x64 是 tar.gz，Windows arm64/x64 是 ZIP。开发预取脚本只为打包流程分发 Agent Host 所需文件。运行产品时的安装权限与目录须由 Core 单独管理，沿用该份锁定数据与现有下载器。若主线锁已经升级，先记录差异，逐目标验证新来源及 H07 兼容条件再更新本卡交接。[仓库锁文件](../../../third-party/binaries.lock.json) · [构建期预取](../../../scripts/dev/fetch-binaries.mjs) · [Core 下载原语](../../../crates/piarc-web/src/download.rs) · [官方 24.22.3 摘要](https://nodejs.org/dist/v24.22.3/SHASUMS256.txt) · [Node.js 官方签名密钥](https://github.com/nodejs/release-keys)
 
-**决策关口**　[ADR-0131](../../adr/0131-harness-network-routes.md) 与 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 涉及出网与环境准备的授权。在两项提议获接受前可完成锁元数据、无副作用的对照夹具与归属设计。运行时安装、激活、实际项目写入按已接受的条款实施。
+**决策关口**　[ADR-0131](../../adr/0131-harness-network-routes.md) 与 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 涉及出网与环境准备的授权。两项决策均已接受，先完成锁元数据、无副作用的对照夹具与归属设计。运行时安装、激活、实际项目写入按已接受的条款实施。
 
 ## 交付内容
 
@@ -41,4 +41,4 @@ macOS 原生检查实际 Node 运行、文件模式和沙箱项目测试。Windo
 
 ## 执行提示词
 
-请在专项 worktree 执行 `docs/plan/tasks/H10-isolated-toolchain.md`，先通读完整卡、`docs/plan/plan.md`、`docs/plan/protocol.md`、H08/H09 的交接与两份提议决议。从当前项目命令缺 Node 的失败工程入手，沿真实会话走完确定版本、范围化授权、校验官方固定发行物、checkout 私有激活、实际命令验收与重启对账。重用同一锁、下载与审批路径，保留拒绝、代理错误、并发以及项目验收失败的对照。运行卡上定向命令，分清模拟发行物与原生官方二进制，记录待验平台和 H11/H12 所需证据。本次只执行 H10。
+请在专项 worktree 执行 `docs/plan/tasks/H10-isolated-toolchain.md`，先通读完整卡、`docs/plan/plan.md`、`docs/plan/protocol.md`、H08/H09 的交接与两份已接受的 ADR。从当前项目命令缺 Node 的失败工程入手，沿真实会话走完确定版本、范围化授权、校验官方固定发行物、checkout 私有激活、实际命令验收与重启对账。重用同一锁、下载与审批路径，保留拒绝、代理错误、并发以及项目验收失败的对照。运行卡上定向命令，分清模拟发行物与原生官方二进制，记录待验平台和 H11/H12 所需证据。本次只执行 H10。

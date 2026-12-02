@@ -1,6 +1,6 @@
 # 工程任务的 Harness 优化设计
 
-2026-12-03 · 供 [H01–H15 实施](../../plan/plan.md)。基线是[架构 v2.99](../ARCHITECTURE.md)。本增补规定专项的目标行为与模块落点。两项改变既定行为的设计分别在 [ADR-0131](../../adr/0131-harness-network-routes.md) 和 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 等待决定。
+2026-12-03 · 供 [H01–H15 实施](../../plan/plan.md)。基线是[架构 v2.100](../ARCHITECTURE.md)。本增补规定专项的目标行为与模块落点。维护者已接受 [ADR-0131](../../adr/0131-harness-network-routes.md) 和 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 的设计。
 
 ## 一次任务怎样走通
 
