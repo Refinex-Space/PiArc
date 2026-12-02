@@ -1,49 +1,60 @@
 import { useEffect, useState } from 'react';
 import { useT } from '../../app/app-context.js';
 import { Button } from '../../app/Button.js';
+import { IconButton } from '../../app/IconButton.js';
 import { reason } from '../../shell/errors.js';
+import { ReloadIcon } from '../../shell/icons.js';
 import type { ComputerAdmin } from '../../../shared/computer.js';
+
 function record(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
+
+interface Details {
+  readonly targets: string[];
+  readonly state: string;
+  readonly url?: string;
+  readonly steps: string[];
+}
+
+function detailsOf(v: unknown): Details | null {
+  if (!record(v)) return null;
+  const preview = record(v.preview) ? v.preview : undefined;
+  return {
+    targets: Array.isArray(v.targets)
+      ? v.targets.flatMap((x: unknown) => (record(x) && typeof x.name === 'string' ? [x.name] : []))
+      : [],
+    state: record(v.status) && typeof v.status.state === 'string' ? v.status.state : '',
+    ...(preview && typeof preview.url === 'string' ? { url: preview.url } : {}),
+    steps: Array.isArray(v.history)
+      ? v.history
+          .slice(0, 10)
+          .flatMap((x: unknown) =>
+            record(x) && typeof x.operation === 'string' && typeof x.status === 'string'
+              ? [`${x.operation} · ${x.status}`]
+              : [],
+          )
+      : [],
+  };
+}
+
+/**
+ * The desktop activity of a Computer call, inside its expanded body (computer-use addendum):
+ * the target, the short-lived window preview, the recent steps, and pause, resume or take over.
+ * It loads when the call is expanded, so a collapsed row never asks Core for anything.
+ */
 export function ComputerControls({ sessionId }: { readonly sessionId: string }) {
   const t = useT();
-  const [open, setOpen] = useState(false);
-  const [details, setDetails] = useState<{
-    targets: string[];
-    state: string;
-    url?: string;
-    steps: string[];
-  } | null>(null);
+  const [details, setDetails] = useState<Details | null>(null);
   const [problem, setProblem] = useState('');
   const [revision, setRevision] = useState(0);
   useEffect(() => {
-    if (!open) return;
     let current = true;
     void window.piarc
       .computerAdmin({ op: 'detail', sessionId })
       .then((raw) => {
-        const v: unknown = JSON.parse(raw);
-        if (!current || !record(v)) return;
-        const preview = record(v.preview) ? v.preview : undefined;
-        setDetails({
-          targets: Array.isArray(v.targets)
-            ? v.targets.flatMap((x: unknown) =>
-                record(x) && typeof x.name === 'string' ? [x.name] : [],
-              )
-            : [],
-          state: record(v.status) && typeof v.status.state === 'string' ? v.status.state : '',
-          ...(preview && typeof preview.url === 'string' ? { url: preview.url } : {}),
-          steps: Array.isArray(v.history)
-            ? v.history
-                .slice(0, 10)
-                .flatMap((x: unknown) =>
-                  record(x) && typeof x.operation === 'string' && typeof x.status === 'string'
-                    ? [`${x.operation} · ${x.status}`]
-                    : [],
-                )
-            : [],
-        });
+        const next = detailsOf(JSON.parse(raw));
+        if (current && next) setDetails(next);
       })
       .catch((e: unknown) => {
         if (current) setProblem(reason(e));
@@ -51,7 +62,7 @@ export function ComputerControls({ sessionId }: { readonly sessionId: string }) 
     return () => {
       current = false;
     };
-  }, [open, sessionId, revision]);
+  }, [sessionId, revision]);
   const control = (op: ComputerAdmin) => {
     void window.piarc
       .computerAdmin(op)
@@ -63,37 +74,19 @@ export function ComputerControls({ sessionId }: { readonly sessionId: string }) 
         setProblem(reason(e));
       });
   };
+  const paused = details?.state === 'paused';
   return (
-    <section>
-      <Button
-        size="small"
-        aria-expanded={open}
-        onClick={() => {
-          setOpen(!open);
-        }}
-      >
-        {t('computer.details')}
-      </Button>
-      {open && (
-        <div className="tool-output">
-          {details?.targets.join(', ')}
-          {details?.url && (
-            <img src={details.url} alt={t('computer.preview')} style={{ maxWidth: '100%' }} />
-          )}
-          {details?.steps.length ? (
-            <ul>
-              {details.steps.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ul>
-          ) : null}
+    <section className="computer-panel" aria-label={t('computer.details')}>
+      <div className="computer-panel-head">
+        <span className="computer-panel-target">{details?.targets.join(', ')}</span>
+        <div className="computer-panel-actions">
           <Button
             size="small"
             onClick={() => {
-              control({ op: details?.state === 'paused' ? 'resume' : 'pause' });
+              control({ op: paused ? 'resume' : 'pause' });
             }}
           >
-            {t(details?.state === 'paused' ? 'computer.resume' : 'computer.pause')}
+            {t(paused ? 'computer.resume' : 'computer.pause')}
           </Button>
           <Button
             size="small"
@@ -103,16 +96,31 @@ export function ComputerControls({ sessionId }: { readonly sessionId: string }) 
           >
             {t('computer.stop')}
           </Button>
-          <Button
-            size="small"
+          <IconButton
+            size="sm"
+            label={t('computer.refresh')}
             onClick={() => {
               setRevision((n) => n + 1);
             }}
           >
-            {t('computer.refresh')}
-          </Button>
-          {problem && <p role="alert">{problem}</p>}
+            <ReloadIcon />
+          </IconButton>
         </div>
+      </div>
+      {details?.url && (
+        <img className="computer-panel-preview" src={details.url} alt={t('computer.preview')} />
+      )}
+      {details?.steps.length ? (
+        <ol className="computer-panel-steps">
+          {details.steps.map((s, i) => (
+            <li key={i}>{s}</li>
+          ))}
+        </ol>
+      ) : null}
+      {problem && (
+        <p role="alert" className="computer-panel-problem">
+          {problem}
+        </p>
       )}
     </section>
   );

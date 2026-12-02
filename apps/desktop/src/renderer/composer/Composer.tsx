@@ -969,7 +969,13 @@ export function Composer({
                   }}
                 >
                   {candidate.kind === 'application' && candidate.icon ? (
-                    <img src={candidate.icon} alt="" width={16} height={16} />
+                    <img
+                      className="mention-icon"
+                      src={candidate.icon}
+                      alt=""
+                      width={16}
+                      height={16}
+                    />
                   ) : candidate.kind === 'application' || candidate.kind === 'resource' ? (
                     <LayersIcon />
                   ) : (
@@ -978,9 +984,9 @@ export function Composer({
                   <span className="mention-label">{candidate.label}</span>
                   {/* A file at the root has no folder to add to its name. */}
                   {candidate.kind === 'application' ? (
-                    <span className="mention-path">{t('computer.origin')}</span>
+                    <span className="mention-path mention-origin">{t('computer.origin')}</span>
                   ) : candidate.kind === 'resource' ? (
-                    <span className="mention-path">
+                    <span className="mention-path mention-origin">
                       {t('env.mentionResource', { type: candidate.resourceType })}
                     </span>
                   ) : candidate.path === candidate.label ? null : (

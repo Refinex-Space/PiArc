@@ -237,6 +237,7 @@ function ReadImage({ item }: { readonly item: Item }) {
 
 function CallBody({ id, item }: { readonly id: string; readonly item: Item }) {
   const t = useT();
+  const { fileLinks } = useTranscriptView();
   if (item.type === 'fileChange') {
     return <FileChangeBody id={id} item={item} />;
   }
@@ -253,6 +254,9 @@ function CallBody({ id, item }: { readonly id: string; readonly item: Item }) {
           {lastLines(output, OUTPUT_PREVIEW_LINES)}
         </pre>
       )}
+      {item.type === 'dynamicToolCall' && item.tool === 'Computer' && fileLinks?.sessionId ? (
+        <ComputerControls sessionId={fileLinks.sessionId} />
+      ) : null}
     </>
   );
 }
@@ -275,8 +279,6 @@ function CallAside({ item }: { readonly id: string; readonly item: Item }) {
     item.type === 'dynamicToolCall' && item.tool === 'Memory' && openMemory !== undefined
       ? memoryNoteOf(item)
       : null;
-  if (item.type === 'dynamicToolCall' && item.tool === 'Computer' && fileLinks?.sessionId)
-    return <ComputerControls sessionId={fileLinks.sessionId} />;
   if (!(target && openFile) && memory === null) return null;
   return (
     <>

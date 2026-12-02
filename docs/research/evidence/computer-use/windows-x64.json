@@ -1,0 +1,122 @@
+{
+  "date": "2026-12-02",
+  "platform": {
+    "os": "Windows 11 Pro 10.0.26300",
+    "arch": "x64",
+    "display": "one display, 1920 x 1080 at 150 %",
+    "account": "Administrator with UAC on; PiArc, service and worker at medium integrity (0x2000). A separate standard account was not available.",
+    "toolchain": "Node 24.13.1, Rust 1.99.1, Python 3.14.3, Visual Studio Build Tools 2026 18.11 with the x64/x86 Spectre-mitigated libraries, Windows SDK 10.0.26100"
+  },
+  "build": {
+    "commands": [
+      "npm ci --ignore-scripts",
+      "node node_modules/electron/install.js",
+      "npm run package:desktop -- --flavor release --arch x64",
+      "node scripts/ci/check-app-layout.mjs --flavor release --arch x64",
+      "py -3 docs/research/scripts/computer-use/windows_probe.py --package apps/desktop/out/release/PiArc-win32-x64",
+      "node scripts/release/pack-windows.mjs --arch x64 --flavor release --versions 1.1.0"
+    ],
+    "packageLayoutChecks": 25,
+    "probe": { "workerPrivateEntry": true, "servicePrivateEntry": true, "interactiveGui": "notRun" },
+    "installer": "cn.piarc.desktop-win-x64-Setup.exe, Velopack 1.2.161, per-user, silent install",
+    "reproducibleWorker": false,
+    "reproducibleWorkerNote": "The Windows worker is compiled in a randomly named build directory; two builds of the same sources gave different SHA-256. Each artifact carries its own build.json receipt."
+  },
+  "defectsFixed": [
+    {
+      "id": "W-CU-1",
+      "symptom": "package:desktop failed with 'Prepared sources do not match the pinned tree'",
+      "cause": "Git for Windows sets core.autocrlf=true system-wide and core.eol defaults to native; git archive and git apply rewrote the pinned driver sources to CRLF",
+      "test": "scripts/dev/build-computer-driver.test.mjs"
+    },
+    {
+      "id": "W-CU-2",
+      "symptom": "every prompt with an @app chip was rejected: 'session/prompt: mentions[0] is not a mention of the text' (all platforms)",
+      "cause": "the TypeScript inputMention guard did not know the application mention variant",
+      "test": "packages/protocol/src/input-mention.test.ts"
+    },
+    {
+      "id": "W-CU-3",
+      "symptom": "Windows Calculator returned appNotRunning while running",
+      "cause": "the driver lists a process as running only when it owns a visible top-level window; a UWP app's frame belongs to ApplicationFrameHost.exe",
+      "fix": "the service resolves frames of the system ApplicationFrameHost to the hosted app process (identity) and addresses the frame through its owner",
+      "test": "service hosted.rs unit tests and the ignored live_calculator_frame_and_icon device test"
+    },
+    {
+      "id": "W-CU-4",
+      "symptom": "'Allow once' on a desktop or environment card failed: 'This operation requires one matching native confirmation.'",
+      "cause": "the generic ApprovalCard answered Core directly instead of through the main process's native confirmation",
+      "test": "apps/desktop/src/renderer/transcript/rows/ApprovalCard.test.tsx"
+    },
+    {
+      "id": "W-CU-5",
+      "symptom": "Calculator digit buttons would be refused as out of scope on Windows",
+      "cause": "Windows Calculator names buttons in the UI language (七, Seven); the action rule accepted ASCII digits only",
+      "fix": "localized digit and operator names; a local alias lets the model's query \"7\" find 七",
+      "test": "service scene.rs tests, piarc-core tool_io::computer::query_tests"
+    },
+    {
+      "id": "W-CU-6",
+      "symptom": "a successful UIA Invoke click was reported possiblySent / effect unknown and the call stopped",
+      "cause": "delivery required a delivered count, which accessibility invokes do not report; clicks had no readback",
+      "fix": "an accepted accessibility route is sent; a calculator click is confirmed when a text element other than the button changes (local hashes only)",
+      "test": "service scene.rs tests"
+    },
+    {
+      "id": "W-CU-7",
+      "symptom": "@微信 and @逸集控 found nothing; a running WeChat appeared only as Weixin",
+      "cause": "the driver reads %ProgramData% and %APPDATA% for Start Menu shortcuts; the service had no ProgramData and pointed APPDATA at its temporary home",
+      "fix": "the worker receives the real RoamingAppData and ProgramData from SHGetKnownFolderPath; everything it may write stays in the private home; search also matches the program file name",
+      "test": "service main.rs environment_tests and catalog_tests"
+    }
+  ],
+  "runtime": {
+    "processTree": "PiArc.exe (Core) -> piarc-computer-service.exe -> cua-driver.exe; service and worker at medium integrity",
+    "mainKilled": "taskkill /F on the main process only: renderer, service and worker gone within 500 ms",
+    "appExit": "no piarc-computer-service.exe or cua-driver.exe after PiArc exits"
+  },
+  "gui": {
+    "model": "OpenAI GPT-6.1 Sol, permission mode default (manual)",
+    "target": "Windows Calculator 11.2607.0.0 (UWP), frame owned by ApplicationFrameHost.exe",
+    "observer": "docs/research/scripts/computer-use/windows-observer.ps1: a decoy window and foreground/pointer sampler without UI Automation, and a separate UIA reader of the exact Calculator frame; both write heartbeats every 5 s",
+    "runs": [
+      {
+        "case": "deny the first desktop read",
+        "receipt": "windows: notSent ApprovalDenied, stopped",
+        "independent": "display stayed 0; decoy 0 events; no ledger rows",
+        "result": "pass"
+      },
+      {
+        "case": "allow in a new call through the native confirmation, click 7 once",
+        "receipts": ["windows: one window", "observe query=7: one element", "act clickElement: sent, effect confirmed"],
+        "ledger": { "status": "confirmed", "dispatchMs": 1243 },
+        "independent": "UIA display 0 -> 7 once; decoy 0 events; heartbeats every <= 5.3 s; Calculator never foreground; no pointer sample inside Calculator within 3 s of dispatch",
+        "result": "pass"
+      },
+      {
+        "case": "stale observation",
+        "receipt": "act after the frame moved: notSent staleObservation, not replayed",
+        "result": "pass"
+      },
+      {
+        "case": "possiblySent before W-CU-6",
+        "receipt": "the model observed again and did not click a second time",
+        "result": "pass"
+      }
+    ],
+    "openFindings": [
+      "a pixel observation right after the click once returned incompleteObservation (the text tree was marked incomplete); earlier pixel observations in the same session succeeded"
+    ]
+  },
+  "notRun": [
+    "Chinese input (Notepad search field)",
+    "emergency stop shortcut and take over during an action",
+    "two sessions acting on the same window",
+    "multiple windows of one app",
+    "cross-DPI window move (one display)",
+    "worker crash during a session",
+    "a separate standard account",
+    "Windows arm64"
+  ],
+  "releaseBlocker": "npm audit: development dependency node-gyp -> tar@7.5.23 (GHSA-25mm-r35j-6hgm, high), unchanged; no security exception added"
+}

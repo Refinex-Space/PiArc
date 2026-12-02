@@ -5,6 +5,8 @@
 // fenced block; see serialize.ts).
 import { Schema, type Node } from 'prosemirror-model';
 
+import { appIcon } from './app-icons.js';
+
 /** The data a snippet chip stores (T34: text selected in a terminal). */
 export interface SnippetData {
   /** What the chip shows. */
@@ -88,11 +90,17 @@ export const composerSchema = new Schema({
       attrs: { id: { validate: 'string' }, label: { validate: 'string' } },
       toDOM(node) {
         const app = applicationMentionOf(node);
-        return [
-          'span',
-          { class: 'mention-chip reference-chip', 'data-application-mention': app.id },
-          '@' + app.label,
-        ];
+        const attrs = { class: 'mention-chip reference-chip', 'data-application-mention': app.id };
+        const icon = appIcon(app.id);
+        // With the app's own icon the name needs no `@`; the model still reads `@name`.
+        return icon
+          ? [
+              'span',
+              attrs,
+              ['img', { class: 'reference-chip-icon', src: icon, alt: '', draggable: 'false' }],
+              app.label,
+            ]
+          : ['span', attrs, '@' + app.label];
       },
     },
     resourceMention: {
