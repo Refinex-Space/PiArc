@@ -19,7 +19,7 @@ def notices(manifest, triple, out, recipe):
     packages = {(p["name"], p["version"]): p for p in metadata["packages"]}
     lock = tomllib.loads(manifest.with_name("Cargo.lock").read_text())
     sums = {(p["name"], p["version"]): p.get("checksum") for p in lock["package"]}
-    graph = subprocess.check_output(["cargo", "tree", *cmd, "-p", "cua-driver", "-e", "normal,build",
+    graph = subprocess.check_output(["cargo", "tree", "--color", "never", *cmd, "-p", "cua-driver", "-e", "normal,build",
                                     "--target", triple, "--prefix", "none", "--format", "{p}"], text=True)
     keys = sorted({tuple(line.split(" (")[0].split(" v", 1)) for line in graph.splitlines()})
     source = manifest.parents[3]

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,5 +67,68 @@ describe('pinned Cua Driver sources', () => {
     expect(result.stderr).toBe('');
     expect(result.status).toBe(0);
     expect(readFileSync(path.join(out, 'a.rs'), 'utf8')).toBe('one\nthree\n');
+  });
+
+  it('collects each license once when Cargo colors repeated dependencies', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'piarc driver notices-'));
+    dirs.push(root);
+    const source = path.join(root, 'upstream');
+    const workspace = path.join(source, 'libs', 'cua-driver', 'rust');
+    const recipe = path.join(root, 'recipe');
+    const out = path.join(root, 'out');
+    for (const { name, relative, dependencies } of [
+      {
+        name: 'cua-driver',
+        relative: '',
+        dependencies: 'branch = { path = "branch" }\nshared = { path = "shared" }',
+      },
+      { name: 'branch', relative: 'branch', dependencies: 'shared = { path = "../shared" }' },
+      { name: 'shared', relative: 'shared', dependencies: 'leaf = { path = "../leaf" }' },
+      { name: 'leaf', relative: 'leaf', dependencies: '' },
+    ]) {
+      const crate = path.join(workspace, relative);
+      mkdirSync(path.join(crate, 'src'), { recursive: true });
+      writeFileSync(path.join(crate, 'src', 'lib.rs'), '');
+      writeFileSync(
+        path.join(crate, 'Cargo.toml'),
+        `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2024"\nlicense = "MIT"\n[dependencies]\n${dependencies}\n`,
+      );
+    }
+    writeFileSync(path.join(source, 'LICENSE.md'), 'Fixture license');
+    mkdirSync(path.join(recipe, 'licenses'), { recursive: true });
+    writeFileSync(path.join(recipe, 'source.json'), '{"commit":"fixture"}');
+    writeFileSync(path.join(recipe, 'licenses', 'sources.json'), '[]');
+    mkdirSync(out);
+    const manifest = path.join(workspace, 'Cargo.toml');
+    const lock = spawnSync(
+      'cargo',
+      ['generate-lockfile', '--offline', '--manifest-path', manifest],
+      {
+        encoding: 'utf8',
+      },
+    );
+    expect(lock.status, lock.stderr).toBe(0);
+    const script = [
+      'import re, subprocess, sys',
+      'from pathlib import Path',
+      'from unittest.mock import patch',
+      'sys.path.insert(0, sys.argv[1])',
+      'from computer_driver_notices import notices',
+      'cargo = subprocess.check_output',
+      'def registry_style(args, **options):',
+      '    result = cargo(args, **options)',
+      // Registry dependencies have no path between the version and the repeat marker.
+      '    return re.sub(r"(?m)^(shared v0\\.1\\.0) \\([^\\n]*?\\)(?= |$)", r"\\1", result) if args[1] == "tree" else result',
+      'with patch("computer_driver_notices.subprocess.check_output", registry_style):',
+      '    notices(Path(sys.argv[2]), "aarch64-pc-windows-msvc", Path(sys.argv[3]), Path(sys.argv[4]))',
+    ].join('\n');
+    const result = spawnSync(python, ['-I', '-c', script, here, manifest, out, recipe], {
+      encoding: 'utf8',
+      env: { ...process.env, CARGO_TERM_COLOR: 'always' },
+    });
+    expect(result.status, result.stderr).toBe(0);
+    const components = readFileSync(path.join(out, 'components.json'), 'utf8');
+    expect(components.match(/"package": "shared@0\.1\.0"/gu)).toHaveLength(1);
+    expect(components).toContain('"package": "leaf@0.1.0"');
   });
 });
