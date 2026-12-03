@@ -61,8 +61,11 @@ test('two configured endpoints complete tool turns; a text-only model refuses an
   await page.getByTestId('model-switch-confirm').click();
   await expect(page.getByTestId('session-model')).toContainText('second');
   await page.keyboard.press(`${mod}+Shift+KeyE`);
-  await expect(page.getByTestId('menu-effort-off')).toBeVisible();
-  await expect(page.getByTestId('menu-effort-high')).toHaveCount(0);
+  const effortSlider = page.getByRole('slider', { name: 'Effort' });
+  await expect(effortSlider).toBeVisible();
+  await expect(effortSlider).toHaveAttribute('aria-valuetext', 'Off');
+  await expect(effortSlider).toHaveAttribute('max', '0');
+  await expect(effortSlider).toBeDisabled();
   await page.keyboard.press('Escape');
 
   await page.getByTestId('composer-input').evaluate((target) => {

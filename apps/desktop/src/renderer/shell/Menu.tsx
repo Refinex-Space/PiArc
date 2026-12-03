@@ -32,6 +32,9 @@ export type MenuItem = {
   readonly hint?: string;
   readonly tooltip?: string;
   readonly shortcut?: string;
+  readonly valueLabel?: string;
+  readonly dividerBefore?: boolean;
+  readonly opensDialog?: boolean;
   /** A submenu the filter searches: a query lists its matching items in its place, each with
    * this item's label in front of its hint (and this item's icon when it has none). */
   readonly searchable?: boolean;
@@ -65,9 +68,9 @@ export function useMenu() {
     openAt: (x: number, y: number, anchor?: HTMLElement) => {
       setOpen(anchor ? { x, y, anchor } : { x, y });
     },
-    openAbove: (button: HTMLElement) => {
+    openAbove: (button: HTMLElement, end = false) => {
       const rect = button.getBoundingClientRect();
-      setOpen({ x: rect.left, y: rect.top - 4, above: true });
+      setOpen({ x: end ? rect.right : rect.left, y: rect.top - 4, above: true, end });
     },
     /** Under `button`, the menu's right edge on the button's, whatever the menu's width. */
     openBelowEnd: (button: HTMLElement) => {
@@ -84,6 +87,8 @@ export function MenuPopup({
   numbered = false,
   heading,
   filterLabel,
+  filterIcon,
+  emptyLabel,
   branch,
   backLabel,
   onClose,
@@ -95,6 +100,8 @@ export function MenuPopup({
   readonly at: MenuPoint;
   readonly heading?: string;
   readonly filterLabel?: string;
+  readonly filterIcon?: ReactNode;
+  readonly emptyLabel?: string;
   readonly backLabel?: string;
   readonly branch?: {
     readonly group: string;
@@ -301,8 +308,9 @@ export function MenuPopup({
       }
       case 'ArrowRight': {
         const item = items[active];
-        if (!item?.submenu) return;
-        openChild(item, active, 'key');
+        if (item?.opensDialog) run(item);
+        else if (item?.submenu) openChild(item, active, 'key');
+        else return;
         break;
       }
       case 'ArrowLeft':
@@ -345,18 +353,33 @@ export function MenuPopup({
   };
   const ChildMenu = child?.replacesParent ? CompactSubmenu : MenuPopup;
   const activeId = items[active] ? `${id}-${String(active)}` : undefined;
+  const searchField = filterLabel !== undefined && (
+    <input
+      ref={filter}
+      className="menu-filter"
+      aria-label={filterLabel}
+      placeholder={filterLabel}
+      value={query}
+      onChange={(event) => {
+        setQuery(event.target.value);
+        setActive(0);
+        setChild(undefined);
+      }}
+    />
+  );
   const rows = items.map((item, i) => (
     <div
       key={item.id}
       id={`${id}-${String(i)}`}
       role="menuitem"
+      data-divider-before={item.dividerBefore}
       data-tooltip={item.tooltip}
       aria-description={item.tooltip}
       tabIndex={-1}
       aria-disabled={item.disabled === true ? true : undefined}
       aria-describedby={item.hint === undefined ? undefined : `${id}-${String(i)}-hint`}
       className={`menu-item${i === active ? ' is-active' : ''}${item.danger === true ? ' is-danger' : ''}${item.disabled === true ? ' is-disabled' : ''}`}
-      aria-haspopup={item.submenu ? 'menu' : undefined}
+      aria-haspopup={item.submenu ? 'menu' : item.opensDialog ? 'dialog' : undefined}
       aria-expanded={item.submenu ? child?.id === item.id : undefined}
       aria-current={item.selected === true ? 'true' : undefined}
       data-testid={item.testId ?? `menu-${item.id}`}
@@ -374,8 +397,9 @@ export function MenuPopup({
       <span className="menu-item-line">
         {item.icon}
         <span className="menu-item-text">{item.label}</span>
+        {item.valueLabel && <span className="menu-item-value">{item.valueLabel}</span>}
         {item.selected === true && <CheckIcon />}
-        {item.submenu && <ChevronRightIcon />}
+        {(item.submenu !== undefined || item.opensDialog) && <ChevronRightIcon />}
         {item.shortcut && (
           <span className="menu-shortcut" aria-hidden="true">
             {item.shortcut}
@@ -410,23 +434,22 @@ export function MenuPopup({
         data-testid={testId}
         aria-activedescendant={filterLabel === undefined ? activeId : undefined}
       >
-        {filterLabel !== undefined && (
-          <input
-            ref={filter}
-            className="menu-filter"
-            aria-label={filterLabel}
-            placeholder={filterLabel}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-              setChild(undefined);
-            }}
-          />
+        {filterIcon ? (
+          <div className="menu-search-strip">
+            {filterIcon}
+            {searchField}
+          </div>
+        ) : (
+          searchField
         )}
         {heading !== undefined && (
           <div className="menu-heading" role="presentation">
             {heading}
+          </div>
+        )}
+        {emptyLabel && needle && !items.length && (
+          <div className="menu-empty" role="status">
+            {emptyLabel}
           </div>
         )}
         {filterLabel !== undefined ? (
@@ -542,7 +565,7 @@ export function ChoiceButton({
         className={`choice-button ${className}`}
         title={label}
         aria-label={valueLabel === undefined ? undefined : choiceName(valueLabel, label)}
-        aria-haspopup="menu"
+        aria-haspopup={filterLabel ? 'dialog' : 'menu'}
         aria-expanded={menu.open !== null}
         disabled={disabled}
         value={value}

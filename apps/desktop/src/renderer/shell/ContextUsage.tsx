@@ -51,7 +51,7 @@ function Ring({ percent }: { readonly percent: number }) {
 
 /** The environment bar's ring; it opens the context card. */
 export function UsageRing({ sessionId }: { readonly sessionId: string }) {
-  const t = useT();
+  const { t, format } = useApp();
   const usage = useContextUsage(sessionId);
   const percent = usage === undefined ? undefined : percentOf(usage);
   const level = levelOf(percent);
@@ -61,6 +61,17 @@ export function UsageRing({ sessionId }: { readonly sessionId: string }) {
       : level === 'normal'
         ? t('context.ring', { percent })
         : t(level === 'warning' ? 'context.ring.warning' : 'context.ring.critical', { percent });
+  const compact = { notation: 'compact', maximumSignificantDigits: 3 } as const;
+  const summary =
+    usage && percent !== undefined
+      ? [
+          t('context.ring.share', { used: percent, remaining: 100 - percent }),
+          t('context.ring.tokens', {
+            used: format.number(usage.tokens, compact),
+            total: format.number(usage.contextWindow, compact),
+          }),
+        ].join('\n')
+      : t('context.ring.unknown');
   return (
     <button
       type="button"
@@ -69,7 +80,11 @@ export function UsageRing({ sessionId }: { readonly sessionId: string }) {
       data-level={level}
       data-percent={percent ?? ''}
       aria-label={label}
-      data-tooltip={label}
+      aria-description={percent === undefined ? undefined : summary}
+      data-tooltip-title={t(
+        usage?.source === 'estimate' ? 'context.ring.estimatedWindow' : 'context.ring.window',
+      )}
+      data-tooltip={summary}
       onClick={() => {
         showPanel('context');
       }}

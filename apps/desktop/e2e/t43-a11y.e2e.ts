@@ -949,6 +949,10 @@ test.describe('failures, compaction, reminders and model dialogs', () => {
     );
     await checkState(page, 'row:contextCompaction');
 
+    await page.getByTestId('session-effort').click();
+    await expect(page.getByRole('slider', { name: 'Effort' })).toBeVisible();
+    await checkState(page, 'dialog:reasoning-effort');
+    await page.keyboard.press('Escape');
     await page.keyboard.press(`${MOD}+Shift+KeyI`);
     await page.getByTestId('model-option-piarc-mock/mock-small').click();
     await expect(page.getByTestId('model-switch-confirm')).toBeVisible();

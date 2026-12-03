@@ -485,6 +485,12 @@ export const A11Y_STATES = [
     note: '/output-style',
   },
   {
+    id: 'dialog:reasoning-effort',
+    area: 'dialog',
+    source: 'shell/ComposerModelPicker.tsx',
+    note: 'the model’s supported reasoning levels',
+  },
+  {
     id: 'dialog:model-switch',
     area: 'dialog',
     source: 'shell/ModelMenus.tsx',

@@ -41,6 +41,8 @@ test('the mascot moves, holds still when motion is reduced, and the line picks t
   // The project in the line opens the project menu, searchable; picking one switches the page.
   await page.getByTestId('home-greeting-project').click();
   await expect(page.getByRole('menu')).toBeVisible();
+  await expect(line.getByRole('dialog')).toHaveCSS('box-shadow', 'none');
+  await expect(line.getByRole('dialog')).toHaveCSS('border-top-width', '1px');
   await page.screenshot({ path: testInfo.outputPath('home-project-menu.png') });
   await page.keyboard.type('other');
   await page.getByRole('menuitem', { name: 'other project' }).click();

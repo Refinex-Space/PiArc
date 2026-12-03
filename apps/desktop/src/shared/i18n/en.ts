@@ -421,6 +421,7 @@ export const en = {
   'models.label': 'Model',
   'models.effort': 'Effort',
   'models.default': 'Automatic',
+  'models.noMatches': 'No matching models',
   'models.search': 'Find a model',
   'models.empty': 'No available models',
   'models.manage': 'Configure providers',
@@ -538,6 +539,10 @@ export const en = {
   'context.ring.warning':
     'Context {percent, number}% used: the conversation will be compacted soon',
   'context.ring.critical': 'Context {percent, number}% used: compact the conversation now',
+  'context.ring.window': 'Context window',
+  'context.ring.estimatedWindow': 'Context window · Estimated',
+  'context.ring.share': '{used, number}% used ({remaining, number}% remaining)',
+  'context.ring.tokens': '{used} of {total} tokens',
   'context.ring.unknown': 'Context usage not measured yet',
   'context.percent': '{percent, number}% used',
   'context.tokens': '{tokens, number} of {window, number} tokens',

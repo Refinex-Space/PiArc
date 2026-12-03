@@ -15,7 +15,8 @@ import { useStore, useWorkspaces } from '../store/hooks.js';
 import { ComputerIcon, FolderIcon, GitBranchIcon } from './icons.js';
 import { Mascot } from './Mascot.js';
 import { ChoiceButton, type MenuItem } from './Menu.js';
-import { keyOf, modelChoiceItems, useModelCatalog, type Effort } from './model-catalog.js';
+import { ComposerModelPicker } from './ComposerModelPicker.js';
+import { keyOf, useModelCatalog, type Effort } from './model-catalog.js';
 import { permissionChoices } from './PermissionModeMenu.js';
 import { reason } from './errors.js';
 import { StartDeclined, startSession } from './start-session.js';
@@ -258,47 +259,7 @@ function HomeForm({
         if (seq === commandsRequest.current) setError(reason(cause));
       });
   };
-  const shownEffort = effort ?? catalog?.effort;
-  const effortLabel = shownEffort ? t(`models.effort.${shownEffort}`) : t('models.effort');
   const modeLabel = mode ? t(`approval.mode.${mode}`) : t('home.modeDefault');
-  const modelLabel = resolved?.name ?? t('workbench.modelAuto');
-  const effortItems = (resolved?.efforts ?? []).map((level) => ({
-    id: `effort-${level}`,
-    label: t(`models.effort.${level}`),
-    selected: level === (effort ?? catalog?.effort),
-    run: () => {
-      setEffort(level);
-    },
-  }));
-  const modelItems: MenuItem[] = [
-    {
-      id: 'auto-model',
-      label: t('models.default'),
-      selected: !model,
-      run: () => {
-        setModelKey('');
-        setEffort(undefined);
-      },
-    },
-    ...modelChoiceItems(
-      catalog,
-      (m) => keyOf(m) === modelKey,
-      (m) => {
-        setModelKey(keyOf(m));
-        setEffort(undefined);
-      },
-    ),
-    ...(effortItems.length > 1
-      ? [{ id: 'effort', label: t('models.effort'), submenu: effortItems }]
-      : []),
-    {
-      id: 'manage-models',
-      label: t('models.manage'),
-      run: () => {
-        void window.piarc.openSettings('providers');
-      },
-    },
-  ];
   return (
     <section className="home workbench-home" data-testid="home" data-starting={echo !== undefined}>
       <div className="environment-stage">
@@ -433,51 +394,44 @@ function HomeForm({
             </ChoiceButton>
           }
           trailing={
-            <>
-              {catalog?.models.length === 0 ? (
-                // ADR-0110: no model anywhere yet; this opens the guide's "Connect a model".
-                <button
-                  type="button"
-                  className="choice-button composer-model home-connect-model"
-                  data-testid="home-connect-model"
-                  disabled={busy}
-                  onClick={() => {
-                    ui.openOnboarding('home');
-                  }}
-                >
-                  {t('home.connectModel')}
-                </button>
-              ) : (
-                <ChoiceButton
-                  label={t('models.label')}
-                  className="composer-model"
-                  items={modelItems}
-                  heading={t('models.label')}
-                  filterLabel={t('models.search')}
-                  buttonRef={modelButton}
-                  valueLabel={modelLabel}
-                  disabled={!workspace || busy}
-                  onOpen={() => {
-                    setCatalogRequested(workspace);
-                  }}
-                  testId="home-model"
-                >
-                  {modelLabel}
-                </ChoiceButton>
-              )}
-              {resolved && resolved.efforts.length > 1 && (
-                <ChoiceButton
-                  label={t('models.effort')}
-                  className="composer-effort"
-                  disabled={busy}
-                  heading={t('models.effort')}
-                  items={effortItems}
-                  valueLabel={effortLabel}
-                >
-                  {effortLabel}
-                </ChoiceButton>
-              )}
-            </>
+            catalog?.models.length === 0 ? (
+              // ADR-0110: no model anywhere yet; this opens the guide's "Connect a model".
+              <button
+                type="button"
+                className="choice-button composer-model home-connect-model"
+                data-testid="home-connect-model"
+                disabled={busy}
+                onClick={() => {
+                  ui.openOnboarding('home');
+                }}
+              >
+                {t('home.connectModel')}
+              </button>
+            ) : (
+              <ComposerModelPicker
+                catalog={catalog}
+                current={resolved}
+                selected={model}
+                effort={effort ?? catalog?.effort}
+                disabled={!workspace || busy}
+                modelButton={modelButton}
+                onOpen={() => {
+                  setCatalogRequested(workspace);
+                }}
+                onDefault={() => {
+                  setModelKey('');
+                  setEffort(undefined);
+                }}
+                onModel={(choice) => {
+                  setModelKey(keyOf(choice));
+                  setEffort(undefined);
+                }}
+                onEffort={(level) => {
+                  setEffort(level);
+                  return true;
+                }}
+              />
+            )
           }
           above={
             (error ?? catalogFailure) && (

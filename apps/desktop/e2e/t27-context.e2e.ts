@@ -34,6 +34,12 @@ test('usage ring levels, the context card and both ways to compact', async ({
   await expect(ring).toHaveAttribute('data-percent', '10');
   await expect(ring).toHaveAttribute('data-level', 'normal');
 
+  await ring.hover();
+  const tip = page.locator('.tooltip[data-placed="true"]');
+  await expect(tip).toContainText('Context window');
+  await expect(tip).toContainText('10% used (90% remaining)');
+  await expect(tip).toContainText('20K of 200K tokens');
+
   await send(page, 'Second question');
   await idle(page);
   await expect(ring).toHaveAttribute('data-percent', '75');

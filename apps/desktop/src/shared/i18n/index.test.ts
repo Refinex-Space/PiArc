@@ -143,6 +143,8 @@ describe('i18n', () => {
             limit: '5 MiB',
             event: 'Stop',
             percent: 75,
+            used: 75,
+            remaining: 25,
             tokens: 150_000,
             window: 200_000,
             threshold: 182_904,
