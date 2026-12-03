@@ -3,6 +3,11 @@
 // lacks, drawn here on the same grid. Toolbars may thin the stroke to 1 in CSS. Model providers
 // show their brand marks (`ProviderMark`, ADR-0107), generated from design/brand/providers/.
 import {
+  AudioLines,
+  Film,
+  Pause,
+  Volume2,
+  VolumeX,
   AppWindow,
   Archive,
   ArrowDown,
@@ -346,6 +351,42 @@ export const CloseGlyph = CloseIcon;
 export const TerminalGlyph = glyph(SquareTerminal);
 export const FileGlyph = glyph(FileText);
 export const ImageGlyph = glyph(Image);
+export const AudioGlyph = glyph(AudioLines);
+export const VideoGlyph = glyph(Film);
+export const PauseGlyph = glyph(Pause);
+export const VolumeGlyph = glyph(Volume2);
+export const MutedGlyph = glyph(VolumeX);
+/** A ten-second seek, distinguished from a track change or a reset. */
+export function SeekTenGlyph({ forward = false }: { forward?: boolean }) {
+  return (
+    <svg
+      className="icon seek-ten"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        transform={forward ? 'translate(24 0) scale(-1 1)' : undefined}
+        d="M9 2.5 5.5 6 9 8.7 M5.9 6.1 A8.8 8.8 0 1 1 3.3 13"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <path
+        d="m8.1 12.2 1.6-1.1v5.6m3.8-5.6c-1.25 0-1.85 1.15-1.85 2.8s.6 2.8 1.85 2.8 1.85-1.15 1.85-2.8-.6-2.8-1.85-2.8z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 export const SearchGlyph = SearchIcon;
 export const GlobeGlyph = GlobeIcon;
 export const PlugGlyph = glyph(Plug);

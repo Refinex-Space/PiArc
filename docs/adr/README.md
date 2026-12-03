@@ -152,3 +152,4 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0133](0133-prompt-predictions.md) | 回合后的智能提示词预测 | 已接受 |
 | [0134](0134-default-prompt-predictions.md) | 智能提示词预测默认启用 | 已接受 |
 | [0135](0135-terminal-context-shortcut.md) | 终端命令片段的上下文快捷键 | 已接受（修订 0051 第 8 条） |
+| [0136](0136-reply-media-previews.md) | 主会话回复中的远程媒体预览 | 已接受（修订 0080 第 3 条） |

@@ -51,6 +51,7 @@ pub mod ssrf;
 pub use connect::ProxyTunnels;
 pub use convert::{Content, Format};
 pub use error::FetchError;
+pub use fetch::media::{MediaKind, MediaPart};
 pub use fetch::{
     Call, Fetched, Fetcher, Method, Outcome, Reach, Reply, Resolve, SystemResolver, parse_target,
     rule_host,

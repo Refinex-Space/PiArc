@@ -56,6 +56,7 @@ mod plugins;
 mod project_files;
 mod provider_settings;
 mod removal;
+mod reply_media;
 mod session;
 mod skills;
 mod snapshot;

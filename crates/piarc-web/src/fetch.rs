@@ -5,6 +5,8 @@
 //! [`Fetcher::call`] sends one request of another kind (`http` hooks, search services) through
 //! the same connection code: to an address the user configured it skips the address check
 //! ([`Reach::Configured`]), and it never follows a redirect.
+pub mod media;
+
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -147,6 +149,7 @@ pub struct Fetcher {
 struct Response {
     status: StatusCode,
     location: Option<String>,
+    content_range: Option<String>,
     content_type: Option<String>,
     body: Vec<u8>,
     truncated: bool,
@@ -491,6 +494,7 @@ impl Fetcher {
             }
             let status = response.status();
             let location = header(LOCATION);
+            let content_range = header(http::header::CONTENT_RANGE);
             let content_type = header(CONTENT_TYPE);
             let mut body = response.into_body();
             let mut bytes = Vec::new();
@@ -513,6 +517,7 @@ impl Fetcher {
             Ok(Response {
                 status,
                 location,
+                content_range,
                 content_type,
                 body: bytes,
                 truncated,

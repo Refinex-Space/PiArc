@@ -120,6 +120,7 @@ const PIARC_API_SNAPSHOT = [
   'removeSessionWorktree',
   'removeWorkspace',
   'renameSession',
+  'replyMediaPreview',
   'requestTerminalFrame',
   'resendSnapshots',
   'resumeSession',

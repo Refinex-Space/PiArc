@@ -18,6 +18,7 @@ import {
 import { DOCUMENT_SCHEME, ProjectPreviews } from './core/project-preview.js';
 import { registerProjectWatch } from './core/project-file-watch.js';
 import { registerMarkdownImageHandlers } from './core/markdown-images.js';
+import { registerReplyMedia, replyMediaResponse } from './core/reply-media.js';
 import { registerSessionImageHandlers } from './core/session-images.js';
 import { registerProjectFileHandlers } from './core/project-files-ipc.js';
 import { registerEventHandlers } from './core/event-ipc.js';
@@ -580,12 +581,17 @@ function start(dirs: DataDirs): void {
           'mermaid/dist/mermaid.min.js',
         )
       : path.join(diagramFolder, 'engine.js');
-    previews = new ProjectPreviews(core.runtime, diagramAssets(diagramFolder, diagramEngine));
+    previews = new ProjectPreviews(
+      core.runtime,
+      diagramAssets(diagramFolder, diagramEngine),
+      (req) => replyMediaResponse(req, core.runtime),
+    );
     previews.register(registerHandler, terminalOwners);
     registerProjectWatch(registerHandler, core.runtime);
     registerMarkdownImageHandlers(registerHandler, core.runtime, terminalOwners, () =>
       appShell.t(),
     );
+    registerReplyMedia(registerHandler);
     registerSessionImageHandlers(registerHandler, dirs.data, () => appShell.t());
     registerProjectFileHandlers(registerHandler, core.runtime, terminalOwners, (child) =>
       toolWindows?.fileOwner(child),

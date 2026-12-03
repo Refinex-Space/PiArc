@@ -524,6 +524,10 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.sessionAttachmentAction, id, grant, action, name)
       .then((s: unknown) => expectString(s)),
+  replyMediaPreview: (id, source, kind, release) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.replyMediaPreview, id, source, kind, release)
+      .then((s: unknown) => expectString(s)),
   sessionImage: (id, blob, release) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.sessionImage, id, blob, ...(release === undefined ? [] : [release]))

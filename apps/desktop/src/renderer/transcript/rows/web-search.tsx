@@ -1,23 +1,20 @@
 // A WebSearch call (T38): the query, the backend that answered and the sources. A source opens
 // only through the main process's confirmation (`window.piarc.openExternal`, architecture
 // section 8.5), never in the app window.
+import { useContext, useId, useState } from 'react';
+import { ReferenceFace, referenceIcons } from '../markdown/ReferenceFace.js';
+import { referenceKind, type ReferenceKind } from '../markdown/reference.js';
+import { ReplyMedia, ReplyMediaReady } from '../markdown/ReplyMedia.js';
+import { revealBidi } from '../reveal.js';
 import type { Item, WebSearchSource } from '@piarc/protocol';
 
 import { useT } from '../../app/app-context.js';
 import { safeHref } from '../markdown/text.js';
-import { useExpanded } from '../services.js';
+import { TranscriptContext, useExpanded } from '../services.js';
 import { StepRow, type StepState } from './parts.js';
 import { ReviewNote } from './review.js';
 
 type WebSearchItem = Extract<Item, { type: 'webSearch' }>;
-
-function hostOf(url: string): string {
-  try {
-    return new URL(url).host || url;
-  } catch {
-    return url;
-  }
-}
 
 function open(url: string): void {
   window.piarc.openExternal(url).catch((error: unknown) => {
@@ -25,28 +22,131 @@ function open(url: string): void {
   });
 }
 
-function Source({ source }: { readonly source: WebSearchSource }) {
-  // The address comes from the search backend: only what a Markdown link may open (R5).
-  const href = safeHref(source.url);
+function Results({
+  sources,
+  complete,
+}: {
+  sources: readonly WebSearchSource[];
+  complete: boolean;
+}) {
+  const t = useT(),
+    session = useContext(TranscriptContext)?.fileLinks?.sessionId,
+    id = useId();
+  const [chosen, setChosen] = useState<ReferenceKind>('web');
+  const entries = sources.map((source) => {
+    const href = safeHref(source.url),
+      url = href ? new URL(href) : undefined;
+    return { source, href, url, kind: referenceKind(url?.pathname ?? '') };
+  });
+  const kinds = (['web', 'image', 'document', 'audio', 'video'] as const).filter((k) =>
+    entries.some((e) => e.kind === k),
+  );
+  const current = kinds.includes(chosen) ? chosen : kinds[0];
   return (
-    <li className="web-search-source" data-testid="web-search-source">
-      {href === null ? (
-        <span title={source.url}>{source.title}</span>
-      ) : (
-        <a
-          className="md-link"
-          href={href}
-          title={href}
-          onClick={(event) => {
-            event.preventDefault();
-            open(href);
-          }}
+    <div className="web-search-results">
+      {kinds.length > 1 && (
+        <div className="search-kinds" aria-label={t('transcript.webSearch.sources')} role="tablist">
+          {kinds.map((kind, i) => {
+            const Icon = referenceIcons[kind];
+            return (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={kind === current}
+                tabIndex={kind === current ? 0 : -1}
+                id={id + kind}
+                aria-controls={id + 'results'}
+                key={kind}
+                onClick={() => {
+                  setChosen(kind);
+                }}
+                onKeyDown={(e) => {
+                  const next =
+                    e.key === 'Home'
+                      ? 0
+                      : e.key === 'End'
+                        ? kinds.length - 1
+                        : e.key === 'ArrowRight'
+                          ? (i + 1) % kinds.length
+                          : e.key === 'ArrowLeft'
+                            ? (i + kinds.length - 1) % kinds.length
+                            : -1;
+                  const target = kinds[next];
+                  if (!target) return;
+                  e.preventDefault();
+                  setChosen(target);
+                  e.currentTarget.ownerDocument.getElementById(id + target)?.focus();
+                }}
+              >
+                <Icon size={16} />
+                {t(('reply.reference.' + kind) as `reply.reference.${ReferenceKind}`)}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      <div
+        role={kinds.length > 1 ? 'tabpanel' : undefined}
+        aria-labelledby={kinds.length > 1 ? id + String(current) : undefined}
+        id={id + 'results'}
+      >
+        <ol
+          className="web-search-sources"
+          data-kind={current}
+          aria-label={t('transcript.webSearch.sources')}
         >
-          {source.title}
-        </a>
-      )}{' '}
-      <span className="web-search-host">{hostOf(source.url)}</span>
-    </li>
+          {entries
+            .filter((e) => e.kind === current)
+            .map(({ source, href, url, kind }, i) => {
+              const face = (
+                <ReferenceFace
+                  kind={kind}
+                  title={revealBidi(source.title)}
+                  source={url?.host ?? ''}
+                  excerpt={source.snippet}
+                />
+              );
+              return (
+                <li
+                  key={String(i) + source.url}
+                  className="web-search-source"
+                  data-testid="web-search-source"
+                >
+                  {href &&
+                  url?.protocol === 'https:' &&
+                  session &&
+                  (kind === 'audio' || kind === 'video' || kind === 'image') ? (
+                    <ReplyMediaReady.Provider value={complete}>
+                      <ReplyMedia
+                        source={href}
+                        label={revealBidi(source.title || url.host)}
+                        kind={kind}
+                        onOpen={() => {
+                          open(href);
+                        }}
+                      />
+                    </ReplyMediaReady.Provider>
+                  ) : href ? (
+                    <a
+                      className="search-result-link"
+                      href={href}
+                      title={revealBidi(href)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        open(href);
+                      }}
+                    >
+                      {face}
+                    </a>
+                  ) : (
+                    <span>{face}</span>
+                  )}
+                </li>
+              );
+            })}
+        </ol>
+      </div>
+    </div>
   );
 }
 
@@ -91,11 +191,7 @@ export function WebSearchCard({ id, item }: { readonly id: string; readonly item
       >
         <ReviewNote review={item.review} />
         {sources.length > 0 ? (
-          <ol className="web-search-sources" aria-label={t('transcript.webSearch.sources')}>
-            {sources.map((source, n) => (
-              <Source key={`${String(n)}:${source.url}`} source={source} />
-            ))}
-          </ol>
+          <Results sources={sources} complete={item.status === 'completed'} />
         ) : item.status === 'completed' ? (
           <div className="step-note web-search-empty">{t('transcript.webSearch.none')}</div>
         ) : null}

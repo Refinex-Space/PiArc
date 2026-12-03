@@ -131,3 +131,5 @@ ADR-0013 的触发条件"威胁模型中的某项对策必须放松 Electron 安
 - T12：应用标识（D2）确定后，协议名 `app` 与 bundle id（当前为打包工具默认的 `com.github.Electron`）随之确定；签名与安装包。
 - T18：替换 Electron 默认菜单；权限放行清单按功能需要增加时，在 `PERMISSION_ALLOWLIST` 中写理由并补用例。
 - T45：第 6 节第 2 条（I10）。
+
+ADR-0136 的 `replyMediaPreview` 仅在受信窗口的顶层页面签发或释放媒体地址。原始 HTTPS 请求由 Core 校验目标和媒体类型，工作台的 CSP 与 Electron 权限保持原规则。

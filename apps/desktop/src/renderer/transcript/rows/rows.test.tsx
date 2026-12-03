@@ -486,6 +486,94 @@ describe('P0 row types', () => {
     expect(root.textContent).toContain('Data');
   });
 
+  it('displays reply media using session previews and leaves URLs out of media elements', async () => {
+    const grant = vi.fn((_session: string, _url: string, kind: string, release?: string) =>
+      Promise.resolve(release ? '' : 'piarc-document://reply-media/' + kind),
+    );
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        }
+        disconnect = vi.fn();
+      },
+    );
+    Object.assign(window.piarc, { replyMediaPreview: grant });
+    try {
+      const item: Item = {
+        type: 'agentMessage',
+        itemId: 'media',
+        status: 'completed',
+        text: '![Photo](https://images.example.org/photo)\n\nListen to [Podcast](https://media.example.org/clip.mp3) for the interview.\n\nhttps://media.example.org/movie.mp4',
+      };
+      const root = await render(transcriptOf([{ item }]), ['media'], services(), actions, {
+        sessionId: 's',
+        root: '/work',
+        directory: '',
+      });
+      expect(
+        [...root.querySelectorAll('img, audio, video')].map((el) => el.getAttribute('src')),
+      ).toEqual([
+        'piarc-document://reply-media/image',
+        'piarc-document://reply-media/audio',
+        'piarc-document://reply-media/video',
+      ]);
+      expect(root.querySelector('audio, video')?.hasAttribute('autoplay')).toBe(false);
+    } finally {
+      unmount?.();
+      unmount = undefined;
+      expect(grant.mock.calls.flatMap((args) => args[3] ?? [])).toEqual([
+        'piarc-document://reply-media/image',
+        'piarc-document://reply-media/audio',
+        'piarc-document://reply-media/video',
+      ]);
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(window.piarc, 'replyMediaPreview');
+    }
+  });
+
+  it('shows a standalone reference and search excerpt without fetching a cover or favicon', async () => {
+    const reply: Item = {
+      type: 'agentMessage',
+      itemId: 'references',
+      status: 'completed',
+      text: '[Release guide](https://docs.example.org/manual.pdf#page=14)\n\nRead [the announcement](https://example.org/) for details.',
+    };
+    const search: Item = {
+      type: 'webSearch',
+      itemId: 'results',
+      status: 'completed',
+      tool: 'WebSearch',
+      arguments: {},
+      query: 'release',
+      sources: [
+        {
+          title: 'Release notes',
+          url: 'https://docs.example.org/news',
+          snippet: 'Changes in this release.',
+        },
+      ],
+    };
+    const root = await render(transcriptOf([{ item: reply }, { item: search }]), [
+      'references',
+      'results',
+    ]);
+    const reference = root.querySelector('.reply-reference');
+    expect(reference?.textContent).toContain('Release guide');
+    expect(reference?.textContent).toContain('docs.example.org');
+    expect(reference?.textContent).toContain('14');
+    expect(root.querySelectorAll('.reply-reference')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="web-search-source"]')?.textContent).toContain(
+      'Changes in this release.',
+    );
+    expect(root.querySelector('img, audio, video, iframe')).toBeNull();
+  });
+
   it('compaction notice: reason and tokens before and after', async () => {
     const item: Item = {
       type: 'contextCompaction',

@@ -97,6 +97,7 @@ export const IPC_CHANNELS = {
   attachmentPreview: 'piarc:session.attachmentPreview',
   attachmentStore: 'piarc:session.attachmentStore',
   markdownImage: 'piarc:files.markdownImage',
+  replyMediaPreview: 'piarc:files.replyMediaPreview',
   sessionImage: 'piarc:files.sessionImage',
   sessionAttachmentAction: 'piarc:files.sessionAttachmentAction',
   markdownImageSettings: 'piarc:files.markdownImageSettings',
@@ -791,6 +792,8 @@ export function isRouteKey(value: unknown): value is string {
   );
 }
 
+export type ReplyMediaKind = 'image' | 'audio' | 'video';
+
 /**
  * The API the preload script exposes to the renderer as `window.piarc`. Adding a member
  * means adding a channel above, a handler in the main process, and updating the key
@@ -1146,6 +1149,13 @@ export interface PiarcApi {
    * name, positions }], truncated }` as JSON.
    */
   markdownImage(sessionId: string, document: string, request: ImageInput): Promise<string>;
+  /** Acquire or release a passive preview grant for a public HTTPS reply resource. */
+  replyMediaPreview(
+    sessionId: string,
+    source: string,
+    kind: ReplyMediaKind,
+    release?: string,
+  ): Promise<string>;
   /**
    * A short-lived URL of an image a tool returned in the session (ADR-0093: `blob` is its
    * SHA-256 in the session's blobs); with `release`, gives that URL up and resolves `''`.

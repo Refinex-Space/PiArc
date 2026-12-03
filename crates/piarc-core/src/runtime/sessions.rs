@@ -1090,6 +1090,24 @@ impl CoreRuntime {
         })
     }
 
+    /// Reads passive public media for an open transcript (ADR-0136).
+    ///
+    /// # Errors
+    /// Invalid session, media kind, target, or byte-range request.
+    pub fn reply_media(
+        &self,
+        id: String,
+        url: String,
+        kind: String,
+        range: Option<String>,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        crate::sessions::check_session_id(&id)?;
+        self.on_sessions(done, move |hub| async move {
+            hub.reply_media(id, url, kind, range).await
+        })
+    }
+
     /// Runs a Files panel operation against the directories belonging to this session.
     ///
     /// # Errors

@@ -14,7 +14,7 @@
       ]
     },
     {
-      "text": "Here is the release chart:\n\n![Release chart](chart.svg)\n\nThe logo stays on its site: ![Logo](https://example.com/logo.png)\n\n```mermaid\nflowchart LR\n  C[Client] --> G[Gateway]\n  G --> S[Service]\n  S --> K[(Cache)]\n```\n\nAnd a sequence that does not parse:\n\n```mermaid\nsequenceDiagram\n  A->>: hello\n```"
+      "text": "Here is the release chart:\n\n![Release chart](chart.svg)\n\n[Video clip](clip.webm)\n\nA private image cannot be loaded: ![Logo](https://127.0.0.1/logo.png)\n\n```mermaid\nflowchart LR\n  C[Client] --> G[Gateway]\n  G --> S[Service]\n  S --> K[(Cache)]\n```\n\nAnd a sequence that does not parse:\n\n```mermaid\nsequenceDiagram\n  A->>: hello\n```"
     },
     {
       "text": "Here is the corrected diagram."

@@ -446,6 +446,8 @@ export declare class CoreRuntime {
    * are copied; the caller's buffer is not kept.
    */
   storeAttachment(id: string, name: string, mimeType: string, data: Uint8Array): Promise<string>;
+  /** Reads passive public media for a transcript's short-lived preview address. */
+  replyMedia(id: string, url: string, kind: string, range?: string | null): Promise<string>;
   /** Performs one bounded Files panel operation in the named session's project. */
   projectFiles(sessionId: string, requestJson: string): Promise<string>;
   /** Local Markdown image storage choices and native directory grants. */

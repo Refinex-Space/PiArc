@@ -832,6 +832,25 @@ impl CoreRuntime {
         })
     }
 
+    /// Reads passive public media for a transcript's short-lived preview address.
+    #[napi(
+        ts_return_type = "Promise<string>",
+        ts_args_type = "id: string, url: string, kind: string, range?: string | null",
+        catch_unwind
+    )]
+    pub fn reply_media<'env>(
+        &self,
+        env: &'env Env,
+        id: String,
+        url: String,
+        kind: String,
+        range: Option<String>,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.replyMedia", |core, done| {
+            core.reply_media(id, url, kind, range, done)
+        })
+    }
+
     /// Performs one bounded Files panel operation in the named session's project.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
     pub fn project_files<'env>(

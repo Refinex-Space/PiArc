@@ -4,7 +4,7 @@
 // tmp/evidence/<task>/gallery/<label>/ (label from PIARC_GALLERY_LABEL, default `current`);
 // PIARC_GALLERY_SECTIONS (comma-separated) and PIARC_GALLERY_QUICK=1 (light and dark, comfortable,
 // English) narrow a run while iterating. Each state is also checked for horizontal overflow.
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -315,7 +315,7 @@ sessionTest(
   },
 );
 
-// Images and diagrams in a real reply (ADR-0080): a project image inline, a remote one as a card,
+// Images and diagrams in a real reply (ADR-0080): a project image inline, a private target kept as a source link,
 // a Mermaid diagram drawn with its tools and one that cannot be drawn with its fix; the image a
 // Read returned shows under the call.
 const CHART = [
@@ -328,10 +328,44 @@ const CHART = [
   '</svg>',
 ].join('');
 
+/** An offline, one-frame WebM in the same codec as the workbench's media element. */
+async function testVideo(page: Page): Promise<Buffer> {
+  const bytes = await page.evaluate(async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 64;
+    canvas.height = 48;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Missing test canvas');
+    const stream = canvas.captureStream(15);
+    const recorder = new MediaRecorder(stream, { mimeType: 'video/webm;codecs=vp8' });
+    const recording = new Promise<Blob>((resolve, reject) => {
+      recorder.ondataavailable = (e) => {
+        resolve(e.data);
+      };
+      recorder.onerror = () => {
+        reject(new Error('Failed to encode the offline video'));
+      };
+    });
+    try {
+      recorder.start();
+      ctx.fillRect(0, 0, 64, 48);
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 250);
+      });
+      recorder.stop();
+      return [...new Uint8Array(await (await recording).arrayBuffer())];
+    } finally {
+      for (const track of stream.getTracks()) track.stop();
+    }
+  });
+  return Buffer.from(bytes);
+}
+
 sessionTest('images and diagrams in a real reply', async ({ app, page, workspaces }) => {
   test.setTimeout(240_000);
   await mkdir(EVIDENCE, { recursive: true });
   const ws = await makeWorkspace(workspaces, 'media 图', { 'chart.svg': CHART });
+  await writeFile(path.join(ws, 'clip.webm'), await testVideo(page));
   await openFolder(page, app, ws);
   await startSession(page, 'Show me the release chart.', 'session-pane-media');
   await focusMain(app);
@@ -342,7 +376,21 @@ sessionTest('images and diagrams in a real reply', async ({ app, page, workspace
   await expect(reply.getByTestId('reply-image')).toHaveAttribute('data-state', 'shown', {
     timeout: 15_000,
   });
-  await expect(reply.getByTestId('remote-image')).toContainText('example.com');
+  const video = reply.locator('.reply-player.is-video');
+  await video.scrollIntoViewIfNeeded();
+  await expect
+    .poll(() => video.locator('video').evaluate((el) => (el as HTMLVideoElement).videoWidth))
+    .toBe(64);
+  await video.locator('.reply-screen').click();
+  await expect(video).toHaveAttribute('role', 'dialog');
+  await expect(video).toHaveJSProperty('popover', 'manual');
+  await page.keyboard.press('Escape');
+  await expect(video).toHaveAttribute('role', 'group');
+  await expect(video.locator('.reply-screen')).toBeFocused();
+  const privateImage = reply.getByTestId('remote-image');
+  await privateImage.scrollIntoViewIfNeeded();
+  await expect(privateImage).toContainText('127.0.0.1');
+  await expect(privateImage.locator('[data-failed=true]')).toBeVisible();
   const diagrams = reply.getByTestId('md-diagram');
   await expect(diagrams.first()).toHaveAttribute('data-state', 'drawn', { timeout: 20_000 });
   await expect(diagrams.last()).toHaveAttribute('data-state', 'failed');

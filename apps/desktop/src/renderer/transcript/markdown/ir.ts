@@ -23,7 +23,7 @@ export type Span =
       readonly children: readonly Span[];
     }
   | {
-      /** Images are never loaded: they render as a link to their source. */
+      /** The owning surface decides how to display this image reference. */
       readonly kind: 'image';
       readonly documentSource?: string;
       readonly href: string | null;
