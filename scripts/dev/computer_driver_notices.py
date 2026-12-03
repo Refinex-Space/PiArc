@@ -14,12 +14,15 @@ def notices(manifest, triple, out, recipe):
     fallback = {key: row["files"] for row in json.loads((recipe / "licenses/sources.json").read_text())
                 for key in row["packages"]}
     cmd = ["--locked", "--manifest-path", str(manifest)]
+    # The target tree includes build dependencies compiled for Cargo's host platform.
+    cargo_version = subprocess.check_output(["cargo", "-vV"], text=True)
+    host = next(line.removeprefix("host: ") for line in cargo_version.splitlines() if line.startswith("host: "))
     metadata = json.loads(subprocess.check_output(["cargo", "metadata", *cmd, "--format-version", "1",
-                                                    "--filter-platform", triple]))
+                                                    "--filter-platform", triple, "--filter-platform", host]))
     packages = {(p["name"], p["version"]): p for p in metadata["packages"]}
     lock = tomllib.loads(manifest.with_name("Cargo.lock").read_text())
     sums = {(p["name"], p["version"]): p.get("checksum") for p in lock["package"]}
-    graph = subprocess.check_output(["cargo", "tree", *cmd, "-p", "cua-driver", "-e", "normal,build",
+    graph = subprocess.check_output(["cargo", "tree", "--color", "never", *cmd, "-p", "cua-driver", "-e", "normal,build",
                                     "--target", triple, "--prefix", "none", "--format", "{p}"], text=True)
     keys = sorted({tuple(line.split(" (")[0].split(" v", 1)) for line in graph.splitlines()})
     source = manifest.parents[3]

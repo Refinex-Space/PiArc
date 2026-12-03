@@ -3,7 +3,7 @@
   "upstream": "https://github.com/trycua/cua.git",
   "commit": "cb4f8dbe279c9f815efdef888ec938fb89bab8d6",
   "patchSha256": "abf5521b5ddea7adcb7726a1a737f309c631b08d8c1d2abf46546fd01e9fed2a",
-  "cargoLockSha256": "a04ef148c3eff94101cc2ab8c2af403fced03e9e2bf6153244725cae3b3b0c54",
+  "cargoLockSha256": "5b0247bfccac569b8785f18e963304ddc640f2715f7cc1c05d33b908a8f4f1dc",
   "workspace": "libs/cua-driver/rust",
   "paths": [
     "LICENSE.md",
@@ -26,7 +26,7 @@
     "url": "https://static.crates.io/crates/askama_derive/askama_derive-0.14.0.crate",
     "sha256": "129397200fe83088e8a68407a8e2b1f826cf0086b21ccdb866a722c8bcd3a94f"
   },
-  "sourceTreeSha256": "4df09df9c857af4bf5f0339ffe3657c535d2b9f70aeb603689ab585b26a5bd82",
+  "sourceTreeSha256": "ef7d3503e9778d05851439666705b24710531e5291145f3a01b2937083c15377",
   "windowsWorker": {
     "patchSha256": "ea985db2a96f2b81c37edc59c4ce2d1d5ad33c91fec08fc1006dd25c83b3cffc",
     "peerSha256": "a652845ce9c9ca021faffeff4d8f2eda1d9afc5e4eb9705a0dab6f957c796050"
