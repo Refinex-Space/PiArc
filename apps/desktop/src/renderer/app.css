@@ -3403,12 +3403,8 @@ body[data-tool-window] {
   inset: anchor(bottom) auto auto anchor(left);
   position-try-fallbacks: flip-inline;
   margin: var(--piarc-space-1) 0;
-  background: var(--piarc-surface-raised);
   color: var(--piarc-text-primary);
-  border: 1px solid var(--piarc-action-edge);
-  border-radius: var(--piarc-workbench-menu-radius);
   padding: var(--piarc-space-2);
-  box-shadow: var(--piarc-shadow-overlay);
 }
 .view-caption {
   color: var(--piarc-text-secondary);

@@ -13,6 +13,10 @@ Each version's entries are also the release notes shown in the app. How to write
 - Sessions can check a project's Git setup and toolchains, request approval to initialize Git or install Node for that checkout, then run the project's original check.
 - Open a command or browser check in the conversation to see its evidence. Results show when an input changed after the check ran.
 
+### Changed
+
+- Project and session actions, the conversation view picker, and the sidebar account and theme menus now match the composer menus with a thin border, rounded corners, and no drop shadow.
+
 ### Fixed
 
 - After compaction or an interruption, sessions use confirmed file changes and execution receipts to continue within the current model's context window and avoid repeating an uncertain write.

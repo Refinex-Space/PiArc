@@ -1478,8 +1478,9 @@
   }
 }
 
-/* Shared outer surface for composer menus, tray selects and portaled composer panels. */
-:is(.composer, .home-greeting) .interactive-list.menu,
+/* Shared outer surface for navigation, conversation view and composer popups. */
+:is(.workbench-navigation, .composer, .home-greeting) .interactive-list.menu,
+.view-popover,
 .composer-panel,
 .effort-popover,
 .terminal-snippet-preview,
@@ -1490,7 +1491,7 @@
   background: var(--piarc-surface-raised);
   box-shadow: none;
 }
-:is(.composer, .home-greeting) .interactive-list.menu {
+:is(.workbench-navigation, .composer, .home-greeting) .interactive-list.menu {
   padding: var(--piarc-session-pad-xs);
 }
 .effort-popover {
