@@ -1,9 +1,19 @@
 import { appendFile, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import type { Locator } from '@playwright/test';
 
 import { expect, relaunch, row, startSession, test as sessionTest } from './sessions.js';
 import { idle, openSession, prefer, screenshots, send } from './t19.js';
 import { test } from './toolchain.js';
+
+/** Routine command evidence has one explicit entry on a folded activity header. */
+async function showRecord(receipt: Locator) {
+  await expect(receipt).toBeAttached();
+  const index = receipt.locator('xpath=ancestor::details[@data-testid="activity-records"]');
+  if ((await index.count()) && (await index.getAttribute('open')) === null) {
+    await index.locator(':scope > summary').click();
+  }
+}
 
 const SELECTED = 'node --test --test-reporter=tap selected.test.cjs';
 const DELAYED = 'node --test --test-reporter=tap delayed.test.cjs';
@@ -130,6 +140,8 @@ sessionTest(
     await idle(page);
     const receipt = page.getByTestId('verification-receipt').filter({ hasText: 'echo PASS_99' });
     await expect(receipt).toHaveAttribute('data-status', 'succeeded');
+    await expect(receipt.locator('summary')).toBeHidden();
+    await showRecord(receipt);
     await receipt.locator('summary').focus();
     await page.keyboard.press('Enter');
     await expect(receipt).toContainText('No test case results were recorded.');
@@ -188,6 +200,7 @@ sessionTest(
     );
     await idle(page);
     const receipt = page.getByTestId('verification-receipt').filter({ hasText: 'echo PASS_99' });
+    await showRecord(receipt);
     await expect(receipt).toBeVisible();
     await send(page, 'The branch point. [[piarc-scenario:t18-chat]]');
     await idle(page);
@@ -197,6 +210,7 @@ sessionTest(
     await expect(page.getByTestId('conversation')).not.toHaveAttribute('data-session-id', id);
     await expect(page.getByTestId('verification-receipt')).toHaveCount(0);
     await row(page, id).getByTestId('session-title').click();
+    await showRecord(receipt);
     await expect(receipt).toBeVisible();
     const first = page
       .getByTestId('user-row')
@@ -251,6 +265,7 @@ sessionTest(
     );
     await idle(page);
     const initial = page.getByTestId('verification-receipt').filter({ hasText: 'echo PASS_99' });
+    await showRecord(initial);
     await expect(initial).toBeVisible();
     const attempt = await initial.getAttribute('data-attempt-id');
     if (!attempt) throw new Error('Missing initial Core attempt.');
@@ -296,6 +311,7 @@ sessionTest(
     await idle(page);
     const receipts = page.getByTestId('verification-receipt');
     const rootReceipt = receipts.filter({ hasText: 'echo ROOT_SCOPE' });
+    await showRecord(rootReceipt);
     await expect(rootReceipt).toBeVisible();
     await expect(receipts.filter({ hasText: 'echo PASS_99' })).toHaveCount(0);
     const subagent = page.getByTestId('subagent-card');
@@ -304,6 +320,7 @@ sessionTest(
     const childReceipt = child
       .getByTestId('verification-receipt')
       .filter({ hasText: 'echo PASS_99' });
+    await showRecord(childReceipt);
     await expect(childReceipt).toBeVisible();
     await expect(
       child.getByTestId('verification-receipt').filter({ hasText: 'echo ROOT_SCOPE' }),

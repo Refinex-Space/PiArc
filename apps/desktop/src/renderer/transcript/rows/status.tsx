@@ -12,7 +12,8 @@ import { isApprovalRow } from '../../store/transcript.js';
 import { ActivityMark, type Activity } from './ActivityMark.js';
 import { Segments } from './parts.js';
 import { useElapsedText, useNow } from './common.js';
-import { targetOf } from './summary.js';
+import { useDetail } from '../detail.js';
+import { activityTarget } from './summary.js';
 import { InfoGlyph, StepCaret, WarningGlyph } from '../../shell/icons.js';
 
 type CompactionItem = Extract<Item, { type: 'contextCompaction' }>;
@@ -228,6 +229,7 @@ const WORKING_DETAILS_AFTER_MS = 2_000;
  * tokens and its retries.
  */
 export function WorkingRow() {
+  const compact = useDetail() === 'normal';
   const t = useT();
   const { transcript } = useTranscriptView();
   const turn: TurnInfo = useTurn();
@@ -237,7 +239,7 @@ export function WorkingRow() {
   const label = (item: Item): string =>
     t('transcript.working.tool', {
       tool: 'tool' in item ? item.tool : item.type,
-      target: targetOf(item),
+      target: activityTarget(item, compact),
     });
   const currentId = turn.openTools.at(-1);
   const current = currentId === undefined ? undefined : transcript.row(currentId);

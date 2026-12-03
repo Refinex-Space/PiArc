@@ -7,6 +7,7 @@ import { revealBidi } from '../reveal.js';
 import type { MessageId } from '../../../shared/i18n/index.js';
 
 export type ToolVerb =
+  | 'skill'
   | 'command'
   | 'read'
   | 'search'
@@ -41,6 +42,7 @@ export interface GroupSummary {
 }
 
 const VERB_ORDER: readonly ToolVerb[] = [
+  'skill',
   'read',
   'search',
   'find',
@@ -71,7 +73,8 @@ function argument(item: Item, name: string): string | undefined {
 }
 
 /** What a tool call does. */
-export function verbOf(item: Item): ToolVerb {
+export function verbOf(item: Item, compact = false): ToolVerb {
+  if (compact && item.type === 'dynamicToolCall' && item.tool === 'Skill') return 'skill';
   switch (item.type) {
     case 'fileChange':
       return 'edit';
@@ -166,6 +169,20 @@ export function fetchTarget(item: Extract<Item, { type: 'webFetch' }>, showPath 
 }
 
 /** What a call acts on, as one short label. */
+export function activityTarget(item: Item, compact: boolean): string {
+  if (compact && item.type === 'dynamicToolCall' && item.tool === 'Skill') {
+    return argument(item, 'skill')?.trim() ?? item.tool;
+  }
+  if (compact && item.type === 'commandExecution') {
+    const command = item.command.trimStart();
+    // These CLIs use a named subcommand. Do not include scripts, paths or option values.
+    const subcommand =
+      /^(?:ego-browser|git|npm|pnpm|yarn|cargo) [a-z][a-z0-9-]{0,31}(?=\s|$)/u.exec(command);
+    return subcommand?.[0] ?? /^([\w.+-]+)(?:\s|$)/u.exec(command)?.[1] ?? item.tool;
+  }
+  return targetOf(item);
+}
+
 export function targetOf(item: Item): string {
   switch (item.type) {
     case 'fileChange':
@@ -214,14 +231,14 @@ const STATUS_RANK: Record<ItemStatus, number> = {
 const COUNT_TARGETS: ReadonlySet<ToolVerb> = new Set(['read', 'edit']);
 
 /** The summary of a group's calls; thinking in the group is not a call. */
-export function summarize(items: readonly Item[]): GroupSummary {
+export function summarize(items: readonly Item[], compact = false): GroupSummary {
   const byVerb = new Map<ToolVerb, Item[]>();
   let added = 0;
   let removed = 0;
   let status: ItemStatus = 'completed';
   for (const item of items) {
     if (item.type === 'reasoning') continue;
-    const verb = verbOf(item);
+    const verb = verbOf(item, compact);
     byVerb.set(verb, [...(byVerb.get(verb) ?? []), item]);
     if (item.type === 'fileChange' && item.diff !== undefined && item.diff !== null) {
       added += item.diff.added;
@@ -254,13 +271,16 @@ export function summarize(items: readonly Item[]): GroupSummary {
       ? new Set(calls.map((call) => targetOf(call))).size
       : calls.length;
     const only = count === 1 ? calls[0] : undefined;
-    return [{ verb, count, target: only === undefined ? undefined : targetOf(only) }];
+    return [
+      { verb, count, target: only === undefined ? undefined : activityTarget(only, compact) },
+    ];
   });
   return { parts, added, removed, status };
 }
 
 /** The message of each verb ("Read 3 files"). */
 export const VERB_MESSAGE: Record<ToolVerb, MessageId> = {
+  skill: 'transcript.tool.skill',
   command: 'transcript.tool.command',
   web: 'transcript.tool.web',
   browser: 'transcript.tool.browser',

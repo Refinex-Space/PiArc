@@ -1475,6 +1475,111 @@
   margin: 0;
 }
 
+/* Normal activity has one stable header. The evidence control and step disclosure are
+   siblings so either can be used from the keyboard without opening the other. */
+[data-compact-activity] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+[data-compact-activity] > *,
+[data-compact-activity] > .step > :is(.step-notes, .step-body) {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+[data-compact-activity] > .step,
+[data-compact-activity] > .activity-records {
+  display: contents;
+}
+[data-compact-activity] > .step > .step-head {
+  grid-area: 1 / 1;
+}
+[data-compact-activity] > .activity-records > summary {
+  grid-area: 1 / 2;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+  min-height: var(--piarc-space-5);
+  padding: 0 var(--piarc-space-1);
+  margin-inline-start: var(--piarc-space-2);
+  border-radius: var(--piarc-radius-sm);
+  color: var(--piarc-text-secondary);
+  cursor: pointer;
+  font-size: var(--piarc-session-caption);
+  list-style: none;
+}
+/* The leading caret belongs to the step. Timing and the independent record action trail it. */
+[data-compact-activity] .tool-calls .step-caret {
+  order: -1;
+}
+[data-compact-activity] .tool-calls .step-line:not(button) {
+  padding-inline-start: calc(var(--piarc-session-pad-xs) + 12px + var(--piarc-session-gap-xs));
+}
+.tool-calls > .row-bash[data-compact-activity] .step-trail {
+  margin-inline-start: auto;
+  font-size: var(--piarc-session-caption);
+}
+.step-failure-count {
+  color: var(--piarc-text-danger);
+}
+.activity-records > summary svg {
+  transition: transform var(--piarc-motion-fast) var(--piarc-motion-easing);
+}
+.activity-records[open] > summary svg {
+  transform: rotate(90deg);
+}
+.activity-records::details-content {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.activity-record-list,
+.activity-records > .verification-details,
+[data-compact-receipt]:not(.activity-records) {
+  margin: var(--piarc-space-1) 0;
+  padding: var(--piarc-space-2) var(--piarc-space-3);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius-card);
+  overflow-wrap: anywhere;
+}
+.activity-record-list {
+  padding-block: 0;
+}
+.activity-record-list > .verification-receipt {
+  margin: 0;
+  padding-inline: 0;
+  border: 0;
+  border-radius: 0;
+}
+.activity-record-list > .verification-receipt + .verification-receipt {
+  border-top: 1px solid var(--piarc-session-line);
+}
+.verification-receipt[data-compact-receipt] > summary code {
+  display: inline;
+  margin-inline-start: var(--piarc-space-2);
+}
+[data-compact-activity] > .activity-records > summary:hover {
+  background: var(--piarc-surface-hover);
+}
+@media (forced-colors: none) {
+  :root[data-app] [data-compact-activity] :is(.step-line, summary):focus-visible {
+    outline: none;
+    box-shadow: none;
+    color: var(--piarc-text-accent);
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion='true']) [data-compact-activity] > .step > .step-body {
+    animation: activity-disclose var(--piarc-motion-fast) var(--piarc-motion-easing);
+  }
+}
+@keyframes activity-disclose {
+  from {
+    opacity: 0;
+  }
+}
+
 .tool-calls {
   display: flex;
   flex-direction: column;

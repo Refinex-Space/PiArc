@@ -4,6 +4,7 @@
 import { Component, memo, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
 
 import type { PermissionMode } from '@piarc/protocol';
+import { useDetail } from '../detail.js';
 import { useT } from '../../app/app-context.js';
 import {
   useExpanded,
@@ -87,7 +88,7 @@ function WorkDisclosure({ row }: { row: WorkSection }) {
     return child?.kind === 'group' ? child.members : [];
   });
   return (
-    <div className="row">
+    <div className="row" data-compact-activity>
       <StepRow
         state="done"
         verb={
@@ -210,14 +211,20 @@ const NO_MEMBERS: readonly string[] = [];
 /** What a screen reader hears when it enters row `id` (`row-label.ts`). */
 export function useRowLabel(id: string): string | undefined {
   const t = useT();
+  const compact = useDetail() === 'normal';
   const row = useTranscriptRow(id);
   const memberIds = row?.kind === 'group' ? row.members : NO_MEMBERS;
   const members = useTranscriptRows(memberIds);
   if (row === undefined) return undefined;
-  return rowLabel(row, t, (member) => {
-    const found = members[memberIds.indexOf(member)];
-    return found?.kind === 'item' ? found.item : undefined;
-  });
+  return rowLabel(
+    row,
+    t,
+    (member) => {
+      const found = members[memberIds.indexOf(member)];
+      return found?.kind === 'item' ? found.item : undefined;
+    },
+    compact,
+  );
 }
 
 /** Row `id` as an article of a feed, named by its description (a subagent's transcript). */

@@ -3,7 +3,7 @@
 // thinking block; detailed expands everything and shows the system reminder the model received
 // (the subdirectory's memory file after the Read). Screenshots of the three views go to
 // tmp/evidence/T29/ with PIARC_EVIDENCE_TASK=T29.
-import { mkdir } from 'node:fs/promises';
+import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Page } from '@playwright/test';
@@ -118,4 +118,49 @@ test('normal, thinking and detailed views of one turn', async ({
   } finally {
     await next.app.close();
   }
+});
+
+test('normal view discloses a live skill and command only on request', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const marker = 'Only inside the skill instructions.';
+  const { ws } = await openSession(
+    app,
+    page,
+    workspaces,
+    'Live activity',
+    't29-live-activity',
+    'Check the notes.',
+    {
+      '.piarc/skills/inspect-notes/SKILL.md':
+        '---\nname: inspect-notes\ndescription: Inspect the fixture notes.\n---\n' + marker,
+      '.piarc/settings.json': JSON.stringify({ permissions: { allow: ['Bash'] } }),
+    },
+  );
+  const group = page.getByTestId('tool-group');
+  const toggle = group.getByTestId('tool-group-toggle');
+  await expect(group).toHaveAttribute('data-count', '2');
+  await expect(group).toHaveAttribute('data-status', 'inProgress');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toContainText('Used skill inspect-notes');
+  await expect(group).not.toContainText('finish.flag');
+  await expect(group).not.toContainText(marker);
+  await toggle.press('Enter');
+  const skill = group.getByTestId('tool-call');
+  await skill.getByRole('button', { name: /inspect-notes/ }).click();
+  await expect(skill).toContainText(marker);
+  const cmd = group.getByTestId('bash-card');
+  await expect(cmd.getByTestId('bash-output')).toHaveCount(0);
+  await cmd.getByTestId('bash-output-toggle').click();
+  await expect(cmd.getByTestId('bash-command')).toContainText('finish.flag');
+  await writeFile(path.join(ws, 'finish.flag'), '');
+  await idle(page);
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(cmd.getByTestId('bash-output')).toContainText('activity-marker');
+  await toggle.click();
+  await expect(group.getByTestId('tool-calls')).toHaveCount(0);
+  await expect(group.getByTestId('activity-records').locator(':scope > summary')).toBeVisible();
+  await expect(group.getByTestId('verification-receipt').locator('summary')).toBeHidden();
 });

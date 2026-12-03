@@ -1227,6 +1227,9 @@ export const en = {
   'image.saveTitle': 'Save image',
   'time.justNow': 'just now',
   'markdown.remoteImage.tooltip': 'Not loaded here. Opens {host} in your browser.',
+  'transcript.tool.skill': '{count, plural, one {Used skill {target}} other {Used skills # times}}',
+  'verification.record': 'Execution record',
+  'verification.records': '{count, plural, one {# record} other {# records}}',
   'transcript.tool.command': '{count, plural, one {Ran {target}} other {Ran # commands}}',
   'transcript.tool.web':
     '{count, plural, one {Searched the web for {target}} other {Searched the web # times}}',

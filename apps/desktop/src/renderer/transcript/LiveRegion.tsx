@@ -11,7 +11,8 @@ import type { SessionTranscript, TranscriptRow, TurnInfo } from '../store/transc
 import { LIVE_ANNOUNCE } from './constants.js';
 import { ThrottledAnnouncer, type AnnouncerClock } from './live-announcer.js';
 import { ERROR_TITLE } from './rows/status.js';
-import { targetOf } from './rows/summary.js';
+import { activityTarget } from './rows/summary.js';
+import { useDetail } from './detail.js';
 import { verificationHeadline } from './rows/VerificationReceipt.js';
 import { useShownRowIds, useTranscriptView, useTurn } from './services.js';
 
@@ -35,6 +36,7 @@ export function progressText(
   transcript: SessionTranscript,
   reply: TranscriptRow | undefined,
   t: Translate,
+  compact = false,
 ): string {
   if (turn.compacting) return t('transcript.working.compacting');
   const currentId = turn.openTools.at(-1);
@@ -43,7 +45,7 @@ export function progressText(
     const item: Item = current.item;
     return t('a11y.live.tool', {
       tool: 'tool' in item ? item.tool : item.type,
-      target: targetOf(item),
+      target: activityTarget(item, compact),
     });
   }
   if (
@@ -77,6 +79,7 @@ export function resultText(
 
 export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
   const t = useT();
+  const compact = useDetail() === 'normal';
   const { transcript } = useTranscriptView();
   const turn = useTurn();
   const ids = useShownRowIds();
@@ -103,7 +106,7 @@ export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
         if (!fact.taskId || unavailable) continue;
         if (fact.status === 'running') running.add(fact.attemptId);
         else if (running.delete(fact.attemptId)) {
-          const command = row.item.command;
+          const command = compact ? activityTarget(row.item, true) : row.item.command;
           announcer.current?.progress(() =>
             t('verification.live', {
               outcome: t(verificationHeadline(fact)),
@@ -113,7 +116,7 @@ export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
         }
       }
     });
-  }, [t, transcript]);
+  }, [t, transcript, compact]);
   useEffect(() => {
     if (!turn.running) return;
     // Streaming text lives in the store. A delta only schedules a read: counting and
@@ -124,6 +127,7 @@ export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
         transcript,
         replyId === undefined ? undefined : transcript.row(replyId),
         t,
+        compact,
       );
     const changed = () => {
       announcer.current?.progress(read);
@@ -131,7 +135,7 @@ export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
     const stop = replyId === undefined ? undefined : transcript.subscribeRow(replyId, changed);
     changed();
     return stop;
-  }, [turn, transcript, replyId, t]);
+  }, [turn, transcript, replyId, t, compact]);
   // The turn that was running; its end announces its result.
   const running = useRef<string | undefined>(undefined);
   useEffect(() => {

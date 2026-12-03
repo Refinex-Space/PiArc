@@ -82,6 +82,7 @@ test('verification evidence details have an accessible source and scope', async 
   );
   await idle(page);
   const receipt = page.getByTestId('verification-receipt').filter({ hasText: 'echo PASS_99' });
+  await page.getByTestId('activity-records').locator(':scope > summary').click();
   await receipt.locator('summary').focus();
   await page.keyboard.press('Enter');
   await expect(receipt).toHaveAttribute('open', '');

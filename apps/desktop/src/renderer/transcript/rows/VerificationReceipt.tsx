@@ -6,6 +6,9 @@ import { useRowCommitted } from './list-actions.js';
 import type { TranscriptRow, VerificationReceipt as Receipt } from '../../store/transcript.js';
 import type { Verification } from '../../store/verification.js';
 import { useTranscriptRows, useTranscriptView } from '../services.js';
+import { useDetail } from '../detail.js';
+import { activityTarget } from './summary.js';
+import { ChevronRightIcon } from '../../shell/icons.js';
 import { revealBidi } from '../reveal.js';
 
 type ToolRow = Extract<TranscriptRow, { kind: 'item' }>;
@@ -106,13 +109,31 @@ function sourceLabel(item: Item): string | undefined {
   return undefined;
 }
 
+/** A routine foreground command can share the record count throughout its run. Checks and exceptions stay visible. */
+function routineCommand({ fact, unavailable }: Receipt): boolean {
+  return (
+    fact.kind === 'command' &&
+    (fact.status === 'succeeded' || (fact.status === 'running' && !fact.inputPaths.length)) &&
+    !fact.taskId &&
+    !fact.tests &&
+    !fact.testStatus &&
+    !fact.waitingForUser &&
+    !unavailable &&
+    (fact.applicability === 'inputsMatch' ||
+      fact.applicability === 'scopeUnknown' ||
+      fact.applicability === 'observationOnly')
+  );
+}
+
 export function VerificationReceipt({
   receipt,
   item,
   revealSource,
+  inline = false,
 }: {
   readonly receipt: Receipt;
   readonly item: Item;
+  readonly inline?: boolean;
   readonly revealSource?: (() => void) | undefined;
 }) {
   const { t, format } = useApp();
@@ -120,7 +141,10 @@ export function VerificationReceipt({
   useRowCommitted();
   const { fact, page } = receipt;
   const scope = receipt.unavailable ? 'scopeUnknown' : fact.applicability;
-  const label = sourceLabel(item);
+  const compact = useDetail() === 'normal';
+  const action = compact && inline && routineCommand(receipt);
+  const label =
+    compact && item.type === 'commandExecution' ? activityTarget(item, true) : sourceLabel(item);
   const firstLine = label?.split('\n', 1)[0];
   const passed = fact.checks.filter((check) => check.passed).length;
   const caseText = caseSummary(fact, t);
@@ -134,7 +158,8 @@ export function VerificationReceipt({
   const outcome = t(verificationHeadline(fact));
   return (
     <details
-      className="verification-receipt"
+      className={action ? 'verification-receipt activity-records' : 'verification-receipt'}
+      data-compact-receipt={compact || undefined}
       data-testid="verification-receipt"
       data-kind={fact.kind}
       data-status={fact.status}
@@ -146,13 +171,19 @@ export function VerificationReceipt({
       }}
     >
       <summary>
-        <strong>{scopeWarning ? t(`verification.current.${scope}`) : outcome}</strong>
+        {action ? (
+          <>
+            {t('verification.record')} <ChevronRightIcon size={12} />
+          </>
+        ) : (
+          <strong>{scopeWarning ? t(`verification.current.${scope}`) : outcome}</strong>
+        )}
         {scopeWarning && <> · {t('verification.previous', { outcome })}</>}
         {passed > 0 || fact.checks.length > 0 ? (
           <> · {t('verification.assertions', { passed, failed: fact.checks.length - passed })}</>
         ) : null}
         {caseText !== '' && <> · {caseText}</>}
-        {firstLine && (
+        {!action && firstLine && (
           <code>
             {revealBidi(firstLine)}
             {label !== firstLine ? ' …' : ''}
@@ -160,6 +191,7 @@ export function VerificationReceipt({
         )}
       </summary>
       <div className="verification-details">
+        {action && <strong>{outcome}</strong>}
         <p>{t(`verification.scope.${scope}`)}</p>
         {item.type === 'commandExecution' && (
           <p>
@@ -243,26 +275,37 @@ export function FoldedVerification({
   const t = useT();
   const rows = useTranscriptRows(ids);
   const tools = rows.filter((row): row is ToolRow => row?.kind === 'item');
-  const receipts = tools.filter((row) => row.receipt);
+  const compact = useDetail() === 'normal';
+  const receipts = tools.flatMap(({ id, item, receipt }) =>
+    receipt ? [{ id, item, receipt }] : [],
+  );
+  const routine = compact ? receipts.filter((row) => routineCommand(row.receipt)) : [];
+  const visible = compact ? receipts.filter((row) => !routineCommand(row.receipt)) : receipts;
+  const record = ({ id, item, receipt }: (typeof receipts)[number]) => (
+    <VerificationReceipt
+      key={receipt.fact.attemptId}
+      item={item}
+      receipt={receipt}
+      revealSource={
+        onSource
+          ? () => {
+              onSource(id);
+            }
+          : undefined
+      }
+    />
+  );
   return (
     <>
-      {receipts.map(
-        ({ id, item, receipt }) =>
-          receipt && (
-            <VerificationReceipt
-              key={receipt.fact.attemptId}
-              item={item}
-              receipt={receipt}
-              revealSource={
-                onSource
-                  ? () => {
-                      onSource(id);
-                    }
-                  : undefined
-              }
-            />
-          ),
+      {routine.length > 0 && (
+        <details className="activity-records" data-testid="activity-records">
+          <summary>
+            {t('verification.records', { count: routine.length })} <ChevronRightIcon size={12} />
+          </summary>
+          <div className="activity-record-list">{routine.map(record)}</div>
+        </details>
       )}
+      {visible.map(record)}
       {receipts.length === 0 &&
         (tools.some(
           ({ item, historical }) =>

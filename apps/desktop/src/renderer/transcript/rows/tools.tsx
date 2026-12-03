@@ -37,6 +37,7 @@ import {
   fetchTarget,
   partText,
   summarize,
+  activityTarget,
   targetOf,
   VERB_MESSAGE,
   verbOf,
@@ -159,20 +160,27 @@ export function ToolGroupRow({
 }) {
   const items = useMemberItems(members);
   const { revealVerification } = useListActions();
-  const summary = summarize(items);
+  const compact = useDetail() === 'normal';
+  const summary = summarize(items, compact);
+  const { services, transcript } = useTranscriptView();
   const outcome = useOutcome();
-  // Open while it is the running turn's newest work; folded into its summary once text follows
-  // or the turn ends. The user's own choice wins either way (ADR-0079).
+  // Normal view only opens on request. Thinking view follows the live tail (ADR-0138).
   const live = useLiveTail(id);
-  const [expanded, setExpanded] = useExpanded(id, live);
+  const [expanded, setExpanded] = useExpanded(id, !compact && live);
   const only = members.length === 1 ? items[0] : undefined;
   const opens = only === undefined || hasBody(only);
+  const liveFailures =
+    compact && summary.status === 'inProgress'
+      ? items.filter((item) => item.status === 'failed').length
+      : 0;
+  const t = useT();
   if (only?.type === 'commandExecution' || only?.type === 'webSearch' || only?.type === 'browser') {
-    return <ToolCall id={members[0] ?? ''} />;
+    return <ToolCall id={members[0] ?? ''} onCommandToggle={compact ? setExpanded : undefined} />;
   }
   return (
     <div
       className={`row row-tool-group${expanded ? ' is-expanded' : ''}`}
+      data-compact-activity={compact || undefined}
       data-testid="tool-group"
       data-row-id={id}
       data-status={summary.status}
@@ -181,11 +189,22 @@ export function ToolGroupRow({
       <StepRow
         verb={<SummaryText summary={summary} />}
         state={stepState(summary.status)}
-        outcome={outcome(summary.status)}
+        outcome={
+          liveFailures ? (
+            <span className="step-failure-count">
+              {t('transcript.work.failures', { count: liveFailures })}
+            </span>
+          ) : (
+            outcome(summary.status)
+          )
+        }
         trail={<DiffPill added={summary.added} removed={summary.removed} testId="tool-lines" />}
         expanded={opens ? expanded : undefined}
         onToggle={() => {
           setExpanded(!expanded);
+          if (compact && only?.type === 'dynamicToolCall') {
+            services.expansion.set(transcript.cacheKey(`call:${only.itemId}`), !expanded);
+          }
         }}
         lineTestId="tool-group-toggle"
         notes={
@@ -253,6 +272,8 @@ function ReadImage({ item }: { readonly item: Item }) {
 function CallBody({ id, item }: { readonly id: string; readonly item: Item }) {
   const t = useT();
   const { fileLinks } = useTranscriptView();
+  const readSkill =
+    useDetail() === 'normal' && item.type === 'dynamicToolCall' && item.tool === 'Skill';
   if (item.type === 'fileChange') {
     return <FileChangeBody id={id} item={item} />;
   }
@@ -266,7 +287,7 @@ function CallBody({ id, item }: { readonly id: string; readonly item: Item }) {
           // The output scrolls inside its box: a keyboard user can reach it.
           tabIndex={0}
         >
-          {lastLines(output, OUTPUT_PREVIEW_LINES)}
+          {readSkill ? output : lastLines(output, OUTPUT_PREVIEW_LINES)}
         </pre>
       )}
       {item.type === 'dynamicToolCall' && item.tool === 'Computer' && fileLinks?.sessionId ? (
@@ -332,7 +353,13 @@ function CallAside({ item }: { readonly id: string; readonly item: Item }) {
 }
 
 /** One call inside an expanded group. */
-const ToolCall = memo(function ToolCall({ id }: { readonly id: string }) {
+const ToolCall = memo(function ToolCall({
+  id,
+  onCommandToggle,
+}: {
+  readonly id: string;
+  readonly onCommandToggle?: ((open: boolean) => void) | undefined;
+}) {
   const row = useTranscriptRow(id);
   const outcome = useOutcome();
   const detail = useDetail();
@@ -345,7 +372,7 @@ const ToolCall = memo(function ToolCall({ id }: { readonly id: string }) {
     case 'fileChange':
       return <FileChangeCard id={id} item={item} />;
     case 'commandExecution':
-      return <BashCard id={id} item={item} startedAt={row.startedAt} />;
+      return <BashCard id={id} item={item} startedAt={row.startedAt} onToggle={onCommandToggle} />;
     case 'webSearch':
       return <WebSearchCard id={id} item={item} />;
     case 'browser':
@@ -364,9 +391,12 @@ const ToolCall = memo(function ToolCall({ id }: { readonly id: string }) {
         verb={
           <PartText
             part={{
-              verb: verbOf(item),
+              verb: verbOf(item, detail === 'normal'),
               count: 1,
-              target: item.type === 'webFetch' ? fetchTarget(item, true) : targetOf(item),
+              target:
+                item.type === 'webFetch'
+                  ? fetchTarget(item, true)
+                  : activityTarget(item, detail === 'normal'),
             }}
           />
         }
@@ -415,12 +445,15 @@ export function BashCard({
   id,
   item,
   startedAt,
+  onToggle,
 }: {
   readonly id: string;
   readonly item: CommandItem;
   readonly startedAt: number | undefined;
+  readonly onToggle?: ((open: boolean) => void) | undefined;
 }) {
   const { t, format } = useApp();
+  const compact = useDetail() === 'normal';
   const elapsedText = useElapsedText();
   const row = useTranscriptRow(id);
   const receipt = row?.kind === 'item' ? row.receipt : undefined;
@@ -498,6 +531,7 @@ export function BashCard({
   return (
     <div
       className={`row row-bash is-${item.status}`}
+      data-compact-activity={compact || undefined}
       data-testid="bash-card"
       data-row-id={id}
       data-status={item.status}
@@ -511,8 +545,12 @@ export function BashCard({
             t('transcript.bash.ran')
           )
         }
-        meta={<span className="step-code">{firstLine(item.command)}</span>}
-        metaTitle={item.command}
+        meta={
+          <span className="step-code">
+            {compact ? activityTarget(item, true) : firstLine(item.command)}
+          </span>
+        }
+        metaTitle={compact ? undefined : item.command}
         state={state}
         outcome={
           stateText === undefined ? undefined : <span data-testid="bash-state">{stateText}</span>
@@ -525,7 +563,8 @@ export function BashCard({
                   {elapsedText(elapsed)}
                 </span>
               ) : null,
-              exitCode === undefined ? null : (
+              exitCode === undefined ||
+              (compact && !open && state === 'done' && exitCode === 0 && !meaning) ? null : (
                 <span key="exit" data-testid="bash-exit">
                   {t('transcript.bash.exit', { code: exitCode })}
                   {meaning === undefined ? '' : ` · ${meaning}`}
@@ -550,6 +589,7 @@ export function BashCard({
         expanded={open}
         onToggle={() => {
           setOpen(!open);
+          onToggle?.(!open);
         }}
         lineTestId="bash-output-toggle"
         notes={notes.length === 0 ? undefined : notes}
@@ -579,11 +619,11 @@ export function BashCard({
           )}
         </div>
       </StepRow>
-      {receipt && <VerificationReceipt receipt={receipt} item={item} />}
+      {receipt && <VerificationReceipt receipt={receipt} item={item} inline={compact} />}
       {!receipt && row?.kind === 'item' && row.historical && item.status !== 'declined' && (
         <p className="verification-empty">{t('verification.notRecorded')}</p>
       )}
-      {running && !open && output !== '' ? (
+      {!compact && running && !open && output !== '' ? (
         <pre className="tool-output is-live" data-testid="bash-output">
           {lastLines(output, LIVE_OUTPUT_LINES)}
         </pre>

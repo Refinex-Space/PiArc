@@ -378,6 +378,79 @@ describe('P0 row types', () => {
     ).toEqual(['Removed', 'Added']);
   });
 
+  it('normal view keeps live skill content folded through updates and respects a manual expansion', async () => {
+    const transcript = new SessionTranscript();
+    const skill: Item = {
+      type: 'dynamicToolCall',
+      itemId: 'skill',
+      tool: 'Skill',
+      arguments: { skill: 'browser-review' },
+      status: 'inProgress',
+      output: 'Long skill instructions',
+    };
+    transcript.apply([
+      note('turn/started', { turnId: 't1' }),
+      note('item/started', { turnId: 't1', item: skill }),
+    ]);
+    const root = await render(transcript, ['group:skill']);
+    const toggle = byTestId(root, 'tool-group-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('browser-review');
+    expect(root.textContent).not.toContain('Long skill instructions');
+    act(() => {
+      toggle.click();
+    });
+    act(() => {
+      transcript.apply([
+        note('item/completed', {
+          turnId: 't1',
+          item: { ...skill, status: 'completed', output: 'Final skill instructions' },
+        }),
+      ]);
+    });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(root.textContent).toContain('Final skill instructions');
+    act(() => {
+      transcript.apply([
+        note('item/started', {
+          turnId: 't1',
+          item: {
+            type: 'commandExecution',
+            itemId: 'next',
+            tool: 'Bash',
+            arguments: {},
+            status: 'inProgress',
+            command: 'node -e "long_script_here()"',
+            output: 'New command output',
+          },
+        }),
+      ]);
+    });
+    expect(byTestId(root, 'tool-calls').textContent).toContain('Final skill instructions');
+    expect(root.textContent).not.toContain('long_script_here');
+    expect(root.textContent).not.toContain('New command output');
+  });
+
+  it('normal view keeps command arguments and live stdout behind the command disclosure', async () => {
+    const item: Item = {
+      type: 'commandExecution',
+      itemId: 'cmd',
+      status: 'inProgress',
+      tool: 'Bash',
+      arguments: {},
+      command: 'node -e "process.stdout.write(payload)"',
+      output: 'Long command output',
+    };
+    const root = await render(transcriptOf([{ item }]), ['group:cmd']);
+    expect(root.textContent).not.toContain('process.stdout');
+    expect(root.textContent).not.toContain('Long command output');
+    act(() => {
+      byTestId(root, 'bash-output-toggle').click();
+    });
+    expect(byTestId(root, 'bash-command').textContent).toContain(item.command);
+    expect(byTestId(root, 'bash-output').textContent).toBe(item.output);
+  });
+
   it('bash card: command, directory, semantic status, exit code and the saved output', async () => {
     const item: Item = {
       type: 'commandExecution',
