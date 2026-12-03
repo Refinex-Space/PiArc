@@ -53,9 +53,9 @@ use crate::secrets::{
 };
 use crate::session::{
     PolicyRecover, SessionAbort, SessionClose, SessionCommitMessage, SessionCompact, SessionCreate,
-    SessionEventNotification, SessionFollowUp, SessionFork, SessionGitAssist, SessionPrompt,
-    SessionResume, SessionSetPermissionMode, SessionSteer, SessionTitle, SideChatAsk,
-    SideChatControl,
+    SessionEventNotification, SessionFollowUp, SessionFork, SessionGitAssist, SessionPrediction,
+    SessionPrompt, SessionResume, SessionSetPermissionMode, SessionSteer, SessionTitle,
+    SideChatAsk, SideChatControl,
 };
 use crate::skills::{
     ResourcesListCommands, ResourcesListSkills, ResourcesReload, SkillsInvoke, SkillsListMethod,
@@ -235,6 +235,8 @@ pub static CONTRACTS: &[Contract] = &[
     response::<SideChatControl>("session/sideChatControl/result"),
     request::<SessionCommitMessage>(SessionCommitMessage::NAME),
     response::<SessionCommitMessage>("session/commitMessage/result"),
+    request::<SessionPrediction>(SessionPrediction::NAME),
+    response::<SessionPrediction>("session/prediction/result"),
     request::<SessionTitle>(SessionTitle::NAME),
     response::<SessionTitle>("session/title/result"),
     request::<SessionGitAssist>(SessionGitAssist::NAME),

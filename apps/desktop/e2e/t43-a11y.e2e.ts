@@ -452,6 +452,12 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
     await settings.getByTestId(`settings-nav-${id}`).click();
     await expect(settings.getByTestId(`settings-page-${id}`)).toBeVisible();
     await checkState(settings, `settings:${id}`);
+    if (id === 'general') {
+      const summary = settings.getByTestId('prediction-stats').locator('summary');
+      await summary.click();
+      await checkState(settings, 'state:prediction-statistics', { include: '.prediction-stats' });
+      await summary.click();
+    }
   }
   // Data management: the archived sessions sub-page.
   await settings.getByTestId('settings-nav-data').click();

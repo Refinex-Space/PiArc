@@ -339,6 +339,18 @@
     },
     {
       "kind": "request",
+      "method": "session/prediction",
+      "name": "session/prediction",
+      "schema": "SessionPredictionRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/prediction",
+      "name": "session/prediction/result",
+      "schema": "SessionPredictionResponse"
+    },
+    {
+      "kind": "request",
       "method": "session/title",
       "name": "session/title",
       "schema": "SessionTitleRequest"

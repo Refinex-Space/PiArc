@@ -1,0 +1,12 @@
+{
+  "id": "prompt-prediction",
+  "steps": [
+    {
+      "text": "Unit tests passed. Integration tests have not run yet.",
+      "chunk_delay_ms": 100,
+      "account_headroom_usd": 10
+    },
+    { "text": "Run the integration tests.", "usage": { "input_tokens": 88, "output_tokens": 6 } },
+    { "text": "Integration tests passed." }
+  ]
+}

@@ -6,6 +6,7 @@
 
 | 相对路径 | 地址 | 作用 |
 |---|---|---|
+| `reference/FlexLayout` | https://github.com/caplin/FlexLayout | React 多标签布局管理器；停靠、边栏与弹出面板对照 |
 | `reference/OpenClaudeDesktop` | https://github.com/oleyyu/OpenClaudeDesktop | Claude Desktop Code 界面复刻；桌面前端视觉与交互基准（ADR-0073） |
 | `reference/PI-Desktop` | https://github.com/vastsa/PI-Desktop | Pi 桌面壳；WebContentsView 后台宿主与 CDP 白名单机制 |
 | `reference/UFO` | https://github.com/microsoft/UFO | Microsoft 多设备 UI 自动化智能体；电脑操控对照 |
@@ -19,6 +20,7 @@
 | `reference/claw-code` | https://github.com/ultraworkers/claw-code | Claude Code Harness 的 Rust 复刻；crate 划分与对齐测试 |
 | `reference/codex` | https://github.com/openai/codex | OpenAI Codex CLI / 本地编码智能体 |
 | `reference/cua` | https://github.com/trycua/cua | Cua Driver 桌面操控；PiArc Computer Use 上游 |
+| `reference/dockview` | https://github.com/dockview/dockview | Web 停靠布局引擎（标签、分组、网格与分栏） |
 | `reference/ego-lite` | https://github.com/citrolabs/ego-lite | 智能体浏览器 SDK；内置浏览器移植来源（ADR-0091） |
 | `reference/mini-swe-agent` | https://github.com/SWE-agent/mini-swe-agent | 简单编码智能体和试验预算；Harness 专项的复杂度对照 |
 | `reference/open-claude-ui` | https://github.com/Caho1/open-claude-ui | Claude 设计系统与交互物理（令牌、动效、滚动、IME） |
@@ -31,6 +33,7 @@
 | `reference/react-grab` | https://github.com/aidenybai/react-grab | 页面元素到 React 组件与源码位置 |
 | `reference/rebased` | https://github.com/DetachHead/rebased | 基于 IntelliJ 的独立 Git 客户端；Git 工具界面对照 |
 | `reference/vscode` | https://github.com/microsoft/vscode | Code - OSS；内置浏览器宿主、CDP 代理与分区 |
+| `reference/zed` | https://github.com/zed-industries/zed | 高性能多人或代码编辑器；面板与工作区布局对照 |
 
 ## 检索
 

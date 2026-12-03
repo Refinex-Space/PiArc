@@ -301,6 +301,13 @@ impl ToolIo {
         self
     }
 
+    pub(super) fn allows_prediction(&self, id: &str) -> bool {
+        self.session(id).is_ok_and(|s| {
+            let p = lock(&s.policy);
+            p.mode() != PermissionMode::Plan && p.ledger.pending().next().is_none()
+        })
+    }
+
     pub(crate) fn clear_approvals(&self, id: &str, cause: Cleanup<'_>) {
         // An interrupt also reaches the subagents the session waits for (T31).
         let children = match cause {

@@ -127,6 +127,8 @@ export type AhpMessage =
   | SideChatControlResponse
   | SessionCommitMessageRequest
   | SessionCommitMessageResponse
+  | SessionPredictionRequest
+  | SessionPredictionResponse
   | SessionTitleRequest
   | SessionTitleResponse
   | SessionGitAssistRequest
@@ -619,6 +621,10 @@ export type SideChatControlled = Record<string, never>;
  * The language of a generated commit message (the client's interface language).
  */
 export type GitLanguage = 'en' | 'zh-CN';
+/**
+ * Selection policy for a no-tool prediction, restricted to the existing receiver.
+ */
+export type PredictionRoute = 'auto' | 'session' | 'auxiliary';
 /**
  * What `session/gitAssist` writes (ADR-0087).
  */
@@ -4823,6 +4829,91 @@ export interface CommitMessageAnswer {
    * The message, without code fences or control characters (at most 4 KiB).
    */
   text: string;
+}
+/**
+ * Request for `session/prediction`.
+ */
+export interface SessionPredictionRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/prediction';
+  params: PredictionParams;
+}
+/**
+ * A window may request or cancel one prediction for a successfully settled turn.
+ */
+export interface PredictionParams {
+  /**
+   * Cancel only the matching request.
+   */
+  cancel: boolean;
+  /**
+   * Window-owned request identity.
+   */
+  requestId: string;
+  /**
+   * Model selection, controlled by user or managed preferences.
+   */
+  route: PredictionRoute;
+  /**
+   * Existing parent session.
+   */
+  sessionId: SessionId;
+  /**
+   * Completed main turn.
+   */
+  turnId: TurnId;
+}
+/**
+ * Successful response to `session/prediction`.
+ */
+export interface SessionPredictionResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: PredictionAnswer;
+}
+/**
+ * Transient answer with separately billable usage even when the candidate is discarded.
+ */
+export interface PredictionAnswer {
+  /**
+   * Leaf identity checked before and after sampling.
+   */
+  leaf?: string | null;
+  /**
+   * Content-free lifecycle outcome.
+   */
+  outcome: string;
+  /**
+   * Coarse task phase for local aggregates.
+   */
+  phase?: string | null;
+  /**
+   * May be displayed only by the still-current request.
+   */
+  text?: string | null;
+  /**
+   * Timing when the model returned.
+   */
+  timing?: PredictionTiming | null;
+  /**
+   * At most one invocation.
+   */
+  usage?: SideChatUsage | null;
+}
+/**
+ * Durations measured on the same monotonic Host clock.
+ */
+export interface PredictionTiming {
+  /**
+   * Eligibility and context assembly.
+   */
+  localMs: number;
+  /**
+   * ModelRuntime dispatch through final stream outcome.
+   */
+  providerMs: number;
 }
 /**
  * Request for `session/title`.

@@ -95,6 +95,11 @@ export const A11Y_STATES = [
     page: 'terminal',
     note: 'Default terminal and cursor style',
   },
+  {
+    id: 'state:prediction-statistics',
+    area: 'state',
+    note: 'Expanded window-local prediction statistics and diagnostic controls',
+  },
   { id: 'settings:general', area: 'settings', page: 'general', note: 'General' },
   {
     id: 'settings:markdown',

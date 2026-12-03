@@ -203,6 +203,8 @@ pub(crate) struct Ctx {
     pub updates: crate::updates::Updates,
     /// The Git panel's locks and operations (ADR-0085).
     pub git: Arc<crate::git::GitState>,
+    /// Foreground session operations preempt speculative model traffic across workspaces.
+    pub foreground: tokio::sync::watch::Sender<bool>,
     /// The built-in browser's partition proxies (ADR-0088).
     pub browser: Arc<crate::browser::BrowserProxies>,
     /// Chrome sign-in import (ADR-0090).

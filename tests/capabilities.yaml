@@ -160,6 +160,13 @@ capabilities:
     task: T49
     status: active
 
+  - id: CAP-CHAT-PREDICTION-001
+    title: '智能提示词预测在完成回合后生成一条独立的可编辑草稿候选'
+    milestone: M5
+    refs: [FR-CH-09, ARCH-8.2]
+    task: PromptPredictions
+    status: active
+
   # Models and providers
   - id: CAP-PROVIDER-ANTHROPIC-001
     title: 'Anthropic Messages 线格式的服务商'

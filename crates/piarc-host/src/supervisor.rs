@@ -499,6 +499,16 @@ impl Link {
                 ),
             });
         }
+        if !self.enabled.predictions && method == "session/prediction" {
+            return Err(Error::Remote {
+                method: method.to_owned(),
+                error: piarc_protocol::ErrorObject::new(
+                    ErrorKind::MethodNotFound,
+                    "prediction unavailable",
+                    false,
+                ),
+            });
+        }
         if !self.enabled.side_chat
             && matches!(method, "session/sideChatAsk" | "session/sideChatControl")
         {

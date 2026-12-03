@@ -16561,6 +16561,119 @@
       "required": ["denied"],
       "type": "object"
     },
+    "PredictionAnswer": {
+      "additionalProperties": false,
+      "description": "Transient answer with separately billable usage even when the candidate is discarded.",
+      "properties": {
+        "leaf": {
+          "description": "Leaf identity checked before and after sampling.",
+          "type": ["string", "null"]
+        },
+        "outcome": {
+          "description": "Content-free lifecycle outcome.",
+          "type": "string"
+        },
+        "phase": {
+          "description": "Coarse task phase for local aggregates.",
+          "type": ["string", "null"]
+        },
+        "text": {
+          "description": "May be displayed only by the still-current request.",
+          "type": ["string", "null"]
+        },
+        "timing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PredictionTiming"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Timing when the model returned."
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SideChatUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "At most one invocation."
+        }
+      },
+      "required": ["outcome"],
+      "type": "object"
+    },
+    "PredictionParams": {
+      "additionalProperties": false,
+      "description": "A window may request or cancel one prediction for a successfully settled turn.",
+      "properties": {
+        "cancel": {
+          "description": "Cancel only the matching request.",
+          "type": "boolean"
+        },
+        "requestId": {
+          "description": "Window-owned request identity.",
+          "type": "string"
+        },
+        "route": {
+          "$ref": "#/$defs/PredictionRoute",
+          "description": "Model selection, controlled by user or managed preferences."
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionId",
+          "description": "Existing parent session."
+        },
+        "turnId": {
+          "$ref": "#/$defs/TurnId",
+          "description": "Completed main turn."
+        }
+      },
+      "required": ["sessionId", "turnId", "requestId", "route", "cancel"],
+      "type": "object"
+    },
+    "PredictionRoute": {
+      "description": "Selection policy for a no-tool prediction, restricted to the existing receiver.",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "Prefer a cheaper compatible configured model when its quota covers the same receiver.",
+          "type": "string"
+        },
+        {
+          "const": "session",
+          "description": "Keep the primary model.",
+          "type": "string"
+        },
+        {
+          "const": "auxiliary",
+          "description": "Use only the configured auxiliary model.",
+          "type": "string"
+        }
+      ]
+    },
+    "PredictionTiming": {
+      "description": "Durations measured on the same monotonic Host clock.",
+      "properties": {
+        "localMs": {
+          "description": "Eligibility and context assembly.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "providerMs": {
+          "description": "ModelRuntime dispatch through final stream outcome.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["localMs", "providerMs"],
+      "type": "object"
+    },
     "PreparationAction": {
       "enum": ["gitInit", "obtainGit", "installWheel", "installNode"],
       "type": "string"
@@ -19588,6 +19701,43 @@
         }
       },
       "required": ["sessionId", "restoredMessages"],
+      "type": "object"
+    },
+    "SessionPredictionRequest": {
+      "description": "Request for `session/prediction`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/prediction",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/PredictionParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionPredictionResponse": {
+      "description": "Successful response to `session/prediction`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/PredictionAnswer"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
     "SessionPreviewModelSwitchRequest": {
@@ -25079,6 +25229,12 @@
     },
     {
       "$ref": "#/$defs/SessionCommitMessageResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionPredictionRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionPredictionResponse"
     },
     {
       "$ref": "#/$defs/SessionTitleRequest"

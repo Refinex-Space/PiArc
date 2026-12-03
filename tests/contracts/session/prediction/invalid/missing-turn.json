@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 41,
+  "method": "session/prediction",
+  "params": {
+    "sessionId": "main",
+    "cancel": false,
+    "requestId": "a",
+    "route": "auto"
+  }
+}

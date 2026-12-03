@@ -767,6 +767,7 @@ fn open_state(
         market: market_of(config, &storage, events, cancel),
         updates: updates_of(config, &storage, events, cancel),
         git: Arc::default(),
+        foreground: tokio::sync::watch::channel(false).0,
         browser: Arc::clone(&proxies),
         chrome: crate::browser::import::ChromeImports::new(
             storage.clone(),

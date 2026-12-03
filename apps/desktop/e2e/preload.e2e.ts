@@ -112,6 +112,7 @@ const PIARC_API_SNAPSHOT = [
   'projectFiles',
   'projectTrust',
   'prompt',
+  'promptPrediction',
   'providerSettings',
   'readTaskOutput',
   'removeProviderAccount',

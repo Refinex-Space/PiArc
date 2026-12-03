@@ -130,6 +130,7 @@ impl HostConfig {
                 Capability::new("commitMessage"),
                 Capability::new("gitAssist"),
                 Capability::new("sessionTitle"),
+                Capability::new("promptPredictions"),
             ],
             allow_model_network: None,
             model_preferences: None,

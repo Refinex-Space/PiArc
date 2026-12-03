@@ -403,6 +403,10 @@ const api: PiarcApi = {
       .then((value: unknown) => expectString(value)),
   abort: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.sessionAbort, id).then((value: unknown) => expectString(value)),
+  promptPrediction: (id, turn, request, cancel) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.promptPrediction, id, turn, request, cancel)
+      .then((value: unknown) => expectString(value)),
   askSideChat: (session, panel, question) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.sideChatAsk, session, panel, question)

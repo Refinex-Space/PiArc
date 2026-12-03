@@ -670,3 +670,10 @@ py -3 docs/research/scripts/computer-use/windows_probe.py --package apps/desktop
 最后一条命令核对两份 PE 清单、目标架构、哈希、普通调用者不能运行服务与 worker。输出 `interactiveGui: notRun` 时只通过启动边界检查。上游 SDK 的 WinForms 双窗口探针单独使用锁定的 wheel，独立读取目标和干扰窗口的状态。
 
 正式包图形验收应在空数据目录的 PiArc 中启用电脑操控，选择系统计算器作为目标。在普通会话输入 `@Calculator` 并选择「电脑操控」候选，拒绝第一次控件读取后检查计算器未变化，再在新调用明确允许，验证选定数字的显示结果。双窗口、跨 DPI、UAC、停止和迟到响应分开记录。目标窗口变化应触发新观察；原生输入回执只说明送达，效果以目标窗口的实际状态为准。Windows 11 实机结果待维护者提供。
+
+### 智能提示词预测专项
+
+- `npx vitest run agent-host/src/harness/prompt-prediction.test.ts agent-host/src/runtime/prompt-predictions.test.ts apps/desktop/src/renderer/composer/prediction-metrics.test.ts` 检查证据裁剪、额度、接收方路由、取消后的迟到用量与字素级采纳计算。
+- `cargo test -p piarc-protocol` 核对请求及反例。构建 Host 后运行 `cargo test -p piarc-testkit --test scenarios -- prompt-prediction --exact`，验证成功回合的独立请求、请求次数、用量和下一次主请求的隔离。
+- `npm run package:desktop -- --flavor development` 后运行 `npx playwright test -c apps/desktop/playwright.config.ts prompt-predictions --project dev --project packaged`。同一组严格 mock 测试验证从结束回合到主动发送的路径、回退与跨工作区隔离、超时、限流、退出、输入法事件及两种主题下的 axe。设置 `PIARC_EVIDENCE_TASK` 可选择输出证据目录。
+- `node scripts/dev/evaluate-predictions.mjs` 使用仓库自带的合成回放；`--split audit --review` 输出最后一组的逐例对照。模型、数据划分、门控后的质量、成本口径和已知限制见[预测设计与评估](../architecture/addenda/prompt-predictions.md)。

@@ -44,9 +44,18 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "missing_git": { "type": "boolean", "description": "Use an empty command PATH and empty machine installation inventory for Git handoff." },
-        "missing_node": { "type": "boolean", "description": "Use the macOS system-only project command path." },
-        "fixture_node": { "type": "boolean", "description": "Expose the pinned Node build in the isolated project command environment." },
+        "missing_git": {
+          "type": "boolean",
+          "description": "Use an empty command PATH and empty machine installation inventory for Git handoff."
+        },
+        "missing_node": {
+          "type": "boolean",
+          "description": "Use the macOS system-only project command path."
+        },
+        "fixture_node": {
+          "type": "boolean",
+          "description": "Expose the pinned Node build in the isolated project command environment."
+        },
         "files": {
           "description": "Initial files: relative path (forward slashes) to UTF-8 content.",
           "type": "object",
@@ -529,6 +538,7 @@
           "type": "integer",
           "minimum": 1
         },
+        "account_headroom_usd": { "type": "integer", "minimum": 0, "maximum": 65535 },
         "chunk_delay_ms": {
           "type": "integer",
           "minimum": 0,
@@ -743,6 +753,16 @@
                 "$ref": "#/$defs/label"
               }
             }
+          }
+        },
+        "predict": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["turn", "answer"],
+          "properties": {
+            "session": { "$ref": "#/$defs/label" },
+            "turn": { "$ref": "#/$defs/label" },
+            "answer": { "type": "string" }
           }
         },
         "side_chat": {

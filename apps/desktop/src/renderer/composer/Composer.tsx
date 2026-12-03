@@ -87,10 +87,15 @@ import {
   useDictation,
   type DictationTarget,
 } from './dictation/Dictation.js';
+import { isHistoryTransaction } from 'prosemirror-history';
+import { predictionPlugin } from './prediction.js';
+import { usePrediction } from './use-prediction.js';
 import { dictationPlugin, dictationState } from './dictation/plugin.js';
 
 /** What the composer hands over on Enter / Mod+Enter. */
 export interface ComposerSubmission extends ComposerPayload {
+  /** Called locally only after Core confirms a prediction-derived prompt. */
+  readonly delivered?: () => void;
   readonly attachments: readonly PendingAttachment[];
 }
 
@@ -134,6 +139,7 @@ function emptyState(doc?: EditorState['doc']): EditorState {
       mentionPlugin(),
       commandPlugin(),
       dictationPlugin(),
+      predictionPlugin(),
       history(),
       keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo }),
       keymap(baseKeymap),
@@ -256,7 +262,13 @@ export function Composer({
   insert,
   dictation,
   placeholder,
+  predictionTurn,
+  predictionAllowed,
+  predictionRevision,
 }: {
+  predictionTurn?: string | undefined;
+  predictionAllowed?: boolean;
+  predictionRevision?: string;
   running: boolean;
   savedDraft?: EditorDraft | undefined;
   sessionId?: string;
@@ -328,6 +340,27 @@ export function Composer({
   const voiceOn = dictation !== undefined && preferences.voiceDictation.enabled;
   const voice = useDictation(viewRef, voiceOn ? dictation : undefined);
   const dictating = voice.controller?.active === true;
+  const prediction = usePrediction(
+    viewRef,
+    sessionId,
+    predictionTurn,
+    preferences.promptPredictions &&
+      predictionAllowed === true &&
+      !running &&
+      !disabled &&
+      !dictating &&
+      !addButton &&
+      !mention.active &&
+      !palette.active &&
+      !pending.length &&
+      !contexts.length &&
+      empty,
+    (predictionRevision ?? '') + preferences.promptPredictionModel,
+    t('composer.prediction.tab'),
+    t('composer.prediction.available'),
+  );
+  const predictionRef = useRef(prediction);
+  predictionRef.current = prediction;
   // The editor's callbacks are created once; they read the latest values through this ref.
   const latest = useRef({
     voice: voice.controller,
@@ -359,6 +392,7 @@ export function Composer({
   };
 
   const addFiles = (files: readonly File[]): void => {
+    predictionRef.current.invalidate();
     const { limits: current, pending: attached } = latest.current;
     if (latest.current.disabled || files.length === 0) {
       return;
@@ -409,7 +443,9 @@ export function Composer({
       return;
     }
     const payload = { ...typed, text: withContexts(typed.text, attachedContexts) };
+    const delivered = predictionRef.current.receipt(typed.text);
     const clear = () => {
+      predictionRef.current.submitted();
       if (savedDraft) {
         delete savedDraft.doc;
         delete savedDraft.files;
@@ -423,7 +459,11 @@ export function Composer({
       setContexts([]);
       setProblems([]);
     };
-    const result = current.submit(intent, { ...payload, attachments });
+    const result = current.submit(intent, {
+      ...payload,
+      attachments,
+      ...(delivered ? { delivered } : {}),
+    });
     if (typeof result === 'boolean') {
       if (result) clear();
     } else
@@ -503,6 +543,8 @@ export function Composer({
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);
+        if (tr.docChanged)
+          predictionRef.current.changed(next.doc.content.size === 2, isHistoryTransaction(tr));
         setMention(mentionKey.getState(next) ?? CLOSED_MENTION);
         setPalette(commandKey.getState(next) ?? CLOSED_COMMANDS);
         setEmpty(
@@ -712,6 +754,7 @@ export function Composer({
   useEffect(() => {
     if (!sessionId) return undefined;
     const take = () => {
+      predictionRef.current.invalidate();
       for (const draft of takeBrowserContexts(sessionId)) {
         addFilesRef.current(
           draft.images.map(
@@ -1187,6 +1230,7 @@ export function Composer({
             if (editor && palette.active) editor.dispatch(closeCommands(editor.state));
             handlers.command();
             onContextOpen?.();
+            predictionRef.current.invalidate();
             setAddButton(event.currentTarget);
           }}
         >
@@ -1220,6 +1264,9 @@ export function Composer({
             />
           </ComposerPanel>
         )}
+        <span className="visually-hidden" role="status">
+          {prediction.announcement}
+        </span>
         <div
           ref={mount}
           className="composer-mount"

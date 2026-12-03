@@ -10,6 +10,14 @@ import {
 } from './preferences.js';
 
 describe('preferences', () => {
+  it('defaults predictions on for new and upgraded settings while honoring saved opt-outs', () => {
+    expect(DEFAULT_PREFERENCES.promptPredictions).toBe(true);
+    for (const stored of [undefined, {}, { language: 'en' }, { promptPredictions: true }])
+      expect(preferencesFrom(stored).promptPredictions).toBe(true);
+    for (const value of [false, null, 'true', 1])
+      expect(preferencesFrom({ promptPredictions: value }).promptPredictions).toBe(false);
+  });
+
   it('pauses skills without overwriting visibility and recognizes saved Office switches', () => {
     const prefs = preferencesFrom({
       disabledSkills: { 'review:docs': true, other: false },

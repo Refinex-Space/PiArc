@@ -687,6 +687,43 @@ impl ToolIo {
         )
     }
 
+    pub(crate) fn prediction_prices(&self) -> crate::error::Result<Option<serde_json::Value>> {
+        Ok(crate::client_settings::read(&self.config.data_dir)?
+            .get("modelPrices")
+            .cloned())
+    }
+
+    pub(crate) fn prediction_route(
+        &self,
+        id: &str,
+    ) -> crate::error::Result<Option<piarc_protocol::session::PredictionRoute>> {
+        let user = crate::client_settings::read(&self.config.data_dir)?;
+        let policy = self.config.managed.snapshot();
+        let managed = &policy.managed.value;
+        if managed
+            .get("promptPredictions")
+            .is_some_and(|v| v.as_bool() != Some(true))
+            || user
+                .get("promptPredictions")
+                .is_some_and(|v| v.as_bool() != Some(true))
+            || !self.allows_prediction(id)
+        {
+            return Ok(None);
+        }
+        use piarc_protocol::session::PredictionRoute;
+        let route = match managed
+            .get("promptPredictionModel")
+            .or_else(|| user.get("promptPredictionModel"))
+            .and_then(serde_json::Value::as_str)
+        {
+            None | Some("auto") => PredictionRoute::Auto,
+            Some("session") => PredictionRoute::Session,
+            Some("auxiliary") => PredictionRoute::Auxiliary,
+            _ => return Ok(None),
+        };
+        Ok(Some(route))
+    }
+
     /// Core's managed settings (T47).
     pub(crate) fn managed(&self) -> &crate::managed::ManagedSettings {
         &self.config.managed

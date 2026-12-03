@@ -551,6 +551,15 @@ fn respond(
     let headers = response.headers_mut();
     headers.insert(CONTENT_TYPE, HeaderValue::from_static("text/event-stream"));
     headers.insert(CACHE_CONTROL, HeaderValue::from_static("no-cache"));
+    if let Some(usd) = step.account_headroom_usd {
+        for key in [
+            "x-balance-remaining",
+            "x-key-spend-remaining",
+            "x-account-spend-remaining",
+        ] {
+            headers.insert(key, HeaderValue::from(usd));
+        }
+    }
     insert_request_id(headers, format, context.response_number);
     response
 }

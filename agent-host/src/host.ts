@@ -75,6 +75,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'commitMessage',
   'gitAssist',
   'sessionTitle',
+  'promptPredictions',
 ];
 
 /** Exit codes, for Core's log and restart decisions. */
@@ -124,6 +125,8 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
   let commitMessageEnabled = false;
   let gitAssistEnabled = false;
   let sessionTitleEnabled = false;
+  let predictionsEnabled = false;
+  let predictionRegistry: SessionRegistry | undefined;
   // The workspace's MCP pool (T36), when Core enabled `mcpPool`.
   let mcp: McpPool | undefined;
   // Core may send its first request right after `core/welcome`, while the workspace is still
@@ -150,7 +153,10 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
 
   // Credentials live in Core's vault; Core pushes changes made elsewhere.
   const credentials = new CoreCredentialStore({ core: connection.bridge, log });
-  connection.onNotification('secrets/changed', (params) => credentials.applyChange(params));
+  connection.onNotification('secrets/changed', (params) => {
+    predictionRegistry?.resetPredictions();
+    return credentials.applyChange(params);
+  });
 
   // Tools delegate their I/O to Core; command output comes back as `exec/output`.
   const execOutput = new ExecOutputRouter();
@@ -489,6 +495,30 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     }
     return registry.gitAssist(request.sessionId, request);
   });
+  connection.handle('session/prediction', async (params) => {
+    const method = 'session/prediction';
+    const fields = paramsObject(method, params);
+    const registry = await sessions(method);
+    if (!predictionsEnabled) throw new AhpError('methodNotFound', 'Prediction unavailable');
+    const requestId = stringField(method, fields, 'requestId');
+    const turnId = stringField(method, fields, 'turnId');
+    if (
+      typeof fields.cancel !== 'boolean' ||
+      !/^[a-zA-Z0-9-]{1,128}$/u.test(requestId) ||
+      turnId.length > 128
+    )
+      throw new AhpError('invalidParams', 'Invalid prediction request');
+    const route = fields.route ?? 'auto';
+    if (route !== 'auto' && route !== 'session' && route !== 'auxiliary')
+      throw new AhpError('invalidParams', 'Invalid prediction route');
+    return registry.prediction({
+      sessionId: stringField(method, fields, 'sessionId'),
+      requestId,
+      turnId,
+      route,
+      cancel: fields.cancel,
+    });
+  });
   connection.handle('session/title', async (params) => {
     const method = 'session/title';
     const request = sessionTitleParams(params);
@@ -784,6 +814,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
       sideChatEnabled = welcome.enabled.includes('sideChat');
       commitMessageEnabled = welcome.enabled.includes('commitMessage');
       gitAssistEnabled = welcome.enabled.includes('gitAssist');
+      predictionsEnabled = welcome.enabled.includes('promptPredictions');
       sessionTitleEnabled = welcome.enabled.includes('sessionTitle');
       if (welcome.modelPreferences != null) workspace.preferences.set(welcome.modelPreferences);
       if (options.testOAuthProvider !== undefined) {
@@ -845,6 +876,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         },
         ...(options.recordEvents === undefined ? {} : { onPiEvent: options.recordEvents }),
       });
+      predictionRegistry = registry;
       ready.resolve(registry);
     } catch (error) {
       log(`workspace setup failed: ${describeError(error)}`);

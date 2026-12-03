@@ -574,7 +574,7 @@ export function Conversation({
           });
         }
         if (intent === 'send') {
-          void input.send(draft);
+          void input.send(draft, undefined, submission.delivered);
           return true;
         }
         input.add(intent === 'steer' ? 'steer' : 'followUp', draft).catch((failure: unknown) => {
@@ -640,6 +640,23 @@ export function Conversation({
           onDecision={refreshVerification}
         />
         <Composer
+          predictionTurn={turn.predictionTurn}
+          predictionAllowed={
+            session?.open === true &&
+            !turn.running &&
+            session.permissionMode !== 'plan' &&
+            !session.approvals.length &&
+            !queue.length &&
+            !turn.compacting &&
+            !turn.openTools.length &&
+            rewinding === undefined
+          }
+          predictionRevision={JSON.stringify([
+            sessionWorkspace,
+            session?.permissionMode,
+            catalog?.model,
+            catalog?.effort,
+          ])}
           sessionId={id}
           fileScope={{ root: fileRoot, directory: fileDirectory }}
           savedDraft={store.editorDraft('session', id)}

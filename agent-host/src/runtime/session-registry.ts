@@ -13,6 +13,8 @@
 // session's cwd. The few Pi defaults that read the process-global agent directory
 // (`getAgentDir()`) are pinned to PiArc's directory once, in start.ts.
 import { runDelegation } from '../harness/subagents/agent-tool.js';
+import { PromptPredictions } from './prompt-predictions.js';
+import type { PredictionParams } from '@piarc/protocol';
 import { SideChats } from './side-chat.js';
 import { trackForkContext } from './fork-context.js';
 import { randomUUID } from 'node:crypto';
@@ -156,6 +158,16 @@ export class SessionRegistry {
     });
   }
 
+  readonly #predictions = new PromptPredictions();
+
+  resetPredictions(): void {
+    this.#predictions.reset(this.#sessions.values());
+  }
+
+  prediction(params: PredictionParams) {
+    return this.#predictions.request(this.#get(params.sessionId), this.workspace, params);
+  }
+
   readonly #panels = new WeakMap<HostedSession, SideChats>();
 
   async askSideChat(sessionId: string, panelId: string, text: string) {
@@ -216,6 +228,7 @@ export class SessionRegistry {
    * Tool Profile changed reopens now when idle, after its turn otherwise.
    */
   async setPreferences(preferences: ModelPreferences): Promise<void> {
+    this.resetPredictions();
     this.workspace.preferences.set(preferences);
     for (const [sessionId, hosted] of [...this.#sessions]) {
       hosted.harness.compaction.apply();
@@ -537,6 +550,7 @@ export class SessionRegistry {
     const hosted = await this.#settled(sessionId);
     const turnId = hosted.projector.activeTurnId;
     hosted.closed = true;
+    this.#predictions.invalidate(hosted);
     this.#panels.get(hosted)?.dispose();
     // Its subagents end with it, background ones included (T31).
     hosted.delegation?.abort();
@@ -672,6 +686,7 @@ export class SessionRegistry {
     }
     const cwd = session.sessionManager.getCwd();
     hosted.closed = true;
+    this.#predictions.invalidate(hosted);
     this.#panels.get(hosted)?.dispose();
     hosted.hooks?.mute();
     hosted.memory.cancel();
@@ -703,6 +718,7 @@ export class SessionRegistry {
 
   /** Record before notifying Core or publishing the row. */
   setPermissionMode(sessionId: string, mode: PermissionMode): void {
+    this.#predictions.invalidate(this.#get(sessionId));
     this.#get(sessionId).harness.recordMode(mode);
   }
 
@@ -856,6 +872,7 @@ export class SessionRegistry {
   #startTurn(sessionId: string, hosted: HostedSession, job: Job): string {
     const turnId = `turn-${randomUUID()}`;
     this.#options.onPiEvent?.(sessionId, { control: 'beginTurn', turnId });
+    this.#predictions.invalidate(hosted);
     hosted.projector.beginTurn(turnId);
     // Start on the next macrotask: the handler's response is queued first, so Core learns the
     // turn id before any of the turn's notifications.
@@ -982,6 +999,7 @@ export class SessionRegistry {
     }
     opened.session = session;
     if (agents) trackForkContext(session);
+    this.#predictions.observe(session);
     harness.compaction.apply();
     const sessionId = session.sessionId;
     const log = (line: string): void => {
@@ -995,6 +1013,7 @@ export class SessionRegistry {
     }
     const sink = this.#options.sinkFor(sessionId);
     const projector = new Projector(sink, toCanonical, {
+      currentLeaf: () => manager.getLeafId(),
       reminders: this.#options.hostTools?.context === true,
       compactionNote: () => harness.compaction.takeNote(),
       saveCompletedWork: (turnId, durationMs) => {
@@ -1288,6 +1307,7 @@ export class SessionRegistry {
     this.#options.onPiEvent?.(sessionId, { control: 'takeFollowUp' });
     const turnId = `turn-${randomUUID()}`;
     this.#options.onPiEvent?.(sessionId, { control: 'beginTurn', turnId });
+    this.#predictions.invalidate(hosted);
     hosted.projector.beginTurn(turnId);
     return { turnId, job: { kind: 'prompt', prepared: entry.prepared } };
   }

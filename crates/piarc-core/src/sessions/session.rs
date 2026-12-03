@@ -41,6 +41,7 @@ use crate::route::RouteKey;
 
 mod changes;
 pub(crate) mod notices;
+mod prediction;
 pub(crate) mod presence;
 mod recovery;
 mod rewind;
@@ -72,6 +73,15 @@ pub enum Op {
     /// Compacts the conversation as a turn of its own (`/compact [focus]`; the session must be
     /// idle), with what the summary should focus on.
     Compact(Option<String>),
+    /// A transient request from the active composer.
+    Prediction {
+        /// Source turn.
+        turn: String,
+        /// Window-owned request.
+        request: String,
+        /// Cancel flag.
+        cancel: bool,
+    },
     /// Ask independently of the parent turn and queue.
     SideChatAsk {
         /// UI panel lifetime.
@@ -253,6 +263,7 @@ impl SessionHandle {
             last_seq,
             pending: BTreeMap::new(),
             filling: false,
+            prediction_turn: None,
             active_turn: None,
             status: SessionStatus::Idle,
             error: None,
@@ -428,6 +439,7 @@ struct SessionActor {
     /// Notifications that arrived after a gap, waiting for the gap to be filled.
     pending: BTreeMap<u64, SessionEventNotification>,
     filling: bool,
+    prediction_turn: Option<String>,
     active_turn: Option<String>,
     status: SessionStatus,
     error: Option<String>,
@@ -465,6 +477,14 @@ impl SessionActor {
             match msg {
                 SessionMsg::Notification(notification) => self.on_notification(notification).await,
                 SessionMsg::Filled(entries) => self.on_filled(entries).await,
+                SessionMsg::Op(
+                    Op::Prediction {
+                        turn,
+                        request,
+                        cancel,
+                    },
+                    reply,
+                ) => self.start_prediction(turn, request, cancel, reply),
                 SessionMsg::Op(op, reply) => self.start_op(op, reply),
                 SessionMsg::OpDone(kind, took_input) => {
                     if kind == OpKind::Starting {
@@ -507,12 +527,7 @@ impl SessionActor {
                     self.fail(message);
                 }
                 SessionMsg::Close(reply) => {
-                    self.ctx
-                        .git
-                        .active
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.id);
+                    self.update_foreground(false);
                     self.close(reply);
                     return;
                 }
@@ -713,6 +728,9 @@ impl SessionActor {
                 self.ctx.tool_io.turn_completed(&self.id);
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
                 self.send_notices();
+                self.prediction_turn = turn
+                    .clone()
+                    .filter(|_| notification.params.payload["status"] == "completed");
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
                     SessionStatus::Error
@@ -783,6 +801,11 @@ impl SessionActor {
             _ => {}
         }
         let kind = OpKind::of(&op);
+        if matches!(kind, OpKind::Starting | OpKind::Exclusive)
+            || matches!(op, Op::SetPermissionMode(_) | Op::Abort)
+        {
+            self.prediction_turn = None;
+        }
         let refusal = match kind {
             OpKind::Exclusive if self.active_turn.is_some() || self.starting > 0 => Some(
                 "Stop the running turn before rewinding, switching branches or changing the model",
@@ -927,23 +950,28 @@ impl SessionActor {
 
     fn report_busy(&mut self) {
         let busy = self.ops > 0 || self.active_turn.is_some();
-        {
-            let mut active = self
-                .ctx
-                .git
-                .active
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if self.starting > 0 || self.exclusive || self.active_turn.is_some() {
-                active.insert(self.id.clone(), self.cwd.clone());
-            } else {
-                active.remove(&self.id);
-            }
-        }
+        self.update_foreground(self.starting > 0 || self.exclusive || self.active_turn.is_some());
         if busy != self.busy {
             self.busy = busy;
             self.ws.busy(&self.id, busy);
         }
+    }
+
+    fn update_foreground(&self, running: bool) {
+        let mut active = super::lock(&self.ctx.git.active);
+        if running {
+            active.insert(self.id.clone(), self.cwd.clone());
+        } else {
+            active.remove(&self.id);
+        }
+        let occupied = !active.is_empty();
+        self.ctx.foreground.send_if_modified(|prior| {
+            if *prior == occupied {
+                return false;
+            }
+            *prior = occupied;
+            true
+        });
     }
 
     /// Syncs the index with the session file and stores Core's state of the session.
@@ -1158,6 +1186,7 @@ impl Request {
                 self.call::<SessionCompact>(&supervisor, Some(&request_id), params)
                     .await
             }
+            Op::Prediction { .. } => unreachable!("handled before opening a host"),
             Op::SideChatAsk { panel_id, text } => {
                 self.ask_side_chat(&supervisor, panel_id, text).await
             }

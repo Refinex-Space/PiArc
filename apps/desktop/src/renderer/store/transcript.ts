@@ -136,6 +136,7 @@ export type TranscriptRow =
 
 /** The running turn as the working row shows it. */
 export interface TurnInfo {
+  readonly predictionTurn?: string;
   readonly running: boolean;
   readonly turnId: string | undefined;
   /** Core's time of `turn/started`. */
@@ -994,6 +995,7 @@ export class SessionTranscript {
       // task list and branch points are loaded again.
       case 'session/resync':
       case 'session/branchChanged':
+        if (this.turn.predictionTurn) this.turn = IDLE;
         this.historyRevision++;
         this.reload = true;
         batch.state = true;
@@ -1022,7 +1024,8 @@ export class SessionTranscript {
       this.turn.running &&
       (this.turn.turnId === turnId || turnId === '' || this.turn.turnId === undefined)
     ) {
-      this.turn = IDLE;
+      this.turn =
+        params.status === 'completed' && turnId ? { ...IDLE, predictionTurn: turnId } : IDLE;
       this.adopted = false;
       this.turnEndedAt = performance.now();
       batch.state = true;

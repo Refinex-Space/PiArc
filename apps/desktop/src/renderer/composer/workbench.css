@@ -1160,3 +1160,27 @@
   overflow-wrap: anywhere;
   font: inherit;
 }
+
+.composer-mount:has(.composer-prediction)::before {
+  visibility: hidden;
+}
+.composer-editor:has(.composer-prediction) p {
+  position: relative;
+}
+.composer-prediction {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  color: var(--piarc-text-secondary);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  user-select: none;
+}
+.composer-prediction kbd {
+  font: inherit;
+  font-size: var(--piarc-font-size-small);
+  border: 1px solid var(--piarc-border-subtle);
+  border-radius: var(--piarc-radius-sm);
+  padding-inline: var(--piarc-space-1);
+  white-space: nowrap;
+}

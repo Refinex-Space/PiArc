@@ -50,6 +50,9 @@ pub struct Script {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Step {
+    /// Simulated available dollars in the provider's account and key spending limits.
+    #[serde(default)]
+    pub account_headroom_usd: Option<u16>,
     /// Visible reasoning, streamed before the text (Anthropic `thinking` blocks, OpenAI
     /// `reasoning_content`).
     #[serde(default)]
@@ -328,6 +331,7 @@ impl Step {
     #[must_use]
     pub fn text_only(text: &str) -> Self {
         Self {
+            account_headroom_usd: None,
             thinking: None,
             text: Some(text.to_owned()),
             chunk_chars: None,

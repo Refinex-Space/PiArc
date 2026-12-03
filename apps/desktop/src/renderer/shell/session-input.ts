@@ -92,6 +92,7 @@ export function resumesOnShow(
 }
 
 export class SessionInput {
+  private readonly predictionReceipts = new Map<string, () => void>();
   private opening: Promise<string> | undefined;
 
   constructor(
@@ -101,7 +102,12 @@ export class SessionInput {
   ) {}
 
   /** Sends `draft` as a prompt (the session is idle). Never throws: failures show on the row. */
-  async send(draft: Draft, clientId: string = crypto.randomUUID()): Promise<void> {
+  async send(
+    draft: Draft,
+    clientId: string = crypto.randomUUID(),
+    delivered?: () => void,
+  ): Promise<void> {
+    if (delivered) this.predictionReceipts.set(clientId, delivered);
     const transcript = this.store.transcript(this.sessionId);
     if (transcript.row(`optimistic:${clientId}`) === undefined) {
       transcript.addOptimistic(clientId, {
@@ -125,7 +131,11 @@ export class SessionInput {
         stored,
         pending: draft.pending.slice(stored.length - draft.stored.length),
       });
+      return;
     }
+    const receipt = this.predictionReceipts.get(clientId);
+    this.predictionReceipts.delete(clientId);
+    receipt?.();
   }
 
   /** Sends an undelivered input again with the same idempotency key. */

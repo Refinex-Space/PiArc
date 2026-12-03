@@ -2029,3 +2029,87 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
   justify-self: start;
   min-height: 28px;
 }
+
+.prediction-stats {
+  --prediction-inner-radius: calc(var(--piarc-radius-lg) - 1px);
+  margin-block: var(--piarc-space-3);
+  border: 1px solid var(--settings-divider);
+  border-radius: var(--piarc-radius-lg);
+}
+.prediction-stats > summary {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  padding: var(--piarc-space-3) var(--piarc-space-4);
+  /* A native summary inherits through the details slot, whose corner radius is zero. */
+  border-radius: var(--prediction-inner-radius);
+  list-style: none;
+  cursor: pointer;
+}
+.prediction-stats[open] > summary {
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+.prediction-stats > summary::-webkit-details-marker {
+  display: none;
+}
+.prediction-stats > summary:hover {
+  background: var(--piarc-session-fill-hover);
+}
+.prediction-stats > summary > svg {
+  flex: none;
+  color: var(--piarc-text-secondary);
+}
+.prediction-stats[open] > summary > svg {
+  transform: rotate(90deg);
+}
+.prediction-stats-title {
+  font-weight: var(--piarc-font-weight-medium);
+}
+.prediction-stats-summary,
+.prediction-stats-activity,
+.prediction-stats-empty,
+.prediction-stats-metrics dt {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-small);
+}
+.prediction-stats-summary {
+  margin-inline-start: auto;
+  text-align: end;
+}
+.prediction-stats-body {
+  padding: var(--piarc-space-3) var(--piarc-space-4);
+  border-block-start: 1px solid var(--settings-divider);
+}
+.prediction-stats-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 0;
+}
+.prediction-stats-metrics > div + div {
+  border-inline-start: 1px solid var(--settings-divider);
+  padding-inline-start: var(--piarc-space-3);
+}
+.prediction-stats-metrics dd {
+  margin: var(--piarc-space-1) 0 0;
+  font-size: var(--piarc-font-size-heading);
+  font-weight: var(--piarc-font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+.prediction-stats-activity {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--piarc-space-1) var(--piarc-space-4);
+  margin: var(--piarc-space-3) 0 0;
+}
+.prediction-stats-empty {
+  margin: 0;
+}
+.prediction-stats-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--piarc-space-2);
+  flex-wrap: wrap;
+  margin-block-start: var(--piarc-space-3);
+}

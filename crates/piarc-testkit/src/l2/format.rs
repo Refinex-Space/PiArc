@@ -411,6 +411,16 @@ pub enum Action {
         #[serde(default)]
         instructions: Option<String>,
     },
+    /// Request the next message for a settled turn and compare the transient answer.
+    Predict {
+        /// Main session when absent.
+        #[serde(default)]
+        session: Option<String>,
+        /// A previous prompt's turn label.
+        turn: String,
+        /// Expected ghost text.
+        answer: String,
+    },
     /// Ask in a temporary side panel and compare the returned answer.
     SideChat {
         /// The main session when absent.
@@ -653,6 +663,7 @@ impl Action {
             Self::Prompt(_) => "prompt",
             Self::Steer(_) => "steer",
             Self::FollowUp(_) => "follow_up",
+            Self::Predict { .. } => "predict",
             Self::SideChat { .. } => "side_chat",
             Self::Compact { .. } => "compact",
             Self::QueueEdit { .. } => "queue_edit",
@@ -713,6 +724,7 @@ impl Action {
             | Self::QueueDelete { session, .. }
             | Self::QueueReorder { session, .. }
             | Self::DecidePreparation { session, .. }
+            | Self::Predict { session, .. }
             | Self::SideChat { session, .. }
             | Self::Compact { session, .. }
             | Self::SetModel { session, .. }

@@ -113,6 +113,7 @@ interface Turn {
 export interface ProjectorOptions {
   /** Project reminder messages as items (Core enabled `context`). */
   readonly reminders?: boolean;
+  readonly currentLeaf?: () => string | null;
   /** The note of the compaction that just ended. */
   readonly compactionNote?: () => CompactionNote | undefined;
   /** Save the close on this branch. A storage failure leaves the original timeline visible. */
@@ -128,6 +129,8 @@ export class Projector {
   readonly #declined = new Set<string>();
   readonly #reviews = new Map<string, ToolReview>();
   #turn: Turn | undefined;
+  predictionTurn: string | undefined;
+  predictionLeaf: string | null | undefined;
   #nextInput: UserInput | undefined;
 
   /** `toCanonical` maps the model-visible tool names of the session's Tool Profile to canonical
@@ -178,6 +181,7 @@ export class Projector {
 
   /** Accepts an input: its events will belong to `turnId`. */
   beginTurn(turnId: string): void {
+    this.predictionTurn = undefined;
     this.#turn = {
       turnId,
       startedAt: undefined,
@@ -654,6 +658,11 @@ export class Projector {
     ) {
       work = undefined;
     }
+    this.predictionTurn =
+      status === 'completed' && turn.userMessages > 0 && turn.lastStopReason === 'stop'
+        ? turn.turnId
+        : undefined;
+    this.predictionLeaf = this.predictionTurn ? this.#options.currentLeaf?.() : undefined;
     this.#sink.event('turn/completed', {
       ...(work === undefined ? {} : { work }),
       turnId: turn.turnId,

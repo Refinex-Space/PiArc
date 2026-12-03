@@ -149,3 +149,5 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0130](0130-custom-accent-palette.md) | 自定义强调色的应用内调色板 | 已接受（修订 0104 第 5 条） |
 | [0131](0131-harness-network-routes.md) | 模型命令与项目工具链下载的出网路径 | 已接受 |
 | [0132](0132-scoped-environment-preparation.md) | 在会话内授权一项可核验的环境准备操作 | 已接受 |
+| [0133](0133-prompt-predictions.md) | 回合后的智能提示词预测 | 已接受 |
+| [0134](0134-default-prompt-predictions.md) | 智能提示词预测默认启用 | 已接受 |

@@ -649,6 +649,28 @@ impl CoreRuntime {
         self.op(env, "CoreRuntime.compact", id, Op::Compact(instructions))
     }
 
+    /// Request or cancel an ephemeral next-message prediction.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn prompt_prediction<'env>(
+        &self,
+        env: &'env Env,
+        id: String,
+        turn: String,
+        request: String,
+        cancel: bool,
+    ) -> napi::Result<Object<'env>> {
+        self.op(
+            env,
+            "CoreRuntime.promptPrediction",
+            id,
+            Op::Prediction {
+                turn,
+                request,
+                cancel,
+            },
+        )
+    }
+
     /// Asks a question in a panel's in-memory session. Resolves with `{text, stopped}`.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
     pub fn ask_side_chat<'env>(

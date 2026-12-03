@@ -403,6 +403,8 @@ export declare class CoreRuntime {
    * what the summary should focus on. Resolves with `{ turnId }`.
    */
   compact(id: string, instructions?: string | null): Promise<string>;
+  /** Request or cancel an ephemeral next-message prediction. */
+  promptPrediction(id: string, turn: string, request: string, cancel: boolean): Promise<string>;
   /** Asks a question in a panel's in-memory session. Resolves with `{text, stopped}`. */
   askSideChat(id: string, panelId: string, text: string): Promise<string>;
   /** Stops the panel's model request; closing also discards its history. */

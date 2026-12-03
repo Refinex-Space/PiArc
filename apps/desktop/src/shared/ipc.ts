@@ -73,6 +73,7 @@ export const IPC_CHANNELS = {
   sessionSteer: 'piarc:session.steer',
   sessionFollowUp: 'piarc:session.followUp',
   sessionAbort: 'piarc:session.abort',
+  promptPrediction: 'piarc:session.promptPrediction',
   sideChatAsk: 'piarc:session.sideChatAsk',
   sideChatControl: 'piarc:session.sideChatControl',
   sessionPermissionMode: 'piarc:session.permissionMode',
@@ -963,6 +964,12 @@ export interface PiarcApi {
   followUp(id: string, input: string | OutgoingInput): Promise<string>;
   /** Stops the running turn; resolves with the returned queue as JSON. */
   abort(id: string): Promise<string>;
+  promptPrediction(
+    sessionId: string,
+    turnId: string,
+    requestId: string,
+    cancel: boolean,
+  ): Promise<string>;
   askSideChat(sessionId: string, panelId: string, question: string): Promise<string>;
   controlSideChat(sessionId: string, panelId: string, close: boolean): Promise<void>;
   /** Resolves false when the user declined the native confirmation (Bypass permissions). */

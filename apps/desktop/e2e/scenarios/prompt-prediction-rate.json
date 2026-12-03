@@ -1,0 +1,18 @@
+{
+  "id": "prompt-prediction-rate",
+  "steps": [
+    {
+      "text": "Unit tests passed. Integration tests have not run yet.",
+      "chunk_delay_ms": 100,
+      "account_headroom_usd": 10
+    },
+    {
+      "error": {
+        "kind": "rate_limit"
+      }
+    },
+    {
+      "text": "Integration tests passed."
+    }
+  ]
+}
