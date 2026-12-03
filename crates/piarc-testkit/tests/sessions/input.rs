@@ -138,16 +138,8 @@ async fn an_input_reaches_the_model_with_its_attachments_and_shows_as_written() 
     shutdown(core).await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn selected_inline_context_reaches_the_provider_apart_from_user_prose() {
-    let env = Env::new("inline-context").await;
-    let commands = env.ws.join(".piarc/commands");
-    std::fs::create_dir_all(&commands).expect("commands directory");
-    std::fs::write(commands.join("review.md"), "Use the fixture checklist.").expect("command");
-    let (core, events) = env.start(env.config(&[]));
-    let id = open_session(&core, &env).await;
-    let text = prompt_text("请用/review 检查 @orders", "input");
-    let mentions = vec![
+fn inline_context_mentions() -> Vec<InputMention> {
+    vec![
         InputMention::Command {
             command: "review".into(),
             command_kind: "command".into(),
@@ -162,7 +154,19 @@ async fn selected_inline_context_reaches_the_provider_apart_from_user_prose() {
             start: 13,
             end: 20,
         },
-    ];
+    ]
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn selected_inline_context_reaches_the_provider_apart_from_user_prose() {
+    let env = Env::new("inline-context").await;
+    let commands = env.ws.join(".piarc/commands");
+    std::fs::create_dir_all(&commands).expect("commands directory");
+    std::fs::write(commands.join("review.md"), "Use the fixture checklist.").expect("command");
+    let (core, events) = env.start(env.config(&[]));
+    let id = open_session(&core, &env).await;
+    let text = prompt_text("请用/review 检查 @orders", "input");
+    let mentions = inline_context_mentions();
     let mut stale = mentions.clone();
     if let InputMention::Command { plugin, .. } = &mut stale[0] {
         *plugin = Some("other-plugin".into());
