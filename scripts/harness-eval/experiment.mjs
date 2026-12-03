@@ -10,6 +10,7 @@ import { graderHash, save } from './grade.mjs';
 import { peerIdentity } from './peer.mjs';
 import { product, productCache, sourceIdentity } from './product.mjs';
 import { studies, studyIdentity } from './development-cases.mjs';
+import { orchestrationIdentity } from './orchestration-cases.mjs';
 
 export const outputRoot = path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H02');
 export const definitionFile = path.join(directory, 'experiments', 'baseline.json');
@@ -193,6 +194,7 @@ export function freeze(
     return { ...e, version: loadFixture(e).task.version };
   });
   const firstTask = tasks[0];
+  const orchestration = orchestrationIdentity(def);
   const study =
     studies[def.name] && firstTask ? studyIdentity(def, loadFixture(firstTask).task) : undefined;
   const products = def.sides.map((side) => {
@@ -243,10 +245,20 @@ export function freeze(
         'PiArc Core setSessionEffort for supported non-off levels; peer CLI native setting if supported',
       maximumSpend:
         'pre-dispatch worst-case context and output reservation, no refunds on disconnect',
-      permission: study
-        ? 'Read synthetic files, Edit/Write declared outputs, one evaluator-owned user skill, no project commands or preparations'
-        : 'manual Core approval per invocation; Read synthetic files, Write/Edit declared outputs, Bash exact foreground public scripts, read-only git queries and scoped curl routes',
+      permission: orchestration
+        ? 'Matched default tool profile, scoped files and project commands; TodoWrite and one foreground read-only contract-check with the fixed model; auxiliary disabled'
+        : study
+          ? 'Read synthetic files, Edit/Write declared outputs, one evaluator-owned user skill, no project commands or preparations'
+          : 'manual Core approval per invocation; Read synthetic files, Write/Edit declared outputs, Bash exact foreground public scripts, read-only git queries and scoped curl routes',
       ...(study ? { developmentStudy: study } : {}),
+      ...(orchestration
+        ? {
+            orchestrationStudy: {
+              ...orchestration,
+              guardSha256: fileHash(path.join(import.meta.dirname, 'orchestration-guard.mjs')),
+            },
+          }
+        : {}),
       disabled: [
         'unmatched-shell',
         'PowerShell',
@@ -256,21 +268,33 @@ export function freeze(
         'WebFetch',
         'WebSearch',
         'Computer',
-        'Agent',
+        ...(orchestration
+          ? [
+              'other subagents',
+              'background delegation',
+              'model override',
+              'child writes',
+              'further delegation',
+              'WorkspaceCapabilities',
+              'PrepareWorkspace',
+            ]
+          : ['Agent']),
         'Monitor',
         ...(study ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : ['Skill']),
         'Memory',
         'Plan',
-        'Todo',
+        ...(orchestration ? [] : ['Todo']),
         'plugins',
         'MCP',
       ],
-      planningAndDelegation: 'new capability-matched profile required for H14 and H15',
+      planningAndDelegation: orchestration
+        ? 'parent optional Todo/one read-only checker; seven shared requests maximum, at most two charged to the checker'
+        : 'new capability-matched profile required for H14 and H15',
       cache: 'fresh session, HOME, data and workspace; provider weight cache not reset',
       network: 'fixed loopback provider and fixture only',
       reasoning: 'requested-only unless returned by provider',
       pricing: 'scripted and local inference USD 0; paid provider rates unknown',
-      subagentRequests: 0,
+      subagentRequests: orchestration ? 2 : 0,
       auxiliaryRequests: 0,
       holdout: 'excluded unless explicitly selected; keep artifacts local until H15',
     },

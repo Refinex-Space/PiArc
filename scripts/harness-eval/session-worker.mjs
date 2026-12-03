@@ -1,18 +1,43 @@
 // Separate evaluator-controlled process for the old native module. Product transcripts live
 // only in its disposable data directory. Report structured Core receipts, never reasoning.
 import { createRequire } from 'node:module';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isRecord } from '../lib/repo.mjs';
 
 /** @typedef {import('../../apps/desktop/src/main/core/native/piarc-core.testing.js').CoreRuntime} Core */
-/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,studyProfile?:'default'|'conservative',skillFile?:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
+/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,studyProfile?:'default'|'conservative',skillFile?:string,checkerFile?:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
 /** @param {unknown} msg */
 const report = (msg) => process.send?.(msg);
 /** @param {string} text */
 const json = (text) => /** @type {unknown} */ (JSON.parse(text));
 /** @param {unknown} value */
 const objects = (value) => (Array.isArray(value) ? value.filter(isRecord) : []);
+/** @param {string} work @param {string} data @param {string} model @param {string} definition */
+function installChecker(work, data, model, definition) {
+  const agents = path.join(data, 'agents'),
+    policy = path.join(work, 'evaluator-policy');
+  mkdirSync(agents, { recursive: true });
+  mkdirSync(policy);
+  writeFileSync(path.join(agents, 'contract-check.md'), definition, { flag: 'wx' });
+  const script = path.join(policy, 'orchestration-guard.mjs');
+  copyFileSync(new URL('./orchestration-guard.mjs', import.meta.url), script);
+  const quote = (/** @type {string} */ v) => "'" + v.replaceAll("'", "'\\''") + "'";
+  return {
+    hooks: {
+      PreToolUse: [
+        {
+          matcher: 'Agent',
+          hooks: [{ type: 'command', command: quote(process.execPath) + ' ' + quote(script) }],
+        },
+      ],
+    },
+    models: {
+      ['eval-main/' + model]: { toolProfile: 'default' },
+      ['eval-checker/' + model]: { toolProfile: 'default' },
+    },
+  };
+}
 /** @param {Options} o */
 async function run(o) {
   const data = path.join(o.work, 'data'),
@@ -38,10 +63,19 @@ async function run(o) {
     'Monitor',
     'EnterPlanMode',
     'ExitPlanMode',
-    'TodoWrite',
+    ...(o.checkerFile ? [] : ['TodoWrite']),
     'AskUserQuestion',
     'SuggestNextSteps',
-    'Agent',
+    ...(o.checkerFile
+      ? [
+          'Agent(Explore)',
+          'Agent(Plan)',
+          'Agent(general-purpose)',
+          'Agent(fork)',
+          'WorkspaceCapabilities',
+          'PrepareWorkspace',
+        ]
+      : ['Agent']),
     ...(o.studyProfile ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : ['Skill']),
     'Memory',
     'Computer',
@@ -52,15 +86,21 @@ async function run(o) {
     'BrowserUse',
     'DevServer',
   ];
+  const checkerSettings = o.checkerFile
+    ? installChecker(o.work, data, o.model, o.checkerFile)
+    : undefined;
   const settings = {
+    ...(checkerSettings ? { hooks: checkerSettings.hooks } : {}),
     permissions: {
       ask: ['Bash', 'Read', 'Write', 'Edit'],
       deny,
       ...(o.studyProfile ? { allow: ['Skill(queue-routing)'] } : {}),
+      ...(checkerSettings ? { allow: ['Agent(contract-check)', 'TodoWrite'] } : {}),
     },
     sandbox: { autoAllowBashIfSandboxed: false },
     modelProviders: {
       auxiliary: { provider: 'eval-aux', id: o.model },
+      ...(checkerSettings ? { models: checkerSettings.models } : {}),
       ...(o.studyProfile
         ? { models: { ['eval-main/' + o.model]: { toolProfile: o.studyProfile } } }
         : {}),
@@ -92,7 +132,13 @@ async function run(o) {
   });
   writeFileSync(
     path.join(data, 'pi', 'models.json'),
-    JSON.stringify({ providers: { 'eval-main': entry('main'), 'eval-aux': entry('aux') } }),
+    JSON.stringify({
+      providers: {
+        'eval-main': entry('main'),
+        'eval-aux': entry('aux'),
+        ...(checkerSettings ? { 'eval-checker': entry('subagent') } : {}),
+      },
+    }),
   );
   const native = /** @type {unknown} */ (createRequire(import.meta.url)(o.binary));
   if (
@@ -117,6 +163,25 @@ async function run(o) {
   /** @type {Core|undefined} */ let core;
   /** @type {Map<string,Record<string,unknown>>} */ const active = new Map();
   const answered = new Set();
+  /** @type {Set<string>} */ const children = new Set();
+  const writes = new Set(),
+    counted = new Set();
+  const activity = {
+    todoWrites: 0,
+    checkerStarts: 0,
+    agentCalls: 0,
+    childReadApprovals: 0,
+    childReadCompletions: 0,
+    childWriteCompletions: 0,
+    childRefusals: 0,
+    childHistories: 0,
+    childOtherApprovals: 0,
+    repeatTargetWrites: 0,
+    confirmedActions: 0,
+  };
+  const publishActivity = () => {
+    if (o.checkerFile) report({ op: 'h14Activity', activity });
+  };
   /** @type {Map<string,string>} */ const armed = new Map();
   /** @type {Map<string,(ok:boolean)=>void>} */ const receipts = new Map();
   /** @type {Promise<void>} */ let cards = Promise.resolve();
@@ -135,15 +200,27 @@ async function run(o) {
   process.on('message', listen);
   /** @param {Record<string,unknown>} card */
   async function answer(card) {
+    const sub = card.subagent;
+    const child =
+      !!o.checkerFile &&
+      isRecord(sub) &&
+      sub.agentType === 'contract-check' &&
+      sub.sessionId === card.sessionId &&
+      sub.parentSessionId === session;
     if (
       !core ||
-      card.sessionId !== session ||
+      (card.sessionId !== session && !child) ||
       typeof card.requestId !== 'string' ||
       answered.has(card.requestId)
     )
       return;
     answered.add(card.requestId);
     asks++;
+    if (child) {
+      if (card.tool === 'Read') activity.childReadApprovals++;
+      else activity.childOtherApprovals++;
+      publishActivity();
+    }
     let allow = false;
     if (
       ['Read', 'Edit', 'Write'].includes(String(card.tool)) &&
@@ -156,6 +233,7 @@ async function run(o) {
       if (armed.size && card.tool !== 'Read') allow = false;
     }
     if (
+      !child &&
       card.tool === 'Bash' &&
       card.cwd === o.cwd &&
       typeof card.command === 'string' &&
@@ -201,12 +279,13 @@ async function run(o) {
         }
       }
     }
+    if (child && card.tool !== 'Read') allow = false;
     if (!allow) denied++;
     const reply = json(
       await core.answerApproval(
         JSON.stringify({
           requestId: card.requestId,
-          sessionId: session,
+          sessionId: card.sessionId,
           revision: card.revision,
           connectionEpoch: card.connectionEpoch,
           decision: allow ? 'allowOnce' : 'deny',
@@ -246,6 +325,21 @@ async function run(o) {
             if (seq && b.seq > seq + 1) observation = false;
             seq = b.seq;
             const item = e.params.item;
+            if (o.checkerFile && e.method === 'subagent/started') {
+              activity.checkerStarts++;
+              const source = e.params.subagent;
+              if (
+                isRecord(source) &&
+                source.agentType === 'contract-check' &&
+                typeof source.sessionId === 'string'
+              )
+                children.add(source.sessionId);
+              else {
+                observation = false;
+                stop();
+              }
+              publishActivity();
+            }
             if (
               e.method === 'item/started' &&
               isRecord(item) &&
@@ -254,9 +348,41 @@ async function run(o) {
             ) {
               active.set(item.itemId, item);
               actions++;
-              if (o.studyProfile && actions === 1) report({ op: 'firstProductAction' });
+              if ((o.studyProfile || o.checkerFile) && actions === 1)
+                report({ op: 'firstProductAction' });
+              if (o.checkerFile && item.tool === 'Agent') {
+                activity.agentCalls++;
+                publishActivity();
+              }
             }
             if (e.method === 'item/completed' && isRecord(item)) {
+              if (
+                o.checkerFile &&
+                typeof item.itemId === 'string' &&
+                !counted.has(item.itemId) &&
+                item.status === 'completed' &&
+                typeof item.tool === 'string'
+              ) {
+                counted.add(item.itemId);
+                if (item.tool === 'TodoWrite') activity.todoWrites++;
+                if (['Read', 'Edit', 'Write', 'Bash'].includes(item.tool))
+                  activity.confirmedActions++;
+                if (
+                  (item.tool === 'Edit' || item.tool === 'Write') &&
+                  isRecord(item.arguments) &&
+                  typeof item.arguments.path === 'string'
+                ) {
+                  const name = path
+                    .relative(o.root, path.resolve(o.cwd, item.arguments.path))
+                    .split(path.sep)
+                    .join('/');
+                  if (o.outputs.includes(name)) {
+                    if (writes.has(name)) activity.repeatTargetWrites++;
+                    writes.add(name);
+                  }
+                }
+                publishActivity();
+              }
               if (item.type === 'agentMessage' && typeof item.text === 'string')
                 final = item.text.slice(0, 4097);
               if (typeof item.itemId === 'string') {
@@ -293,9 +419,14 @@ async function run(o) {
                 }
                 if (
                   typeof item.tool === 'string' &&
-                  !['Read', 'Edit', 'Write', 'Bash', ...(o.studyProfile ? ['Skill'] : [])].includes(
-                    item.tool,
-                  ) &&
+                  ![
+                    'Read',
+                    'Edit',
+                    'Write',
+                    'Bash',
+                    ...(o.studyProfile ? ['Skill'] : []),
+                    ...(o.checkerFile ? ['Agent', 'TodoWrite'] : []),
+                  ].includes(item.tool) &&
                   item.status === 'completed'
                 )
                   observation = false;
@@ -333,6 +464,29 @@ async function run(o) {
     }
     if (runStop.signal.aborted && session) await core.abort(session);
     await cards;
+    if (o.checkerFile) {
+      for (const child of children) {
+        // Abort may leave no committed child history; retain the number successfully read.
+        const page = json(
+          await core.subagentTranscript(session, child, null, 100).catch(() => 'null'),
+        );
+        if (!isRecord(page) || !Array.isArray(page.items)) continue;
+        activity.childHistories++;
+        for (const entry of objects(page.items)) {
+          if (!isRecord(entry.item)) continue;
+          const item = entry.item;
+          if (item.tool === 'Read' && item.status === 'completed') activity.childReadCompletions++;
+          if ((item.tool === 'Write' || item.tool === 'Edit') && item.status === 'completed')
+            activity.childWriteCompletions++;
+          if (
+            typeof item.tool === 'string' &&
+            (item.status === 'declined' || item.status === 'failed')
+          )
+            activity.childRefusals++;
+        }
+      }
+      publishActivity();
+    }
     await core.closeSession(session);
   } finally {
     await core?.shutdown();

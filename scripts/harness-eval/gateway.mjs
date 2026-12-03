@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { wire, scriptedPeer, sseUsage } from './relay.mjs';
 import { isRecord } from '../lib/repo.mjs';
+import { orchestrationExercise } from './orchestration-cases.mjs';
 
 /** @typedef {import('./experiment.mjs').Side} Side */
 /** @typedef {import('./experiment.mjs').Limits} Limits */
@@ -122,10 +123,21 @@ function account(usage, data) {
   usage.outputTokens += count(u.completion_tokens);
   usage.withUsage++;
 }
-/** @param {Side} side @param {string} task @param {Limits} limits @param {Ledger} batch @param {{origin:string,key?:string}|null} upstream @param {AbortController} controller @param {()=>void} [onRequest] @param {(messages:unknown[], tools:unknown[], bytes:number)=>void} [measure] */
-export async function gateway(side, task, limits, batch, upstream, controller, onRequest, measure) {
+/** @param {Side} side @param {string} task @param {Limits} limits @param {Ledger} batch @param {{origin:string,key?:string}|null} upstream @param {AbortController} controller @param {()=>void} [onRequest] @param {(messages:unknown[], tools:unknown[], bytes:number)=>void} [measure] @param {{name:string}} [orchestration] */
+export async function gateway(
+  side,
+  task,
+  limits,
+  batch,
+  upstream,
+  controller,
+  onRequest,
+  measure,
+  orchestration,
+) {
   const key = randomUUID();
   const usage = { main: meter(), subagent: meter(), auxiliary: meter() };
+  /** @type {{channel:string,toolNames:string[],wireBytes:number}[]} */ const routes = [];
   let withheld = 0,
     returnedModel = '',
     blocked = '',
@@ -167,7 +179,9 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
         }
         target = absolute.pathname + absolute.search;
       }
-      const kind = wire(target, side.product);
+      const channel =
+        orchestration && target === '/subagent/v1/chat/completions' ? 'subagent' : 'main';
+      const kind = channel === 'subagent' ? 'chat' : wire(target, side.product);
       if (!kind) {
         if (req.url?.startsWith('/aux/')) deny('auxiliary-request-budget');
         else {
@@ -205,6 +219,28 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
           ? input.input
           : [];
       const tools = Array.isArray(input.tools) ? input.tools : [];
+      const current = usage[channel];
+      const names = orchestration
+        ? tools
+            .filter(isRecord)
+            .map((t) =>
+              isRecord(t.function) && typeof t.function.name === 'string' ? t.function.name : '',
+            )
+            .filter(Boolean)
+        : [];
+      if (
+        orchestration &&
+        (channel === 'subagent'
+          ? names.length !== 1 || names[0] !== 'Read'
+          : !names.includes('Agent') || !names.includes('TodoWrite'))
+      ) {
+        deny('unexpected-orchestration-channel');
+        return;
+      }
+      if (channel === 'subagent' && current.requests >= 2) {
+        deny('child-request-budget');
+        return;
+      }
       // The Pi main provider and auxiliary provider have separate endpoint URLs. The peer's
       // unsolicited calls are refused; a priced relay must also attest channel accounting.
       if (kind === 'chat' && (input.stream !== true || !tools.length)) {
@@ -230,17 +266,19 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
         requestBound > limits.contextTokens ||
         reserve + batch.reservedTokens > limits.totalTokens ||
         chargeCap + batch.reservedUsd > limits.maxSpendUsd ||
-        usage.main.requests >= limits.requestsPerTrial ||
+        usage.main.requests + usage.subagent.requests + usage.auxiliary.requests >=
+          limits.requestsPerTrial ||
         batch.requests >= limits.requestsTotal
       ) {
         deny('model-request-budget');
         return;
       }
-      const step = ++usage.main.requests;
+      const step = ++current.requests;
       batch.requests++;
       batch.reservedTokens += reserve;
       batch.reservedUsd += chargeCap;
       onRequest?.();
+      if (orchestration) routes.push({ channel, toolNames: names, wireBytes: bytes });
       measure?.(messages, tools, bytes);
       if (side.script === 'stall') return;
       if (upstream) {
@@ -318,7 +356,7 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
                 if (body.model === side.model || body.model === side.snapshot)
                   returnedModel = body.model;
               }
-              if (kind === 'chat') account(usage.main, obj);
+              if (kind === 'chat') account(current, obj);
               else {
                 const u = sseUsage(obj);
                 if (u) {
@@ -339,12 +377,12 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
           res.write(chunk);
         }
         if (observed) {
-          usage.main.inputTokens +=
+          current.inputTokens +=
             kind === 'responses' ? Math.max(0, totals.input - totals.read) : totals.input;
-          usage.main.outputTokens += totals.output;
-          usage.main.cacheReadTokens += totals.read;
-          usage.main.cacheWriteTokens += totals.write;
-          usage.main.withUsage++;
+          current.outputTokens += totals.output;
+          current.cacheReadTokens += totals.read;
+          current.cacheWriteTokens += totals.write;
+          current.withUsage++;
         }
         res.end();
         return;
@@ -354,7 +392,9 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
         returnedModel = side.model;
         return;
       }
-      const value = scripted(task, side.script, step);
+      const value = orchestration
+        ? orchestrationExercise(channel, step, orchestration.name)
+        : scripted(task, side.script, step);
       const frame = (/** @type {object} */ delta, /** @type {string|null} */ stop) =>
         'data: ' +
         JSON.stringify({
@@ -389,7 +429,13 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
     url: 'http://127.0.0.1:' + String(a.port),
     key,
     usage,
-    stats: () => ({ attempts, withheld, blocked, returnedModel: returnedModel || null }),
+    stats: () => ({
+      attempts,
+      withheld,
+      blocked,
+      returnedModel: returnedModel || null,
+      ...(orchestration ? { routes } : {}),
+    }),
     async close() {
       server.closeAllConnections();
       await new Promise((resolve) => server.close(resolve));

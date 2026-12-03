@@ -18,13 +18,16 @@ import {
   preservedExamples,
   SKILL_FILE,
 } from './development-cases.mjs';
+import { checkerFile, guide } from './orchestration-cases.mjs';
 
 /** @typedef {Awaited<ReturnType<typeof prepareWorkspace>>} Workspace */
 /** @typedef {ReturnType<typeof import('./experiment.mjs').freeze>} Plan */
 /** @typedef {import('./experiment.mjs').Side} Side */
 /** @typedef {import('./fixtures.mjs').Task} Task */
 /** @typedef {ReturnType<typeof meter>} Meter */
-/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string,firstActionAt?:number}} Result */
+/** @typedef {NonNullable<ReturnType<typeof import('./orchestration-cases.mjs').orchestrationIdentity>>} Orchestration */
+/** @typedef {{todoWrites:number,checkerStarts:number,agentCalls:number,childReadApprovals:number,childOtherApprovals:number,childReadCompletions:number,childWriteCompletions:number,childRefusals:number,childHistories:number,repeatTargetWrites:number,confirmedActions:number}} Activity */
+/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string,firstActionAt?:number,firstConfirmedAt?:number,activity?:Activity}} Result */
 /** @returns {Result} */
 const empty = () => ({
   started: false,
@@ -44,7 +47,7 @@ const reason = (e) =>
 /** @param {AbortSignal} signal */
 const stopped = (signal) => reason(signal.reason);
 
-/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result @param {boolean} [development] */
+/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result @param {boolean} [development] @param {Orchestration} [orchestration] */
 async function session(
   ws,
   task,
@@ -55,6 +58,7 @@ async function session(
   signal,
   result,
   development = false,
+  orchestration,
 ) {
   const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'piarceval-session-')));
   const home = path.join(work, 'home');
@@ -129,7 +133,25 @@ async function session(
       child.on('message', (msg) => {
         if (!isRecord(msg)) return;
         if (msg.op === 'started') result.started = true;
-        if (development && msg.op === 'firstProductAction') result.firstActionAt ??= Date.now();
+        if ((development || orchestration) && msg.op === 'firstProductAction')
+          result.firstActionAt ??= Date.now();
+        if (orchestration && msg.op === 'h14Activity' && isRecord(msg.activity)) {
+          const a = msg.activity;
+          result.activity = {
+            todoWrites: n(a.todoWrites),
+            checkerStarts: n(a.checkerStarts),
+            agentCalls: n(a.agentCalls),
+            childReadApprovals: n(a.childReadApprovals),
+            childReadCompletions: n(a.childReadCompletions),
+            childWriteCompletions: n(a.childWriteCompletions),
+            childRefusals: n(a.childRefusals),
+            childHistories: n(a.childHistories),
+            childOtherApprovals: n(a.childOtherApprovals),
+            repeatTargetWrites: n(a.repeatTargetWrites),
+            confirmedActions: n(a.confirmedActions),
+          };
+          if (result.activity.confirmedActions) result.firstConfirmedAt ??= Date.now();
+        }
         if (msg.op === 'begin' && typeof msg.key === 'string' && typeof msg.id === 'string') {
           let ok = false;
           try {
@@ -183,7 +205,11 @@ async function session(
         work,
         cwd: ws.cwd,
         root: ws.root,
-        prompt: ws.prompt,
+        prompt:
+          orchestration && guide(side.profile)
+            ? ws.prompt + '\n\n' + guide(side.profile)
+            : ws.prompt,
+        ...(orchestration ? { checkerFile: checkerFile(side.model) } : {}),
         url: provider.url,
         key: provider.key,
         model: side.model,
@@ -226,6 +252,7 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     side = plan.definition.sides.find((s) => s.id === row.side);
   if (!entry || !side) throw new Error('missing-participant');
   const study = plan.conditions.developmentStudy;
+  const orchestration = plan.conditions.orchestrationStudy;
   const baseTask = loadTask(entry);
   const task = study ? developmentTask(baseTask, study.variant) : baseTask,
     result = empty(),
@@ -284,9 +311,21 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
       controller,
       onRequest,
       measurements?.observe,
+      orchestration,
     );
     if (build)
-      await session(ws, task, side, build, provider, limits, controller.signal, result, !!study);
+      await session(
+        ws,
+        task,
+        side,
+        build,
+        provider,
+        limits,
+        controller.signal,
+        result,
+        !!study,
+        orchestration,
+      );
     else {
       await runPeer(side, ws, provider, controller.signal, result);
       if (result.status !== 'completed' && !provider.stats().attempts)
@@ -361,6 +400,9 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     'model-request-budget',
     'context-budget',
     'batch-interrupted',
+    ...(orchestration
+      ? ['child-request-budget', 'auxiliary-request-budget', 'model-response-limit']
+      : []),
   ].includes(cause);
   const skipped = [
     'manual-entry-required',
@@ -438,6 +480,28 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
           },
         }
       : {}),
+    ...(orchestration
+      ? {
+          orchestration: {
+            ...(result.activity ?? {
+              todoWrites: 0,
+              checkerStarts: 0,
+              agentCalls: 0,
+              childReadApprovals: 0,
+              childReadCompletions: 0,
+              childWriteCompletions: 0,
+              childRefusals: 0,
+              childHistories: 0,
+              childOtherApprovals: 0,
+              repeatTargetWrites: 0,
+              confirmedActions: 0,
+            }),
+            firstActionMs: result.firstActionAt === undefined ? null : result.firstActionAt - start,
+            firstConfirmedMs:
+              result.firstConfirmedAt === undefined ? null : result.firstConfirmedAt - start,
+          },
+        }
+      : {}),
     costUsd: knownCost,
     partialCost: partial,
     elapsedMs: Date.now() - start,
@@ -497,9 +561,11 @@ export function summarize(rows) {
 export async function runBatch(plan, options = {}) {
   const dir = newDirectory(
       'batch',
-      plan.conditions.developmentStudy
-        ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H13')
-        : undefined,
+      plan.conditions.orchestrationStudy
+        ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H14')
+        : plan.conditions.developmentStudy
+          ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H13')
+          : undefined,
     ),
     ledger = { requests: 0, reservedTokens: 0, reservedUsd: 0 };
   const stop = new AbortController();
