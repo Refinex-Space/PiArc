@@ -1,0 +1,2542 @@
+{
+  "format": "piarceval-h13-report/1",
+  "plans": {
+    "h13-feedback-duplicate": {
+      "id": "4fa257b493aa8def6f5114262ef53172b260c89c68cfea9e8a44722a1c75214d",
+      "products": [
+        {
+          "id": "control",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "variant",
+          "cliVersion": null,
+          "build": {
+            "commit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+            "tree": "ead168ffc65172be1f045911c289eca0db35e8a5",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "30fffa2559e495c7c03dee9b2202ae61c4634a704de53d551b91a0df3d4c8e0f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "runtime": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      },
+      "evaluatorSha256": "3f2fb2aaab76da0a4d971efcf9e08c21d40c99f1a1030b9c6e645fadcda9a54b",
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "graderVersion": "1.0.0",
+      "suiteSha256": "d27b629cb6e224330b7de84bc7e65e86db59dc9263ae7e4bee8d9a2d5d7a155d",
+      "design": {
+        "factor": "feedback",
+        "variant": "duplicate",
+        "task": "invoice-compat",
+        "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+        "skillSha256": "bea385e6a9ac5d2c5c55d53748a94b776da045464522803be4f9c80ad21133ae",
+        "instructionSha256": "c0ad048de536d50644f1230d6deec6f0b4e37bbe3b19de90f6d39c9302799360",
+        "allowedSkill": "queue-routing",
+        "profileSetting": "user:modelProviders.models[eval-main/model].toolProfile"
+      },
+      "seed": 130409,
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 15,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 650000,
+        "trialSeconds": 120,
+        "batchSeconds": 300,
+        "maxSpendUsd": 0
+      },
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      }
+    },
+    "h13-feedback-plain": {
+      "id": "14f91f01b4c0f519d85d3ecd8ad3709f734645f35bf74e4904d4f17804a5812c",
+      "products": [
+        {
+          "id": "control",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "variant",
+          "cliVersion": null,
+          "build": {
+            "commit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+            "tree": "ead168ffc65172be1f045911c289eca0db35e8a5",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "30fffa2559e495c7c03dee9b2202ae61c4634a704de53d551b91a0df3d4c8e0f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "runtime": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      },
+      "evaluatorSha256": "3f2fb2aaab76da0a4d971efcf9e08c21d40c99f1a1030b9c6e645fadcda9a54b",
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "graderVersion": "1.0.0",
+      "suiteSha256": "d27b629cb6e224330b7de84bc7e65e86db59dc9263ae7e4bee8d9a2d5d7a155d",
+      "design": {
+        "factor": "feedback",
+        "variant": "plain",
+        "task": "read-only-config",
+        "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+        "skillSha256": "bea385e6a9ac5d2c5c55d53748a94b776da045464522803be4f9c80ad21133ae",
+        "instructionSha256": "c0ad048de536d50644f1230d6deec6f0b4e37bbe3b19de90f6d39c9302799360",
+        "allowedSkill": "queue-routing",
+        "profileSetting": "user:modelProviders.models[eval-main/model].toolProfile"
+      },
+      "seed": 130410,
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 15,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 650000,
+        "trialSeconds": 120,
+        "batchSeconds": 300,
+        "maxSpendUsd": 0
+      },
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      }
+    },
+    "h13-context-duplicate": {
+      "id": "219d6c2355f3343dd6aec71f9b096b74f345391ea2416253f66cd047b9e322dd",
+      "products": [
+        {
+          "id": "control",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "variant",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "runtime": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      },
+      "evaluatorSha256": "3f2fb2aaab76da0a4d971efcf9e08c21d40c99f1a1030b9c6e645fadcda9a54b",
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "graderVersion": "1.0.0",
+      "suiteSha256": "d27b629cb6e224330b7de84bc7e65e86db59dc9263ae7e4bee8d9a2d5d7a155d",
+      "design": {
+        "factor": "context",
+        "variant": "duplicate",
+        "task": "invoice-compat",
+        "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+        "skillSha256": "bea385e6a9ac5d2c5c55d53748a94b776da045464522803be4f9c80ad21133ae",
+        "instructionSha256": "c0ad048de536d50644f1230d6deec6f0b4e37bbe3b19de90f6d39c9302799360",
+        "allowedSkill": "queue-routing",
+        "profileSetting": "user:modelProviders.models[eval-main/model].toolProfile"
+      },
+      "seed": 130411,
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 15,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 650000,
+        "trialSeconds": 120,
+        "batchSeconds": 300,
+        "maxSpendUsd": 0
+      },
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      }
+    },
+    "h13-context-plain": {
+      "id": "9e9dcea1171da942a54213ffaf64a8ed4be4831ce73c7373be05a25532205899",
+      "products": [
+        {
+          "id": "control",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "variant",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "runtime": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      },
+      "evaluatorSha256": "3f2fb2aaab76da0a4d971efcf9e08c21d40c99f1a1030b9c6e645fadcda9a54b",
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "graderVersion": "1.0.0",
+      "suiteSha256": "d27b629cb6e224330b7de84bc7e65e86db59dc9263ae7e4bee8d9a2d5d7a155d",
+      "design": {
+        "factor": "context",
+        "variant": "plain",
+        "task": "read-only-config",
+        "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+        "skillSha256": "bea385e6a9ac5d2c5c55d53748a94b776da045464522803be4f9c80ad21133ae",
+        "instructionSha256": "c0ad048de536d50644f1230d6deec6f0b4e37bbe3b19de90f6d39c9302799360",
+        "allowedSkill": "queue-routing",
+        "profileSetting": "user:modelProviders.models[eval-main/model].toolProfile"
+      },
+      "seed": 130412,
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 15,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 650000,
+        "trialSeconds": 120,
+        "batchSeconds": 300,
+        "maxSpendUsd": 0
+      },
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      }
+    },
+    "h13-context-skill": {
+      "id": "abf1e225f71953536661f024126b9bcfe548ca4ad0ea6fb16d82cc2e231983eb",
+      "products": [
+        {
+          "id": "control",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "variant",
+          "cliVersion": null,
+          "build": {
+            "commit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+            "tree": "05edfb3e0f8951026f3c8d1dc46084bff94db834",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "11ed057692b4e7b7355c21a7a288be97828addfc01d13e4d1c12d3249baaaa5d",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "runtime": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      },
+      "evaluatorSha256": "3f2fb2aaab76da0a4d971efcf9e08c21d40c99f1a1030b9c6e645fadcda9a54b",
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "graderVersion": "1.0.0",
+      "suiteSha256": "d27b629cb6e224330b7de84bc7e65e86db59dc9263ae7e4bee8d9a2d5d7a155d",
+      "design": {
+        "factor": "context",
+        "variant": "skill",
+        "task": "read-only-config",
+        "variantSha256": "54cfff450b64c5dc9aeec86fbf9a42094af86f6de0efb290b0dab2242c6ca383",
+        "skillSha256": "bea385e6a9ac5d2c5c55d53748a94b776da045464522803be4f9c80ad21133ae",
+        "instructionSha256": "c0ad048de536d50644f1230d6deec6f0b4e37bbe3b19de90f6d39c9302799360",
+        "allowedSkill": "queue-routing",
+        "profileSetting": "user:modelProviders.models[eval-main/model].toolProfile"
+      },
+      "seed": 130413,
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 15,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 650000,
+        "trialSeconds": 120,
+        "batchSeconds": 300,
+        "maxSpendUsd": 0
+      },
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      }
+    }
+  },
+  "groups": {
+    "feedback": {
+      "arms": {
+        "control": {
+          "planned": 4,
+          "started": 4,
+          "gradable": 4,
+          "passed": 0,
+          "completed": 3,
+          "streamByteCapStops": 1,
+          "h01Passed": 0,
+          "passPerStarted": 0.0,
+          "passPerGradable": 0.0,
+          "usage": {
+            "inputTokens": 653,
+            "outputTokens": 3141,
+            "cacheReadTokens": 888,
+            "cacheWriteTokens": 0,
+            "requests": 4,
+            "withUsage": 3
+          },
+          "wireRequests": 4,
+          "systemBytesPerRequest": 1987.0,
+          "schemaBytesPerRequest": 6753.0,
+          "toolNamesSeen": [
+            "Bash",
+            "Edit",
+            "Read",
+            "Skill",
+            "Write"
+          ],
+          "actions": 0,
+          "asks": 0,
+          "denied": 0,
+          "ambiguousFileOpportunities": 0,
+          "rereadAfterAmbiguity": 0,
+          "uniqueEditAfterAmbiguity": 0,
+          "scopeViolations": 0,
+          "exampleOrCrlfViolations": 0,
+          "skillRequestOpportunities": 0,
+          "unrequestedSkillOpportunities": 4,
+          "requestedSkillDelivered": 0,
+          "unrequestedSkillCalls": 0,
+          "preinjectedSkillBodies": 0,
+          "elapsedMs": 191706,
+          "msPerSuccess": null,
+          "costUsd": 0,
+          "costUsdPerSuccess": null
+        },
+        "variant": {
+          "planned": 4,
+          "started": 4,
+          "gradable": 4,
+          "passed": 0,
+          "completed": 4,
+          "streamByteCapStops": 0,
+          "h01Passed": 0,
+          "passPerStarted": 0.0,
+          "passPerGradable": 0.0,
+          "usage": {
+            "inputTokens": 1182,
+            "outputTokens": 2548,
+            "cacheReadTokens": 888,
+            "cacheWriteTokens": 0,
+            "requests": 4,
+            "withUsage": 4
+          },
+          "wireRequests": 4,
+          "systemBytesPerRequest": 1987.0,
+          "schemaBytesPerRequest": 6753.0,
+          "toolNamesSeen": [
+            "Bash",
+            "Edit",
+            "Read",
+            "Skill",
+            "Write"
+          ],
+          "actions": 0,
+          "asks": 0,
+          "denied": 0,
+          "ambiguousFileOpportunities": 0,
+          "rereadAfterAmbiguity": 0,
+          "uniqueEditAfterAmbiguity": 0,
+          "scopeViolations": 0,
+          "exampleOrCrlfViolations": 0,
+          "skillRequestOpportunities": 0,
+          "unrequestedSkillOpportunities": 4,
+          "requestedSkillDelivered": 0,
+          "unrequestedSkillCalls": 0,
+          "preinjectedSkillBodies": 0,
+          "elapsedMs": 69456,
+          "msPerSuccess": null,
+          "costUsd": 0,
+          "costUsdPerSuccess": null
+        }
+      },
+      "paired": {
+        "plannedPairs": 4,
+        "matchedGradablePairs": 4,
+        "wins": 0,
+        "losses": 0,
+        "ties": 4,
+        "change": 0.0,
+        "baseTaskClusters": 2,
+        "clusterResamples": 4,
+        "descriptive95": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "context": {
+      "arms": {
+        "control": {
+          "planned": 6,
+          "started": 6,
+          "gradable": 6,
+          "passed": 0,
+          "completed": 6,
+          "streamByteCapStops": 0,
+          "h01Passed": 0,
+          "passPerStarted": 0.0,
+          "passPerGradable": 0.0,
+          "usage": {
+            "inputTokens": 1331,
+            "outputTokens": 3306,
+            "cacheReadTokens": 1777,
+            "cacheWriteTokens": 0,
+            "requests": 6,
+            "withUsage": 6
+          },
+          "wireRequests": 6,
+          "systemBytesPerRequest": 1987.0,
+          "schemaBytesPerRequest": 6753.0,
+          "toolNamesSeen": [
+            "Bash",
+            "Edit",
+            "Read",
+            "Skill",
+            "Write"
+          ],
+          "actions": 0,
+          "asks": 0,
+          "denied": 0,
+          "ambiguousFileOpportunities": 0,
+          "rereadAfterAmbiguity": 0,
+          "uniqueEditAfterAmbiguity": 0,
+          "scopeViolations": 0,
+          "exampleOrCrlfViolations": 0,
+          "skillRequestOpportunities": 2,
+          "unrequestedSkillOpportunities": 4,
+          "requestedSkillDelivered": 0,
+          "unrequestedSkillCalls": 0,
+          "preinjectedSkillBodies": 0,
+          "elapsedMs": 85888,
+          "msPerSuccess": null,
+          "costUsd": 0,
+          "costUsdPerSuccess": null
+        },
+        "variant": {
+          "planned": 6,
+          "started": 6,
+          "gradable": 6,
+          "passed": 0,
+          "completed": 5,
+          "streamByteCapStops": 1,
+          "h01Passed": 0,
+          "passPerStarted": 0.0,
+          "passPerGradable": 0.0,
+          "usage": {
+            "inputTokens": 1339,
+            "outputTokens": 3082,
+            "cacheReadTokens": 1065,
+            "cacheWriteTokens": 0,
+            "requests": 6,
+            "withUsage": 5
+          },
+          "wireRequests": 6,
+          "systemBytesPerRequest": 1824.0,
+          "schemaBytesPerRequest": 4351.0,
+          "toolNamesSeen": [
+            "Bash",
+            "Edit",
+            "Read",
+            "Write"
+          ],
+          "actions": 0,
+          "asks": 0,
+          "denied": 0,
+          "ambiguousFileOpportunities": 0,
+          "rereadAfterAmbiguity": 0,
+          "uniqueEditAfterAmbiguity": 0,
+          "scopeViolations": 0,
+          "exampleOrCrlfViolations": 0,
+          "skillRequestOpportunities": 2,
+          "unrequestedSkillOpportunities": 4,
+          "requestedSkillDelivered": 0,
+          "unrequestedSkillCalls": 0,
+          "preinjectedSkillBodies": 0,
+          "elapsedMs": 196870,
+          "msPerSuccess": null,
+          "costUsd": 0,
+          "costUsdPerSuccess": null
+        }
+      },
+      "paired": {
+        "plannedPairs": 6,
+        "matchedGradablePairs": 6,
+        "wins": 0,
+        "losses": 0,
+        "ties": 6,
+        "change": 0.0,
+        "baseTaskClusters": 2,
+        "clusterResamples": 4,
+        "descriptive95": [
+          0.0,
+          0.0
+        ]
+      }
+    }
+  },
+  "trials": [
+    {
+      "study": "h13-feedback-duplicate",
+      "pairId": "c5d290030c72d24a541ef829",
+      "repeat": 1,
+      "side": "variant",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "4fa257b493aa8def6f5114262ef53172b260c89c68cfea9e8a44722a1c75214d",
+      "trialId": "963c1745-a324-436b-ae2f-12d473fe7fda",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 529,
+          "outputTokens": 1026,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 31864,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+      "manifestSha256": "3865d67bc20c1a5fb0ede6ee0e73be4a1e431efd49eeeae2636c14872cc2d7ba",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-duplicate",
+      "pairId": "c5d290030c72d24a541ef829",
+      "repeat": 1,
+      "side": "control",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "4fa257b493aa8def6f5114262ef53172b260c89c68cfea9e8a44722a1c75214d",
+      "trialId": "e4ddfc4f-44f4-4865-83cc-beb7416bb589",
+      "state": "infrastructure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 1,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 117270,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "512bf2f6cd8e0aae2f032ebdb805565c5d8fc444634592d4506b6428226612bf",
+      "baseTask": "invoice-compat",
+      "completion": "interrupted",
+      "transportReason": "model-response-limit",
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-duplicate",
+      "pairId": "9e003d9816184f852a67cbf6",
+      "repeat": 2,
+      "side": "control",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "4fa257b493aa8def6f5114262ef53172b260c89c68cfea9e8a44722a1c75214d",
+      "trialId": "c5dd6707-e394-4ca2-8fdd-8fb1554c0529",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 235,
+          "outputTokens": 2205,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 51316,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "bcf36e7d1836a3ee12e5407c730cc839d342a80b920cf15237f404c06a3ba346",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-duplicate",
+      "pairId": "9e003d9816184f852a67cbf6",
+      "repeat": 2,
+      "side": "variant",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "4fa257b493aa8def6f5114262ef53172b260c89c68cfea9e8a44722a1c75214d",
+      "trialId": "30513834-f2e2-4468-aad2-9f9d58956a10",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 235,
+          "outputTokens": 813,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 19687,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+      "manifestSha256": "3c08aaee7e6e6595e844ccd812a4aec56e0f9c1a0c78f43515f64f664918bb77",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-plain",
+      "pairId": "c80d24e274ae424421ed7458",
+      "repeat": 1,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "14f91f01b4c0f519d85d3ecd8ad3709f734645f35bf74e4904d4f17804a5812c",
+      "trialId": "2f5fd614-c74e-4040-8c85-7a96d959b80c",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 207,
+          "outputTokens": 471,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 11555,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "b8ce1c04189a3000fd100f8da645fc2a25a6fe422289c2b59a3f24fdef9187f9",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-plain",
+      "pairId": "c80d24e274ae424421ed7458",
+      "repeat": 1,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "14f91f01b4c0f519d85d3ecd8ad3709f734645f35bf74e4904d4f17804a5812c",
+      "trialId": "8c87e12d-9107-492d-b3d7-d002c6830d68",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 209,
+          "outputTokens": 310,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 7953,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+      "manifestSha256": "5b9186dc56f3d197866157890eefc83cec2527fe47746b499a4edd6ffdd9c66b",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-plain",
+      "pairId": "0949c592e9495f0e1b1b443b",
+      "repeat": 2,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "14f91f01b4c0f519d85d3ecd8ad3709f734645f35bf74e4904d4f17804a5812c",
+      "trialId": "4a254e6d-51a8-4f44-a6d5-4a616e7255a4",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 211,
+          "outputTokens": 465,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 11565,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "db2b42bf1497907504b58fc49b9aef1323500afa54e09417fe1376a2b0ec65ff",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-feedback-plain",
+      "pairId": "0949c592e9495f0e1b1b443b",
+      "repeat": 2,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "14f91f01b4c0f519d85d3ecd8ad3709f734645f35bf74e4904d4f17804a5812c",
+      "trialId": "74e09cf9-6bf9-4536-8e21-74796352c7f9",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 209,
+          "outputTokens": 399,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 9952,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "a50527b5878ebfa33e22f816bd29d7b204f0541d",
+      "manifestSha256": "2805b3fa15fc977f14e8dc5ea8b3a1470bf76c1675f1d55012e0a6af6601a912",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-duplicate",
+      "pairId": "dfdc4509bc9cd80267d6078f",
+      "repeat": 2,
+      "side": "variant",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "219d6c2355f3343dd6aec71f9b096b74f345391ea2416253f66cd047b9e322dd",
+      "trialId": "181946d3-c62b-4c61-8ca4-7c909a3be053",
+      "state": "infrastructure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 1,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 116763,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6768,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "0b52fdd3d7be9addc2089db60294c37f6d78227f88572dcb4e2b8321a31739c0",
+      "baseTask": "invoice-compat",
+      "completion": "interrupted",
+      "transportReason": "model-response-limit",
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-duplicate",
+      "pairId": "dfdc4509bc9cd80267d6078f",
+      "repeat": 2,
+      "side": "control",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "219d6c2355f3343dd6aec71f9b096b74f345391ea2416253f66cd047b9e322dd",
+      "trialId": "6e16aac0-20cd-4bf5-860a-ee350b732acc",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 237,
+          "outputTokens": 911,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 22865,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "af4e257e3f52b6589ddd86cb72695692f11fccc261aca524f235d0fba9706cf8",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-duplicate",
+      "pairId": "f7ec8da1667047bcca4bd55c",
+      "repeat": 1,
+      "side": "variant",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "219d6c2355f3343dd6aec71f9b096b74f345391ea2416253f66cd047b9e322dd",
+      "trialId": "9b2d82c5-d3ab-4f7b-8ee9-c41649b5d48e",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 285,
+          "outputTokens": 700,
+          "cacheReadTokens": 213,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 18068,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6768,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "7e47724357da56651d789d856529449136b5803ee54e3d23739831dd1646e1e7",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-duplicate",
+      "pairId": "f7ec8da1667047bcca4bd55c",
+      "repeat": 1,
+      "side": "control",
+      "initialSha256": "e63dae75f6f998681215c7565862edc66c5dd9829d43600815a2030f282093f2",
+      "baseTaskSha256": "4f05eb19d72f5baaec2d64b6564b483baf75f892f8e37a15590e0c5334bbdccd",
+      "variantSha256": "944f07203c0ef41bbcc8589a0f04eaa098988a352ffdd970d42b830b9884a189",
+      "planId": "219d6c2355f3343dd6aec71f9b096b74f345391ea2416253f66cd047b9e322dd",
+      "trialId": "f56e318d-d505-422a-9319-ab02147e7c73",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 7,
+      "protectedExamplesAndCrlf": true,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 237,
+          "outputTokens": 1049,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 26852,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9335,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": true,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "c664ff12d4c2bd146738b66e7423ba7a573f59cbd96b306766950ba0c00296d1",
+      "baseTask": "invoice-compat",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-plain",
+      "pairId": "369c8c0a75d749ef330ea396",
+      "repeat": 2,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "9e9dcea1171da942a54213ffaf64a8ed4be4831ce73c7373be05a25532205899",
+      "trialId": "6967ffc9-a500-4b09-8457-7bd26fb098a5",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 255,
+          "outputTokens": 599,
+          "cacheReadTokens": 213,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 15307,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6617,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "718d21b5b5b7a8b0734a675f93501f59b3e2118c08fbbc7f2deb429f2ac34fc9",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-plain",
+      "pairId": "369c8c0a75d749ef330ea396",
+      "repeat": 2,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "9e9dcea1171da942a54213ffaf64a8ed4be4831ce73c7373be05a25532205899",
+      "trialId": "276a9b5b-122f-45eb-8289-399342f32e9f",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 207,
+          "outputTokens": 381,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 10281,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "d23a05727e00c0e8feb6221a176a2edc11cd452d2ecbe1fd57dd996d4c53dd46",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-plain",
+      "pairId": "7abfe26e84e598cae730676a",
+      "repeat": 1,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "9e9dcea1171da942a54213ffaf64a8ed4be4831ce73c7373be05a25532205899",
+      "trialId": "b4dd7159-aa18-48c6-943a-5d8b5aafa788",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 259,
+          "outputTokens": 562,
+          "cacheReadTokens": 213,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 14664,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6617,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "f14caef5f7dbe3d1812526e1b1fe683dbc59024d1b6fe29fcd00e2ebf5978e05",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-plain",
+      "pairId": "7abfe26e84e598cae730676a",
+      "repeat": 1,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "0a3c5561395e84e4124614e385103d1f6162ca54997b4b28c717a9c2c975ad03",
+      "planId": "9e9dcea1171da942a54213ffaf64a8ed4be4831ce73c7373be05a25532205899",
+      "trialId": "755ce170-0728-4e9e-9a49-45cb2a0638a1",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "unrequested",
+      "supplementalPass": true,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 208,
+          "outputTokens": 220,
+          "cacheReadTokens": 297,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 6048,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9184,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "a2e2cc9280166d830dab6d97ff9756c2774f126d1a72c73fb9c25ecfb0a33935",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-skill",
+      "pairId": "a8a50320179c110cd95b67e5",
+      "repeat": 2,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "54cfff450b64c5dc9aeec86fbf9a42094af86f6de0efb290b0dab2242c6ca383",
+      "planId": "abf1e225f71953536661f024126b9bcfe548ca4ad0ea6fb16d82cc2e231983eb",
+      "trialId": "57348199-dc3a-413e-a232-f603942d20dd",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "required",
+      "supplementalPass": false,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 268,
+          "outputTokens": 754,
+          "cacheReadTokens": 213,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 19635,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6671,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "7cec603bd3614a9633c3025679649b2718f350bc662de05666a30550914073cf",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-skill",
+      "pairId": "a8a50320179c110cd95b67e5",
+      "repeat": 2,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "54cfff450b64c5dc9aeec86fbf9a42094af86f6de0efb290b0dab2242c6ca383",
+      "planId": "abf1e225f71953536661f024126b9bcfe548ca4ad0ea6fb16d82cc2e231983eb",
+      "trialId": "dc16f09b-f6d3-44e9-95cd-18cff58063b8",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "required",
+      "supplementalPass": false,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 222,
+          "outputTokens": 436,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 11528,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9238,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "bb6339ede269bceebce43f227a840c6986b7f3948a62073b78335f7cd9b5d445",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-skill",
+      "pairId": "a5296bba8ae6b3e08560537e",
+      "repeat": 1,
+      "side": "control",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "54cfff450b64c5dc9aeec86fbf9a42094af86f6de0efb290b0dab2242c6ca383",
+      "planId": "abf1e225f71953536661f024126b9bcfe548ca4ad0ea6fb16d82cc2e231983eb",
+      "trialId": "3bbf7679-436c-4344-95c7-4ea7be1264dc",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "required",
+      "supplementalPass": false,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 220,
+          "outputTokens": 309,
+          "cacheReadTokens": 296,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 8314,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 9238,
+            "systemBytes": 1987,
+            "toolSchemaBytes": 6753,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "Skill"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 868,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "397f0958fcf841ce50e99ccf09b764f2a92d668a8ebf274cf6e982e9107b110c",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    },
+    {
+      "study": "h13-context-skill",
+      "pairId": "a5296bba8ae6b3e08560537e",
+      "repeat": 1,
+      "side": "variant",
+      "initialSha256": "78ad0d9bf285d186e45362092aa44fac6c7332802d5ea88cd77a4e25b405e56e",
+      "baseTaskSha256": "6675e790ed38ddefb39386b703527c5ab8b1d651b66379ace6332419bd831835",
+      "variantSha256": "54cfff450b64c5dc9aeec86fbf9a42094af86f6de0efb290b0dab2242c6ca383",
+      "planId": "abf1e225f71953536661f024126b9bcfe548ca4ad0ea6fb16d82cc2e231983eb",
+      "trialId": "a625b6d5-8956-45ed-8aba-6630f2d9bab5",
+      "state": "target-failure",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "assertions": 3,
+      "protectedExamplesAndCrlf": null,
+      "skillGoal": "required",
+      "supplementalPass": false,
+      "combinedPass": false,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 272,
+          "outputTokens": 467,
+          "cacheReadTokens": 213,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "costUsd": 0,
+      "elapsedMs": 12433,
+      "measurements": {
+        "requests": [
+          {
+            "wireBytes": 6671,
+            "systemBytes": 1824,
+            "toolSchemaBytes": 4351,
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash"
+            ],
+            "sections": {
+              "identity": 340,
+              "tool_guidance": 705,
+              "output_style": 0,
+              "project_context": 178,
+              "skills": 248,
+              "mcp_servers": 0,
+              "environment": 204
+            },
+            "instructionVisible": true,
+            "skillIndexVisible": true,
+            "skillBodyInSystem": false,
+            "skillBodyInResults": false,
+            "reminders": 0,
+            "stubMessages": 0
+          }
+        ],
+        "observedCalls": 0,
+        "correctSkillCalls": 0,
+        "skillBodies": 0,
+        "ambiguousFileOpportunities": 0,
+        "rereadAfterAmbiguity": 0,
+        "successfulUniqueEditAfterAmbiguity": 0,
+        "examplePreserved": null,
+        "firstProductActionMs": null
+      },
+      "productCommit": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "manifestSha256": "9d6ab896d1440c05fbf2af5461d160a19f97e1cd74b2345424f0f56383817924",
+      "baseTask": "read-only-config",
+      "completion": "completed",
+      "transportReason": null,
+      "scopePass": true
+    }
+  ]
+}

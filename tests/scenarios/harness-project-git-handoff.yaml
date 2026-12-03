@@ -29,6 +29,7 @@ actions:
   - wait: {turn: first, method: turn/completed}
   - decide_preparation: {decision: decline}
   - wait: {method: item/completed, params: {item: {itemId: independent}}}
+  - wait: {method: turn/completed, count: 2, params: {status: completed}}
 expect:
   files: {notes.txt: 'Review complete. Git check pending.', '.git/HEAD': null}
   core_io:

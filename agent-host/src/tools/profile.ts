@@ -98,6 +98,8 @@ export interface ToolPresentation {
   readonly snippet: string;
   /** Lines for the system prompt's guidelines while the tool is active. */
   readonly guidelines: readonly string[];
+  /** Explicit profile fields applied after selecting capability-specific tool help. */
+  readonly explicitHelp?: { readonly description?: string; readonly promptSnippet?: string };
 }
 
 /** A Tool Profile: the presentation of every canonical tool. */
@@ -488,7 +490,13 @@ export function profileWithOverrides(overrides: unknown): ToolProfile {
         throw new Error(`tool profile: ${tool}.${member} is not a known member of the right type`);
       }
     }
-    profile[tool] = next;
+    profile[tool] = {
+      ...next,
+      explicitHelp: {
+        ...(change.description === undefined ? {} : { description: next.description }),
+        ...(change.snippet === undefined ? {} : { promptSnippet: next.snippet }),
+      },
+    };
   }
   // Validates the names.
   new ToolNameMap(profile);

@@ -43,6 +43,7 @@ export function createWorkspaceCapabilitiesTool({
         presentation.description +
         ' Query packageManager separately for npm requirements and lockfiles. A project-local npm entry needs a normal approved version check. A trusted Java wrapper may download its distribution on first use. Review its declared source and checksum. Set JAVA_HOME only for the approved project command, and run the original target. If no compatible JDK is verified, report which check is blocked and recheck after manual setup. For Python, use the project interpreter to try the import first. When the dependency is missing, offer its hash-locked local pure wheel with PrepareWorkspace.',
     }),
+    ...presentation.explicitHelp,
     parameters: parameters(projectToolchains),
     async execute(toolCallId, input, signal) {
       const facts = await io.workspaceCapabilities(input, toolCallId, signal);
@@ -70,6 +71,7 @@ export function createPreparationTool({
           'Propose Git initialization for a task in this checkout. Wait for the developer to decide the displayed plan.',
         promptSnippet: 'PrepareWorkspace: propose Git initialization',
       }),
+    ...presentation.explicitHelp,
     parameters: Type.Object({
       action: projectToolchains
         ? Type.Union([

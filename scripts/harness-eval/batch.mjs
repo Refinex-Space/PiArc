@@ -12,13 +12,20 @@ import { prepareWorkspace } from './workspace.mjs';
 import { product } from './product.mjs';
 import { manualRoute } from './relay.mjs';
 import { peerAvailability, runPeer, peerIdentity } from './peer.mjs';
+import {
+  developmentTask,
+  developmentMeter,
+  preservedExamples,
+  SKILL_FILE,
+} from './development-cases.mjs';
 
 /** @typedef {Awaited<ReturnType<typeof prepareWorkspace>>} Workspace */
 /** @typedef {ReturnType<typeof import('./experiment.mjs').freeze>} Plan */
 /** @typedef {import('./experiment.mjs').Side} Side */
 /** @typedef {import('./fixtures.mjs').Task} Task */
 /** @typedef {ReturnType<typeof meter>} Meter */
-/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string}} Result */
+/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string,firstActionAt?:number}} Result */
+/** @returns {Result} */
 const empty = () => ({
   started: false,
   final: '',
@@ -37,8 +44,18 @@ const reason = (e) =>
 /** @param {AbortSignal} signal */
 const stopped = (signal) => reason(signal.reason);
 
-/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result */
-async function session(ws, task, side, build, provider, limits, signal, result) {
+/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result @param {boolean} [development] */
+async function session(
+  ws,
+  task,
+  side,
+  build,
+  provider,
+  limits,
+  signal,
+  result,
+  development = false,
+) {
   const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'piarceval-session-')));
   const home = path.join(work, 'home');
   mkdirSync(home);
@@ -112,6 +129,7 @@ async function session(ws, task, side, build, provider, limits, signal, result) 
       child.on('message', (msg) => {
         if (!isRecord(msg)) return;
         if (msg.op === 'started') result.started = true;
+        if (development && msg.op === 'firstProductAction') result.firstActionAt ??= Date.now();
         if (msg.op === 'begin' && typeof msg.key === 'string' && typeof msg.id === 'string') {
           let ok = false;
           try {
@@ -169,6 +187,12 @@ async function session(ws, task, side, build, provider, limits, signal, result) 
         url: provider.url,
         key: provider.key,
         model: side.model,
+        ...(development
+          ? {
+              studyProfile: side.profile === 'h13-conservative' ? 'conservative' : 'default',
+              skillFile: SKILL_FILE,
+            }
+          : {}),
         api:
           side.transport !== 'manual-relay'
             ? 'openai-completions'
@@ -201,9 +225,13 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     entry = suite.tasks.find((e) => e.id === row.task),
     side = plan.definition.sides.find((s) => s.id === row.side);
   if (!entry || !side) throw new Error('missing-participant');
-  const task = loadTask(entry),
+  const study = plan.conditions.developmentStudy;
+  const baseTask = loadTask(entry);
+  const task = study ? developmentTask(baseTask, study.variant) : baseTask,
     result = empty(),
     start = Date.now();
+  const measurements = study ? developmentMeter() : undefined;
+  let examplePreserved = null;
   let ws,
     provider,
     verdict = 'unavailable',
@@ -247,8 +275,18 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     }
     ws = await prepareWorkspace(task);
     initial = ws.initialSha256;
-    provider = await gateway(side, task.id, limits, ledger, upstream, controller, onRequest);
-    if (build) await session(ws, task, side, build, provider, limits, controller.signal, result);
+    provider = await gateway(
+      side,
+      task.id,
+      limits,
+      ledger,
+      upstream,
+      controller,
+      onRequest,
+      measurements?.observe,
+    );
+    if (build)
+      await session(ws, task, side, build, provider, limits, controller.signal, result, !!study);
     else {
       await runPeer(side, ws, provider, controller.signal, result);
       if (result.status !== 'completed' && !provider.stats().attempts)
@@ -258,6 +296,7 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     else if (result.status !== 'completed') cause = result.status;
     endReason = cause === 'trial-timeout' ? 'timeout' : cause ? 'interrupted' : 'completed';
     const observation = ws.capture(result.final, result.observation ? [] : null);
+    if (study?.variant === 'duplicate') examplePreserved = preservedExamples(observation.files);
     const finished = finishTrial(suite, entry, dir, ws.initialSha256, observation, {
       productCommit: side.commit,
       ...(side.product === 'piarc' ? {} : { peer: peerIdentity(side) }),
@@ -389,6 +428,16 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     actions: result.actions,
     usage: provider?.usage ?? { main: meter(), subagent: meter(), auxiliary: meter() },
     transport: provider?.stats() ?? { attempts: 0, withheld: 0, blocked: '', returnedModel: null },
+    ...(measurements
+      ? {
+          development: {
+            ...measurements.data(),
+            examplePreserved,
+            firstProductActionMs:
+              result.firstActionAt === undefined ? null : result.firstActionAt - start,
+          },
+        }
+      : {}),
     costUsd: knownCost,
     partialCost: partial,
     elapsedMs: Date.now() - start,
@@ -446,7 +495,12 @@ export function summarize(rows) {
 }
 /** @param {Plan} plan @param {{signal?:AbortSignal,manual?:boolean,onRequest?:()=>void}} [options] */
 export async function runBatch(plan, options = {}) {
-  const dir = newDirectory('batch'),
+  const dir = newDirectory(
+      'batch',
+      plan.conditions.developmentStudy
+        ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H13')
+        : undefined,
+    ),
     ledger = { requests: 0, reservedTokens: 0, reservedUsd: 0 };
   const stop = new AbortController();
   const interrupt = () => {

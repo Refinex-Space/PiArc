@@ -151,6 +151,7 @@ function sourceTexts() {
     'agent-host/src/harness/reminders.ts',
     'agent-host/src/harness/interruption.ts',
     'agent-host/src/harness/tool-results.ts',
+    'agent-host/src/tools/edit.ts',
     'agent-host/src/runtime/subagents.ts',
     'agent-host/src/runtime/subagent-session.ts',
     // T32: Bash's background results, and the notices Core writes (completion, Monitor lines).

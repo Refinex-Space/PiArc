@@ -14,6 +14,7 @@ mod metadata;
 mod models;
 mod network;
 mod permissions;
+mod profile_context;
 mod project_files;
 mod provider_settings;
 mod queue;

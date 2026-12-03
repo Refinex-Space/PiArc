@@ -122,8 +122,8 @@ function account(usage, data) {
   usage.outputTokens += count(u.completion_tokens);
   usage.withUsage++;
 }
-/** @param {Side} side @param {string} task @param {Limits} limits @param {Ledger} batch @param {{origin:string,key?:string}|null} upstream @param {AbortController} controller @param {()=>void} [onRequest] */
-export async function gateway(side, task, limits, batch, upstream, controller, onRequest) {
+/** @param {Side} side @param {string} task @param {Limits} limits @param {Ledger} batch @param {{origin:string,key?:string}|null} upstream @param {AbortController} controller @param {()=>void} [onRequest] @param {(messages:unknown[], tools:unknown[], bytes:number)=>void} [measure] */
+export async function gateway(side, task, limits, batch, upstream, controller, onRequest, measure) {
   const key = randomUUID();
   const usage = { main: meter(), subagent: meter(), auxiliary: meter() };
   let withheld = 0,
@@ -241,6 +241,7 @@ export async function gateway(side, task, limits, batch, upstream, controller, o
       batch.reservedTokens += reserve;
       batch.reservedUsd += chargeCap;
       onRequest?.();
+      measure?.(messages, tools, bytes);
       if (side.script === 'stall') return;
       if (upstream) {
         /** @type {Record<string,unknown>} */ const forwarded = { ...input };

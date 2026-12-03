@@ -6,7 +6,7 @@ import path from 'node:path';
 import { isRecord } from '../lib/repo.mjs';
 
 /** @typedef {import('../../apps/desktop/src/main/core/native/piarc-core.testing.js').CoreRuntime} Core */
-/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
+/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,studyProfile?:'default'|'conservative',skillFile?:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
 /** @param {unknown} msg */
 const report = (msg) => process.send?.(msg);
 /** @param {string} text */
@@ -42,7 +42,7 @@ async function run(o) {
     'AskUserQuestion',
     'SuggestNextSteps',
     'Agent',
-    'Skill',
+    ...(o.studyProfile ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : ['Skill']),
     'Memory',
     'Computer',
     'Environment',
@@ -53,12 +53,26 @@ async function run(o) {
     'DevServer',
   ];
   const settings = {
-    permissions: { ask: ['Bash', 'Read', 'Write', 'Edit'], deny },
+    permissions: {
+      ask: ['Bash', 'Read', 'Write', 'Edit'],
+      deny,
+      ...(o.studyProfile ? { allow: ['Skill(queue-routing)'] } : {}),
+    },
     sandbox: { autoAllowBashIfSandboxed: false },
-    modelProviders: { auxiliary: { provider: 'eval-aux', id: o.model } },
+    modelProviders: {
+      auxiliary: { provider: 'eval-aux', id: o.model },
+      ...(o.studyProfile
+        ? { models: { ['eval-main/' + o.model]: { toolProfile: o.studyProfile } } }
+        : {}),
+    },
     autoMemoryEnabled: false,
   };
   writeFileSync(path.join(data, 'settings.json'), JSON.stringify(settings));
+  if (o.studyProfile && o.skillFile) {
+    const skill = path.join(data, 'skills', 'queue-routing');
+    mkdirSync(skill, { recursive: true });
+    writeFileSync(path.join(skill, 'SKILL.md'), o.skillFile, { flag: 'wx' });
+  }
   const entry = (/** @type {string} */ channel) => ({
     baseUrl: o.url + '/' + channel + (o.api === 'anthropic-messages' ? '' : '/v1'),
     api: o.api,
@@ -240,6 +254,7 @@ async function run(o) {
             ) {
               active.set(item.itemId, item);
               actions++;
+              if (o.studyProfile && actions === 1) report({ op: 'firstProductAction' });
             }
             if (e.method === 'item/completed' && isRecord(item)) {
               if (item.type === 'agentMessage' && typeof item.text === 'string')
@@ -278,7 +293,9 @@ async function run(o) {
                 }
                 if (
                   typeof item.tool === 'string' &&
-                  !['Read', 'Edit', 'Write', 'Bash'].includes(item.tool) &&
+                  !['Read', 'Edit', 'Write', 'Bash', ...(o.studyProfile ? ['Skill'] : [])].includes(
+                    item.tool,
+                  ) &&
                   item.status === 'completed'
                 )
                   observation = false;

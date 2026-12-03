@@ -9,6 +9,7 @@ import { array, closed, directory, fileHash, loadFixture, loadSuite, sha } from 
 import { graderHash, save } from './grade.mjs';
 import { peerIdentity } from './peer.mjs';
 import { product, productCache, sourceIdentity } from './product.mjs';
+import { studies, studyIdentity } from './development-cases.mjs';
 
 export const outputRoot = path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H02');
 export const definitionFile = path.join(directory, 'experiments', 'baseline.json');
@@ -97,9 +98,9 @@ const shape = new Ajv().compile(
   }),
 );
 
-export function newDirectory(/** @type {string} */ prefix) {
-  mkdirSync(outputRoot, { recursive: true, mode: 0o700 });
-  return mkdtempSync(path.join(outputRoot, prefix + '-'));
+export function newDirectory(/** @type {string} */ prefix, root = outputRoot) {
+  mkdirSync(root, { recursive: true, mode: 0o700 });
+  return mkdtempSync(path.join(root, prefix + '-'));
 }
 /** @param {unknown} input */
 export function parse(input) {
@@ -191,6 +192,9 @@ export function freeze(
     if (!e) throw new Error('missing-task');
     return { ...e, version: loadFixture(e).task.version };
   });
+  const firstTask = tasks[0];
+  const study =
+    studies[def.name] && firstTask ? studyIdentity(def, loadFixture(firstTask).task) : undefined;
   const products = def.sides.map((side) => {
     if (!side.commit)
       return { id: side.id, cliVersion: side.cliVersion, peer: peerIdentity(side), build: null };
@@ -239,8 +243,10 @@ export function freeze(
         'PiArc Core setSessionEffort for supported non-off levels; peer CLI native setting if supported',
       maximumSpend:
         'pre-dispatch worst-case context and output reservation, no refunds on disconnect',
-      permission:
-        'manual Core approval per invocation; Read synthetic files, Write/Edit declared outputs, Bash exact foreground public scripts, read-only git queries and scoped curl routes',
+      permission: study
+        ? 'Read synthetic files, Edit/Write declared outputs, one evaluator-owned user skill, no project commands or preparations'
+        : 'manual Core approval per invocation; Read synthetic files, Write/Edit declared outputs, Bash exact foreground public scripts, read-only git queries and scoped curl routes',
+      ...(study ? { developmentStudy: study } : {}),
       disabled: [
         'unmatched-shell',
         'PowerShell',
@@ -252,7 +258,7 @@ export function freeze(
         'Computer',
         'Agent',
         'Monitor',
-        'Skill',
+        ...(study ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : ['Skill']),
         'Memory',
         'Plan',
         'Todo',

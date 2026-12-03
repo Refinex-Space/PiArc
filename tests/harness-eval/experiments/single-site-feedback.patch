@@ -1,0 +1,28 @@
+diff --git a/agent-host/src/tools/edit.ts b/agent-host/src/tools/edit.ts
+index 8022b5be..47c678b5 100644
+--- a/agent-host/src/tools/edit.ts
++++ b/agent-host/src/tools/edit.ts
+@@ -107,7 +107,9 @@ export function createEditTool({ io, presentation }: ToolSetup): ToolDefinition
+ function withReplaceAllHint(error: unknown): unknown {
+   if (error instanceof Error && /^Found \d+ occurrences\b/.test(error.message)) {
+     const hinted = new Error(
+-      `${error.message} To change every occurrence, call Edit again with replaceAll: true.`,
++      `${error.message} For one site, use the previous Read or request a narrower range; ` +
++        'include a distinguishing adjacent line in both oldText and newText. ' +
++        'Only when every exact match should change, call Edit again with replaceAll: true.',
+     );
+     hinted.name = error.name;
+     return hinted;
+diff --git a/tests/scenarios/tools-edit-unique-match.yaml b/tests/scenarios/tools-edit-unique-match.yaml
+index 1d631d1d..ef95c0ab 100644
+--- a/tests/scenarios/tools-edit-unique-match.yaml
++++ b/tests/scenarios/tools-edit-unique-match.yaml
+@@ -48,6 +48,8 @@ expect:
+   files:
+     'app.py': "print('a')\nprint('b')\nprint('c')\n"
+   requests:
++    - index: 2
++      contains: ['include a distinguishing adjacent line in both oldText and newText']
+     - index: 2
+       tool_results:
+         - { id: toolu_read, is_error: false }
