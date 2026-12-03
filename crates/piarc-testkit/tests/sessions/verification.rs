@@ -664,7 +664,15 @@ async fn an_indexed_legacy_transcript_without_a_worker_link_is_readable_only_as_
         .expect("Pi session directory");
     let legacy = "91402bc8-34c2-45c6-a979-8b390ee01640";
     let when = "2026-09-01T12:00:00.000Z";
-    let header = json!({"type":"session","version":3,"id":legacy,"timestamp":when,"cwd":env.ws.canonicalize().unwrap()});
+    // Pi records `process.cwd()`, never the verbatim `\\?\` form `canonicalize` returns on Windows.
+    let cwd = env
+        .ws
+        .canonicalize()
+        .unwrap()
+        .to_string_lossy()
+        .into_owned();
+    let cwd = cwd.strip_prefix(r"\\?\").unwrap_or(&cwd);
+    let header = json!({"type":"session","version":3,"id":legacy,"timestamp":when,"cwd":cwd});
     let item = json!({"type":"message","id":"3310ea10","parentId":null,"timestamp":when,"message":{"role":"user","content":"Ordinary legacy history","timestamp":1788264000000_i64}});
     std::fs::write(
         folder.join(format!("2026-09-01T12-00-00-000Z_{legacy}.jsonl")),

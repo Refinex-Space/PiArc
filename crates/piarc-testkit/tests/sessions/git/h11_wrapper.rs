@@ -119,10 +119,13 @@ async fn approve_command(
             .iter()
             .find(|card| card["tool"] == "Bash" && card["command"] == command)
     }
+    // The previous step is a real Maven build; a cold JVM on Windows can use most of the default.
     let snap = events
-        .until("Maven command approval", |route, v| {
-            route == "core/sessions" && matching(v, id, command).is_some()
-        })
+        .until_within(
+            "Maven command approval",
+            std::time::Duration::from_secs(120),
+            |route, v| route == "core/sessions" && matching(v, id, command).is_some(),
+        )
         .await;
     let card = serde_json::from_value(matching(&snap, id, command).unwrap().clone()).unwrap();
     let (done, rx) = crate::support::reply();
@@ -132,6 +135,30 @@ async fn approve_command(
         crate::support::answer(rx).await.unwrap()["status"],
         "applied"
     );
+}
+
+fn java(home: &Path) -> PathBuf {
+    home.join("bin")
+        .join(if cfg!(windows) { "java.exe" } else { "java" })
+}
+
+/// Whether Core can list this JDK as a machine installation. macOS runs require one; Windows
+/// only searches the vendor directories under Program Files.
+fn machine_jdk(jdk: &Path) -> bool {
+    if !cfg!(windows) {
+        return true;
+    }
+    let Ok(jdk) = jdk.canonicalize() else {
+        return false;
+    };
+    ["ProgramFiles", "ProgramW6432", "ProgramFiles(x86)"]
+        .into_iter()
+        .filter_map(std::env::var_os)
+        .flat_map(|dir| {
+            ["Java", "Eclipse Adoptium", "Zulu", "Microsoft"].map(|v| Path::new(&dir).join(v))
+        })
+        .filter_map(|root| root.canonicalize().ok())
+        .any(|root| jdk.starts_with(root))
 }
 
 fn check_jvms(ws: &Path, jdk: &Path, other: &Path) -> String {
@@ -211,25 +238,7 @@ async fn the_official_wrapper_reuses_the_selected_jdk_for_the_original_offline_t
     approve_command(&core, &events, &id, AMBIENT).await;
     events.turn_completed(&id, &turn).await;
     let previous_feature = check_jvms(&env.ws, &jdk, &other);
-    let observed = facts(&env.requests(SCENARIO));
-    let candidate = &observed["java"]["program"];
-    assert_eq!(candidate["availability"], "unknown", "{observed}");
-    assert_eq!(candidate["source"], "installedJdk");
-    assert_eq!(candidate["limit"], "unverifiedProgram");
-    assert_eq!(candidate["declaredCompatibility"], "available");
-    assert!(
-        candidate["declaredVersion"]
-            .as_str()
-            .unwrap()
-            .starts_with("17.")
-    );
-    assert!(candidate.get("checkedAtMs").is_none() && candidate.get("version").is_none());
-    assert_eq!(
-        Path::new(candidate["path"].as_str().unwrap())
-            .canonicalize()
-            .unwrap(),
-        jdk.join("bin/java").canonicalize().unwrap()
-    );
+    let discovery = check_discovery(&facts(&env.requests(SCENARIO)), &jdk, &other);
     let history = crate::window(&core, &id, None).await;
     let commands = history["verification"].as_array().unwrap();
     assert!(commands.iter().any(|r| r["exitCode"] == 1), "{commands:?}");
@@ -238,8 +247,49 @@ async fn the_official_wrapper_reuses_the_selected_jdk_for_the_original_offline_t
         std::fs::write(Path::new(&out).join("official-maven-wrapper.json"),serde_json::to_vec_pretty(&json!({
             "wrapper":"3.3.4","maven":"3.9.12","offline":true,"projectChecks":[
                 {"jdkFeature":previous_feature,"passed":false},{"jdkFeature":"17","passed":true}],
-            "discovery":"releaseMetadataOnly","selectedPathMatchesJvm":true,"ambientJavaHomePreserved":true,"generatedClass":true,"productionSteps":env.requests(SCENARIO).len()
+            "discovery":discovery,"selectedPathMatchesJvm":true,"ambientJavaHomePreserved":true,"generatedClass":true,"productionSteps":env.requests(SCENARIO).len()
         })).unwrap()).unwrap();
     }
     shutdown(core).await;
+}
+
+/// The Java facts Core gave the model before the scoped build.
+fn check_discovery(observed: &Value, jdk: &Path, other: &Path) -> &'static str {
+    let candidate = &observed["java"]["program"];
+    if machine_jdk(jdk) {
+        assert_eq!(candidate["availability"], "unknown", "{observed}");
+        assert_eq!(candidate["source"], "installedJdk");
+        assert_eq!(candidate["limit"], "unverifiedProgram");
+        assert_eq!(candidate["declaredCompatibility"], "available");
+        assert!(
+            candidate["declaredVersion"]
+                .as_str()
+                .unwrap()
+                .starts_with("17.")
+        );
+        assert!(candidate.get("checkedAtMs").is_none() && candidate.get("version").is_none());
+        assert_eq!(
+            Path::new(candidate["path"].as_str().unwrap())
+                .canonicalize()
+                .unwrap(),
+            java(jdk).canonicalize().unwrap()
+        );
+        "releaseMetadataOnly"
+    } else {
+        // Core only lists machine JDKs from fixed installation roots. A user-selected JDK
+        // elsewhere still runs through the scoped command, but is never offered as discovered.
+        eprintln!("NOT RUN installed-JDK discovery: the JDK 17 is outside the machine JDK roots");
+        assert_eq!(candidate["source"], "javaHome", "{observed}");
+        assert_ne!(
+            candidate["declaredCompatibility"], "available",
+            "{observed}"
+        );
+        assert_eq!(
+            Path::new(candidate["path"].as_str().unwrap())
+                .canonicalize()
+                .unwrap(),
+            java(other).canonicalize().unwrap()
+        );
+        "notRun"
+    }
 }

@@ -968,5 +968,5 @@ mod preparation;
 #[cfg(target_os = "macos")]
 mod toolchain;
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", windows))]
 mod h11_wrapper;

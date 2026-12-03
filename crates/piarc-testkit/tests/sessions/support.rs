@@ -84,6 +84,16 @@ impl Events {
 
     /// Waits for the first event (delivered before or after this call) that `pred` accepts.
     pub async fn until(&self, what: &str, pred: impl Fn(&str, &Value) -> bool) -> Value {
+        self.until_within(what, WAIT, pred).await
+    }
+
+    /// `until` with a longer limit for steps that run a real build before the next event.
+    pub async fn until_within(
+        &self,
+        what: &str,
+        limit: Duration,
+        pred: impl Fn(&str, &Value) -> bool,
+    ) -> Value {
         let wait = async {
             loop {
                 let notified = self.arrived.notified();
@@ -93,9 +103,9 @@ impl Events {
                 notified.await;
             }
         };
-        tokio::time::timeout(WAIT, wait)
+        tokio::time::timeout(limit, wait)
             .await
-            .unwrap_or_else(|_| panic!("no {what} within {WAIT:?}; got {:#?}", self.all()))
+            .unwrap_or_else(|_| panic!("no {what} within {limit:?}; got {:#?}", self.all()))
     }
 
     /// Waits until `cond` holds for everything delivered so far.
