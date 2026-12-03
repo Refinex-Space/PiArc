@@ -60,3 +60,9 @@ H15 是专项末卡。交付最终验收矩阵、逐构件裁定、可重评分�
 ## 执行提示词
 
 在 PiArc Harness 专项 worktree 只执行 `docs/plan/tasks/H15-qualification.md`。通读本卡和 `docs/plan/protocol.md`，核对 H12/H14 及 H01/H02 交接物，冻结候选与对照条件。运行可复核的离线重评、配对比较、允许的真实模型试次和可用目标平台的原生验收。按每个组件裁定采纳、继续试验或暂缓，保留失败、未运行的平台及授权限制。在 `docs/research/harness-qualification.md` 写明分母、实际作用范围、反证与复现入口，交付可在既有发布流程下使用的验收报告。
+
+## 本卡交接（2026-12-03）
+
+**已交付（部分待验）。** 同期冻结的 12 题共 36 对，旧版独立通过 0/36，候选通过 1/36。候选唯一成功是尊重拒绝并交接，两侧均零工具调用。按题聚类的差值为 +2.78 个百分点，95% 区间为 [−75.63, +81.19] 个百分点。三种实际 Pi SDK 协议适配器在相同三题的严格 mock 上各通过 3/3。逐构件裁定、原件重评、原生与转译平台、真实同行与商业服务商授权范围见[终验报告](../../research/harness-qualification.md)。[冻结定义](../../../tests/harness-eval/experiments/qualification.json) · [72 次去敏索引](../../research/harness-qualification-index.json)
+
+macOS ARM64 打包版 12/12 通过。Rosetta 完整桌面用例两轮共 0/10，Intel 与两种 Windows 11 原生均为 `NOT RUN`。候选冷启动在原 464 ms 基线上两次超过相对门槛，同机重新打包的 v1.2.0 与候选五组中位数为 592→576 ms，历史差异无法归因于本专项。两次原门禁结果和配对原件均保留。

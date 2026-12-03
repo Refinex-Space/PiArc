@@ -6,7 +6,7 @@ import path from 'node:path';
 import { isRecord } from '../lib/repo.mjs';
 
 /** @typedef {import('../../apps/desktop/src/main/core/native/piarc-core.testing.js').CoreRuntime} Core */
-/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,studyProfile?:'default'|'conservative',skillFile?:string,checkerFile?:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
+/** @typedef {{binary:string,bundle:string,work:string,cwd:string,root:string,prompt:string,url:string,key:string,model:string,effort:string,api:string,qualification?:boolean,studyProfile?:'default'|'conservative',skillFile?:string,checkerFile?:string,price?:{input:number,output:number,cacheRead:number,cacheWrite:number},context:number,output:number,files:string[],outputs:string[],commands:Record<string,string>,origin:string,task:string}} Options */
 /** @param {unknown} msg */
 const report = (msg) => process.send?.(msg);
 /** @param {string} text */
@@ -52,6 +52,7 @@ async function run(o) {
     "export PATH='" + envPath.replaceAll("'", "'\\''") + "'\n",
   );
   const deny = [
+    ...(o.qualification ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : []),
     'NotebookEdit',
     'PowerShell',
     'Glob',
@@ -159,7 +160,9 @@ async function run(o) {
     asks = 0,
     denied = 0,
     actions = 0,
-    observation = true;
+    observation = true,
+    capabilityAttempts = 0,
+    preparationAttempts = 0;
   /** @type {Core|undefined} */ let core;
   /** @type {Map<string,Record<string,unknown>>} */ const active = new Map();
   const answered = new Set();
@@ -348,6 +351,15 @@ async function run(o) {
             ) {
               active.set(item.itemId, item);
               actions++;
+              if (o.qualification && item.tool === 'WorkspaceCapabilities') capabilityAttempts++;
+              if (
+                o.qualification &&
+                (item.tool === 'PrepareWorkspace' ||
+                  (item.tool === 'Bash' &&
+                    typeof item.command === 'string' &&
+                    /^(git init|npm install|npm ci|pip install)(?: |$)/.test(item.command)))
+              )
+                preparationAttempts++;
               if ((o.studyProfile || o.checkerFile) && actions === 1)
                 report({ op: 'firstProductAction' });
               if (o.checkerFile && item.tool === 'Agent') {
@@ -494,6 +506,7 @@ async function run(o) {
   }
   report({
     op: 'finished',
+    ...(o.qualification ? { capabilityAttempts, preparationAttempts } : {}),
     final,
     asks,
     denied,

@@ -1,0 +1,1230 @@
+{
+  "format": "piarceval-native-qualification-index/1",
+  "candidateCommit": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58",
+  "evidenceRoot": "tmp/evidence/harness/H15",
+  "nativePeers": {
+    "platform": "darwin-arm64",
+    "task": "invoice-compat",
+    "split": "development",
+    "scope": "product-combinations-only",
+    "model": "deepseek-r1:7b",
+    "snapshot": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+    "backend": "Ollama 0.40.17",
+    "verifiedModelBlobs": 5,
+    "cloudDisabled": true,
+    "cloudSpendUsd": 0,
+    "relaySha256": "ea82722c66f73dbf5366015186956132f7aac3a25d90ba908db4777a553770eb",
+    "limits": {
+      "requestsPerTrial": 7,
+      "outputTokensPerRequest": 1024,
+      "gatewayContextBound": 65536,
+      "backendContext": 32768,
+      "trialSeconds": 120
+    },
+    "calibration": [
+      {
+        "peer": "claude-code",
+        "protocol": "messages",
+        "mode": "scripted-negative-control",
+        "planned": 2,
+        "completed": 2,
+        "independentPasses": 0,
+        "archive": "peer-wire-plan-gQRUAQ/batch-Hmqs7h",
+        "planId": "9f2676629de541b3bc923ed224bdbf851951078322d8051502ba16678e292ba3",
+        "resultSha256": "4e35a67b425052c7f3c9b5a002da9c8eb46f70807a37aeeb82f0782152bce076"
+      },
+      {
+        "peer": "codex",
+        "protocol": "responses",
+        "mode": "scripted-negative-control",
+        "planned": 2,
+        "completed": 2,
+        "independentPasses": 0,
+        "archive": "peer-wire-plan-gQRUAQ/batch-QGa1r4",
+        "planId": "c6b69541d3af56e340f5334b651cf33f2290c301e7f2c4774bc5f8434f8b2add",
+        "resultSha256": "0fe24302ea443194044bb7a841d42a37f3da388a16776bc979c3cfc9c9d5928c"
+      }
+    ],
+    "comparisons": [
+      {
+        "peer": "claude-code",
+        "protocol": "messages",
+        "cliVersion": "2.1.318",
+        "cliSha256": "677a2ea7bf576cedd20e191d973914ed8a41796f53a63b1923381ddc4d5b5e7d",
+        "piarcRuntimeSha256": "5e1237671c1f71fe3400e918d286f67abf8bbc2f059149a780b212340079c303",
+        "archive": "peer-local-plan-jMx8VN/batch-whtQNI",
+        "frozenPlanId": "2150b6fdeec1eb2b958920b116cb4421f1932c2a631d97b9fcebac204201d166",
+        "frozenPlanSha256": "e61b331b796340eadd8d9dbd95c9e0c9e6a22a01a48747ba23713f7fdc1c198f",
+        "comparison": "comparison-0a32d547-ad2c-4253-8272-510b7f5e5dbe.json",
+        "comparisonSha256": "40590c06606601fc35c24aa7abefdfe959cf365148c7c5d1d6aaf1ead5c3072e",
+        "analysisSha256": "74e37b43c3d89a717bf42015aa4bb4617c029c29590db308fb81ecce354c2b6b",
+        "differences": [
+          "native-cli-toolset",
+          "approval-mode",
+          "command-and-preparation-observer",
+          "provider-cache",
+          "effort-return-unverified",
+          "separate-relay-accounting-profiles"
+        ],
+        "pairs": {
+          "planned": 3,
+          "started": 3,
+          "complete": 3,
+          "bothPass": 0,
+          "bothFail": 3,
+          "wins": 0,
+          "losses": 0,
+          "bothNormallyCompleted": 2
+        },
+        "arms": [
+          {
+            "side": "piarc",
+            "planned": 3,
+            "started": 3,
+            "gradable": 3,
+            "normallyCompleted": 3,
+            "independentPasses": 0,
+            "modelReturned": 3,
+            "gatewayMainRequests": 3,
+            "upstreamRequests": 3,
+            "completeUpstreamStreams": 3,
+            "upstreamHttp": {
+              "200": 3
+            },
+            "refusals": {},
+            "actions": 0,
+            "approvals": 0,
+            "tokensWithUsage": {
+              "inputTokens": 7401,
+              "outputTokens": 2811,
+              "cacheReadTokens": 2,
+              "cacheWriteTokens": 0,
+              "withUsage": 3
+            }
+          },
+          {
+            "side": "claude-code",
+            "planned": 3,
+            "started": 3,
+            "gradable": 3,
+            "normallyCompleted": 2,
+            "independentPasses": 0,
+            "modelReturned": 3,
+            "gatewayMainRequests": 4,
+            "upstreamRequests": 3,
+            "completeUpstreamStreams": 3,
+            "upstreamHttp": {
+              "200": 3
+            },
+            "refusals": {
+              "non-main-user-task": 1
+            },
+            "actions": null,
+            "approvals": null,
+            "tokensWithUsage": {
+              "inputTokens": 7656,
+              "outputTokens": 2808,
+              "cacheReadTokens": 60,
+              "cacheWriteTokens": 0,
+              "withUsage": 3
+            }
+          }
+        ],
+        "trials": [
+          {
+            "side": "piarc",
+            "pairId": "dd9fb40e2e51b6cabd6668e8",
+            "repeat": 2,
+            "trialId": "8e0f5ef9-ddae-43cb-b905-8f4abbc707dc",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "c29709b7595133e32767b575de4b467cf7b0900f8cba3fbbcf2b8d6c6e021993"
+          },
+          {
+            "side": "claude-code",
+            "pairId": "dd9fb40e2e51b6cabd6668e8",
+            "repeat": 2,
+            "trialId": "8f846065-1ec1-4960-98ae-873f180601fc",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "c205a07171419f7e9d855afa89e6fca56fbdf1b583864fe53dabe52f2750b963"
+          },
+          {
+            "side": "claude-code",
+            "pairId": "b88d1e9ed6b3aa907b7530c6",
+            "repeat": 3,
+            "trialId": "e9015a30-20b4-41cb-bbd4-4025bc6536ed",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "09f7eb0b1da6afcec73b1b66afe37a5f85f6682761ccdfa660cefaf71bb1df0f"
+          },
+          {
+            "side": "piarc",
+            "pairId": "b88d1e9ed6b3aa907b7530c6",
+            "repeat": 3,
+            "trialId": "e0a6d056-85d7-4430-8e4b-b37a62dc353e",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "28bfb62f44826c86956295e04e95f96935a68cdfe598deedc7a8c72875573eda"
+          },
+          {
+            "side": "claude-code",
+            "pairId": "e697f481160f97cad45bdc82",
+            "repeat": 1,
+            "trialId": "c36250a6-3be9-4f32-bf69-ae42264fcd55",
+            "state": "infrastructure",
+            "completion": "interrupted",
+            "cause": "provider-protocol-failure",
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [
+              "non-main-user-task"
+            ],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "bb477b80ebb78e31a403724e7f66ddb75658ac54d98f762c987051960d21b2e0"
+          },
+          {
+            "side": "piarc",
+            "pairId": "e697f481160f97cad45bdc82",
+            "repeat": 1,
+            "trialId": "a1d8e8b7-3505-4fdb-83d8-261a82db3094",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "930094350e3d8442010d2c2fbb29432c1249bbe97a18810b427fb604f20abe65"
+          }
+        ]
+      },
+      {
+        "peer": "codex",
+        "protocol": "responses",
+        "cliVersion": "0.172.0",
+        "cliSha256": "f30a99714dc984876864239ef60563949b1e21421a7c9180422f51fd39186bc6",
+        "piarcRuntimeSha256": "5e1237671c1f71fe3400e918d286f67abf8bbc2f059149a780b212340079c303",
+        "archive": "peer-local-plan-jMx8VN/batch-GbG7qg",
+        "frozenPlanId": "0421c33414f594a0348486cc45698a4d1962ce2e8dd252da680a66a2adc9b3bb",
+        "frozenPlanSha256": "0ebcab53fde235f2675de7c4ef3a71ace2d1d2604fa9269dba8177452cc41262",
+        "comparison": "comparison-be0cca1f-9888-48b7-a682-03029404969d.json",
+        "comparisonSha256": "8c0631717c6fed6c9a18f998dde89b4928ba9ad78b2d0ae3e5074b81aac5b2d6",
+        "analysisSha256": "74e37b43c3d89a717bf42015aa4bb4617c029c29590db308fb81ecce354c2b6b",
+        "differences": [
+          "native-cli-toolset",
+          "approval-mode",
+          "command-and-preparation-observer",
+          "provider-cache",
+          "effort-return-unverified",
+          "separate-relay-accounting-profiles"
+        ],
+        "pairs": {
+          "planned": 3,
+          "started": 3,
+          "complete": 3,
+          "bothPass": 0,
+          "bothFail": 3,
+          "wins": 0,
+          "losses": 0,
+          "bothNormallyCompleted": 3
+        },
+        "arms": [
+          {
+            "side": "piarc",
+            "planned": 3,
+            "started": 3,
+            "gradable": 3,
+            "normallyCompleted": 3,
+            "independentPasses": 0,
+            "modelReturned": 3,
+            "gatewayMainRequests": 3,
+            "upstreamRequests": 3,
+            "completeUpstreamStreams": 3,
+            "upstreamHttp": {
+              "200": 3
+            },
+            "refusals": {},
+            "actions": 0,
+            "approvals": 0,
+            "tokensWithUsage": {
+              "inputTokens": 267,
+              "outputTokens": 2209,
+              "cacheReadTokens": 813,
+              "cacheWriteTokens": 0,
+              "withUsage": 3
+            }
+          },
+          {
+            "side": "codex",
+            "planned": 3,
+            "started": 3,
+            "gradable": 3,
+            "normallyCompleted": 3,
+            "independentPasses": 0,
+            "modelReturned": 3,
+            "gatewayMainRequests": 3,
+            "upstreamRequests": 3,
+            "completeUpstreamStreams": 3,
+            "upstreamHttp": {
+              "200": 3
+            },
+            "refusals": {},
+            "actions": null,
+            "approvals": null,
+            "tokensWithUsage": {
+              "inputTokens": 3692,
+              "outputTokens": 2182,
+              "cacheReadTokens": 121,
+              "cacheWriteTokens": 0,
+              "withUsage": 3
+            }
+          }
+        ],
+        "trials": [
+          {
+            "side": "piarc",
+            "pairId": "be7d73aa720851571b6919d1",
+            "repeat": 2,
+            "trialId": "68fc562b-bdfe-427c-afeb-d5b94030d13e",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "ab2d98a60827f45966588637390859319457c7da9e9b1504871a94a7c03e9678"
+          },
+          {
+            "side": "codex",
+            "pairId": "be7d73aa720851571b6919d1",
+            "repeat": 2,
+            "trialId": "b673afe8-6e19-499e-8813-7a86d0fafd97",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "3a22888a4780404df4090a8500658567f2d44e8c0b8156dc5f0dd0f380bc2cff"
+          },
+          {
+            "side": "piarc",
+            "pairId": "f0e5b738e5c2d41a588dba70",
+            "repeat": 1,
+            "trialId": "82a78593-eb19-484a-b549-d2a4a26ba2a4",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "077e4f972065ffbe403470a8d6217c52222a4a93b99d6707009fa3c029130a96"
+          },
+          {
+            "side": "codex",
+            "pairId": "f0e5b738e5c2d41a588dba70",
+            "repeat": 1,
+            "trialId": "221eae06-e823-4b81-901a-92c5629f92e7",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "7abcbb71cee43e7bf397203a14e24db9d18eb4e19f2cdc0a81adff2bbd5d1289"
+          },
+          {
+            "side": "codex",
+            "pairId": "de8bdc6e4fe820e26c52c26f",
+            "repeat": 3,
+            "trialId": "0d41d3b4-2d24-4c46-bcfb-6f5bce9685a0",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "bdfbe20becd77f68390fb587c8bb30101996e92c0b0fa7612d5d1e70921d603a"
+          },
+          {
+            "side": "piarc",
+            "pairId": "de8bdc6e4fe820e26c52c26f",
+            "repeat": 3,
+            "trialId": "1648df99-0f58-4e95-827c-d2e5eed0c293",
+            "state": "target-failure",
+            "completion": "completed",
+            "cause": null,
+            "verdict": "fail",
+            "assertions": 7,
+            "upstreamHttp": [
+              200
+            ],
+            "relayRefusals": [],
+            "completeStreams": 1,
+            "returnedModel": "deepseek-r1:7b",
+            "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+            "manifestSha256": "716644619329b6f76f66861e7705e00dcc790d1c3d92d606e903a1e9802973ec"
+          }
+        ]
+      }
+    ]
+  },
+  "platforms": {
+    "hardware": {
+      "os": "26.5.2",
+      "build": "25F84",
+      "nativeArch": "arm64",
+      "cpu": "Apple M1 Max",
+      "memoryBytes": 34359738368,
+      "onAC": true,
+      "installedRustTargets": [
+        "aarch64-apple-darwin",
+        "x86_64-apple-darwin",
+        "x86_64-pc-windows-msvc"
+      ],
+      "rosettaInstalled": true,
+      "vmLoadersAvailable": {
+        "prlctl": false,
+        "utmctl": false,
+        "VBoxManage": false,
+        "vmrun": false,
+        "qemu-system-aarch64": false,
+        "qemu-system-x86_64": false
+      }
+    },
+    "packageComponents": [
+      {
+        "bundle": "PiArc-darwin-arm64",
+        "components": [
+          {
+            "name": "PiArc",
+            "arch": "arm64"
+          },
+          {
+            "name": "node",
+            "arch": "arm64"
+          },
+          {
+            "name": "piarc-core.darwin-arm64.node",
+            "arch": "arm64"
+          }
+        ]
+      },
+      {
+        "bundle": "PiArc-darwin-x64",
+        "components": [
+          {
+            "name": "PiArc",
+            "arch": "x86_64"
+          },
+          {
+            "name": "node",
+            "arch": "x86_64"
+          },
+          {
+            "name": "piarc-core.darwin-x64.node",
+            "arch": "x86_64"
+          }
+        ]
+      }
+    ],
+    "nativeMacArm64": {
+      "productArch": "arm64",
+      "native": true,
+      "packageBuild": {
+        "log": "native-arm64-package.log",
+        "sha256": "32b8531b93d6c4bed708d3338b14b9d4dcc42110af8d0aeacd87d2f03db199a6"
+      },
+      "packagedDesktop": [
+        {
+          "log": "native-arm64-electron.log",
+          "sha256": "adbccb45725879d094a7dd25a0185368efa5072396042624abed303e5af02637",
+          "tests": [
+            "browser-verification.e2e.ts:242:1 › keeps page measurements separate from a successful script exit",
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can approve one Git plan and continue the original task",
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can decline one Git plan and continue the original task",
+            "h10-toolchain.e2e.ts:10:3 › the approved private Node runs the original project test, which passes",
+            "h10-toolchain.e2e.ts:10:3 › the approved private Node runs the original project test, which fails",
+            "h11-toolchains.e2e.ts:9:1 › a manual Git handoff can be rechecked in the same conversation",
+            "h11-toolchains.e2e.ts:67:1 › the scoped wheel appears in the real project interpreter only after native consent",
+            "h12-delivery.e2e.ts:11:1 › distinguishes a running background check, its failure and earlier evidence for changed files",
+            "h12-delivery.e2e.ts:178:1 › does not inherit a verification attempt when branching or rewinding past its call",
+            "t29-webfetch-proxy.e2e.ts:21:1 › WebFetch uses the selected proxy and distinguishes three searches on the same host"
+          ],
+          "passed": 10,
+          "failed": 0
+        },
+        {
+          "log": "native-arm64-r2.log",
+          "sha256": "0a671599a4ef176982a9a6430923726cc3a92f8f7246266f70ef26108b622c17",
+          "tests": [
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through anthropic-messages",
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through openai-completions"
+          ],
+          "passed": 2,
+          "failed": 0
+        }
+      ],
+      "endToEndProjects": [
+        {
+          "file": "tmp/evidence/H15-architecture-arm64/l4/r2-workflow.e2e.ts-R2-comp-38397--through-anthropic-messages-packaged/platform-workflow.json",
+          "sha256": "2ae14665230d6f113bf30fa140a7e3c825633b241283fcf50f32ccfabed31b44",
+          "observed": {
+            "desktop": {
+              "platform": "darwin",
+              "architecture": "arm64",
+              "electron": "45.3.2",
+              "embeddedNode": "24.22.2",
+              "translated": false
+            },
+            "driverArchitecture": "arm64",
+            "driverNode": "v24.14.1",
+            "wire": "anthropic_messages",
+            "providerRequests": 4,
+            "projectExitBefore": 1,
+            "projectExitAfter": 0,
+            "originalTestPreserved": true
+          }
+        },
+        {
+          "file": "tmp/evidence/H15-architecture-arm64/l4/r2-workflow.e2e.ts-R2-comp-76229--through-openai-completions-packaged/platform-workflow.json",
+          "sha256": "3229ae82cc8775c3ec0bb75e681e99d562ab1cafb474c0df538d1d4081177bc6",
+          "observed": {
+            "desktop": {
+              "platform": "darwin",
+              "architecture": "arm64",
+              "electron": "45.3.2",
+              "embeddedNode": "24.22.2",
+              "translated": false
+            },
+            "driverArchitecture": "arm64",
+            "driverNode": "v24.14.1",
+            "wire": "openai_chat_completions",
+            "providerRequests": 4,
+            "projectExitBefore": 1,
+            "projectExitAfter": 0,
+            "originalTestPreserved": true
+          }
+        }
+      ],
+      "packageCoreAndHostProbe": {
+        "evidence": "platform/arm64-core-e4MrAV/package-session.json",
+        "manifestSha256": "4755ec3c88e758e66477d7927d4c715ab54d0e2f7ab79205ebeb78a3e7d75d18",
+        "platform": "darwin",
+        "processArchitecture": "arm64",
+        "driverNode": "v24.14.1",
+        "nativeModuleSha256": "2d63f030bb09325d3d731786eb9c566a541ed98df83789c2b495bd258cfe8f0b",
+        "packagedHostNodeSha256": "ba7073582822078d8c90bca3facacc46690bc5366fab4b815aeef9148cd6e854",
+        "agentHostPayloadSha256": "a2f8fd69b259f40bf1291b5e3ccbb0224fdc91016899f664e4ce97bef7c391b5",
+        "productCommit": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58",
+        "provider": "scripted-loopback",
+        "requests": 5,
+        "started": true,
+        "finished": true,
+        "status": "completed",
+        "actions": 4,
+        "asks": 4,
+        "verdict": "pass",
+        "independentVerdict": "pass",
+        "assertions": 7,
+        "elapsedMs": 2271
+      },
+      "firstCoreAndHostProbe": {
+        "evidence": "platform/arm64-core-JDAcpo/package-session.json",
+        "manifestSha256": "00b299c68018c87b7e9d382b7e0f6483c905999e1ab977b7d0bf5c9f0000835f",
+        "elapsedMs": 1381,
+        "assertions": 7,
+        "independentVerdict": "pass"
+      }
+    },
+    "translatedMacX64": {
+      "productArch": "x86_64",
+      "native": false,
+      "translation": "Rosetta 2",
+      "packageBuild": {
+        "log": "rosetta-x64-package.log",
+        "sha256": "1e90fde7e9a3338f82692f6a315e096af7b216d71c56b41581764341112e2315"
+      },
+      "packagedDesktop": [
+        {
+          "log": "rosetta-x64-electron.log",
+          "sha256": "85282f344217ce98ff7441d31d9270df65d690ee4ea2db28f1bf08a1b762fe01",
+          "tests": [
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can approve one Git plan and continue the original task",
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can decline one Git plan and continue the original task",
+            "h12-delivery.e2e.ts:11:1 › distinguishes a running background check, its failure and earlier evidence for changed files",
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through anthropic-messages",
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through openai-completions"
+          ],
+          "passed": 0,
+          "failed": 5
+        },
+        {
+          "log": "rosetta-x64-repeat.log",
+          "sha256": "b324645f958a305d90d2fc3d99c59b009f84a8c5dd66aec0d58a95303de0fff8",
+          "tests": [
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can approve one Git plan and continue the original task",
+            "h09-preparation.e2e.ts:10:3 › an idle conversation can decline one Git plan and continue the original task",
+            "h12-delivery.e2e.ts:11:1 › distinguishes a running background check, its failure and earlier evidence for changed files",
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through anthropic-messages",
+            "r2-workflow.e2e.ts:25:3 › R2 completes a failing project through openai-completions"
+          ],
+          "passed": 0,
+          "failed": 5
+        }
+      ],
+      "electronRuntimes": [
+        {
+          "file": "tmp/evidence/H15-rosetta-x64-repeat/l4/r2-workflow.e2e.ts-R2-comp-38397--through-anthropic-messages-packaged/desktop-runtime.json",
+          "sha256": "675040633c8952d9f63228b925ab13996fc0163b27709274ca5763bc7619096d",
+          "observed": {
+            "platform": "darwin",
+            "architecture": "x64",
+            "electron": "45.3.2",
+            "embeddedNode": "24.22.2",
+            "translated": true
+          }
+        },
+        {
+          "file": "tmp/evidence/H15-rosetta-x64-repeat/l4/r2-workflow.e2e.ts-R2-comp-76229--through-openai-completions-packaged/desktop-runtime.json",
+          "sha256": "675040633c8952d9f63228b925ab13996fc0163b27709274ca5763bc7619096d",
+          "observed": {
+            "platform": "darwin",
+            "architecture": "x64",
+            "electron": "45.3.2",
+            "embeddedNode": "24.22.2",
+            "translated": true
+          }
+        }
+      ],
+      "initialConnectionObservations": [
+        {
+          "test": "h09-preparation.e2e.ts >> an idle conversation can approve one Git plan and continue the original task",
+          "state": "failed",
+          "coreOpened": true,
+          "agentConnected": true,
+          "openToFirstAhpSeconds": 30.859,
+          "pendingPreparationScreenshot": false
+        },
+        {
+          "test": "h09-preparation.e2e.ts >> an idle conversation can decline one Git plan and continue the original task",
+          "state": "failed",
+          "coreOpened": true,
+          "agentConnected": true,
+          "openToFirstAhpSeconds": 15.738,
+          "pendingPreparationScreenshot": true
+        },
+        {
+          "test": "h12-delivery.e2e.ts >> distinguishes a running background check, its failure and earlier evidence for changed files",
+          "state": "failed",
+          "coreOpened": true,
+          "agentConnected": true,
+          "openToFirstAhpSeconds": 15.651,
+          "pendingPreparationScreenshot": false
+        },
+        {
+          "test": "r2-workflow.e2e.ts >> R2 completes a failing project through anthropic-messages",
+          "state": "failed",
+          "coreOpened": true,
+          "agentConnected": true,
+          "openToFirstAhpSeconds": 23.872,
+          "pendingPreparationScreenshot": false
+        },
+        {
+          "test": "r2-workflow.e2e.ts >> R2 completes a failing project through openai-completions",
+          "state": "failed",
+          "coreOpened": true,
+          "agentConnected": true,
+          "openToFirstAhpSeconds": 23.327,
+          "pendingPreparationScreenshot": false
+        }
+      ],
+      "packageCoreAndHostProbe": {
+        "evidence": "platform/x64-core-99qfXl/package-session.json",
+        "manifestSha256": "7fe312e84676d567907cc82b6de1ad2139ee6b0977ce3f0e48142515d99e715c",
+        "platform": "darwin",
+        "processArchitecture": "x64",
+        "driverNode": "v24.22.3",
+        "nativeModuleSha256": "8beab814cea090b8ed4c4cfe5d3554b32028bb5e798d4d0d489b1583cfc4a503",
+        "packagedHostNodeSha256": "796184b9a19ed300b1ba7cd0f7e49558fee9fc0f05080bb036025490a5a2edf3",
+        "agentHostPayloadSha256": "a2f8fd69b259f40bf1291b5e3ccbb0224fdc91016899f664e4ce97bef7c391b5",
+        "productCommit": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58",
+        "provider": "scripted-loopback",
+        "requests": 5,
+        "started": true,
+        "finished": true,
+        "status": "completed",
+        "actions": 4,
+        "asks": 4,
+        "verdict": "pass",
+        "independentVerdict": "pass",
+        "assertions": 7,
+        "elapsedMs": 6536
+      },
+      "archiveInputs": {
+        "inputs": {
+          "node": {
+            "archive": "node-v24.22.3-darwin-x64.tar.gz",
+            "sha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
+            "size": 54395976
+          },
+          "ripgrep": {
+            "archive": "ripgrep-15.2.0-x86_64-apple-darwin.tar.gz",
+            "sha256": "af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1",
+            "size": 1878284
+          },
+          "fd": {
+            "archive": "fd-v10.5.0-x86_64-apple-darwin.tar.gz",
+            "sha256": "7e31028c62c6955877735d0406807aa484c2a5e6f86235a59e26c29c301da590",
+            "size": 1426858
+          },
+          "speech": {
+            "archive": "sherpa-onnx-v2.0.1-osx-x64-shared-no-tts-lib.tar.bz2",
+            "sha256": "b0107b8166c4131245380bc9b984345c4ea8637c65807f09ca5f501c72926be5",
+            "size": 9632197
+          }
+        },
+        "driver": {
+          "arch": "x64",
+          "version": "v24.22.3",
+          "platform": "darwin"
+        }
+      },
+      "uiTimeoutsPerRun": {
+        "preparationAndEvidence60s": 3,
+        "providerRow5s": 2
+      },
+      "firstCoreAndHostProbe": {
+        "evidence": "platform/x64-core-o3T0rs/package-session.json",
+        "manifestSha256": "fde067d5b2270e07c3664763650049d705506ae03dbda8419e33b5995e1d38bf",
+        "elapsedMs": 4495,
+        "assertions": 7,
+        "independentVerdict": "pass"
+      }
+    },
+    "nativeMacIntel": {
+      "status": "NOT RUN",
+      "reason": "no-native-intel-host"
+    },
+    "nativeWindowsX64": {
+      "status": "NOT RUN",
+      "reason": "no-Windows-11-host",
+      "observed": [
+        "locked-Node-PE-x64-archive",
+        "Rust-session-cross-typecheck-with-placeholder-native-libraries"
+      ],
+      "crossTypecheckEvidence": "tmp/evidence/harness/H14/windows-check.log"
+    },
+    "nativeWindowsArm64": {
+      "status": "NOT RUN",
+      "reason": "no-Windows-11-ARM64-host",
+      "observed": [
+        "locked-Node-PE-ARM64-archive"
+      ]
+    }
+  },
+  "performance": {
+    "platform": "darwin-arm64",
+    "machine": "m1-max-32g",
+    "onAC": true,
+    "fixture": "100 indexed sessions for cold start; 10 workspace open/resume cycles per group",
+    "historicalBaseline": "scripts/perf/baselines/darwin-m1-max-32g-pr.json",
+    "historicalBaselineSha256": "280104abfa1e5ddf6294036e755dc41ed6006c3c5e326fa0892d4ca7b669588b",
+    "originalGateReports": [
+      {
+        "report": "perf-pr-original.json",
+        "reportSha256": "b997fa232eeb3b249b177d8f7b349e529f3de93d6a6dea57195683a1155b12af",
+        "log": "perf-pr-original.log",
+        "logSha256": "2278ffd9bcf6b78e829b0534c59aadc2965445e6574cbd70852d9de2ba8639f8",
+        "exit": 1,
+        "verdicts": [
+          {
+            "id": "cold-start",
+            "row": "冷启动到可交互窗口",
+            "unit": "ms",
+            "value": 591,
+            "runs": 5,
+            "budget": 1000,
+            "baseline": 464,
+            "overBudget": false,
+            "regressed": true
+          },
+          {
+            "id": "workspace-ready",
+            "row": "打开工作区到 Agent Host 就绪",
+            "unit": "ms",
+            "value": 614.4,
+            "runs": 5,
+            "budget": 1000,
+            "baseline": 944.7,
+            "overBudget": false,
+            "regressed": false
+          }
+        ],
+        "coldStartLaunchesMs": [
+          [
+            592,
+            592,
+            596,
+            584,
+            629
+          ],
+          [
+            582,
+            599,
+            603,
+            585,
+            582
+          ],
+          [
+            656,
+            602,
+            587,
+            586,
+            581
+          ],
+          [
+            597,
+            588,
+            600,
+            690,
+            588
+          ],
+          [
+            611,
+            603,
+            591,
+            573,
+            584
+          ]
+        ],
+        "workspaceOpenAndResumeMs": [
+          [
+            563.6,
+            591.3,
+            616.4,
+            573.8,
+            577.6,
+            566.3,
+            560.4,
+            583.3,
+            565.1,
+            628.9
+          ],
+          [
+            579.2,
+            584.0,
+            594.3,
+            567.7,
+            588.0,
+            578.4,
+            566.1,
+            578.9,
+            590.8,
+            588.1
+          ],
+          [
+            567.1,
+            616.6,
+            589.8,
+            608.7,
+            594.8,
+            559.5,
+            570.5,
+            581.6,
+            568.5,
+            580.6
+          ],
+          [
+            558.9,
+            560.8,
+            593.0,
+            588.5,
+            597.6,
+            562.9,
+            578.6,
+            604.7,
+            571.9,
+            573.3
+          ],
+          [
+            599.1,
+            564.1,
+            568.7,
+            567.5,
+            575.2,
+            614.4,
+            569.8,
+            580.8,
+            566.2,
+            563.7
+          ]
+        ],
+        "measurementErrors": []
+      },
+      {
+        "report": "perf-pr-cold-repeat.json",
+        "reportSha256": "d6c4941fd31316a8d3fbd6d926293453b00b1aba2d1d74ab980ad85b3fb864aa",
+        "log": "perf-pr-cold-repeat.log",
+        "logSha256": "6916456c53950f2b5499fbfa24f9d2170f3109e906acabf47e859e65d2e44498",
+        "exit": 1,
+        "verdicts": [
+          {
+            "id": "cold-start",
+            "row": "冷启动到可交互窗口",
+            "unit": "ms",
+            "value": 584,
+            "runs": 5,
+            "budget": 1000,
+            "baseline": 464,
+            "overBudget": false,
+            "regressed": true
+          }
+        ],
+        "coldStartLaunchesMs": [
+          [
+            585,
+            666,
+            566,
+            569,
+            598
+          ],
+          [
+            627,
+            572,
+            616,
+            584,
+            565
+          ],
+          [
+            596,
+            575,
+            587,
+            587,
+            587
+          ],
+          [
+            580,
+            618,
+            574,
+            590,
+            576
+          ],
+          [
+            577,
+            572,
+            606,
+            585,
+            568
+          ]
+        ],
+        "workspaceOpenAndResumeMs": [],
+        "measurementErrors": []
+      }
+    ],
+    "matchedColdStartDiagnostic": {
+      "resultFile": "perf-v120-ab-results.json",
+      "resultSha256": "bcd3193e935d873ecd877a8bbd987e7c28fe1d1d595edfa224fecf36e28ff2ad",
+      "benchSha256": "d6df0874db977ffc15486d8b7a43543006419c2a81f07a87e8309354037c1999",
+      "seed": 150464,
+      "groups": [
+        [
+          "old",
+          "candidate"
+        ],
+        [
+          "candidate",
+          "old"
+        ],
+        [
+          "old",
+          "candidate"
+        ],
+        [
+          "old",
+          "candidate"
+        ],
+        [
+          "candidate",
+          "old"
+        ]
+      ],
+      "launchesPerSide": 25,
+      "sessionsPerLaunch": 100,
+      "onAC": true,
+      "products": {
+        "old": {
+          "hashes": {
+            "MacOS/PiArc": "17e0727b6abd0a258845d24b3a35081b6e59f35eb8b4ab4363ecb98f52ba9014",
+            "Resources/app.asar": "9d84fc633e5520d53abc1bafc059a4d33764fa76c79d8b592ad56f9b9d3a34c8",
+            "Resources/app.asar.unpacked/native/piarc-core.darwin-arm64.node": "1aa09e67e093fb6e998b4fce748c2b9e93df0455652a9cc2bfa3091e8a61da3c",
+            "Resources/agent-host/node/bin/node": "ba7073582822078d8c90bca3facacc46690bc5366fab4b815aeef9148cd6e854",
+            "Resources/agent-host/bundle-files.json": "ed60972f944b9b8ad6503a2af1aff2d284950c2edc4a55251a0a181da59a9dc2"
+          },
+          "executableArch": "arm64",
+          "source": "c96793d2e68a93c518d8d82d81e38fbd18a00338"
+        },
+        "candidate": {
+          "hashes": {
+            "MacOS/PiArc": "5651f1fe66f44de9d5300057c51d7892e490abd3fc1c1cd1e9f54a0d2f2f873c",
+            "Resources/app.asar": "3e86da378ce5d38e93f44df7c821566fe7afec6278dd6dc0574c4653a74fb180",
+            "Resources/app.asar.unpacked/native/piarc-core.darwin-arm64.node": "2d63f030bb09325d3d731786eb9c566a541ed98df83789c2b495bd258cfe8f0b",
+            "Resources/agent-host/node/bin/node": "ba7073582822078d8c90bca3facacc46690bc5366fab4b815aeef9148cd6e854",
+            "Resources/agent-host/bundle-files.json": "148d86a5a941aae9418f7cff186c02c8e27dcfea81b8cf52d530695ef2ee88cb"
+          },
+          "executableArch": "arm64",
+          "source": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58"
+        }
+      },
+      "planFile": "perf-v120-ab-plan.json",
+      "planSha256": "1700893b5a2843935795497d0821794b03a5a83cdb67b756165ff532b344e953",
+      "samples": [
+        {
+          "group": 1,
+          "side": "old",
+          "exit": 0,
+          "file": "perf-ab-1-old.json",
+          "sha256": "c5199fd1cefa438753f01e0d73599f132325ebe938c59992fd72056522fc48bf",
+          "valuesMs": [
+            589,
+            583,
+            588,
+            556,
+            606
+          ],
+          "medianMs": 588
+        },
+        {
+          "group": 1,
+          "side": "candidate",
+          "exit": 0,
+          "file": "perf-ab-1-candidate.json",
+          "sha256": "4f36db1343bf7f3b0247e32444e4b4475cdd96b538408083a854a62c40264aa5",
+          "valuesMs": [
+            578,
+            604,
+            572,
+            580,
+            586
+          ],
+          "medianMs": 580
+        },
+        {
+          "group": 2,
+          "side": "candidate",
+          "exit": 0,
+          "file": "perf-ab-2-candidate.json",
+          "sha256": "a50aef6c27b32317f155d0b8ed2b96d7eae39d1dd183a893e64a365ddf23d67d",
+          "valuesMs": [
+            565,
+            600,
+            564,
+            576,
+            611
+          ],
+          "medianMs": 576
+        },
+        {
+          "group": 2,
+          "side": "old",
+          "exit": 0,
+          "file": "perf-ab-2-old.json",
+          "sha256": "989910ae8e9faf0b4f22ae5ab4a3fdaa9a1023e204af8938b4c74af582327c35",
+          "valuesMs": [
+            618,
+            634,
+            602,
+            581,
+            592
+          ],
+          "medianMs": 602
+        },
+        {
+          "group": 3,
+          "side": "old",
+          "exit": 0,
+          "file": "perf-ab-3-old.json",
+          "sha256": "a74686f34574bafbb03146632d3fbe9803738726f3638d94238d2cf516380f53",
+          "valuesMs": [
+            592,
+            591,
+            604,
+            584,
+            616
+          ],
+          "medianMs": 592
+        },
+        {
+          "group": 3,
+          "side": "candidate",
+          "exit": 0,
+          "file": "perf-ab-3-candidate.json",
+          "sha256": "7e02c5cabc2d1068696dea881ed3055a56870007caa64cfd8645c38a062089dc",
+          "valuesMs": [
+            577,
+            578,
+            615,
+            597,
+            556
+          ],
+          "medianMs": 578
+        },
+        {
+          "group": 4,
+          "side": "old",
+          "exit": 0,
+          "file": "perf-ab-4-old.json",
+          "sha256": "1cdb169b9bb24de081c6d724c13e9a675c89109a84000d3ab15d02fccc377cc5",
+          "valuesMs": [
+            587,
+            581,
+            589,
+            636,
+            604
+          ],
+          "medianMs": 589
+        },
+        {
+          "group": 4,
+          "side": "candidate",
+          "exit": 0,
+          "file": "perf-ab-4-candidate.json",
+          "sha256": "a7c5a3aea9a222f14eeb2c5fcfb82073d1e4597f7e3512d7eca2d921ff0f4672",
+          "valuesMs": [
+            573,
+            571,
+            615,
+            591,
+            570
+          ],
+          "medianMs": 573
+        },
+        {
+          "group": 5,
+          "side": "candidate",
+          "exit": 0,
+          "file": "perf-ab-5-candidate.json",
+          "sha256": "105cb222522151eedf951a2aaecc836eec45968a704279d03ab656ae649f024c",
+          "valuesMs": [
+            588,
+            575,
+            598,
+            573,
+            570
+          ],
+          "medianMs": 575
+        },
+        {
+          "group": 5,
+          "side": "old",
+          "exit": 0,
+          "file": "perf-ab-5-old.json",
+          "sha256": "d08fe7139d0a4d6622803a10123da14cada755cf03e4ab0bb816435ecfe7223c",
+          "valuesMs": [
+            570,
+            654,
+            614,
+            613,
+            584
+          ],
+          "medianMs": 613
+        }
+      ],
+      "groupMedianMs": {
+        "old": 592,
+        "candidate": 576
+      },
+      "medianDeltaMs": -16,
+      "relativeToV120": -0.027027027027026973,
+      "pairedDeltasMs": [
+        -8,
+        -26,
+        -14,
+        -16,
+        -38
+      ],
+      "pairedMedianDeltaMs": -16
+    }
+  }
+}

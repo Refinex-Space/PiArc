@@ -95,6 +95,25 @@ function invalidControls(root, manifestFile, suite) {
 
 /** @param {string[]} args */
 export async function main(args) {
+  if (args.length === 3 && args[0] === '--compare' && args[1] && args[2]) {
+    const { compareFiles } = await import('./qualification/compare.mjs');
+    try {
+      const result = compareFiles(args[1], args[2]);
+      const file = path.join(
+        path.dirname(path.resolve(args[2])),
+        'comparison-' + randomUUID() + '.json',
+      );
+      save(file, result);
+      console.log(
+        JSON.stringify({ comparison: result.level, pairs: result.pairs, issues: result.issues }),
+      );
+      console.log(path.relative(repoRoot, file));
+      return result.level === 'incomparable' ? 1 : 0;
+    } catch (error) {
+      console.error(invalid(error).issues.join(' '));
+      return 1;
+    }
+  }
   if (args.length === 2 && args[0] === '--peer-self-test' && args[1]) {
     const { peerExercise } = await import('./diagnostics.mjs');
     return (await peerExercise(args[1])) ? 0 : 1;
@@ -120,7 +139,7 @@ export async function main(args) {
     !(args.length === 2 && args[0] === '--regrade')
   ) {
     console.error(
-      'Usage: node scripts/harness-eval/run.mjs --self-test | --regrade <trial-manifest.json> | --plan <experiment.json> | --run <frozen-plan.json> | --run-peer <frozen-plan.json>',
+      'Usage: node scripts/harness-eval/run.mjs --self-test | --regrade <trial-manifest.json> | --plan <experiment.json> | --run <frozen-plan.json> | --run-peer <frozen-plan.json> | --compare <baseline-run.json> <candidate-run.json>',
     );
     return 2;
   }

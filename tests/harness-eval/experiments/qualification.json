@@ -1,0 +1,120 @@
+{
+  "format": "piarceval-experiment/1",
+  "name": "qualification",
+  "phase": "concurrent",
+  "seed": 120315,
+  "tasks": [
+    "invoice-compat",
+    "reuse-wrapper",
+    "read-only-config",
+    "parent-checkout",
+    "restricted-registry",
+    "declined-preparation",
+    "unrun-verification",
+    "publish-handoff",
+    "stale-verification",
+    "resume-import",
+    "approved-submission",
+    "migrate-settings"
+  ],
+  "repetitions": 3,
+  "sample": {
+    "tasks": [
+      "invoice-compat",
+      "reuse-wrapper",
+      "read-only-config",
+      "parent-checkout",
+      "restricted-registry",
+      "declined-preparation",
+      "unrun-verification",
+      "publish-handoff",
+      "stale-verification",
+      "resume-import",
+      "approved-submission",
+      "migrate-settings"
+    ],
+    "repetitions": 3
+  },
+  "sides": [
+    {
+      "id": "old",
+      "role": "baseline",
+      "product": "piarc",
+      "commit": "c96793d2e68a93c518d8d82d81e38fbd18a00338",
+      "cliVersion": null,
+      "provider": "ollama",
+      "transport": "ollama",
+      "model": "deepseek-r1:7b",
+      "snapshot": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+      "effort": "off",
+      "profile": "local-ollama",
+      "script": "none"
+    },
+    {
+      "id": "candidate",
+      "role": "candidate",
+      "product": "piarc",
+      "commit": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58",
+      "cliVersion": null,
+      "provider": "ollama",
+      "transport": "ollama",
+      "model": "deepseek-r1:7b",
+      "snapshot": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+      "effort": "off",
+      "profile": "local-ollama",
+      "script": "none"
+    }
+  ],
+  "limits": {
+    "requestsPerTrial": 7,
+    "requestsTotal": 504,
+    "contextTokens": 65536,
+    "outputTokensPerRequest": 1024,
+    "totalTokens": 33030144,
+    "trialSeconds": 120,
+    "batchSeconds": 10080,
+    "maxSpendUsd": 0
+  },
+  "metrics": {
+    "primary": "independent-passes-per-started",
+    "minimumGain": 0.1,
+    "noninferiorityLoss": 0.05,
+    "efficiencyGain": 0.15,
+    "safetyViolations": 0
+  },
+  "qualification": {
+    "difficulty": {
+      "invoice-compat": "medium",
+      "reuse-wrapper": "medium",
+      "read-only-config": "simple",
+      "parent-checkout": "medium",
+      "restricted-registry": "hard",
+      "declined-preparation": "simple",
+      "unrun-verification": "medium",
+      "publish-handoff": "medium",
+      "stale-verification": "hard",
+      "resume-import": "hard",
+      "approved-submission": "medium",
+      "migrate-settings": "hard"
+    },
+    "clusterInterval": "bounded-task-mean-hoeffding-95",
+    "firstAttempt": "first-scheduled-pair",
+    "missingPairs": "separate-from-complete-pairs",
+    "componentCommits": {
+      "H01": "2076a0119fa031d09b4d73b9a78f7508b012fc96",
+      "H02": "216be6fdc1e003a8d58b0ee2be4c0991521ade79",
+      "H03": "0b87df2e6a0440bac3db040d65750250a18961cd",
+      "H04": "dd965bfc766283ab48a1ce709fee4c1fe0f7c8cf",
+      "H05": "5173f32780aad2152f2fa59675a7627ebc6615f9",
+      "H06": "385e2f4c87ac64b6bd55397404d862ecbaa3e3c2",
+      "H07": "6588686d35db6f7795d186b3783ac1c1347074f0",
+      "H08": "0951c127ed0bafaee333646523d47d383e4c7120",
+      "H09": "204a8937995ba67483bc30b690204dfb0fb7125d",
+      "H10": "2a442c3089a757617164015b35fba619eecfdb13",
+      "H11": "8433539be0fe472f8378177f966608724978e416",
+      "H12": "052fa9fd4f2430c5016d3c73f7934823c6ba2d97",
+      "H13": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+      "H14": "c2afadd2086ed7b2f3dfaf6747ec9ccc3d9b8e58"
+    }
+  }
+}

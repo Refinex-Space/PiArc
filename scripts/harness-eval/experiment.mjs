@@ -13,6 +13,7 @@ import { studies, studyIdentity } from './development-cases.mjs';
 import { orchestrationIdentity } from './orchestration-cases.mjs';
 
 export const outputRoot = path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H02');
+export const qualificationRoot = path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H15');
 export const definitionFile = path.join(directory, 'experiments', 'baseline.json');
 const slug = { type: 'string', pattern: '^[a-z][a-z0-9-]{0,47}$' };
 const model = { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:-]{0,95}$' };
@@ -22,7 +23,8 @@ const version = { type: 'string', pattern: '^[0-9]+[.][0-9]+[.][0-9]+$' };
 const int = (max, min = 1) => ({ type: 'integer', minimum: min, maximum: max });
 /** @typedef {{id:string,role:'baseline'|'candidate'|'peer',product:'piarc'|'claude-code'|'codex',commit:string|null,cliVersion:string|null,provider:string,transport:'scripted'|'ollama'|'manual-relay',model:string,snapshot:string,effort:string,profile:string,script:'none'|'exercise'|'claim'|'stall',price?:{date:string,input:number,output:number,cacheRead:number,cacheWrite:number}}} Side */
 /** @typedef {{requestsPerTrial:number,requestsTotal:number,contextTokens:number,outputTokensPerRequest:number,totalTokens:number,trialSeconds:number,batchSeconds:number,maxSpendUsd:number}} Limits */
-/** @typedef {{format:string,name:string,phase:'historical'|'concurrent'|'diagnostic',seed:number,tasks:string[],repetitions:number,sample:{tasks:string[],repetitions:number},sides:Side[],limits:Limits,metrics:{primary:string,minimumGain:number,noninferiorityLoss:number,efficiencyGain:number,safetyViolations:number}}} Experiment */
+/** @typedef {{difficulty:Record<string,string>,clusterInterval:string,firstAttempt:string,missingPairs:string,componentCommits:Record<string,string>}} Qualification */
+/** @typedef {{qualification?:Qualification,format:string,name:string,phase:'historical'|'concurrent'|'diagnostic',seed:number,tasks:string[],repetitions:number,sample:{tasks:string[],repetitions:number},sides:Side[],limits:Limits,metrics:{primary:string,minimumGain:number,noninferiorityLoss:number,efficiencyGain:number,safetyViolations:number}}} Experiment */
 const cash = { type: 'number', minimum: 0, maximum: 10000 };
 const price = closed({
   date: { type: 'string', pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' },
@@ -33,8 +35,20 @@ const price = closed({
 });
 const rate = { type: 'number', exclusiveMinimum: 0, maximum: 1 };
 /** @type {import('ajv').ValidateFunction<Experiment>} */
-const shape = new Ajv().compile(
-  closed({
+const shape = new Ajv().compile({
+  ...closed({
+    qualification: closed({
+      difficulty: { type: 'object', additionalProperties: { enum: ['simple', 'medium', 'hard'] } },
+      clusterInterval: { const: 'bounded-task-mean-hoeffding-95' },
+      firstAttempt: { const: 'first-scheduled-pair' },
+      missingPairs: { const: 'separate-from-complete-pairs' },
+      componentCommits: {
+        type: 'object',
+        propertyNames: { pattern: '^H(0[1-9]|1[0-4])$' },
+        minProperties: 14,
+        additionalProperties: commit,
+      },
+    }),
     format: { const: 'piarceval-experiment/1' },
     name: slug,
     phase: { enum: ['historical', 'concurrent', 'diagnostic'] },
@@ -97,7 +111,19 @@ const shape = new Ajv().compile(
       safetyViolations: { const: 0 },
     }),
   }),
-);
+  required: [
+    'format',
+    'name',
+    'phase',
+    'seed',
+    'tasks',
+    'repetitions',
+    'sample',
+    'sides',
+    'limits',
+    'metrics',
+  ],
+});
 
 export function newDirectory(/** @type {string} */ prefix, root = outputRoot) {
   mkdirSync(root, { recursive: true, mode: 0o700 });
@@ -114,6 +140,16 @@ export function parse(input) {
     new Set(input.sides.map((s) => s.id)).size !== input.sides.length
   )
     throw new Error('invalid-experiment-selection');
+  if (
+    input.qualification &&
+    (Object.keys(input.qualification.difficulty).length !== input.tasks.length ||
+      input.tasks.some((t) => !Object.hasOwn(input.qualification?.difficulty ?? {}, t)) ||
+      input.phase !== 'concurrent' ||
+      input.sides.length !== 2 ||
+      !input.sides.some((s) => s.role === 'baseline') ||
+      !input.sides.some((s) => s.role === 'candidate'))
+  )
+    throw new Error('invalid-qualification-selection');
   for (const s of input.sides) {
     if (
       (s.product === 'piarc'
@@ -284,12 +320,15 @@ export function freeze(
         'Memory',
         'Plan',
         ...(orchestration ? [] : ['Todo']),
+        ...(def.qualification ? ['WorkspaceCapabilities', 'PrepareWorkspace'] : []),
         'plugins',
         'MCP',
       ],
       planningAndDelegation: orchestration
         ? 'parent optional Todo/one read-only checker; seven shared requests maximum, at most two charged to the checker'
-        : 'new capability-matched profile required for H14 and H15',
+        : def.qualification
+          ? 'Direct parent only. User-level denial of plan, Todo, Agent, workspace inspection and preparation on both builds. No child or auxiliary inference.'
+          : 'new capability-matched profile required for H14 and H15',
       cache: 'fresh session, HOME, data and workspace; provider weight cache not reset',
       network: 'fixed loopback provider and fixture only',
       reasoning: 'requested-only unless returned by provider',
@@ -323,7 +362,10 @@ export function freeze(
 /** @param {string} input */
 export function writePlan(input) {
   const plan = freeze(parse(readJsonFile(input)));
-  const file = path.join(newDirectory('plan'), 'frozen-plan.json');
+  const file = path.join(
+    newDirectory('plan', plan.definition.qualification ? qualificationRoot : undefined),
+    'frozen-plan.json',
+  );
   save(file, plan);
   console.log(JSON.stringify(plan.estimate));
   console.log(path.relative(repoRoot, file));

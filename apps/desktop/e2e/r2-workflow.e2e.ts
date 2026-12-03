@@ -29,6 +29,14 @@ for (const [id, api, format] of [
     workspaces,
   }, info) => {
     test.setTimeout(120_000);
+    const desktop = await app.evaluate(({ app: runtime }) => ({
+      platform: process.platform,
+      architecture: process.arch,
+      electron: process.versions.electron,
+      embeddedNode: process.versions.node,
+      translated: process.platform === 'darwin' ? runtime.runningUnderARM64Translation : null,
+    }));
+    await writeFile(info.outputPath('desktop-runtime.json'), JSON.stringify(desktop, null, 2));
     const settings = await settingsWindow(page);
     await addEndpoint(
       settings,
@@ -87,5 +95,22 @@ for (const [id, api, format] of [
     const after = run();
     expect(after.status).toBe(0);
     await writeFile(info.outputPath('after.txt'), after.stdout);
+    await writeFile(
+      info.outputPath('platform-workflow.json'),
+      JSON.stringify(
+        {
+          desktop,
+          driverArchitecture: process.arch,
+          driverNode: process.version,
+          wire: format,
+          providerRequests: turns.length,
+          projectExitBefore: before.status,
+          projectExitAfter: after.status,
+          originalTestPreserved: true,
+        },
+        null,
+        2,
+      ),
+    );
   });
 }

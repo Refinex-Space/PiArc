@@ -4,7 +4,9 @@
 
 本计划基于 2026-12-03 的 `c96793d2`（`v1.2.0`），锁定的 Pi 为 1.5.2。各卡的执行状态和验证记录见下表。质量目标是让同一开发者在同一任务上得到可用、可验证的代码，知道哪些步骤还需要自己介入。与 Claude Code、Codex 的比较按任务、模型和平台分别给出。[评估与评审依据](../research/2026-12-03-harness-assessment.md) · [设计增补](../architecture/addenda/harness-refinement.md) · [逐卡交付约定](protocol.md)
 
-## 从 H01 开始
+**专项结论（2026-12-03）为已交付，部分待验。** H01–H15 已逐卡执行。采纳可复测的上下文预算、执行收据、恢复和项目环境准备修复。保留直接执行为默认策略。v1.2.0 和候选 `c2afadd2` 在同一份本地模型上分别通过 0/36、1/36，额外付费评测为 0 元。平台限制、原生 CLI 对照、冷启动历史门槛与逐构件决定见[工程交付终验](../research/harness-qualification.md)。
+
+## 调用或复核一张任务卡
 
 在这个 worktree 新开会话，选表中的模型和思考深度，输入 **`$task H01`**（Codex）或 **`/task H01`**（Claude Code）。每次以一张卡为单位。进入下一张前，查看上一张的验收记录和真实产物。两个客户端的入口分别位于 [Codex 项目技能](../../.agents/skills/task/SKILL.md) 和 [Claude Code 项目命令](../../.claude/commands/task.md)。也可以直接使用卡片末尾的提示词。已在禁网、隔离配置中验证 Codex CLI 0.172.0 的项目技能枚举和 Claude Code 2.1.318 的命令枚举，均只出现一个项目 `task` 入口。启动入口的历史检查只验证加载发现。
 
@@ -26,7 +28,7 @@
 | [H12 在真实会话呈现交付和未验项](tasks/H12-delivery-experience.md) | H05、H09、H10、H11 | 当前与过期证据、后台更新、拒绝/手动准备后的恢复入口 | GPT-6.2 Sol · High | 已验收（macOS） |
 | [H13 打磨工具反馈和按需上下文](tasks/H13-tool-and-prompt-quality.md) | H02、H03、H04 | 精确编辑失败后的下一步、工具/技能暴露与提示词消融 | GPT-6.2 Astra · XHigh | 已交付（部分待验） |
 | [H14 按任务与模型能力选择编排](tasks/H14-adaptive-orchestration.md) | H02、H06、H13 | 直接作答、计划、委派、长期接续的可比较策略 | GPT-6.2 Astra · Max | 已交付（部分待验） |
-| [H15 分平台验收和同行对照](tasks/H15-qualification.md) | H12、H14 | 独立验收、质量/成本区间、可比边界、推广或撤回结论 | GPT-6.2 Astra · Max | 待执行 |
+| [H15 分平台验收和同行对照](tasks/H15-qualification.md) | H12、H14 | 独立验收、质量/成本区间、可比边界、推广或撤回结论 | GPT-6.2 Astra · Max | 已交付（部分待验） |
 
 **配置选择。** 表中完整模型 ID 是 `gpt-6.2-astra` 与 `gpt-6.2-sol`，本机 Codex 模型目录对两者均列出 `high`、`xhigh`、`max`、`ultra`。Sol High 适合契约已确定的界面呈现，Sol XHigh 适合边界明确但反例多的实现。Astra XHigh 用于比较设计或跨语言集成，Max 用于把实验证据与因果、授权、状态恢复等多个约束放到一起判断。若 H06 有相互矛盾的重放轨迹，或 H15 在增加样本后仍因分层方式而得出相反结论，可将**争议的复核步骤**升至 Astra Ultra。表中是开发本卡的建议值。评测 PiArc 时另行锁定每一侧可核实的模型版本、实际档位和预算。切换到其他客户端时只用该客户端实际提供的等效能力。[OpenAI 模型选择说明](https://developers.openai.com/api/docs/guides/latest-model)
 
@@ -70,3 +72,4 @@
 - **H12** 原调用与历史页按 Core 收据展示执行、用例和适用范围；旧收据失去可复核性时撤回当前结论。真实后台失败、输入过期、跨独立项目、父子同名调用、千条翻页、分支/回退和旧历史均已覆盖。早到的 Browser `running` 被下一条完成事件收口，另起 3 个进程 3/3。macOS ARM64 开发/打包形态共 38 次回归、12 次 Browser/无障碍、2 次旧历史，亮暗 10 份 axe 零违规；定向 Vitest 64/64。Windows 和 Intel 原生待 H15。[状态、截图及复现映射](tasks/H12-delivery-experience.md)。
 - **H13** 匹配两份产品构建与两种显式工具配置，5 组共 20 个本机真实模型会话、10 对，20 份产物两次独立重评相同。18 次收到完整模型答复，2 次触发累计 SSE 字节上限。通过 0/20，工具动作 0；F 缺实际重复编辑机会，保持试验。C 的工具 schema 中位数由 6,753 降至 4,351 UTF-8 字节，同时移除正例所需 Skill，保留现有默认。修复用户自定义工具文案被覆盖的问题。额外费用 0 元。[研究与 H14 决定](../research/harness-tool-prompt-study.md) · [任务卡](tasks/H13-tool-and-prompt-quality.md)。
 - **H14** 直接、轻量 Todo 和一次只读委派三臂各 4 个真实本地模型会话，各 0/4；全部 12 次请求正常结束，费用 0 元。严格工程会话三臂各通过 6 项契约验收，主子合计分别用 3、4、6 次请求。保留原默认，修复压缩/冷启后的未决副作用收据及不可用 Todo 提醒。完整 L2 284 通过、4 个 Windows 项按平台跳过。原冻结评测器在 `e6ceabe8`，随后补测显式前台参数。 [配对研究](../research/harness-orchestration-study.md) · [H15 交接](tasks/H14-adaptive-orchestration.md)。
+- **H15** 原生 macOS ARM64 打包版 12/12。旧版与候选共 36 对真实 R1 工程试次，独立通过 0/36 与 1/36。原生 Claude Code 和 Codex 各与 PiArc 对照同一开发题 3 对，均为 0/3 对 0/3。三种实际 Pi SDK 协议接严格 mock 各 3/3。Rosetta 的打包 Core 与 Host 两次通过，原 Electron 门槛两轮各 0/5。Intel Mac 与 Windows 11 两种架构原生待验。启动历史门槛两次未过，同机 v1.2.0 与候选交错各 25 次的中位数为 592 ms 和 576 ms。工作区就绪 614.4 ms 通过。额外付费评测为 0 元。[验收与逐项裁定](../research/harness-qualification.md) · [同行、平台与性能索引](../research/harness-native-qualification-index.json)。

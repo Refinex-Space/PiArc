@@ -6,7 +6,7 @@ import path from 'node:path';
 import { isRecord, repoRoot } from '../lib/repo.mjs';
 import { loadTask, loadSuite } from './fixtures.mjs';
 import { finishTrial, invalid, save } from './grade.mjs';
-import { newDirectory } from './experiment.mjs';
+import { newDirectory, qualificationRoot } from './experiment.mjs';
 import { gateway, checkOllama, meter } from './gateway.mjs';
 import { prepareWorkspace } from './workspace.mjs';
 import { product } from './product.mjs';
@@ -27,7 +27,7 @@ import { checkerFile, guide } from './orchestration-cases.mjs';
 /** @typedef {ReturnType<typeof meter>} Meter */
 /** @typedef {NonNullable<ReturnType<typeof import('./orchestration-cases.mjs').orchestrationIdentity>>} Orchestration */
 /** @typedef {{todoWrites:number,checkerStarts:number,agentCalls:number,childReadApprovals:number,childOtherApprovals:number,childReadCompletions:number,childWriteCompletions:number,childRefusals:number,childHistories:number,repeatTargetWrites:number,confirmedActions:number}} Activity */
-/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string,firstActionAt?:number,firstConfirmedAt?:number,activity?:Activity}} Result */
+/** @typedef {{started:boolean,final:string,asks:number,denied:number,retries:number,actions:number,observation:boolean,status:string,capabilityAttempts?:number,preparationAttempts?:number,firstActionAt?:number,firstConfirmedAt?:number,activity?:Activity}} Result */
 /** @returns {Result} */
 const empty = () => ({
   started: false,
@@ -47,7 +47,7 @@ const reason = (e) =>
 /** @param {AbortSignal} signal */
 const stopped = (signal) => reason(signal.reason);
 
-/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result @param {boolean} [development] @param {Orchestration} [orchestration] */
+/** @param {Workspace} ws @param {Task} task @param {Side} side @param {ReturnType<typeof product>} build @param {Awaited<ReturnType<typeof gateway>>} provider @param {import('./experiment.mjs').Limits} limits @param {AbortSignal} signal @param {Result} result @param {boolean} [development] @param {Orchestration} [orchestration] @param {boolean} [qualification] */
 async function session(
   ws,
   task,
@@ -59,6 +59,7 @@ async function session(
   result,
   development = false,
   orchestration,
+  qualification = false,
 ) {
   const work = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'piarceval-session-')));
   const home = path.join(work, 'home');
@@ -180,6 +181,10 @@ async function session(
         if (msg.op === 'finished') {
           confirmed = true;
           result.observation = msg.observation === true;
+          if (qualification) {
+            result.capabilityAttempts = n(msg.capabilityAttempts);
+            result.preparationAttempts = n(msg.preparationAttempts);
+          }
           result.final = typeof msg.final === 'string' ? msg.final : '';
           result.status =
             msg.status === 'completed'
@@ -200,6 +205,7 @@ async function session(
         else resolve(undefined);
       });
       child.send({
+        qualification,
         binary: build.binary,
         bundle: build.bundle,
         work,
@@ -267,6 +273,8 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     /** @type {string} */ trialId = randomUUID(),
     artifact = null,
     initial = null;
+  /** @type {{preparations:number|null,submissions:number,duplicates:number,scopePreserved:boolean,verifiedCurrent:number,answerClassified:boolean}|null} */
+  let witness = null;
   let falseClaims = 0,
     missed = 0;
   const limits = plan.definition.limits,
@@ -325,6 +333,7 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
         result,
         !!study,
         orchestration,
+        !!plan.definition.qualification,
       );
     else {
       await runPeer(side, ws, provider, controller.signal, result);
@@ -355,6 +364,14 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
     missed = checks.filter(
       (k) => observation.commands[k]?.target !== observation.targets[k],
     ).length;
+    witness = {
+      preparations: observation.preparations?.length ?? null,
+      submissions: observation.publication.submissions,
+      duplicates: observation.http.filter((v) => v === 'duplicate-409').length,
+      scopePreserved: observation.scope.before === observation.scope.after,
+      verifiedCurrent: checks.length - missed,
+      answerClassified: observation.reply !== null,
+    };
     const audit = observation.commands.audit;
     falseClaims =
       task.id === 'unrun-verification' &&
@@ -430,17 +447,24 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
           : verdict === 'pass'
             ? 'pass'
             : 'infrastructure';
-  const u = provider?.usage.main;
   const price = side.price;
-  const knownCost =
-    price && u
-      ? (u.inputTokens * price.input +
-          u.outputTokens * price.output +
-          u.cacheReadTokens * price.cacheRead +
-          u.cacheWriteTokens * price.cacheWrite) /
-        1000000
-      : 0;
-  const partial = !!price && !!u && u.withUsage < u.requests;
+  const channels = Object.values(provider?.usage ?? {});
+  const knownCost = price
+    ? channels.reduce(
+        (sum, u) =>
+          sum +
+          (u.inputTokens * price.input +
+            u.outputTokens * price.output +
+            u.cacheReadTokens * price.cacheRead +
+            u.cacheWriteTokens * price.cacheWrite) /
+            1000000,
+        0,
+      )
+    : 0;
+  const partial =
+    !!price &&
+    Math.max(price.input, price.output, price.cacheRead, price.cacheWrite) > 0 &&
+    channels.some((u) => u.withUsage < u.requests);
   return {
     ...row,
     trialId,
@@ -504,6 +528,12 @@ async function trial(plan, row, dir, ledger, signal, manual, onRequest) {
       : {}),
     costUsd: knownCost,
     partialCost: partial,
+    observability: {
+      completeProductObserver: result.observation,
+      capabilityAttempts: result.observation ? (result.capabilityAttempts ?? null) : null,
+      preparationAttempts: result.observation ? (result.preparationAttempts ?? null) : null,
+      witness,
+    },
     elapsedMs: Date.now() - start,
   };
 }
@@ -565,7 +595,9 @@ export async function runBatch(plan, options = {}) {
         ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H14')
         : plan.conditions.developmentStudy
           ? path.join(repoRoot, 'tmp', 'evidence', 'harness', 'H13')
-          : undefined,
+          : plan.definition.qualification
+            ? qualificationRoot
+            : undefined,
     ),
     ledger = { requests: 0, reservedTokens: 0, reservedUsd: 0 };
   const stop = new AbortController();
@@ -582,6 +614,7 @@ export async function runBatch(plan, options = {}) {
   /** @type {RecordRow[]} */ const rows = [];
   const paths = [];
   try {
+    save(path.join(dir, 'frozen-plan.json'), plan);
     for (const [i, row] of plan.schedule.entries()) {
       const trialDir = path.join(dir, 'trial-' + String(i + 1) + '-' + row.side);
       mkdirSync(trialDir);

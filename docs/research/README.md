@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [Harness 工程交付终验](harness-qualification.md) | v1.2.0 与专项候选的 36 对真实模型试次、逐构件决定、原生 CLI 对照、平台与性能结果。逐次数据见[新旧版本索引](harness-qualification-index.json)和[同行与平台索引](harness-native-qualification-index.json)。 |
 | [2026-12-03-harness-assessment.md](2026-12-03-harness-assessment.md) | Harness 运行时反例、真实出网链、第一方研究、固定源码、专家评审取舍与历史场景追踪 |
 | [2026-12-02-browser-agent-audit.md](2026-12-02-browser-agent-audit.md) | 内置浏览器的并行 Space、人工交接、元素选取与 Agent 自验证实测 |
 | [computer-use.md](computer-use.md) | Cua Driver 0.68.0 实机验证、打包与许可证清单、平台与验收限制 |
