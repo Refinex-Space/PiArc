@@ -6,7 +6,7 @@ PiArc 的重要变化按版本列在这里，新版本在前。格式遵循 [Kee
 
 ## [Unreleased]
 
-## [1.2.1] - 2026-12-03
+## [1.2.2] - 2026-12-03
 
 ### 新增
 
@@ -74,7 +74,7 @@ PiArc 的重要变化按版本列在这里，新版本在前。格式遵循 [Kee
 - 英文与简体中文界面，浅色与深色主题，全键盘操作，支持屏幕阅读器。
 - 首次运行引导，一分钟内连好模型。
 
-[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.1...HEAD
-[1.2.1]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.1
+[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.2...HEAD
+[1.2.2]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.2
 [1.1.0]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Refinex-Space/PiArc/releases/tag/v1.0.0
