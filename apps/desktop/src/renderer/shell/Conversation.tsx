@@ -23,6 +23,8 @@ import {
   useTurnInfo,
 } from '../store/hooks.js';
 import type { SessionTranscript } from '../store/transcript.js';
+import { draftPlan, planSteps, stepDrafts } from '../approvals/plan-steps.js';
+import { ActiveChecklist } from '../transcript/TaskProgress.js';
 import { LiveRegion } from '../transcript/LiveRegion.js';
 import { HISTORY } from '../transcript/constants.js';
 import { BranchTail } from '../changes/BranchSwitcher.js';
@@ -118,13 +120,16 @@ function useLocated(
       // Rows shown live carry the projector's ids, rows from the history carry Pi's entry ids:
       // an idle session is read again from its history when the entry is not found.
       if (find() === undefined && !transcript.isRunning()) {
+        const baseline = transcript.harness.state();
+        const revision = transcript.verificationRevision();
         const window = parseWindow(
           await globalThis.window.piarc.transcriptWindow(id, null, HISTORY.pageItems),
           { root: id, session: id },
         );
-        if (!run.active) return;
+        if (!run.active || transcript.isRunning() || transcript.verificationRevision() !== revision)
+          return;
         transcript.load(window.items, window.start);
-        transcript.harness.load(window.harness);
+        transcript.harness.load(window.harness, baseline);
         transcript.branches.load(window.branches);
       }
       for (let page = 0; page <= LOCATE_PAGES && run.active; page += 1) {
@@ -174,16 +179,23 @@ function useHistory(
     let active = true;
     setLoading(true);
     setFailed(false);
+    const baseline = transcript.harness.state();
+    const revision = transcript.verificationRevision();
     window.piarc.transcriptWindow(id, null, HISTORY.pageItems).then(
       (text) => {
         if (!active) {
+          return;
+        }
+        if (revision !== transcript.verificationRevision()) {
+          setLoading(false);
+          setAttempt((n) => n + 1);
           return;
         }
         setLoading(false);
         const window = parseWindow(text, { root: id, session: id });
         if (!transcript.hasContent() || transcript.needsReload()) {
           transcript.load(window.items, window.start);
-          transcript.harness.load(window.harness);
+          transcript.harness.load(window.harness, baseline);
           transcript.branches.load(window.branches);
         }
       },
@@ -548,7 +560,19 @@ export function Conversation({
         const plan = planRequest.current;
         if (plan !== undefined && intent !== 'queue') {
           // The draft clears only once the message went; a plan that was not sent back says so.
-          return replyToPlan(plan, () => input.add('steer', draft)).then((reply) => {
+          const current = transcript.approvalRequest(plan);
+          const steps = current && stepDrafts.get(current);
+          const section = steps && current.plan ? planSteps(current.plan) : undefined;
+          const revision =
+            steps && section && current.plan ? draftPlan(current.plan, section, steps) : undefined;
+          if (revision === null) {
+            setError(t('plan.step.invalid'));
+            return false;
+          }
+          const message = revision
+            ? { ...draft, text: draft.text + '\n\n' + t('plan.step.feedback', { plan: revision }) }
+            : draft;
+          return replyToPlan(plan, () => input.add('steer', message)).then((reply) => {
             if (reply.kind === 'notSent') {
               setError(t('composer.failed', { reason: reason(reply.error) }));
               return false;
@@ -582,7 +606,7 @@ export function Conversation({
       mentionOpened: () => undefined,
       mentionChosen: () => undefined,
     }),
-    [input, id, t, runCommand, runBuiltin, refreshCommands],
+    [input, id, t, runCommand, runBuiltin, refreshCommands, transcript],
   );
 
   // The transcript's view (T29), remembered per session in this window.
@@ -619,6 +643,14 @@ export function Conversation({
         </TranscriptContext.Provider>
       </DetailContext.Provider>
       <div className="conversation-composer">
+        {turn.running && !history.loading && (
+          <ActiveChecklist
+            key={id + (turn.turnId ?? '')}
+            sessionId={id}
+            transcript={transcript}
+            turnId={turn.turnId}
+          />
+        )}
         <NoticeBar />
         <PreparationCard
           key={id}

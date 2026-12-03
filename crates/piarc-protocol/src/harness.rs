@@ -31,12 +31,23 @@ pub enum TodoStatus {
     InProgress,
     /// Done.
     Completed,
+    /// Waiting for a dependency or decision.
+    Blocked,
+    /// Attempted without success.
+    Failed,
+    /// Explicitly cancelled.
+    Cancelled,
+    /// No longer needed.
+    Skipped,
 }
 
 /// One task of the list.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct TodoItem {
+    /// Stable identity within this checklist when supplied by the author.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// What the task is, in the imperative ("Run the tests").
     pub content: String,
     /// Where it stands.
@@ -55,6 +66,12 @@ pub struct HarnessTodoParams {
     pub header: SessionEventHeader,
     /// The `TodoWrite` call whose result holds the list.
     pub item_id: ItemId,
+    /// Turn that last saved the checklist, if recorded by this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub todo_turn_id: Option<String>,
+    /// Approved branch entry explicitly linked by the checklist author.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub todo_plan_entry_id: Option<String>,
     /// The whole list, in order.
     pub todos: Vec<TodoItem>,
 }
@@ -99,6 +116,12 @@ notification!(
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct HarnessState {
+    /// Turn that last saved the checklist, if recorded by this host.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub todo_turn_id: Option<String>,
+    /// Approved branch entry explicitly linked by the checklist author.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub todo_plan_entry_id: Option<String>,
     /// The last plan the user approved on the branch.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub plan: Option<PlanRecord>,

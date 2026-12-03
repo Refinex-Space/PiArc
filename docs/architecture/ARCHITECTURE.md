@@ -258,6 +258,7 @@ PiArc/
 | [0041](../adr/0041-windows-ahp-round-trip-budget.md) | 小文件 fs 操作的 AHP 往返按平台给预算：macOS p95 ≤ 5 ms，Windows p95 ≤ 15 ms | ADR-0036 的每次访问都从卷根逐级绑定目录，W1 实测 Windows p95 5.0–9.3 ms |
 | [0042](../adr/0042-plan-todo-ask-next-steps.md) | 计划模式、任务清单、提问与下一步是宿主工具：模式由 Core 持有，`ExitPlanMode` 在裁决中必问（PermissionRequest hook 不能代答）；计划卡与提问表单进同一审批账本，批准的计划存为会话 entry，任务清单在工具结果里；提醒只经 `reminders.ts` | 计划与清单随分支回溯、压缩后可重注入，工具集不变以保住缓存（第 6.5、6.15 节） |
 | [0103](../adr/0103-plan-review-in-the-conversation.md) | 计划审阅回到对话：等待审阅时输入框的消息先 steer、再以 `via: conversation` 退回计划；计划卡是决策栏（停止、修改、两种批准）；计划面板渲染 Markdown，评论仍锚定原文 UTF-16 偏移；窗口从会话快照接管错过的运行态 | 修订 ADR-0042 第 2、3 条，计划调整与主输入框一致 |
+| [0139](../adr/0139-interactive-planning.md) | 计划卡内就地修改步骤，提交修改后由 Agent 重拟并重新审批；执行清单按已保存的工具结果更新 | 补充 0042，修订 0103 第 3 条 |
 | [0104](../adr/0104-accent-color.md) | 外观设置里的强调色：七个预设（默认石墨）与自定义色，按 `data-accent` 切换，逐预设检查对比度，自定义色按对比度对修正 | 修订 ADR-0006 与 8.6 节：品牌色相限制只约束默认强调色 |
 | [0130](../adr/0130-custom-accent-palette.md) | 自定义强调色从应用内纯色调色板选取，“更多颜色”打开系统取色器 | 修订 ADR-0104 第 5 条的入口 |
 | [0105](../adr/0105-workbench-as-a-card.md) | 主区是导航表面上的一张卡片（靠侧栏两角圆角加细线环，顶、右、底贴窗口边），侧栏底色归窗口；分隔线改为中性细线 | 修订 ADR-0073 的窗口区域划分与 8.6 节平台外观 |
@@ -739,7 +740,7 @@ T38（ADR-0055）：子会话的开始与结束触发 SubagentStart、SubagentSt
 ### 6.5 Plan 模式、任务清单、下一步、提问
 
 - **Plan 模式**：进入后**不改动工具列表**：工具定义变化会让 prompt cache 整体失效，并可能让服务商丢弃历史 thinking 块，违反第 6.6.1 节"system 与工具定义保持稳定"的原则。约束靠两层实现：`tool_call` 闸门拒绝写工具与非只读命令，拒绝理由告诉模型当前处于计划模式；进入与退出计划模式各以一条追加消息告知模型。模型用 `ExitPlanMode` 提交计划（Markdown）。客户端显示计划卡与计划面板，用户可行内评论；批准时选择后续模式（自动接受编辑 / 手动审批 / 继续规划）。计划文本保存为会话 entry，压缩后重新注入。
-- **任务清单**：`TodoWrite` 工具的状态存在工具结果的 `details` 中（随分支正确回溯，参照 Pi 官方 `todo.ts` 示例）；Core 从 `item/completed` 中取出状态，客户端渲染任务卡和侧栏任务面板。长时间未更新时，Harness Kit 以 system-reminder 形式提醒模型。
+- **任务清单**：`TodoWrite` 工具的状态存在工具结果的 `details` 中（随分支正确回溯，参照 Pi 官方 `todo.ts` 示例）；成功结果随 `item/completed` 投影为历史行，随后 `harness/todo` 更新当前会话的清单。运行中的清单在输入框上方原位更新，回合结束后在正文保留快照。长时间未更新时，Harness Kit 以 system-reminder 形式提醒模型。
 - **下一步框**：Harness Kit 注册宿主工具（例如 `SuggestNextSteps`），模型在回合结束时调用，客户端渲染为可点击的建议（开始新会话 / 在此执行）。这类"宿主注入的工具"对所有服务商一致生效，借鉴自 OpenClaudeDesktop 的做法。
 - **AskUserQuestion**：结构化问题（单选、多选、自由输入）经 AHP 到客户端表单；可设置超时后按默认继续。
 
@@ -755,6 +756,8 @@ T26 落地（ADR-0042）：
 | 下一步 | `SuggestNextSteps` 立即返回；客户端"在此执行"作为本会话下一条输入，"开始新会话"在同一工作区以它为首条输入 |
 | 重新加载 | `session/history` 结果带 `harness`（`plan`、`todos`），客户端据此恢复任务卡片与计划面板 |
 | 消息时间 | `session/history` 的条目带可选的 `at`（Pi 条目的写入时间，Unix 毫秒），客户端用来显示消息时间（ADR-0080） |
+
+ADR-0139 为计划卡增加绑定审批版本的步骤编辑与反馈，保留 Markdown 阅读器与 Composer。清单支持稳定任务 ID、明确的受阻与终止状态以及获批分支记录关联。见[交互设计与数据流](addenda/interactive-planning.md)。
 
 ### 6.6 上下文工程
 

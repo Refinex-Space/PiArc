@@ -10479,6 +10479,14 @@
           ],
           "description": "The last plan the user approved on the branch."
         },
+        "todoPlanEntryId": {
+          "description": "Approved branch entry explicitly linked by the checklist author.",
+          "type": ["string", "null"]
+        },
+        "todoTurnId": {
+          "description": "Turn that last saved the checklist, if recorded by this host.",
+          "type": ["string", "null"]
+        },
         "todos": {
           "description": "The task list of the branch's last `TodoWrite` result.",
           "items": {
@@ -10522,6 +10530,14 @@
         "sessionId": {
           "$ref": "#/$defs/SessionId",
           "description": "The session the event belongs to."
+        },
+        "todoPlanEntryId": {
+          "description": "Approved branch entry explicitly linked by the checklist author.",
+          "type": ["string", "null"]
+        },
+        "todoTurnId": {
+          "description": "Turn that last saved the checklist, if recorded by this host.",
+          "type": ["string", "null"]
         },
         "todos": {
           "description": "The whole list, in order.",
@@ -11980,6 +11996,13 @@
             "status": {
               "$ref": "#/$defs/ItemStatus",
               "description": "Lifecycle state."
+            },
+            "todos": {
+              "description": "Committed checklist from a successful TodoWrite result.",
+              "items": {
+                "$ref": "#/$defs/TodoItem"
+              },
+              "type": ["array", "null"]
             },
             "tool": {
               "description": "Canonical tool name.",
@@ -23289,6 +23312,10 @@
           "description": "What the task is, in the imperative (\"Run the tests\").",
           "type": "string"
         },
+        "id": {
+          "description": "Stable identity within this checklist when supplied by the author.",
+          "type": ["string", "null"]
+        },
         "status": {
           "$ref": "#/$defs/TodoStatus",
           "description": "Where it stands."
@@ -23313,6 +23340,26 @@
         {
           "const": "completed",
           "description": "Done.",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "description": "Waiting for a dependency or decision.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Attempted without success.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Explicitly cancelled.",
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "No longer needed.",
           "type": "string"
         }
       ]

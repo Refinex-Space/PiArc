@@ -16,7 +16,7 @@ import {
   type SessionManager,
   type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
-import type { TodoItem, TodoStatus } from '@piarc/protocol';
+import { readTodos, type TodoItem, type TodoStatus, type HarnessState } from '@piarc/protocol';
 import { Type } from 'typebox';
 
 import { isObject } from '../runtime/items.js';
@@ -34,22 +34,48 @@ export const TODO_REMINDER_ROUNDS = 8;
 /** Reminder key of the stale-list notice. */
 export const TODO_REMINDER = 'todo';
 
-const STATUS: Record<string, TodoStatus> = {
+const STATUS = {
   pending: 'pending',
   in_progress: 'inProgress',
   completed: 'completed',
-};
+  blocked: 'blocked',
+  failed: 'failed',
+  cancelled: 'cancelled',
+  skipped: 'skipped',
+} as const satisfies Record<string, TodoStatus>;
 
 const todoSchema = Type.Object({
+  planEntryId: Type.Optional(
+    Type.String({
+      minLength: 1,
+      description:
+        'For work on an approved plan, its entry ID from ExitPlanMode. Omit for independent work.',
+    }),
+  ),
   todos: Type.Array(
     Type.Object({
+      id: Type.Optional(
+        Type.String({
+          minLength: 1,
+          maxLength: 128,
+          description: 'Unique task key. Keep it when renaming, retrying, or moving this step.',
+        }),
+      ),
       content: Type.String({
         minLength: 1,
         description: 'The task, in the imperative ("Run the tests").',
       }),
       status: Type.Union(
-        [Type.Literal('pending'), Type.Literal('in_progress'), Type.Literal('completed')],
-        { description: 'pending, in_progress (one task at a time) or completed.' },
+        [
+          Type.Literal('pending'),
+          Type.Literal('in_progress'),
+          Type.Literal('completed'),
+          Type.Literal('blocked'),
+          Type.Literal('failed'),
+          Type.Literal('cancelled'),
+          Type.Literal('skipped'),
+        ],
+        { description: 'Report the actual state. Use in_progress for the current phase.' },
       ),
       activeForm: Type.Optional(
         Type.String({
@@ -62,25 +88,8 @@ const todoSchema = Type.Object({
   ),
 });
 
-function isStatus(value: unknown): value is TodoStatus {
-  return value === 'pending' || value === 'inProgress' || value === 'completed';
-}
-
-/** The list in a `TodoWrite` result's details, or undefined when it holds none. */
 export function todosOf(details: unknown): TodoItem[] | undefined {
-  if (!isObject(details) || !Array.isArray(details.todos)) return undefined;
-  const todos: TodoItem[] = [];
-  for (const todo of details.todos) {
-    if (!isObject(todo) || typeof todo.content !== 'string' || !isStatus(todo.status)) {
-      return undefined;
-    }
-    todos.push({
-      content: todo.content,
-      status: todo.status,
-      ...(typeof todo.activeForm === 'string' ? { activeForm: todo.activeForm } : {}),
-    });
-  }
-  return todos;
+  return isObject(details) ? readTodos(details.todos) : undefined;
 }
 
 function isTodoResult(entry: SessionEntry, canonical: (tool: string) => string): boolean {
@@ -98,10 +107,31 @@ export function currentTodos(
   entries: readonly SessionEntry[],
   canonical: (tool: string) => string,
 ): TodoItem[] {
+  return currentChecklist(entries, canonical)?.todos ?? [];
+}
+
+export function checklistOf(
+  details: unknown,
+): Pick<HarnessState, 'todos' | 'todoTurnId' | 'todoPlanEntryId'> | undefined {
+  const todos = todosOf(details);
+  if (!todos || !isObject(details)) return undefined;
+  return {
+    todos,
+    ...(typeof details.todoTurnId === 'string' ? { todoTurnId: details.todoTurnId } : {}),
+    ...(typeof details.todoPlanEntryId === 'string'
+      ? { todoPlanEntryId: details.todoPlanEntryId }
+      : {}),
+  };
+}
+
+export function currentChecklist(
+  entries: readonly SessionEntry[],
+  canonical: (tool: string) => string,
+) {
   const entry = entries.findLast((e) => isTodoResult(e, canonical));
   return entry?.type === 'message' && entry.message.role === 'toolResult'
-    ? (todosOf(entry.message.details) ?? [])
-    : [];
+    ? checklistOf(entry.message.details)
+    : undefined;
 }
 
 /** Rounds of tool calls since the last list update or stale-list reminder on the branch. */
@@ -137,23 +167,69 @@ function summary(todos: readonly TodoItem[]): string {
   return (
     `Task list saved: ${String(todos.length)} tasks, ${String(count('completed'))} completed, ` +
     `${String(count('inProgress'))} in progress, ${String(count('pending'))} pending.` +
+    (['blocked', 'failed', 'cancelled', 'skipped'] as const)
+      .filter((state) => count(state) > 0)
+      .map((state) => ` ${String(count(state))} ${state}.`)
+      .join('') +
     (active === undefined ? '' : ` Current task: ${active.activeForm ?? active.content}.`)
   );
 }
 
-export function createTodoWriteTool(presentation: ToolPresentation): ToolDefinition {
+export function createTodoWriteTool(
+  presentation: ToolPresentation,
+  approvedPlan: () => string | undefined = () => undefined,
+  activeTurn: () => string | undefined = () => undefined,
+  previousList: () => ReturnType<typeof currentChecklist> = () => undefined,
+): ToolDefinition {
   return defineTool<typeof todoSchema, { todos: TodoItem[] }>({
     ...presentationOf(presentation),
     parameters: todoSchema,
-    execute(_toolCallId, params) {
+    async execute(_toolCallId, params) {
+      if (params.planEntryId !== undefined && params.planEntryId !== approvedPlan()) {
+        throw new Error('This plan is not the current approved revision on this branch.');
+      }
+      const ids = params.todos.flatMap((t) => (t.id === undefined ? [] : [t.id]));
+      if (new Set(ids).size !== ids.length || params.todos.some((t) => !t.content.trim())) {
+        throw new Error('Use distinct task IDs and a non-empty description for each task.');
+      }
       const todos: TodoItem[] = params.todos.map((todo) => ({
+        ...(todo.id === undefined ? {} : { id: todo.id }),
         content: todo.content,
-        status: STATUS[todo.status] ?? 'pending',
+        status: STATUS[todo.status],
         ...(todo.activeForm === undefined ? {} : { activeForm: todo.activeForm }),
       }));
+      // A shorter replacement may be legitimate. Claiming all done must account for the
+      // previous open phases, including a duplicate legacy label, on this same checklist.
+      if (todos.length && todos.every((todo) => todo.status === 'completed')) {
+        const previous = previousList();
+        if (previous && (previous.todoPlanEntryId ?? undefined) === params.planEntryId) {
+          const key = (t: TodoItem) => (t.id ? 'id:' + t.id : 'text:' + t.content);
+          const remaining = new Map<string, number>();
+          for (const task of todos) remaining.set(key(task), (remaining.get(key(task)) ?? 0) + 1);
+          for (const task of previous.todos ?? []) {
+            if (
+              task.status === 'completed' ||
+              task.status === 'skipped' ||
+              task.status === 'cancelled'
+            )
+              continue;
+            const left = remaining.get(key(task)) ?? 0;
+            if (!left)
+              throw new Error(
+                'An unfinished step was removed. Record its outcome before reporting the whole list complete.',
+              );
+            remaining.set(key(task), left - 1);
+          }
+        }
+      }
+      const turn = activeTurn();
       return Promise.resolve({
         content: [{ type: 'text', text: summary(todos) }],
-        details: { todos },
+        details: {
+          todos,
+          ...(turn ? { todoTurnId: turn } : {}),
+          ...(params.planEntryId ? { todoPlanEntryId: params.planEntryId } : {}),
+        },
       });
     },
   });
@@ -181,7 +257,7 @@ export function todoWatch(
       const threshold = conservative() ? CONSERVATIVE_TODO_ROUNDS : TODO_REMINDER_ROUNDS;
       const rounds = roundsSinceUpdate(branch, canonical);
       if (rounds < threshold) return;
-      if (todos.some((todo) => todo.status !== 'completed')) {
+      if (todos.some((todo) => todo.status === 'pending' || todo.status === 'inProgress')) {
         reminders.enqueue(TODO_REMINDER, {
           type: 'todoStale',
           source: 'TodoWrite',

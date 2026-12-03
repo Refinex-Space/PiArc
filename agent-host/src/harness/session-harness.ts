@@ -45,7 +45,7 @@ import { createAskUserQuestionTool } from './questions.js';
 import { createSuggestNextStepsTool } from './next-steps.js';
 import { REMINDER_ENTRY, Reminders, reminderRecords, type ReminderMessage } from './reminders.js';
 import type { SessionMemory } from './session-memory.js';
-import { createTodoWriteTool, currentTodos, todosOf, todoWatch } from './todos.js';
+import { createTodoWriteTool, currentChecklist, checklistOf, todoWatch } from './todos.js';
 import type { AuxiliaryModel } from './auxiliary.js';
 import { createAgentTool, type AgentToolHost } from './subagents/agent-tool.js';
 import { createKillShellTool, createMonitorTool } from './task-tools.js';
@@ -90,9 +90,9 @@ export function harnessState(
   canonical: (tool: string) => string,
 ): HarnessState | undefined {
   const plan = currentPlan(entries);
-  const todos = currentTodos(entries, canonical);
-  if (plan === undefined && todos.length === 0) return undefined;
-  return { ...(plan === undefined ? {} : { plan }), ...(todos.length === 0 ? {} : { todos }) };
+  const list = currentChecklist(entries, canonical);
+  if (plan === undefined && !list?.todos?.length) return undefined;
+  return { ...(plan === undefined ? {} : { plan }), ...list };
 }
 
 const SILENT: ProjectionSink = {
@@ -294,7 +294,16 @@ export class SessionHarness {
             createExitPlanModeTool(profile.ExitPlanMode, this.planMode),
           ]
         : []),
-      ...(core?.todo === true ? [createTodoWriteTool(profile.TodoWrite)] : []),
+      ...(core?.todo === true
+        ? [
+            createTodoWriteTool(
+              profile.TodoWrite,
+              () => currentPlan(this.#o.manager.getBranch())?.entryId,
+              this.#o.activeTurn,
+              () => currentChecklist(this.#o.manager.getBranch(), this.#o.canonical),
+            ),
+          ]
+        : []),
       ...(core?.ask === true
         ? [createAskUserQuestionTool(profile.AskUserQuestion, core.bridge, this.#o.sessionId)]
         : []),
@@ -441,14 +450,15 @@ export class SessionHarness {
       return;
     }
     const result: unknown = event.result;
-    const todos =
+    const list =
       typeof result === 'object' && result !== null && 'details' in result
-        ? todosOf(result.details)
+        ? checklistOf(result.details)
         : undefined;
-    if (todos === undefined) return;
+    if (!list?.todos) return;
     this.#o.sink.event('harness/todo', {
       itemId: event.toolCallId,
-      todos: todos.map((todo) => ({
+      ...list,
+      todos: list.todos.map((todo) => ({
         ...todo,
         content: todo.content.toWellFormed(),
         ...(todo.activeForm == null ? {} : { activeForm: todo.activeForm.toWellFormed() }),

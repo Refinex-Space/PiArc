@@ -101,7 +101,9 @@ export const TOOL_GUIDANCE = {
   },
   TodoWrite: {
     snippet: 'TodoWrite: record and update the task list of multi-step work',
-    guidelines: ['Update the list as each task starts and finishes, not in one batch at the end.'],
+    guidelines: [
+      'For multi-stage work, name verifiable outcomes in the user’s language and keep their IDs across updates. Skip a checklist for a single action. Before reporting back, reconcile open work with the result, including blockers or checks still outstanding.',
+    ],
   },
   AskUserQuestion: {
     snippet: 'AskUserQuestion: ask the user structured questions',

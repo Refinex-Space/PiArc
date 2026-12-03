@@ -4158,3 +4158,249 @@
 .reply-media-video:has(.reply-player:popover-open) {
   aspect-ratio: 16/9;
 }
+
+/* Review and execution share the same text column and step rhythm. */
+.approval-box.is-plan,
+.checklist {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--piarc-session-measure);
+  min-width: 0;
+  padding: var(--piarc-space-4);
+  border-radius: var(--piarc-radius-lg);
+  background: var(--piarc-workbench-canvas);
+  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+}
+.approval-card:focus-visible > .approval-box.is-plan {
+  box-shadow: inset 0 0 0 1px var(--piarc-border-focus);
+}
+.plan-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.plan-steps li,
+.task-list li.task {
+  display: grid;
+  grid-template-columns: var(--piarc-space-4) minmax(0, 1fr) auto;
+  gap: var(--piarc-space-2);
+  align-items: start;
+  padding-block: var(--piarc-space-1);
+  line-height: var(--piarc-session-body-line);
+  overflow-wrap: anywhere;
+}
+.plan-step-mark {
+  display: grid;
+  place-items: center;
+  height: var(--piarc-session-body-line);
+  color: var(--piarc-text-secondary);
+}
+.plan-step-mark .icon,
+.task-mark .icon {
+  width: var(--piarc-space-4);
+  height: var(--piarc-space-4);
+  stroke-width: 1.5;
+}
+.plan-steps textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font: inherit;
+  line-height: inherit;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  resize: none;
+  field-sizing: content;
+  overflow-wrap: anywhere;
+}
+.plan-step-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+}
+.plan-step-tools button,
+.plan-edit-link,
+.checklist-heading {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+  padding: 0;
+  border: 0;
+  border-radius: var(--piarc-radius-sm);
+  color: var(--piarc-text-secondary);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+.plan-step-tools button {
+  justify-content: center;
+  width: var(--piarc-space-5);
+  height: var(--piarc-space-5);
+}
+.plan-step-tools .icon {
+  width: var(--piarc-space-3);
+  height: var(--piarc-space-3);
+}
+.plan-step-tools button:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+.plan-step-tools button:hover:enabled,
+.plan-edit-link:hover {
+  background: var(--piarc-session-ghost-hover);
+}
+.plan-edit-link {
+  padding: var(--piarc-space-1) var(--piarc-space-2);
+}
+.plan-step-up {
+  display: flex;
+  transform: rotate(180deg);
+}
+.plan-actions {
+  justify-content: space-between;
+}
+.plan-actions,
+.plan-actions .approval-main {
+  flex-direction: row;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.plan-actions .approval-main {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  max-width: 100%;
+}
+.plan-actions .button {
+  white-space: normal;
+}
+.plan-validation {
+  margin: 0;
+  color: var(--piarc-text-warning);
+  font-size: var(--piarc-session-footnote);
+}
+.checklist-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: var(--piarc-space-2);
+  width: 100%;
+  text-align: start;
+}
+.checklist-heading strong {
+  color: var(--piarc-text-primary);
+  font-weight: var(--piarc-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+.checklist-heading .icon {
+  width: var(--piarc-space-3);
+  height: var(--piarc-space-3);
+  transition: transform 140ms ease-out;
+}
+.checklist-heading[aria-expanded='false'] .icon {
+  transform: rotate(-90deg);
+}
+.checklist .task-count {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.checklist progress {
+  appearance: none;
+  display: block;
+  width: 100%;
+  height: 3px;
+  border: 0;
+  margin-block: var(--piarc-space-3);
+}
+.checklist progress::-webkit-progress-bar {
+  background: var(--piarc-session-fill);
+  border-radius: var(--piarc-radius-pill);
+  overflow: hidden;
+}
+.checklist progress::-webkit-progress-value {
+  background: var(--piarc-text-success);
+  transition: width 150ms ease-out;
+}
+.active-checklist {
+  margin-bottom: var(--piarc-space-2);
+}
+.checklist.is-compact {
+  padding: var(--piarc-space-2) var(--piarc-space-3);
+}
+.checklist.is-compact .checklist-heading strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.checklist.is-compact .checklist-body {
+  max-height: 28vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.task-text small {
+  margin-inline-start: var(--piarc-space-2);
+  color: var(--piarc-text-secondary);
+}
+.task-completed .task-mark {
+  color: var(--piarc-text-success);
+}
+.task-blocked .task-mark {
+  color: var(--piarc-text-warning);
+}
+.task-failed .task-mark {
+  color: var(--piarc-text-danger);
+}
+.task[data-live='false'] .spinner-glyph {
+  animation: none;
+}
+.pending-plan-source summary {
+  cursor: pointer;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+}
+:root[data-app]
+  :is(.plan-steps-editor, .approval-box.is-plan, .checklist)
+  :is(button, textarea):focus-visible {
+  outline: 1px solid var(--piarc-border-focus);
+  outline-offset: 1px;
+}
+:root[data-app][data-pointer-focus]
+  :is(.plan-steps-editor, .approval-box.is-plan, .checklist)
+  :is(button, textarea):focus {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .checklist-heading .icon,
+  .checklist progress::-webkit-progress-value {
+    transition: none;
+  }
+  .task-mark .spinner-glyph,
+  .approval-box.is-plan {
+    animation: none;
+  }
+}
+
+.plan-step-tools button {
+  transition:
+    color 120ms ease-out,
+    background 120ms ease-out;
+}
+@media (hover: hover) {
+  .plan-steps-editor li:not(:hover):not(:focus-within) .plan-step-tools button:not(:last-child) {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-reduce-motion='true']) .checklist-body,
+  :root:not([data-reduce-motion='true']) .plan-steps-editor {
+    animation: harness-in 140ms var(--piarc-motion-curve-out);
+  }
+}
+
+.checklist-last {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  margin: var(--piarc-space-2) 0 0;
+}

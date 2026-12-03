@@ -207,6 +207,34 @@ describe('plan mode', () => {
     expect(reminders.take()).toBeUndefined();
   });
 
+  it('recovers exactly the checklist linked to an approved entry on this branch', async () => {
+    const { manager, plan } = planMode();
+    plan.record('default');
+    const approved = plan.approve('exit', '# 修复解析器');
+    const writer = createTodoWriteTool(
+      DEFAULT_PROFILE.TodoWrite,
+      () => currentPlan(manager.getBranch())?.entryId,
+      () => 'turn-1',
+    );
+    const saved = await writer.execute(
+      'write',
+      {
+        planEntryId: approved.entryId,
+        todos: [{ id: 'build', content: '编译', status: 'in_progress' }],
+      },
+      undefined,
+      undefined,
+      {} as never,
+    );
+    manager.appendMessage(result('TodoWrite', saved.details));
+    expect(harnessState(manager.getBranch(), same)).toEqual({
+      plan: approved,
+      todoPlanEntryId: approved.entryId,
+      todoTurnId: 'turn-1',
+      todos: [{ id: 'build', content: '编译', status: 'inProgress' }],
+    });
+  });
+
   it('records the approved plan as the branch’s current plan', () => {
     const { manager, sink, plan } = planMode();
     plan.record('plan');
@@ -401,5 +429,42 @@ describe('questions', () => {
     if (closed === undefined) throw new Error('rejected');
     expect(askResultText(closed)).toMatch(/^The user closed the form/);
     expect(askResultText(closed)).toContain('"feedback":"Later"');
+  });
+});
+
+it('binds a checklist to the approved revision and preserves identities across retries and reordering', async () => {
+  const write = createTodoWriteTool(DEFAULT_PROFILE.TodoWrite, () => 'approved-v2');
+  const save = (planEntryId: string, todos: unknown[]) =>
+    write.execute('write', { planEntryId, todos }, undefined, undefined, {} as never);
+  const blocked = { id: 'test', content: 'Run tests', status: 'blocked' };
+  const build = { id: 'build', content: 'Build', status: 'completed' };
+  await expect(save('old-version', [build])).rejects.toThrow('approved revision');
+  await expect(save('approved-v2', [build, build])).rejects.toThrow('distinct task IDs');
+  const first = await save('approved-v2', [build, blocked]);
+  const retry = await save('approved-v2', [
+    { ...blocked, content: 'Retry tests', status: 'in_progress' },
+    build,
+  ]);
+  expect(first.details).toEqual({ todos: [build, blocked], todoPlanEntryId: 'approved-v2' });
+  expect(retry.details).toEqual({
+    todos: [{ ...blocked, content: 'Retry tests', status: 'inProgress' }, build],
+    todoPlanEntryId: 'approved-v2',
+  });
+});
+
+it('does not report a finished checklist by dropping its open steps', async () => {
+  const completed = { id: 'build', content: 'Build', status: 'completed' } as const;
+  const pending = { id: 'test', content: 'Test', status: 'pending' } as const;
+  const tool = createTodoWriteTool(
+    DEFAULT_PROFILE.TodoWrite,
+    () => undefined,
+    () => 'turn',
+    () => ({ todos: [completed, pending] }),
+  );
+  const save = (todos: unknown[]) =>
+    tool.execute('save', { todos }, undefined, undefined, {} as never);
+  await expect(save([completed])).rejects.toThrow('unfinished');
+  expect((await save([completed, { ...pending, status: 'skipped' }])).details).toMatchObject({
+    todos: [completed, { ...pending, status: 'skipped' }],
   });
 });

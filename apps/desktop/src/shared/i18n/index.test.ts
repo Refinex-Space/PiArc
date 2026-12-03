@@ -38,7 +38,10 @@ describe('i18n', () => {
       const catalog = locale === 'en' ? en : zhCN;
       for (const [id, message] of Object.entries(catalog)) {
         const formatter = new IntlMessageFormat(message, locale);
-        if (isMessageId(id) && formatter.getAst().every((element) => element.type === literalType)) {
+        if (
+          isMessageId(id) &&
+          formatter.getAst().every((element) => element.type === literalType)
+        ) {
           expect(translator.t(id), id).toBe(formatter.format());
         }
       }
@@ -57,6 +60,7 @@ describe('i18n', () => {
         expect(() =>
           translator.t(id, {
             title: 't',
+            plan: '# Plan\n\n1. Run the tests',
             summary: 'npm test',
             cost: '$1.00',
             n: 1,

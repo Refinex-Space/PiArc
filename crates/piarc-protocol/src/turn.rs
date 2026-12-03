@@ -326,6 +326,9 @@ pub enum Item {
         tool: String,
         /// The arguments the tool was called with.
         arguments: Map<String, Value>,
+        /// Committed checklist from a successful TodoWrite result.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        todos: Option<Vec<crate::harness::TodoItem>>,
         /// The reviewer model decided the call in Auto mode (T46).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         review: Option<crate::policy::ToolReview>,

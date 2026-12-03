@@ -12,7 +12,7 @@ import type { MessageId } from '../../shared/i18n/index.js';
 import { ROW_KINDS, type RowKind } from '../../shared/row-kinds.js';
 import type { TranscriptRow } from '../store/transcript.js';
 import { OWN_ROW_TOOLS } from '../store/transcript.js';
-import { planStatus, taskListOf } from './rows/harness.js';
+import { planStatus, committedTodos } from './rows/harness.js';
 import { ERROR_TITLE } from './rows/status.js';
 import { STATUS_MESSAGE, summarize, partText, activityTarget } from './rows/summary.js';
 
@@ -143,7 +143,8 @@ function hostToolLabel(
 ) {
   switch (item.tool) {
     case 'TodoWrite': {
-      const todos = taskListOf(item.arguments) ?? [];
+      const todos = committedTodos(item);
+      if (!todos) return t('tasks.updating');
       const done = todos.filter((todo) => todo.status === 'completed').length;
       return t('a11y.row.todo', { done, total: todos.length });
     }

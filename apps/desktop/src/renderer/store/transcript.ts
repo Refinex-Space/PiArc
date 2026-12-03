@@ -453,10 +453,26 @@ export class SessionTranscript {
   private readonly withVerification = new Set<string>();
   private readonly editedTurns = new Set<string>();
   private readonly rowListeners = new Map<string, Set<() => void>>();
+  private todoWrites: readonly string[] = [];
+  private readonly todoListeners = new Set<() => void>();
+
+  taskWrites = (): readonly string[] => this.todoWrites;
+  subscribeTaskWrites = (listener: () => void): (() => void) =>
+    subscribe(this.todoListeners, listener);
+
   private readonly listListeners = new Set<() => void>();
   private readonly stateListeners = new Set<() => void>();
   private readonly queueListeners = new Set<() => void>();
   private readonly changeListeners = new Set<(ids: readonly string[]) => void>();
+
+  approvalRequest(request: ApprovalRequest): ApprovalRequest | undefined {
+    const row = this.rows.get(
+      `${APPROVAL_ROW}${String(request.connectionEpoch)}:${request.requestId}:${String(request.revision)}`,
+    );
+    return row?.kind === 'approval' && row.request.sessionId === request.sessionId
+      ? row.request
+      : undefined;
+  }
 
   /** Replaces the live approval rows from a revision-checked entity snapshot. */
   setApprovals(requests: readonly ApprovalRequest[]): void {
@@ -1092,6 +1108,12 @@ export class SessionTranscript {
     if (completed) this.noteEdit(item, turnId);
     const existing = this.rows.get(item.itemId);
     if (existing?.kind === 'item') {
+      if (
+        item.type === 'dynamicToolCall' &&
+        item.tool === 'TodoWrite' &&
+        existing.item.status !== item.status
+      )
+        batch.list = true;
       this.rows.set(item.itemId, {
         ...existing,
         item: keepFinishedRun(existing.item, item),
@@ -1211,6 +1233,7 @@ export class SessionTranscript {
   /** Recomputes the shown rows (groups, working row) after the order changed. */
   private relist(batch: Batch): void {
     const next: string[] = [];
+    const todos: string[] = [];
     const groups = new Set<string>();
     let members: string[] = [];
     let groupTurn: string | undefined;
@@ -1256,6 +1279,14 @@ export class SessionTranscript {
     for (const id of this.order) {
       const row = this.rows.get(id);
       if (!row || row.kind === 'group' || row.kind === 'working') continue;
+      if (
+        row.kind === 'item' &&
+        row.item.type === 'dynamicToolCall' &&
+        row.item.tool === 'TodoWrite' &&
+        row.item.todos != null &&
+        row.item.status === 'completed'
+      )
+        todos.push(id);
       const starts =
         row.kind === 'optimistic' || (row.kind === 'item' && row.item.type === 'userMessage');
       const turnId: string | undefined = row.turnId ?? (starts ? id : exchange);
@@ -1279,6 +1310,10 @@ export class SessionTranscript {
         flush();
         next.push(id);
       }
+    }
+    if (!sameList(todos, this.todoWrites)) {
+      this.todoWrites = todos;
+      batch.todos = true;
     }
     finishExchange(true);
     next.push(...this.approvalIds);
@@ -1306,6 +1341,7 @@ export class SessionTranscript {
       this.relist(batch);
       this.turnStarts = undefined;
     }
+    if (batch.todos) emit(this.todoListeners);
     if (batch.listChanged) {
       emit(this.listListeners);
     }
@@ -1330,6 +1366,7 @@ export class SessionTranscript {
 
 /** What one change touched. */
 class Batch {
+  todos = false;
   readonly changed = new Set<string>();
   /** The order may have changed: recompute the shown rows. */
   list = false;

@@ -130,6 +130,11 @@ const ROWS: Record<RowKind, TranscriptRow> = {
     type: 'dynamicToolCall',
     itemId: 'td1',
     tool: 'TodoWrite',
+    todos: [
+      { content: 'a', status: 'completed' },
+      { content: 'b', status: 'inProgress' },
+      { content: 'c', status: 'pending' },
+    ],
     arguments: {
       todos: [
         { content: 'a', status: 'completed', activeForm: 'a' },

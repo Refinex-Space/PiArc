@@ -1,0 +1,178 @@
+{
+  "id": "planning-lifecycle",
+  "validation": {
+    "rules": {
+      "role_order": false
+    }
+  },
+  "steps": [
+    {
+      "text": "Hello. Ready when you are."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "draft",
+          "name": "ExitPlanMode",
+          "input": {
+            "plan": "# 修复解析器边界\n\n## 执行步骤\n1. 读取解析逻辑\n2. 修复边界条件\n3. 更新说明\n\n## 风险\n保留现有输入格式。"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "revised",
+          "name": "ExitPlanMode",
+          "input": {
+            "plan": "# 修复解析器边界\n\n## 执行步骤\n1. 读取解析逻辑\n2. 修复边界条件\n3. 验证兼容性\n\n## 风险\n保留现有输入格式。"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "one",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "id": "read",
+                "content": "读取解析逻辑",
+                "status": "completed"
+              },
+              {
+                "id": "fix",
+                "content": "修复边界条件",
+                "status": "in_progress"
+              },
+              {
+                "id": "test",
+                "content": "验证兼容性",
+                "status": "pending"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "ask",
+          "name": "AskUserQuestion",
+          "input": {
+            "questions": [
+              {
+                "question": "Choose the fixture",
+                "options": [
+                  {
+                    "label": "Local sample"
+                  },
+                  {
+                    "label": "Empty sample"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "two",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "id": "read",
+                "content": "读取解析逻辑",
+                "status": "completed"
+              },
+              {
+                "id": "fix",
+                "content": "修复边界条件",
+                "status": "completed"
+              },
+              {
+                "id": "test",
+                "content": "验证兼容性",
+                "status": "blocked"
+              },
+              {
+                "id": "legacy",
+                "content": "检查旧格式",
+                "status": "pending"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "review-sample",
+          "name": "AskUserQuestion",
+          "input": {
+            "questions": [
+              {
+                "question": "Ready for the older fixture?",
+                "options": [
+                  {
+                    "label": "Wait for sample"
+                  },
+                  {
+                    "label": "Use example"
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "text": "Compatibility is blocked until a sample is available."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "three",
+          "name": "TodoWrite",
+          "input": {
+            "todos": [
+              {
+                "id": "read",
+                "content": "读取解析逻辑",
+                "status": "completed"
+              },
+              {
+                "id": "fix",
+                "content": "修复边界条件",
+                "status": "completed"
+              },
+              {
+                "id": "test",
+                "content": "验证兼容性",
+                "status": "completed"
+              },
+              {
+                "id": "legacy",
+                "content": "检查旧格式",
+                "status": "completed"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "text": "Verified against the supplied sample."
+    }
+  ]
+}

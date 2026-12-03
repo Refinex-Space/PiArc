@@ -34,3 +34,38 @@ describe('session harness state', () => {
     expect(harness.state().todos).toEqual([]);
   });
 });
+
+it('late history restores its plan without rolling back a newer live checklist', () => {
+  const harness = new SessionHarness();
+  const baseline = harness.state();
+  harness.apply('harness/todo', {
+    todos: [{ content: 'Compile', status: 'blocked', id: 'compile' }],
+  });
+  harness.load({ plan: PLAN, todos: TODOS }, baseline);
+  expect(harness.state().plan).toEqual(PLAN);
+  expect(harness.state().todos).toEqual([{ content: 'Compile', status: 'blocked', id: 'compile' }]);
+});
+
+it('restores all reported outcomes and their exact plan and turn without a live event', () => {
+  const harness = new SessionHarness();
+  const todos = [
+    'pending',
+    'inProgress',
+    'completed',
+    'blocked',
+    'failed',
+    'cancelled',
+    'skipped',
+  ].map((status) => ({ id: status, content: status, status }));
+  harness.load({ plan: PLAN, todos, todoTurnId: 'turn-a', todoPlanEntryId: 'e1' });
+  expect(harness.state()).toEqual({
+    plan: PLAN,
+    todos,
+    todoTurnId: 'turn-a',
+    todoPlanEntryId: 'e1',
+  });
+  harness.apply('harness/todo', { todos: [], todoTurnId: 'turn-b' });
+  expect(harness.state().todos).toEqual([]);
+  expect(harness.state().todoPlanEntryId).toBeUndefined();
+  expect(harness.state().plan).toEqual(PLAN);
+});

@@ -19,6 +19,7 @@ import type {
   WebSearchSource,
 } from '@piarc/protocol';
 
+import { readTodos } from '@piarc/protocol';
 import { browserChecks } from '../protocol/browser-checks.js';
 import { wellFormedJson } from '../protocol/well-formed.js';
 import { parseDiff } from '../tools/core-io.js';
@@ -249,8 +250,13 @@ export function toolItem(
         ...(errorCode === undefined ? {} : { errorCode }),
       };
     }
-    case 'dynamicToolCall':
-      return { type: 'dynamicToolCall', ...common };
+    case 'dynamicToolCall': {
+      const todos =
+        tool === 'TodoWrite' && status === 'completed' && isObject(details)
+          ? readTodos(details.todos)
+          : undefined;
+      return { type: 'dynamicToolCall', ...common, ...(todos === undefined ? {} : { todos }) };
+    }
   }
 }
 

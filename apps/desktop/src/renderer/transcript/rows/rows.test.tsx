@@ -881,10 +881,10 @@ it('renders the five ledger card kinds, keeps approvals through a history reload
   expect(form?.textContent).toContain('Which database?');
   expect(form?.querySelectorAll('input[type="radio"]')).toHaveLength(3);
   expect(form?.textContent).toContain('Other');
-  // ADR-0103: the plan card is a decision bar (the plan itself is in its row and the panel): stop
-  // and the two approvals; changes are asked for in the composer. It does not name the tool.
+  // The review lists the steps; editable fields appear only on request.
   const planCard = root.querySelector('[data-approval-card="plan"]');
-  expect(planCard?.textContent).not.toContain('Fix it');
+  expect(planCard?.querySelector('.plan-steps')?.textContent).toBe('Fix it');
+  expect(planCard?.querySelector('textarea')).toBeNull();
   expect(planCard?.textContent).not.toContain('ExitPlanMode');
   for (const id of ['plan-stop', 'plan-approve-manual', 'plan-approve-auto']) {
     expect(planCard?.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
@@ -918,6 +918,15 @@ it('gives host tools rows of their own: task list, plan, answers and next steps 
       status: 'completed' as const,
       tool,
       arguments: args,
+      ...(tool === 'TodoWrite'
+        ? {
+            todos: [
+              { content: 'Read', status: 'completed' },
+              { content: 'Fix', status: 'inProgress', activeForm: 'Fixing' },
+              { content: 'Docs', status: 'pending' },
+            ],
+          }
+        : {}),
       ...(output === undefined ? {} : { output }),
     },
   });
@@ -1289,12 +1298,19 @@ it('opens a reply’s local markdown and Read call in the session Files panel, w
 });
 
 describe('host tool rows after the session pane review', () => {
-  const todoWrite = (itemId: string, todos: readonly [string, string][]): Item => ({
+  const todoWrite = (
+    itemId: string,
+    todos: readonly [string, 'pending' | 'completed' | 'in_progress'][],
+  ): Item => ({
     type: 'dynamicToolCall',
     itemId,
     status: 'completed',
     tool: 'TodoWrite',
     arguments: { todos: todos.map(([content, status]) => ({ content, status })) },
+    todos: todos.map(([content, status]) => ({
+      content,
+      status: status === 'in_progress' ? 'inProgress' : status,
+    })),
   });
 
   it('TodoWrite: the latest list is a card, earlier ones are a line naming the change', async () => {
@@ -1323,6 +1339,32 @@ describe('host tool rows after the session pane review', () => {
       lines[0]?.querySelector('button')?.click();
     });
     expect(lines[0]?.querySelectorAll('[data-testid="task"]')).toHaveLength(2);
+  });
+
+  it('only a successful TodoWrite can replace committed progress', async () => {
+    const saved = todoWrite('saved', [['Verify the build', 'pending']]);
+    const attempted = todoWrite('attempt', [['Verify the build', 'completed']]);
+    const tx = transcriptOf([{ item: saved }, { item: { ...attempted, status: 'inProgress' } }]);
+    const root = await render(tx, ['saved', 'attempt']);
+    const count = () =>
+      root.querySelector('[data-testid="task-card"] [data-testid="task-count"]')?.textContent;
+    expect(count()).toBe('0/1 done');
+    act(() => {
+      tx.apply([
+        note('item/completed', { turnId: 't1', item: { ...attempted, status: 'declined' } }),
+      ]);
+    });
+    expect(count()).toBe('0/1 done');
+    expect(root.querySelector('[data-testid="task-update"]')).toBeNull();
+  });
+
+  it('an empty or missing committed result never promotes the proposed arguments', async () => {
+    const proposed = todoWrite('ghost', [['Not actually performed', 'completed']]);
+    const raw = { ...proposed };
+    if (raw.type === 'dynamicToolCall') delete raw.todos;
+    const root = await render(transcriptOf([{ item: raw }]), ['ghost']);
+    expect(root.textContent).not.toContain('1/1 done');
+    expect(root.textContent).not.toContain('Not actually performed');
   });
 
   it('task change: finished work first, then started, then added', () => {
@@ -1385,4 +1427,19 @@ describe('host tool rows after the session pane review', () => {
       command.split(' '),
     );
   });
+});
+
+it('qualifies an unfinished checklist as the last report after the turn ends', async () => {
+  const item: Item = {
+    type: 'dynamicToolCall',
+    itemId: 'todo',
+    tool: 'TodoWrite',
+    status: 'completed',
+    arguments: {},
+    todos: [{ id: 'build', content: 'Build', activeForm: 'Building', status: 'inProgress' }],
+  };
+  const root = await render(transcriptOf([{ item }]), ['todo']);
+  expect(root.querySelector('[data-testid="task-card"]')?.textContent).toContain(
+    'Last reported progress',
+  );
 });

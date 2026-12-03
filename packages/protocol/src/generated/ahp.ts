@@ -654,7 +654,8 @@ export type InputAccepted =
 /**
  * Where a task stands.
  */
-export type TodoStatus = 'pending' | 'inProgress' | 'completed';
+export type TodoStatus =
+  'pending' | 'inProgress' | 'completed' | 'blocked' | 'failed' | 'cancelled' | 'skipped';
 /**
  * An item in its current state, discriminated by the `type` member. Every variant carries
  * `itemId` and `status`.
@@ -1024,6 +1025,10 @@ export type Item =
        * Lifecycle state.
        */
       status: ItemStatus;
+      /**
+       * Committed checklist from a successful TodoWrite result.
+       */
+      todos?: TodoItem[] | null;
       /**
        * Canonical tool name.
        */
@@ -5485,6 +5490,14 @@ export interface HarnessState {
    */
   plan?: PlanRecord | null;
   /**
+   * Approved branch entry explicitly linked by the checklist author.
+   */
+  todoPlanEntryId?: string | null;
+  /**
+   * Turn that last saved the checklist, if recorded by this host.
+   */
+  todoTurnId?: string | null;
+  /**
    * The task list of the branch's last `TodoWrite` result.
    */
   todos?: TodoItem[];
@@ -5522,6 +5535,10 @@ export interface TodoItem {
    * What the task is, in the imperative ("Run the tests").
    */
   content: string;
+  /**
+   * Stable identity within this checklist when supplied by the author.
+   */
+  id?: string | null;
   /**
    * Where it stands.
    */
@@ -8838,6 +8855,14 @@ export interface HarnessTodoParams {
    * The session the event belongs to.
    */
   sessionId: SessionId;
+  /**
+   * Approved branch entry explicitly linked by the checklist author.
+   */
+  todoPlanEntryId?: string | null;
+  /**
+   * Turn that last saved the checklist, if recorded by this host.
+   */
+  todoTurnId?: string | null;
   /**
    * The whole list, in order.
    */
