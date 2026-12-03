@@ -1,0 +1,13 @@
+{
+  "id": "h12-source",
+  "steps": [
+    {
+      "text": "Collecting the working directory and marker.",
+      "tool_calls": [
+        { "id": "h12-source-marker", "name": "Bash", "input": { "command": "echo PASS_99" } },
+        { "id": "h12-source-directory", "name": "Bash", "input": { "command": "pwd" } }
+      ]
+    },
+    { "text": "The commands returned." }
+  ]
+}

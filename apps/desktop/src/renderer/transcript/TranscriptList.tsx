@@ -19,6 +19,7 @@ import { loadExchange } from './copy.js';
 import { ListActionsContext, type ListActions } from './rows/list-actions.js';
 import { RowView, useRowLabel } from './rows/RowView.js';
 import { useTranscriptView, useTurn } from './services.js';
+import { useDetail } from './detail.js';
 
 type RowVirtualizer = Virtualizer<HTMLDivElement, HTMLDivElement>;
 
@@ -113,6 +114,7 @@ export function TranscriptList({
   const t = useT();
   // The feed is busy while a turn adds rows (WAI-ARIA feed pattern).
   const busy = useTurn().running;
+  const detail = useDetail();
   const { services, transcript } = useTranscriptView();
   const { heights } = services;
   const [scroller, setScroller] = useState<HTMLDivElement | null>(null);
@@ -199,6 +201,30 @@ export function TranscriptList({
     if (following) setOutlineRequest(undefined);
   }, [following, lastRow]);
   const [located, setLocated] = useState<string | undefined>(undefined);
+  const [verificationSource, setVerificationSource] = useState<
+    { readonly rowId: string; readonly toolId: string } | undefined
+  >();
+  useLayoutEffect(() => {
+    if (!scroller || !verificationSource) return;
+    const { rowId, toolId } = verificationSource;
+    const index = ids.indexOf(rowId);
+    if (index < 0) return;
+    virtualizer.scrollToIndex(index, { align: 'center' });
+    const frame = requestAnimationFrame(() => {
+      const owner = scroller.querySelector(`.transcript-row[data-row-id="${CSS.escape(rowId)}"]`);
+      const target = owner?.querySelector(
+        `[data-verification-call="${CSS.escape(toolId)}"] > summary`,
+      );
+      if (target instanceof HTMLElement) {
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: 'nearest' });
+      }
+      setVerificationSource(undefined);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+    };
+  }, [ids, scroller, verificationSource, virtualizer]);
   const focusVisible = focus !== undefined && ids.includes(focus.rowId);
   useEffect(() => {
     if (focus === undefined || !focusVisible) return;
@@ -307,9 +333,16 @@ export function TranscriptList({
           setSelected(rows.length === 0 ? null : rows);
         });
       },
+      revealVerification: (rowId, toolId) => {
+        onNavigate();
+        openFor([rowId]);
+        const key = transcript.cacheKey(rowId);
+        services.expansion.set(detail === 'detailed' ? `detailed:${key}` : key, true);
+        setVerificationSource({ rowId, toolId });
+      },
       rowCommitted: onRowCommitted,
     }),
-    [transcript, onRowCommitted, loadEarlier, openFor],
+    [transcript, onRowCommitted, loadEarlier, onNavigate, openFor, services.expansion, detail],
   );
 
   return (

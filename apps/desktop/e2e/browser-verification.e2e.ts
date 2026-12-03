@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 // Real browser guests exercise storage, focus, durable page assertions and manual return.
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { acceptImages, clickInPage, observe, openPage, serve } from './browser-b3.js';
 import { expect, test, startSession, relaunch, row } from './sessions.js';
 import { idle, openSession, requests, userTexts } from './t19.js';
@@ -217,6 +217,28 @@ test('a verification left open at restart requires an explicit fresh review', as
   }
 });
 
+async function expectMixedBrowserReceipt(view: Page) {
+  const card = view.getByTestId('browser-card');
+  const work = view.getByTestId('completed-work-toggle');
+  if (
+    !(await card.isVisible()) &&
+    (await work.count()) === 1 &&
+    (await work.getAttribute('aria-expanded')) === 'false'
+  ) {
+    await work.click();
+  }
+  const receipt = card.getByTestId('verification-receipt');
+  await expect(receipt).toHaveAttribute('data-status', 'failed');
+  await expect(receipt).toHaveAttribute('data-applicability', 'observationOnly');
+  if ((await receipt.getAttribute('open')) === null) {
+    await receipt.locator('summary').focus();
+    await view.keyboard.press('Enter');
+  }
+  await expect(receipt).toHaveAttribute('open', '');
+  await expect(receipt.locator('summary')).toContainText('1 assertion passed · 2 failed');
+  return receipt;
+}
+
 test('keeps page measurements separate from a successful script exit', async ({
   app,
   page,
@@ -263,6 +285,8 @@ test('keeps page measurements separate from a successful script exit', async ({
       checks: [{ passed: true }, { passed: false }, { passed: false }],
     },
   ]);
+  const receipt = await expectMixedBrowserReceipt(page);
+  await receipt.screenshot({ path: info.outputPath('browser-observation-receipt.png') });
   await writeFile(
     info.outputPath('core-browser-verification.json'),
     JSON.stringify(before, null, 2),
@@ -272,6 +296,7 @@ test('keeps page measurements separate from a successful script exit', async ({
   try {
     await row(next.page, id).getByTestId('session-title').click();
     expect(await read(next.page)).toEqual(before);
+    await expectMixedBrowserReceipt(next.page);
   } finally {
     await next.app.close();
   }

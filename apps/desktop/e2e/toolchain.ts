@@ -22,6 +22,7 @@ interface NodeFeed {
   version: string;
   sha256: string;
   downloads: number;
+  holdResponse(): () => void;
 }
 
 export const test = sessions.extend<{ nodeFeed: NodeFeed; corruptArchive: boolean }>({
@@ -34,6 +35,7 @@ export const test = sessions.extend<{ nodeFeed: NodeFeed; corruptArchive: boolea
     const file = path.join(CACHE_DIR, 'node', path.basename(pathname));
     const tls = path.resolve(desktopDir, '../../crates/piarc-testkit/fixtures/tls');
     let downloads = 0;
+    let gate: PromiseWithResolvers<undefined> | undefined;
     const server = createServer(
       {
         key: await readFile(path.join(tls, 'server.test.key')),
@@ -45,17 +47,22 @@ export const test = sessions.extend<{ nodeFeed: NodeFeed; corruptArchive: boolea
           return;
         }
         downloads++;
-        response.writeHead(200, {
-          'content-length': archive.size,
-          'content-type': 'application/octet-stream',
-        });
-        if (corruptArchive) response.write(Buffer.from([0]));
-        const stream = createReadStream(file, { start: corruptArchive ? 1 : 0 });
-        stream.on('error', (error) => response.destroy(error));
-        response.on('close', () => {
-          stream.destroy();
-        });
-        stream.pipe(response);
+        const send = () => {
+          if (response.destroyed) return;
+          response.writeHead(200, {
+            'content-length': archive.size,
+            'content-type': 'application/octet-stream',
+          });
+          if (corruptArchive) response.write(Buffer.from([0]));
+          const stream = createReadStream(file, { start: corruptArchive ? 1 : 0 });
+          stream.on('error', (error) => response.destroy(error));
+          response.on('close', () => {
+            stream.destroy();
+          });
+          stream.pipe(response);
+        };
+        if (gate) void gate.promise.then(send);
+        else send();
       },
     );
     await new Promise<void>((resolve, reject) => {
@@ -70,11 +77,20 @@ export const test = sessions.extend<{ nodeFeed: NodeFeed; corruptArchive: boolea
         ca: path.join(tls, 'ca.test.crt'),
         version: node.version,
         sha256: archive.sha256,
+        holdResponse() {
+          if (gate) throw new Error('The test response is already held');
+          const held = Promise.withResolvers<undefined>();
+          gate = held;
+          return () => {
+            held.resolve(undefined);
+          };
+        },
         get downloads() {
           return downloads;
         },
       });
     } finally {
+      gate?.resolve(undefined);
       server.closeAllConnections();
       await new Promise<void>((resolve, reject) => {
         server.close((error) => {

@@ -17,6 +17,7 @@ import type { SessionTranscript } from '../store/transcript.js';
 import { revealBidi } from '../transcript/reveal.js';
 
 const readPlan = (value: unknown) => preparationOf(value, URL);
+const DISPATCH_CHECK_MS = 350;
 
 function NodeDetails({ plan }: { readonly plan: NodePlan }) {
   const t = useT();
@@ -88,6 +89,7 @@ function PlanDetails({ plan }: { readonly plan: Preparation }) {
         <>
           <p>{t(`preparation.gitSetup.${plan.system}`)}</p>
           <p>{t('preparation.gitSetup.scope')}</p>
+          <p>{t('preparation.gitSetup.verify')}</p>
           <a
             href={guide}
             onClick={(event) => {
@@ -106,6 +108,7 @@ function PlanDetails({ plan }: { readonly plan: Preparation }) {
       return (
         <>
           <p>{t('preparation.wheel.scope')}</p>
+          <p>{t('preparation.wheel.verify')}</p>
           <div className="preparation-destination">
             <span>{t('preparation.wheel.interpreter')}</span>
             <code>{revealBidi(plan.wheel.interpreter)}</code>
@@ -173,14 +176,17 @@ export function PreparationCard({
   sessionId,
   running,
   transcript,
+  onDecision,
 }: {
   readonly sessionId: string;
   readonly running: boolean;
   readonly transcript?: SessionTranscript;
+  readonly onDecision?: () => void;
 }) {
   const t = useT();
   const [plan, setPlan] = useState<Preparation | null>(null);
-  const [sending, setSending] = useState(false);
+  const [decisionInFlight, setDecisionInFlight] = useState<'approve' | 'decline' | 'reconsider'>();
+  const sending = decisionInFlight !== undefined;
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const inFlight = useRef(false);
@@ -232,6 +238,33 @@ export function PreparationCard({
       clearTimeout(timer);
     };
   }, [sessionId, running, refresh, transcript]);
+  const awaitingDispatch =
+    decisionInFlight === 'approve' && plan?.status === 'pending' && plan.action !== 'obtainGit';
+  const decisionPlan = plan?.id;
+  useEffect(() => {
+    if (!awaitingDispatch) return;
+    let active = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function readProgress() {
+      const observed = await gitCall(sessionId, { op: 'preparation' }, readPlan);
+      if (!active || !inFlight.current) return;
+      if (
+        observed.ok &&
+        observed.value?.id === decisionPlan &&
+        observed.value?.status === 'dispatching'
+      ) {
+        setPlan(observed.value);
+        onDecision?.();
+      } else {
+        timer = setTimeout(() => void readProgress(), DISPATCH_CHECK_MS);
+      }
+    }
+    timer = setTimeout(() => void readProgress(), DISPATCH_CHECK_MS);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [awaitingDispatch, decisionPlan, onDecision, sessionId]);
   if (!plan) return null;
   const pending = plan.status === 'pending';
   const [approveLabel, declineLabel, reconsiderLabel] = buttons[plan.action];
@@ -240,7 +273,7 @@ export function PreparationCard({
   async function decide(decision: 'approve' | 'decline' | 'reconsider') {
     if (!plan || (decision === 'approve' && (!plan.ready || running)) || inFlight.current) return;
     inFlight.current = true;
-    setSending(true);
+    setDecisionInFlight(decision);
     setFailed(false);
     generation.current++;
     try {
@@ -251,15 +284,23 @@ export function PreparationCard({
       );
       generation.current++;
       if (reply.ok) {
+        const current = card.current;
+        const selection = current?.ownerDocument.getSelection();
+        if (
+          current?.contains(current.ownerDocument.activeElement) &&
+          (!selection || selection.isCollapsed) &&
+          reply.value?.status !== 'pending'
+        )
+          current.focus({ preventScroll: true });
         setPlan(reply.value);
-        card.current?.focus();
+        onDecision?.();
       } else {
         if (reply.failure.kind !== 'cancelled') setFailed(true);
         setRefresh((n) => n + 1);
       }
     } finally {
       inFlight.current = false;
-      setSending(false);
+      setDecisionInFlight(undefined);
     }
   }
   return (
@@ -287,9 +328,17 @@ export function PreparationCard({
                 <PlanDetails plan={plan} />
               </>
             )}
+            {!pending && (
+              <details className="preparation-distribution">
+                <summary>{t('preparation.originalPlan')}</summary>
+                <PlanDetails plan={plan} />
+              </details>
+            )}
             {(!pending || !plan.ready || running || stillMissing) && (
               <p role="status">
-                {pending && (!plan.ready || running) ? t('preparation.busy') : resultText(plan, t)}
+                {pending && (!plan.ready || running) && !sending
+                  ? t('preparation.busy')
+                  : resultText(plan, t)}
               </p>
             )}
             {plan.action === 'obtainGit' && plan.status === 'succeeded' && (

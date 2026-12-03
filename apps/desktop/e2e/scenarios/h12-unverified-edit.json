@@ -1,0 +1,15 @@
+{
+  "id": "h12-unverified-edit",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "h12-write",
+          "name": "Write",
+          "input": { "path": "draft.txt", "content": "Edited only." }
+        }
+      ]
+    },
+    { "text": "The draft was updated." }
+  ]
+}

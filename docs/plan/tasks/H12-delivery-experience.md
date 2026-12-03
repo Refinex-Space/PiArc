@@ -22,3 +22,38 @@
 ## 执行提示词
 
 完整读取 H12、`docs/plan/plan.md` 和 `docs/plan/protocol.md`。从 H05 的权威记录与 H09–H11 的真实事件驱动会话 UI，贯通实时、重开与人工交接。写能区分后台启动和失败、过期与未运行的回归，实际操作并交接证据。只执行 H12，报告所有未实测平台。
+
+## 实施交接 · 2026-12-03
+
+基线为专项工作树的 `8433539b`。桌面在原工具和折叠工作段呈现 Core 按当前分支授权返回的收据。展开可查看原命令、时间、工作目录、被核对内容或存在性的输入路径、进程状态及证据来源；从折叠位置还可用键盘定位原工具。仅可信的 Node 报告计入用例数。浏览器只覆盖记录中的选择器、观察地址、视口和采样时间，预期值、实际值与原工具输出继续按原入口披露。
+
+### 验收路径
+
+1. 正常启动会话，用锁定的官方 Node 发行物和隔离 HTTPS 测试源提出安装。同意前没有下载。Core 派发后卡显示准备中，核验完成后显示已安装。原会话的两条真实命令随后分别做定向测试。即使模型答复声称两个检查都通过，桌面也显示前台一项通过、一项跳过，后台仍在运行。
+2. 用 Enter 展开后台收据。在挑战夹具放行后台时让真实断言失败。同一收据转为失败，保留焦点和选区。用原工具步骤入口查看具体命令和获准的输出。用例结果通过阈值不因退出码或输出中的 `PASS_99` 改变。
+3. 外部修改所选测试文件，切换到另一个项目再返回，随后重启应用。前台收据以“结果已过期”显示，上次结果和统计仍可查。纯问答无需额外验证查询。实际完成编辑而未运行检查时有明确提示。
+4. 给同一临时会话追加 1,001 条只读历史夹具，重新打开后滚到顶端触发原有分页，读回同一尝试。分叉与回退后只按新的可见历史读回。主、子会话同时复用同一个工具调用 ID 时分别绑定各自尝试。旧历史照常打开，缺失或撤回的收据无法证明当前范围。
+
+### 证据对照
+
+| 状态或边界 | 可复验入口与证据 |
+|---|---|
+| 前台部分用例通过、后台运行转失败、输入过期 | `h12-delivery` 主旅程。 `background-failed-{light,dark}.png`、`ego-final-stale-zh-420.png`、`ego-final-receipts.json` |
+| 成功命令没有用例数、来源键盘定位 | `h12-source`。 `located-command-zh-{light,dark}.png`。零用例报告另用 H05 的真实收据在 Ego 检查 |
+| 编辑尚未验证、回答无需检查、旧历史 | `h12-unverified-edit` 与只读对照。Vitest 直接断言普通回答与不相关任务状态没有新增读窗 |
+| 分支与会话归属、真实分页、范围复核撤回 | `h12-delivery.e2e.ts` 及 `transcript.test.ts`。 `owned-child-receipts-{light,dark}.png` |
+| 打开页面和单一断言、混合结果 | `h12-browser-scope` 和 `browser-verification.e2e.ts`。 `ego-final-browser-en.png`、混合用例的 `core-browser-verification.json` |
+| 准备待决、真实派发、原生取消、拒绝与恢复 | `h12-preparation-progress` 与原有 `h09-preparation`、`h10-toolchain`、`h11-toolchains`。H10 的 `verified-before-publication.json` 和 `lost-publication-receipt.json` 保留交接前的中断对账事实。H11 的 `manual-git.json`、`wheel-project-failed.json` 可复查重检和安装成功后原工程失败 |
+
+真实的初始失败保存为 `red-l4.log`。当相邻浏览器工具并发交错时，旧实现还曾在工具已结束后保留同页中提前读到的临时 `running` 收据，见 `provisional-browser-red.log`。相应工具完成事件现在会触发重新对账，已绑定后台任务仍按其真实终态刷新。一个会话视图同一时刻只有一次证据刷新，同一个请求批次复用读窗。对有既有证据的范围，切换会话、回到前台、打开详情或观察到编辑时可重新查询。已结束的普通会话没有证据轮询。当前准备卡只在用户批准等待期间识别 Core 确认的派发。现成工具沿用项目已有的程序选择与原命令授权；机器范围的 Git 手动准备完成后，从同一会话点击重检。
+
+### 复验命令与平台
+
+- `npm run package:desktop -- --flavor development` 使用项目 Node 24.22.2 和已校验本地缓存构建开发包，macOS ARM64 通过。
+- `npx --no-install vitest run apps/desktop/src/renderer/transcript/rows/summary.test.ts apps/desktop/src/renderer/store/transcript.test.ts apps/desktop/src/renderer/transcript/rows/rows.test.tsx apps/desktop/src/renderer/transcript/LiveRegion.test.tsx apps/desktop/src/renderer/store/use-verification-refresh.test.tsx apps/desktop/e2e/a11y/states.test.ts` 64 项通过。`npm run lint`、`npm run typecheck`、`node scripts/ci/check-i18n.mjs`、协议生成与漂移核对通过，245 个契约具备样本。本卡沿用现有 AHP 消息和 Core 存储。
+- `PIARC_EVIDENCE_TASK=harness/H12 npx --no-install playwright test -c apps/desktop/playwright.config.ts 'h09-preparation|h10-toolchain|h11-toolchains|h12-delivery|h12-preparation-progress|t43-approval-focus'` 在真实开发包的 dev 和 packaged 项目各通过 19 项，共 38 项，见 `supervisor-acceptance-stack.log`。原生确认由 Electron 的已有测试钩子答复。
+- 浏览器混合断言、收据详情及 Git 初始化、系统 Git 交接、Node、wheel 的明暗 axe 在两种 Electron 形态各通过 6 项，共 12 项，见 `supervisor-acceptance-a11y.log`。浏览器混合场景重启后仍显示同一尝试的一项通过和两项失败。
+- 单一浏览器断言另起 3 次 dev 进程均通过，可用 `h12-delivery --project dev --grep 'distinguishes opening a page' --repeat-each 3` 重跑，见 `supervisor-acceptance-race.log`。
+- 用 `t43-a11y --grep 'completed work is disclosed'` 复验只含原有 `piarc.completedWork` 的历史。重载、查找、三档视图、展开和选区在 dev 与 packaged 各通过 1 项，见 `supervisor-acceptance-legacy.log`。
+- Ego 在隔离本地页面操作生产组件，以 H05 的真实、脱敏收据复现中文暗色 420 px、英文浏览器、键盘、选区、过期和范围待核实。截图和原始运行证据位于 `tmp/evidence/harness/H12/`。
+- Windows 11 x64/ARM64 与 Intel Mac 原生为 `NOT RUN`。H15 需在对应平台复验桌面、系统 Git 重检和工具链进程。额外付费模型调用为 0。

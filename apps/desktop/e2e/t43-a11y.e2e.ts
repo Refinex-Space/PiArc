@@ -66,6 +66,28 @@ test('scoped Git preparation in the conversation', async ({ page, app, workspace
   await checkState(page, 'approval:preparation');
 });
 
+test('verification evidence details have an accessible source and scope', async ({
+  page,
+  app,
+  workspaces,
+}) => {
+  await openSession(
+    app,
+    page,
+    workspaces,
+    'Verification provenance',
+    'h12-source',
+    'Show the checks.',
+  );
+  await idle(page);
+  const receipt = page.getByTestId('verification-receipt').filter({ hasText: 'echo PASS_99' });
+  await receipt.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(receipt).toHaveAttribute('open', '');
+  await expect(receipt).toContainText('Core command runner');
+  await checkState(page, 'state:verification-receipt', { include: '[data-testid="transcript"]' });
+});
+
 test.describe('manual Git setup', () => {
   test.use({
     appEnv: async ({ userDataDir }, use) => {

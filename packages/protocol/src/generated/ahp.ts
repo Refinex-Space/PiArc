@@ -9,6 +9,7 @@ export type ProtocolValue =
   | RewindPreview
   | RewindRequest
   | RewindReport
+  | TranscriptWindow
   | ChangesView
   | DiscardRequest
   | PackagesList
@@ -1722,6 +1723,20 @@ export type RewindScope = 'codeAndConversation' | 'conversation' | 'code' | 'sum
  * What happened to one file of a rewind or an undo.
  */
 export type FileOutcome = 'restored' | 'deleted' | 'unchanged' | 'kept' | 'failed' | 'skipped';
+/**
+ * Which recorded inputs were observable again at read-back.
+ */
+export type Applicability =
+  | 'inputsMatch'
+  | 'changedDuringRun'
+  | 'stale'
+  | 'scopeUnknown'
+  | 'observationOnly'
+  | 'notApplicable';
+/**
+ * Case-level conclusion, restricted to the cases observed by the named runner.
+ */
+export type CaseOutcome = 'passed' | 'failed' | 'noCases' | 'interrupted' | 'unknown';
 /**
  * How a file differs from its base in the Changes panel.
  */
@@ -11895,6 +11910,85 @@ export interface FileResult {
    * The file.
    */
   path: string;
+}
+/**
+ * Only Core produces this desktop response. The Host's HistoryWindow has no evidence field.
+ */
+export interface TranscriptWindow {
+  /**
+   * The branch points on the current branch (capability `checkpoints`, T28).
+   */
+  branches?: BranchPoint[] | null;
+  /**
+   * The plan and task list at the head of the branch (T26).
+   */
+  harness?: HarnessState | null;
+  /**
+   * The items, in conversation order.
+   */
+  items: HistoryItem[];
+  /**
+   * Index of the first returned item.
+   */
+  start: number;
+  /**
+   * How many items the history has.
+   */
+  total: number;
+  verification: VerificationEvidence[];
+}
+/**
+ * Session-private, bounded read-back. No command arguments, output, page text or image.
+ */
+export interface VerificationEvidence {
+  applicability: Applicability;
+  attemptId: string;
+  checkoutId?: string | null;
+  checks?: PageObservation[];
+  cwd?: string | null;
+  endedAt?: number | null;
+  environmentDigest?: string | null;
+  exitCode?: number | null;
+  /**
+   * Actual HEAD when the associated input scope could be sampled in a committed repository.
+   */
+  gitCommit?: string | null;
+  inputDigest?: string | null;
+  /**
+   * The complete scope of inputsMatch: selected project files and manifest presence.
+   * External services, undeclared dependencies and other checkout files remain unobserved.
+   */
+  inputPaths?: string[];
+  kind: VerificationKind;
+  platform: string;
+  rootSessionId: string;
+  rootTurnId?: string | null;
+  /**
+   * Whether this particular command was actually sent through the sandbox launcher.
+   */
+  sandboxed?: boolean | null;
+  sessionId: string;
+  signal?: number | null;
+  startedAt: number;
+  status: VerificationStatus;
+  targetDigest: string;
+  taskId?: string | null;
+  testStatus?: CaseOutcome | null;
+  tests?: NodeTestCounts | null;
+  toolCallId: string;
+  turnId?: string | null;
+  waitingForUser?: boolean;
+}
+/**
+ * One immutable page observation. Its index selects the existing session-private BrowserCheck.
+ * The digest binds its selector, expectation, actual text, bounded origin and viewport.
+ */
+export interface PageObservation {
+  digest: string;
+  index: number;
+  passed: boolean;
+  sampledAt?: number | null;
+  width: number;
 }
 /**
  * The session's changes (Core API `sessionChanges`).

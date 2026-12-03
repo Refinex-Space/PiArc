@@ -5,11 +5,13 @@
 // fallbacks. Expanded, it shows the subagent's own transcript read-only (the same row
 // components), read through the parent session; a running subagent can be stopped.
 import type { AgentWarning, Item, SubagentState } from '@piarc/protocol';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../../app/app-context.js';
 import type { MessageId } from '../../../shared/i18n/index.js';
 import { parseWindow } from '../../store/history-window.js';
+import { useVerificationRefresh } from '../../store/use-verification-refresh.js';
+import { useWindowFocused } from '../../app/window-focus.js';
 import { SessionTranscript } from '../../store/transcript.js';
 import {
   TranscriptContext,
@@ -70,13 +72,26 @@ function ChildTranscript({ child, version }: { readonly child: string; readonly 
   const transcript = useMemo(() => new SessionTranscript(), []);
   const [ids, setIds] = useState<readonly string[]>([]);
   const [failed, setFailed] = useState(false);
+  const root = parent.verificationRoot;
+  const readWindow = useCallback(
+    (start: number | null, limit: number) => load?.(child, start, limit) ?? Promise.resolve('{}'),
+    [child, load],
+  );
+  const refreshVerification = useVerificationRefresh(
+    transcript,
+    readWindow,
+    root ?? '',
+    child,
+    parent.verificationTasks,
+    useWindowFocused(),
+  );
   useEffect(() => {
     if (load === undefined) return;
     let current = true;
     load(child, null, CHILD_WINDOW).then(
       (text) => {
         if (!current) return;
-        const window = parseWindow(text);
+        const window = parseWindow(text, root === undefined ? undefined : { root, session: child });
         transcript.load(window.items, window.start);
         setIds(transcript.rowIds());
         setFailed(false);
@@ -89,15 +104,15 @@ function ChildTranscript({ child, version }: { readonly child: string; readonly 
     return () => {
       current = false;
     };
-  }, [load, child, version, transcript]);
+  }, [load, child, version, transcript, root]);
   // Read-only: no retry, resend, rewind or branches inside a subagent's transcript.
   const view = useMemo<TranscriptView>(
     () => ({
       services: parent.services,
       transcript,
-      actions: { retry: () => undefined, resend: () => undefined },
+      actions: { retry: () => undefined, resend: () => undefined, refreshVerification },
     }),
-    [parent.services, transcript],
+    [parent.services, transcript, refreshVerification],
   );
   if (load === undefined) return null;
   return (

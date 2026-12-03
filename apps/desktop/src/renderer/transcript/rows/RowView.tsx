@@ -10,6 +10,7 @@ import {
   useTranscriptRow,
   useTranscriptRows,
   useTranscriptServices,
+  useTranscriptView,
 } from '../services.js';
 import { useElapsedText } from './common.js';
 import { StepRow } from './parts.js';
@@ -28,6 +29,7 @@ import { SubagentCard } from './subagent.js';
 import { BashCard, FileChangeCard, ToolGroupRow } from './tools.js';
 import { BrowserCard } from './browser.js';
 import { WebSearchCard } from './web-search.js';
+import { FoldedVerification } from './VerificationReceipt.js';
 
 function useCommitted(id: string): void {
   const { renderCounter } = useTranscriptServices();
@@ -77,7 +79,13 @@ export class RowBoundary extends Component<
 function WorkDisclosure({ row }: { row: WorkSection }) {
   const t = useT();
   const elapsed = useElapsedText();
+  const { transcript } = useTranscriptView();
+  const { revealVerification } = useListActions();
   const [open, setOpen] = useExpanded(row.id, false);
+  const calls = row.members.flatMap((id) => {
+    const child = transcript.row(id);
+    return child?.kind === 'group' ? child.members : [];
+  });
   return (
     <div className="row">
       <StepRow
@@ -96,6 +104,18 @@ function WorkDisclosure({ row }: { row: WorkSection }) {
         }}
         lineTestId="completed-work-toggle"
       />
+      {!open && (
+        <FoldedVerification
+          ids={calls}
+          onSource={(toolId) => {
+            const group = row.members.find((id) => {
+              const candidate = transcript.row(id);
+              return candidate?.kind === 'group' && candidate.members.includes(toolId);
+            });
+            if (group !== undefined) revealVerification?.(group, toolId);
+          }}
+        />
+      )}
     </div>
   );
 }

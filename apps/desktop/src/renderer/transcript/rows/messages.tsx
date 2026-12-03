@@ -298,6 +298,7 @@ export function AgentMessageRow({
   const endsTurn = useEndsTurn(id);
   useRowCommitted();
   const complete = item.status !== 'inProgress';
+  const verificationGap = complete && endsTurn ? transcript.verificationGap(id) : undefined;
   const streamed = services.driver.streams(docKey);
   useEffect(() => {
     if (complete && !streamed) {
@@ -324,6 +325,11 @@ export function AgentMessageRow({
       aria-busy={!complete}
     >
       {body}
+      {verificationGap && (
+        <p className="verification-empty" data-testid="verification-gap">
+          {t(`verification.${verificationGap}`)}
+        </p>
+      )}
       {complete && parsed?.final === true && endsTurn ? (
         <div
           className="row-actions reveal-actions"

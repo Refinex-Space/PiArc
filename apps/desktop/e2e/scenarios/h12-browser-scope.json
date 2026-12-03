@@ -1,0 +1,30 @@
+{
+  "id": "h12-browser-scope",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "h12-browser-only-started",
+          "name": "Browser",
+          "input": {
+            "description": "Open the page only",
+            "script": "const s = await taskSpace(\"Open only\"); const p = s.page(\"p1\"); await p.evaluate(() => { document.body.textContent = \"Ready\"; }); await s.finish({keep:[]});"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "h12-browser-one-check",
+          "name": "Browser",
+          "input": {
+            "description": "Check the selected label",
+            "script": "const s = await taskSpace(\"Verify label\"); const p = s.page(\"p1\"); await p.evaluate(() => { const el = document.createElement(\"h1\"); el.textContent = \"Ready\"; document.body.append(el); }); await p.verifyText(\"h1\", \"Ready\"); await s.finish({keep:[]});"
+          }
+        }
+      ]
+    },
+    { "text": "The selected label says Ready." }
+  ]
+}

@@ -262,12 +262,13 @@ export async function focusMain(app: ElectronApplication): Promise<void> {
 export async function relaunch(
   form: 'dev' | 'packaged',
   userDataDir: string,
+  env: Record<string, string> = {},
 ): Promise<{ app: ElectronApplication; page: Page }> {
   const { command, args } = appCommand(form, [`--user-data-dir=${userDataDir}`]);
   const app = await electron.launch({
     executablePath: command,
     args,
-    env: { ...process.env, PIARC_TEST_MEMORY_KEYCHAIN: '1' },
+    env: { ...process.env, ...env, PIARC_TEST_MEMORY_KEYCHAIN: '1' },
   });
   const page = await app.firstWindow();
   await page.getByTestId('app-shell').waitFor();

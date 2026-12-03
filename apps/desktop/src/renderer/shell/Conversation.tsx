@@ -53,6 +53,7 @@ import { projectPath } from '../files/file-path.js';
 import { openProjectFile, projectFileRoot } from '../files/navigation.js';
 import { onCommandRequest, takeCommand } from './command-requests.js';
 import { parseWindow } from '../store/history-window.js';
+import { useVerificationRefresh } from '../store/use-verification-refresh.js';
 import { rememberMemoryTarget } from '../settings/memory-target.js';
 import { PreparationCard } from '../approvals/PreparationCard.js';
 import { replyToPlan } from '../approvals/plan-reply.js';
@@ -121,6 +122,7 @@ function useLocated(
       if (find() === undefined && !transcript.isRunning()) {
         const window = parseWindow(
           await globalThis.window.piarc.transcriptWindow(id, null, HISTORY.pageItems),
+          { root: id, session: id },
         );
         if (!run.active) return;
         transcript.load(window.items, window.start);
@@ -180,7 +182,7 @@ function useHistory(
           return;
         }
         setLoading(false);
-        const window = parseWindow(text);
+        const window = parseWindow(text, { root: id, session: id });
         if (!transcript.hasContent() || transcript.needsReload()) {
           transcript.load(window.items, window.start);
           transcript.harness.load(window.harness);
@@ -204,12 +206,15 @@ function useHistory(
     const start = transcript.historyStart();
     if (start === undefined || start === 0) return Promise.resolve();
     const from = Math.max(0, start - HISTORY.pageItems);
+    const revision = transcript.verificationRevision();
     setLoadingEarlier(true);
     earlierRequest.current = window.piarc
       .transcriptWindow(id, from, start - from)
       .then((text) => {
-        const page = parseWindow(text);
-        if (transcript.historyStart() === start) transcript.prepend(page.items, page.start);
+        const page = parseWindow(text, { root: id, session: id });
+        if (transcript.historyStart() === start && transcript.verificationRevision() === revision) {
+          transcript.prepend(page.items, page.start);
+        }
       })
       .catch((failure: unknown) => {
         console.error('[conversation] cannot load earlier messages', failure);
@@ -330,6 +335,18 @@ export function Conversation({
   // Shown to the user (the window in front): no longer unread.
   const unread = session?.unread === true;
   const focused = useWindowFocused();
+  const readVerification = useCallback(
+    (start: number | null, limit: number) => window.piarc.transcriptWindow(id, start, limit),
+    [id],
+  );
+  const refreshVerification = useVerificationRefresh(
+    transcript,
+    readVerification,
+    id,
+    id,
+    store.tasks,
+    focused && !covered,
+  );
   useEffect(() => {
     if (unread && focused && !covered) {
       window.piarc.markSessionRead(id).catch((failure: unknown) => {
@@ -351,8 +368,11 @@ export function Conversation({
     () => ({
       services: ui.transcriptServices,
       fileLinks: { sessionId: id, root: fileRoot, directory: fileDirectory },
+      verificationRoot: id,
+      verificationTasks: store.tasks,
       transcript,
       actions: {
+        refreshVerification,
         retry: (turnId) => {
           void input.retry(turnId);
         },
@@ -405,11 +425,13 @@ export function Conversation({
       transcript,
       input,
       branchActions,
+      refreshVerification,
       sessionWorkspace,
       session?.cwd,
       fileRoot,
       fileDirectory,
       id,
+      store.tasks,
       t,
     ],
   );
@@ -610,7 +632,13 @@ export function Conversation({
       </DetailContext.Provider>
       <div className="conversation-composer">
         <NoticeBar />
-        <PreparationCard key={id} sessionId={id} running={turn.running} transcript={transcript} />
+        <PreparationCard
+          key={id}
+          sessionId={id}
+          running={turn.running}
+          transcript={transcript}
+          onDecision={refreshVerification}
+        />
         <Composer
           sessionId={id}
           fileScope={{ root: fileRoot, directory: fileDirectory }}

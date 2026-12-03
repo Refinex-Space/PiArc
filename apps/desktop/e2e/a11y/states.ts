@@ -31,6 +31,11 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'state:verification-receipt',
+    area: 'state',
+    note: 'An expanded Core verification result with source and scope in completed work',
+  },
+  {
     id: 'approval:git-handoff',
     area: 'approval',
     note: 'Manual system Git setup and an explicit recheck in the current checkout',

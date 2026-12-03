@@ -10,9 +10,10 @@ import { useT } from '../../app/app-context.js';
 import { MediaTrigger } from '../../files/markdown/MediaTrigger.js';
 import { useSessionImage } from '../use-session-image.js';
 import { revealBidi } from '../reveal.js';
-import { TranscriptContext, useExpanded } from '../services.js';
+import { TranscriptContext, useExpanded, useTranscriptRow } from '../services.js';
 import { CommandText, StepRow, type StepState } from './parts.js';
 import { ReviewNote } from './review.js';
+import { VerificationReceipt } from './VerificationReceipt.js';
 
 type BrowserItem = Extract<Item, { type: 'browser' }>;
 
@@ -53,6 +54,8 @@ function Shot({
 export function BrowserCard({ id, item }: { readonly id: string; readonly item: BrowserItem }) {
   const t = useT();
   const sessionId = useContext(TranscriptContext)?.fileLinks?.sessionId;
+  const row = useTranscriptRow(id);
+  const receipt = row?.kind === 'item' ? row.receipt : undefined;
   const [open, setOpen] = useExpanded(id, false);
   const images = item.images ?? [];
   const blocked = item.blockedHosts ?? [];
@@ -79,9 +82,7 @@ export function BrowserCard({ id, item }: { readonly id: string; readonly item: 
             ? t('transcript.tool.status.failed')
             : item.waitingForUser
               ? t('browser.verify.waiting')
-              : checks.length
-                ? t('browser.verify.passed')
-                : undefined
+              : undefined
         }
         trail={
           images.length === 0 ? undefined : (
@@ -143,6 +144,10 @@ export function BrowserCard({ id, item }: { readonly id: string; readonly item: 
           </pre>
         )}
       </StepRow>
+      {receipt && <VerificationReceipt receipt={receipt} item={item} />}
+      {!receipt && row?.kind === 'item' && row.historical && item.status !== 'declined' && (
+        <p className="verification-empty">{t('verification.notRecorded')}</p>
+      )}
       {sessionId !== undefined && images.length > 0 && (
         <div className="browser-shots" role="list" aria-label={t('transcript.browser.shotsLabel')}>
           {images.map((image, n) => (

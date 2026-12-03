@@ -152,6 +152,7 @@ async function buildFiles() {
       'RewindPreview',
       'RewindRequest',
       'RewindReport',
+      'TranscriptWindow',
       'ChangesView',
       'DiscardRequest',
       'PackagesList',

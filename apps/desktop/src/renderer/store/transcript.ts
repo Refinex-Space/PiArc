@@ -37,6 +37,7 @@ import { SessionChanges } from './changes.js';
 import { SessionHarness } from './harness.js';
 import type { SessionStatus } from './snapshots.js';
 import type { PendingAttachment } from '../composer/attachments.js';
+import type { Verification, VerificationPage } from './verification.js';
 
 /** An attachment as the user message shows it: a stored attachment or one being sent. */
 export interface AttachmentChip {
@@ -70,12 +71,19 @@ export interface DraftFiles {
   readonly stored: readonly InputAttachment[];
 }
 
+export interface VerificationReceipt {
+  readonly fact: Verification;
+  readonly page: VerificationPage;
+  readonly unavailable?: true;
+}
+
 export interface TranscriptEntry {
   readonly entryId: string;
   readonly turnId?: string;
   /** When the entry was written (ms since the epoch), when the session file says. */
   readonly at?: number;
   readonly work?: unknown;
+  readonly receipt?: VerificationReceipt;
   readonly item: unknown;
 }
 
@@ -92,6 +100,9 @@ export type TranscriptRow =
       readonly endedAt?: number;
       /** The history entry's time (ms since the epoch), when the session file says (ADR-0080). */
       readonly at?: number;
+      readonly receipt?: VerificationReceipt;
+      /** A durable tool row can predate Core's verification receipts. */
+      readonly historical?: boolean;
     }
   | { readonly kind: 'group'; readonly id: string; readonly members: readonly string[] }
   | {
@@ -437,6 +448,9 @@ export class SessionTranscript {
     | readonly { readonly turnId: string; readonly rowId: string; readonly text: string }[]
     | undefined;
   private loadedFrom: number | undefined;
+  private historyRevision = 0;
+  private readonly withVerification = new Set<string>();
+  private readonly editedTurns = new Set<string>();
   private readonly rowListeners = new Map<string, Set<() => void>>();
   private readonly listListeners = new Set<() => void>();
   private readonly stateListeners = new Set<() => void>();
@@ -488,6 +502,32 @@ export class SessionTranscript {
 
   row(id: string): TranscriptRow | undefined {
     return this.rows.get(id) ?? this.sections?.get(id);
+  }
+
+  /** Completed exchanges with an observed edit but no command or browser run have a gap. */
+  verificationGap(answerId: string): 'notRun' | 'notRecorded' | undefined {
+    const answer = this.rows.get(answerId);
+    if (answer?.kind !== 'item' || !answer.turnId || !this.editedTurns.has(answer.turnId)) return;
+    if (this.turn.running && this.turn.turnId === answer.turnId) return;
+    const ids = this.exchangeOf(answerId);
+    const first = this.rows.get(ids[0] ?? '');
+    if (first?.kind !== 'item' || first.item.type !== 'userMessage') return;
+    for (const id of ids) {
+      const row = this.rows.get(id);
+      if (row?.kind !== 'group') continue;
+      if (
+        row.members.some((member) => {
+          const tool = this.rows.get(member);
+          return (
+            tool?.kind === 'item' &&
+            tool.item.status !== 'declined' &&
+            (tool.item.type === 'commandExecution' || tool.item.type === 'browser')
+          );
+        })
+      )
+        return;
+    }
+    return answer.historical ? 'notRecorded' : 'notRun';
   }
 
   isRunning(): boolean {
@@ -591,10 +631,13 @@ export class SessionTranscript {
    * reloaded after lost notifications). Optimistic rows still waiting stay at the end.
    */
   load(items: readonly TranscriptEntry[], start?: number): void {
+    this.historyRevision++;
     this.loadedFrom = start;
     const batch = new Batch();
     batch.listChanged = true;
     this.workByAnswer.clear();
+    this.withVerification.clear();
+    this.editedTurns.clear();
     const pending = this.order.filter((id) => this.rows.get(id)?.kind === 'optimistic');
     for (const id of this.order) {
       if (!pending.includes(id)) {
@@ -603,7 +646,7 @@ export class SessionTranscript {
       }
     }
     this.order = [];
-    for (const { turnId, item, at, work } of items) {
+    for (const { turnId, item, at, work, receipt } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
@@ -612,9 +655,13 @@ export class SessionTranscript {
           id: item.itemId,
           turnId,
           item,
+          historical: true,
+          ...(receipt === undefined ? {} : { receipt }),
           ...(at === undefined ? {} : { at }),
         });
         this.order.push(item.itemId);
+        this.noteEdit(item, turnId);
+        if (receipt) this.withVerification.add(item.itemId);
       }
     }
     this.order.push(...pending);
@@ -632,7 +679,7 @@ export class SessionTranscript {
     this.loadedFrom = start;
     const batch = new Batch();
     const earlier: string[] = [];
-    for (const { turnId, item, at, work } of items) {
+    for (const { turnId, item, at, work, receipt } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
@@ -641,14 +688,75 @@ export class SessionTranscript {
           id: item.itemId,
           turnId,
           item,
+          historical: true,
+          ...(receipt === undefined ? {} : { receipt }),
           ...(at === undefined ? {} : { at }),
         });
         earlier.push(item.itemId);
+        this.noteEdit(item, turnId);
+        if (receipt) this.withVerification.add(item.itemId);
       }
     }
     if (earlier.length > 0) {
       this.order = [...earlier, ...this.order];
       batch.list = true;
+    }
+    this.finish(batch);
+  }
+
+  verificationRevision(): number {
+    return this.historyRevision;
+  }
+
+  verificationRows(): readonly VerificationReceipt[] {
+    return [...this.withVerification].flatMap((id) => {
+      const row = this.rows.get(id);
+      return row?.kind === 'item' && row.receipt ? [row.receipt] : [];
+    });
+  }
+
+  /** Refresh observations without replacing timeline rows, selections or disclosure state. */
+  updateVerification(items: readonly TranscriptEntry[], revision: number): void {
+    if (this.historyRevision !== revision) return;
+    const batch = new Batch();
+    for (const { item, turnId, receipt } of items) {
+      if (!isItem(item)) continue;
+      const row = this.rows.get(item.itemId);
+      if (row?.kind !== 'item' || row.turnId !== turnId || row.item.type !== item.type) continue;
+      if (
+        item.type === 'commandExecution' &&
+        row.item.type === 'commandExecution' &&
+        item.command !== row.item.command
+      )
+        continue;
+      if (
+        item.type === 'browser' &&
+        row.item.type === 'browser' &&
+        item.arguments.script !== row.item.arguments.script
+      )
+        continue;
+      const next =
+        !receipt || (row.receipt && row.receipt.fact.attemptId !== receipt.fact.attemptId)
+          ? row.receipt && { ...row.receipt, unavailable: true as const }
+          : receipt;
+      if (!next || JSON.stringify(row.receipt) === JSON.stringify(next)) continue;
+      this.rows.set(row.id, { ...row, receipt: next });
+      this.withVerification.add(row.id);
+      batch.changed.add(row.id);
+    }
+    this.finish(batch);
+  }
+
+  verificationUnavailable(start: number, limit: number, revision: number): void {
+    if (this.historyRevision !== revision) return;
+    const batch = new Batch();
+    for (const id of this.withVerification) {
+      const row = this.rows.get(id);
+      if (row?.kind !== 'item' || !row.receipt || row.receipt.unavailable) continue;
+      const page = row.receipt.page;
+      if (page.start !== start || page.limit > limit) continue;
+      this.rows.set(id, { ...row, receipt: { ...row.receipt, unavailable: true } });
+      batch.changed.add(id);
     }
     this.finish(batch);
   }
@@ -886,6 +994,7 @@ export class SessionTranscript {
       // task list and branch points are loaded again.
       case 'session/resync':
       case 'session/branchChanged':
+        this.historyRevision++;
         this.reload = true;
         batch.state = true;
         break;
@@ -977,6 +1086,7 @@ export class SessionTranscript {
     completed: boolean,
     batch: Batch,
   ): void {
+    if (completed) this.noteEdit(item, turnId);
     const existing = this.rows.get(item.itemId);
     if (existing?.kind === 'item') {
       this.rows.set(item.itemId, {
@@ -1008,6 +1118,12 @@ export class SessionTranscript {
       }
     }
     this.trackTurn(item, batch);
+  }
+
+  private noteEdit(item: Item, turnId: string | undefined): void {
+    if (turnId && item.type === 'fileChange' && item.status === 'completed' && item.diff != null) {
+      this.editedTurns.add(turnId);
+    }
   }
 
   /** Open tools and compaction of the running turn (the working row). */

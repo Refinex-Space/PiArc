@@ -1273,6 +1273,50 @@
 }
 
 /* Several calls open into a card: a hairline ring, rows divided, no fill. */
+.verification-receipt,
+.verification-empty {
+  margin: var(--piarc-space-1) 0;
+  margin-inline-start: var(--piarc-session-pad-md);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+  line-height: var(--piarc-session-caption-line);
+  overflow-wrap: anywhere;
+}
+
+.verification-receipt > summary {
+  cursor: pointer;
+  padding-block: var(--piarc-space-1);
+}
+
+.verification-receipt > summary strong {
+  color: var(--piarc-text-primary);
+}
+
+.verification-receipt > summary code {
+  display: block;
+  margin-inline-start: var(--piarc-session-pad-md);
+}
+
+.verification-details {
+  border-inline-start: 1px solid var(--piarc-session-line);
+  padding-inline-start: var(--piarc-session-pad-md);
+  margin-inline-start: var(--piarc-space-1);
+}
+
+.verification-details :is(p, dl, ul) {
+  margin-block: var(--piarc-space-2);
+}
+
+.verification-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--piarc-space-1) var(--piarc-space-3);
+}
+
+.verification-details dd {
+  margin: 0;
+}
+
 .tool-calls {
   display: flex;
   flex-direction: column;
