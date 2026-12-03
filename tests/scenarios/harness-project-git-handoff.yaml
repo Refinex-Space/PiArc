@@ -1,0 +1,50 @@
+id: harness-project-git-handoff
+description: A real Git command fails in an isolated environment. One manual handoff is declined and independent work continues.
+capabilities: [CAP-HARNESS-PROJECT-TOOLS-001]
+platforms: [macos]
+platform_reason: The fixture uses a Unix shell with an empty command PATH.
+workspace:
+  trusted: true
+  missing_git: true
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: first, name: Bash, input: {command: 'git rev-parse --show-toplevel'}}
+      - tool_calls:
+          - {id: discover, name: WorkspaceCapabilities, input: {capability: git, relevance: required, purpose: Locate Git for the requested repository check}}
+      - tool_calls:
+          - {id: offer, name: PrepareWorkspace, input: {action: obtainGit, purpose: Locate Git and check this checkout}}
+      - tool_calls:
+          - {id: again, name: PrepareWorkspace, input: {action: obtainGit, purpose: Check the earlier handoff decision}}
+      - tool_calls:
+          - {id: independent, name: Write, input: {path: notes.txt, content: 'Review complete. Git check pending.'}}
+      - text: The review is available and Git is still pending.
+approvals:
+  - {tool: Bash, call: first, decision: allow}
+  - {tool: Write, call: independent, decision: allow}
+actions:
+  - prompt: {text: 'Check the repository with Git. If Git is unavailable, offer manual preparation.', turn: first}
+  - wait: {turn: first, method: turn/completed}
+  - decide_preparation: {decision: decline}
+  - wait: {method: item/completed, params: {item: {itemId: independent}}}
+expect:
+  files: {notes.txt: 'Review complete. Git check pending.', '.git/HEAD': null}
+  core_io:
+    - {call: first, method: exec/run}
+    - {call: discover, method: workspace/capabilities}
+    - {call: offer, method: workspace/prepare}
+    - {call: again, method: workspace/prepare}
+  requests:
+    - index: 1
+      tool_results: [{id: first, contains: 'command not found'}]
+    - index: 2
+      tool_results: [{id: first, contains: 'command not found'}, {id: discover, contains: '"availability":"missing"'}]
+    - index: 4
+      tool_results:
+        - {id: first, contains: 'command not found'}
+        - {id: discover, contains: '"availability":"missing"'}
+        - {id: offer, contains: '"status":"pending"'}
+        - {id: again, contains: '"status":"declined"'}
+  request_counts: {main: 6}

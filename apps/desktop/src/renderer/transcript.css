@@ -3213,7 +3213,12 @@
 
 /* The plan stays above the composer. Leave room for the transcript and keep the
    decision buttons reachable when someone opens a long distribution record. */
-.preparation-card[data-action='installNode'] .approval-details {
+.preparation-card:is(
+    [data-action='installNode'],
+    [data-action='obtainGit'],
+    [data-action='installWheel']
+  )
+  .approval-details {
   max-block-size: 38dvh;
   overflow-y: auto;
   overscroll-behavior-y: contain;

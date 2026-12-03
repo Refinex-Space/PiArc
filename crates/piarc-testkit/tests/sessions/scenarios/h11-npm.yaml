@@ -1,0 +1,11 @@
+id: h11-npm
+steps:
+  - tool_calls:
+      - {id: node, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Check the Node project declaration}}
+  - tool_calls:
+      - {id: manager, name: WorkspaceCapabilities, input: {capability: packageManager, relevance: required, purpose: Check the package manager declaration and lock}}
+  - tool_calls:
+      - {id: observed, name: Bash, input: {command: 'npm --version'}}
+  - tool_calls:
+      - {id: node-offer, name: PrepareWorkspace, input: {action: installNode, purpose: Determine whether Node itself needs preparation}}
+  - text: The installed package manager version differs from the requested version.

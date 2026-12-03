@@ -77,6 +77,7 @@ export function createToolSet(
   workspaceCapabilities = false,
   workspacePreparation = false,
   checkoutNodePreparation = false,
+  projectToolchains = false,
 ): ToolDefinition[] {
   return CORE_TOOLS.filter(
     (tool) =>
@@ -89,6 +90,7 @@ export function createToolSet(
       io,
       presentation: profile[tool],
       checkoutNodePreparation,
+      projectToolchains,
       autoResizeImages,
       ...(searched ? { searched } : {}),
     }),
@@ -111,6 +113,7 @@ export function toolOptions(
   workspaceCapabilities = false,
   workspacePreparation = false,
   checkoutNodePreparation = false,
+  projectToolchains = false,
 ): {
   customTools: ToolDefinition[];
   noTools: 'builtin';
@@ -127,6 +130,7 @@ export function toolOptions(
         workspaceCapabilities,
         workspacePreparation,
         checkoutNodePreparation,
+        projectToolchains,
       ),
       ...hostTools,
     ],

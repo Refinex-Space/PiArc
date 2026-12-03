@@ -1,0 +1,20 @@
+{
+  "id": "h11-wheel",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "offer-wheel",
+          "name": "PrepareWorkspace",
+          "input": { "action": "installWheel", "purpose": "Run the original Python project check" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        { "id": "wheel-project", "name": "Bash", "input": { "command": "sh verify-package.sh" } }
+      ]
+    },
+    { "text": "The original project check returned its result." }
+  ]
+}

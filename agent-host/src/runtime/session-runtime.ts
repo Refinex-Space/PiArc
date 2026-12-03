@@ -97,6 +97,7 @@ export async function createSessionRuntime(
                 options.workspaceCapabilities,
                 options.workspacePreparation,
                 options.checkoutNodePreparation,
+                options.projectToolchains,
               ),
               spec.conservative,
               canonical,

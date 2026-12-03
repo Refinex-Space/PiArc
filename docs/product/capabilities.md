@@ -8,7 +8,7 @@
 
 | 里程碑 | 能力数 | 已实现 | 计划中 | BLOCKED |
 |---|---|---|---|---|
-| M1 | 64 | 64 | 0 | 0 |
+| M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 47 | 47 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
@@ -34,6 +34,7 @@
 | CAP-EXT-PI-001 | 信任的项目 Pi 扩展被加载，其注册的工具可被模型调用 | ARCH-5.5、ARCH-10.2 | T13 | `trust-trusted-loads-project-extension` | 已实现 |
 | CAP-HARNESS-CHECKOUT-NODE-001 | 当前工程的固定 Node 经专门确认隔离获取，原任务收到独立结果或拒绝原因 | ARCH-6.11 | H10 | `harness-toolchain-resume`（仅 macos） | 已实现 |
 | CAP-HARNESS-PREPARATION-001 | 会话按需提议具体 Git 初始化，空闲时经用户确认执行并核验、交还原任务 | ARCH-6.11 | H09 | `harness-scoped-preparation`<br>`harness-scoped-preparation-child` | 已实现 |
+| CAP-HARNESS-PROJECT-TOOLS-001 | 会话复用项目工具链，对缺少的 Git 提供人工交接并保留拒绝 | ARCH-6.11 | H11 | `harness-project-git-handoff`（仅 macos）<br>`harness-project-wheel-source` | 已实现 |
 | CAP-HARNESS-WORKSPACE-001 | 按任务核实 Git、已有运行时和项目 Wrapper，经普通命令授权继续工程任务 | ARCH-6.11 | H07 | `harness-workspace-capabilities`（仅 macos）<br>`harness-workspace-capabilities-untrusted`（仅 macos）<br>`harness-workspace-capabilities-windows`（仅 windows） | 已实现 |
 | CAP-MODEL-SWITCH-001 | 会话内切换模型与 effort，提示切换代价 | FR-MD-03、ARCH-6.13 | T21 | `provider-settings-models`<br>`turn-model-effort` | 已实现 |
 | CAP-PERM-APPROVAL-001 | 结构化审批：仅本次、本会话、总是允许、拒绝并反馈 | FR-PM-02、ARCH-6.2.3 | T20 | `policy-extra-directory`<br>`policy-save-rule`<br>`policy-session-rule`<br>`subagent-approval` | 已实现 |

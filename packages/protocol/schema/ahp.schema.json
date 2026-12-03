@@ -1938,7 +1938,7 @@
       "type": "string"
     },
     "Capability2": {
-      "enum": ["git", "node", "java"],
+      "enum": ["git", "node", "java", "packageManager"],
       "type": "string"
     },
     "CapabilityQuery": {
@@ -7495,6 +7495,17 @@
         },
         "initializationCandidate": {
           "type": "boolean"
+        },
+        "installed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A verified fallback outside the command PATH. Use its absolute path for a new command."
         },
         "program": {
           "$ref": "#/$defs/ProgramFact"
@@ -15596,6 +15607,40 @@
         }
       ]
     },
+    "PackageManagerFact": {
+      "description": "Project requirements, lockfile evidence and the first npm selected by the command environment.",
+      "properties": {
+        "declarations": {
+          "items": {
+            "$ref": "#/$defs/VersionDeclaration"
+          },
+          "type": "array"
+        },
+        "declarationsComplete": {
+          "type": "boolean"
+        },
+        "lockfiles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "npmLockVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "projectNpmEntry": {
+          "description": "A project entry is never executed by discovery. Use the normal command gate.",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["program", "declarations", "declarationsComplete", "lockfiles"],
+      "type": "object"
+    },
     "PackageScope": {
       "description": "Where a package is declared (and so where it applies).",
       "oneOf": [
@@ -16517,7 +16562,7 @@
       "type": "object"
     },
     "PreparationAction": {
-      "enum": ["gitInit", "installNode"],
+      "enum": ["gitInit", "obtainGit", "installWheel", "installNode"],
       "type": "string"
     },
     "PreparationDecision": {
@@ -16616,6 +16661,16 @@
         },
         "version": {
           "type": "string"
+        },
+        "wheel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Wheel"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -16727,6 +16782,17 @@
           "format": "int64",
           "type": ["integer", "null"]
         },
+        "declaredCompatibility": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Availability"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Comparison of installation metadata with project constraints, without executing the program."
+        },
         "declaredVersion": {
           "description": "Version declared in installation metadata. The program has not verified this value.",
           "type": ["string", "null"]
@@ -16762,7 +16828,14 @@
       "type": "object"
     },
     "ProgramSource": {
-      "enum": ["commandPath", "checkoutInstallation", "developerTools", "javaHome"],
+      "enum": [
+        "commandPath",
+        "checkoutInstallation",
+        "developerTools",
+        "javaHome",
+        "installedGit",
+        "installedJdk"
+      ],
       "type": "string"
     },
     "PromptAccepted": {
@@ -23115,6 +23188,17 @@
         "declarationsComplete": {
           "type": "boolean"
         },
+        "originalProgram": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Actual original command-environment observation before selecting another JDK."
+        },
         "program": {
           "$ref": "#/$defs/ProgramFact"
         },
@@ -24564,6 +24648,26 @@
         }
       ]
     },
+    "Wheel": {
+      "additionalProperties": false,
+      "description": "One local, hash-locked pure wheel and the project interpreter that owns its target.",
+      "properties": {
+        "interpreter": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "source", "sha256", "interpreter"],
+      "type": "object"
+    },
     "WorkspaceCapabilitiesParams": {
       "additionalProperties": false,
       "properties": {
@@ -24644,6 +24748,15 @@
             }
           },
           "required": ["java"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "packageManager": {
+              "$ref": "#/$defs/PackageManagerFact"
+            }
+          },
+          "required": ["packageManager"],
           "type": "object"
         }
       ],
@@ -24746,6 +24859,9 @@
             }
           ]
         },
+        "reason": {
+          "type": ["string", "null"]
+        },
         "status": {
           "$ref": "#/$defs/PreparationStatus"
         },
@@ -24760,6 +24876,14 @@
       "properties": {
         "cwd": {
           "type": "string"
+        },
+        "distributionHost": {
+          "description": "Host-only disclosure from distributionUrl; a cold Wrapper may fetch this distribution.",
+          "type": ["string", "null"]
+        },
+        "distributionSha256": {
+          "description": "A syntactically valid SHA-256 in the properties, not evidence of a verified download.",
+          "type": ["string", "null"]
         },
         "kind": {
           "$ref": "#/$defs/WrapperKind"

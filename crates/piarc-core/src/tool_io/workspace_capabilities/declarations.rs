@@ -15,6 +15,9 @@ pub(super) struct Project {
     pub declarations: Vec<VersionDeclaration>,
     pub wrappers: Vec<WrapperEntry>,
     pub complete: bool,
+    pub lockfiles: Vec<String>,
+    pub npm_lock_version: Option<u64>,
+    pub project_npm_entry: Option<String>,
 }
 
 struct Scan<'a> {
@@ -46,6 +49,10 @@ pub(super) fn inspect(
         if depth == ANCESTORS {
             scan.project.complete = false;
             break;
+        }
+        if kind == Capability::PackageManager {
+            scan.manager(dir, trusted);
+            continue;
         }
         if kind == Capability::Node {
             scan.node(dir);
@@ -118,6 +125,57 @@ impl Scan<'_> {
         }
     }
 
+    fn manager(&mut self, dir: &Path, trusted: bool) {
+        let manifest = dir.join("package.json");
+        if let Some(contents) = self.read(&manifest) {
+            if let Ok(doc) = serde_json::from_str::<serde_json::Value>(&contents) {
+                for (pointer, field) in [
+                    ("/engines/npm", "engines.npm"),
+                    ("/packageManager", "packageManager"),
+                ] {
+                    if let Some(value) = doc.pointer(pointer) {
+                        if let Some(value) = value.as_str() {
+                            self.add(manifest.clone(), field, value);
+                        } else {
+                            self.project.complete = false;
+                        }
+                    }
+                }
+            } else {
+                self.project.complete = false;
+            }
+        }
+        for name in [
+            "npm-shrinkwrap.json",
+            "package-lock.json",
+            "pnpm-lock.yaml",
+            "yarn.lock",
+        ] {
+            let path = dir.join(name);
+            if self.file(&path, u64::MAX).is_none() {
+                continue;
+            }
+            self.project.lockfiles.push(display(
+                path.strip_prefix(self.scope.root()).unwrap_or(&path),
+            ));
+            if name.ends_with(".json") && self.project.npm_lock_version.is_none() {
+                self.project.npm_lock_version = self.read(&path).and_then(|data| {
+                    serde_json::from_str::<serde_json::Value>(&data).ok()?["lockfileVersion"]
+                        .as_u64()
+                });
+                if !matches!(self.project.npm_lock_version, Some(1..=3)) {
+                    self.project.complete = false;
+                }
+            }
+        }
+        if trusted && self.project.project_npm_entry.is_none() {
+            let path = dir.join("node_modules/npm/bin/npm-cli.js");
+            if let Some(entry) = self.file(&path, DECLARATION_LIMIT) {
+                self.project.project_npm_entry = Some(display(&entry));
+            }
+        }
+    }
+
     fn java(&mut self, dir: &Path, trusted: bool) {
         let path = dir.join(".java-version");
         if let Some(contents) = self.read(&path) {
@@ -172,7 +230,10 @@ impl Scan<'_> {
             let entry = dir.join(entry);
             if let Some(path) = self.file(&entry, u64::MAX) {
                 let marker = dir.join(marker);
-                let marked = self.file(&marker, DECLARATION_LIMIT).is_some();
+                let contents = self.read(&marker);
+                let marked = contents.is_some();
+                let (distribution_host, distribution_sha256) =
+                    contents.as_deref().map(wrapper_source).unwrap_or_default();
                 self.project.wrappers.push(WrapperEntry {
                     kind,
                     path: display(&entry),
@@ -180,6 +241,8 @@ impl Scan<'_> {
                     marker: display(&marker),
                     runnable_entry: marked && executable(&path),
                     project_trusted: trusted,
+                    distribution_host,
+                    distribution_sha256,
                 });
             }
         }
@@ -192,7 +255,7 @@ impl Scan<'_> {
             || self.project.declarations.len() == 24
             || !range
                 .bytes()
-                .all(|b| b.is_ascii_alphanumeric() || b".+-_^~<>=*| $\x7b\x7d".contains(&b))
+                .all(|b| b.is_ascii_alphanumeric() || b".+-_^~<>=*| @$\x7b\x7d".contains(&b))
         {
             self.project.complete = false;
             return;
@@ -243,6 +306,23 @@ impl Scan<'_> {
         self.project.complete = false;
         None
     }
+}
+
+fn wrapper_source(properties: &str) -> (Option<String>, Option<String>) {
+    let single = |key| {
+        let mut values = properties
+            .lines()
+            .filter_map(|line| line.trim().split_once('='))
+            .filter(|(k, _)| k.trim() == key);
+        let (_, value) = values.next()?;
+        values.next().is_none().then(|| value.trim())
+    };
+    let host =
+        single("distributionUrl").and_then(|url| piarc_web::rule_host(&url.replace(r"\:", ":")));
+    let checksum = single("distributionSha256Sum")
+        .filter(|s| s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(str::to_ascii_lowercase);
+    (host, checksum)
 }
 
 fn strip_xml_comments(mut xml: &str) -> String {

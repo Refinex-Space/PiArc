@@ -415,6 +415,12 @@ capabilities:
     refs: [ARCH-6.11]
     task: H09
     status: active
+  - id: CAP-HARNESS-PROJECT-TOOLS-001
+    title: '会话复用项目工具链，对缺少的 Git 提供人工交接并保留拒绝'
+    milestone: M1
+    refs: [ARCH-6.11]
+    task: H11
+    status: active
   - id: CAP-HARNESS-CHECKOUT-NODE-001
     title: '当前工程的固定 Node 经专门确认隔离获取，原任务收到独立结果或拒绝原因'
     milestone: M1

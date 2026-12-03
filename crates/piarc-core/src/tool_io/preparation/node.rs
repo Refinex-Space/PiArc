@@ -43,6 +43,7 @@ fn observed_proposal(
         version: program.version.clone().unwrap_or_default(),
         platform: String::new(),
         fingerprint: String::new(),
+        wheel: None,
         distribution: None,
         download_choice: None,
         reply: WorkspacePrepareResult {
@@ -53,6 +54,7 @@ fn observed_proposal(
             existing_root: None,
             dirty: None,
             id: None,
+            reason: None,
         },
     }
 }

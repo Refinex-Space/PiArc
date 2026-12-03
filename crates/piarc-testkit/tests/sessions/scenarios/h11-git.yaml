@@ -1,0 +1,11 @@
+id: h11-git
+steps:
+  - tool_calls:
+      - {id: original, name: Bash, input: {command: 'git ls-files --error-unmatch tracked.txt'}}
+  - tool_calls:
+      - {id: gap, name: WorkspaceCapabilities, input: {capability: git, relevance: required, purpose: Locate an available Git for this checkout}}
+  - tool_calls:
+      - {id: offer, name: PrepareWorkspace, input: {action: obtainGit, purpose: Verify the tracked project file}}
+  - tool_calls:
+      - {id: finished, name: Bash, input: {command: '/Library/Developer/CommandLineTools/usr/bin/git ls-files --error-unmatch tracked.txt > verified.txt'}}
+  - text: The tracked-file check returned.

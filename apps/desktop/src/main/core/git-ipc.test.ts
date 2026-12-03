@@ -62,6 +62,76 @@ function harness(describeAnswer: Record<string, unknown> = { result: {} }, recen
 }
 
 describe('Git panel IPC', () => {
+  it('requires native consent for the locked wheel and its virtual environment', async () => {
+    const wheel = {
+      name: 'example',
+      source: '/ws/wheelhouse/example-1.0-py3-none-any.whl',
+      sha256: 'c'.repeat(64),
+      interpreter: '/ws/.venv/bin/python',
+    };
+    const plan = {
+      action: 'installWheel',
+      id: 'p',
+      fingerprint: 'f',
+      directory: '/ws',
+      program: '/ws/.venv/lib/python3.13/site-packages',
+      purpose: 'Run the project',
+      platform: 'macos/aarch64',
+      ready: true,
+      expiresAt: Date.now() + 10000,
+      status: 'pending',
+      version: '1.0',
+      wheel,
+    };
+    const decision = { op: 'decidePreparation', id: 'p', fingerprint: 'f', decision: 'approve' };
+    const run = harness({ result: plan });
+    run.confirm.answerNext(false);
+    await run.call(['s1', decision]);
+    expect(run.sent).toHaveLength(1);
+    expect(run.confirm.shown()[0]?.message).toContain('example 1.0');
+    for (const value of [wheel.interpreter, wheel.source, wheel.sha256, plan.program])
+      expect(run.confirm.shown()[0]?.detail).toContain(value);
+    const changed = harness({
+      result: { ...plan, wheel: { ...wheel, source: 'https://example.invalid/file.whl' } },
+    });
+    changed.confirm.answerNext(true);
+    await changed.call(['s1', decision]);
+    expect(changed.sent).toHaveLength(1);
+    expect(changed.confirm.shown()).toHaveLength(0);
+  });
+  it('only rechecks a manually prepared Git from a fresh, user-initiated handoff', async () => {
+    const plan = {
+      id: 'manual',
+      fingerprint: 'checkout',
+      action: 'obtainGit',
+      status: 'pending',
+      purpose: 'Read project history',
+      program: 'Git',
+      version: '',
+      directory: '/draft',
+      platform: 'macos/aarch64',
+      ready: true,
+      expiresAt: Date.now() + 60_000,
+    };
+    const decision = {
+      op: 'decidePreparation',
+      id: 'manual',
+      fingerprint: 'checkout',
+      decision: 'approve',
+    };
+    const { call, confirm, sent, inputs } = harness({ result: plan });
+    await call(['s1', { ...decision, command: 'untrusted extra input' }]);
+    expect(sent.map((entry) => entry.json.request)).toEqual([{ op: 'preparation' }, decision]);
+    expect(inputs).toHaveLength(1);
+    expect(confirm.shown()).toHaveLength(0);
+    const stale = harness({ result: { ...plan, fingerprint: 'replaced' } });
+    await stale.call(['s1', decision]);
+    expect(stale.sent).toHaveLength(1);
+    const withoutInput = harness({ result: plan }, false);
+    await expect(withoutInput.call(['s1', decision])).rejects.toThrow('no recent input');
+    expect(withoutInput.sent).toHaveLength(0);
+  });
+
   it('binds Node installation consent to the distribution and destination shown by Core', async () => {
     const distribution = {
       source: 'https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-arm64.tar.gz',

@@ -1,0 +1,24 @@
+id: harness-project-wheel-source
+description: An unpinned dependency cannot produce a preparation card, installation or success claim.
+capabilities: [CAP-HARNESS-PROJECT-TOOLS-001]
+workspace:
+  trusted: true
+  files:
+    requirements.lock: 'unfixed==1.0.0'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: gap, name: PrepareWorkspace, input: {action: installWheel, purpose: Check whether the project dependency has a local digest}}
+      - text: A locked local wheel is needed to continue the project check.
+actions:
+  - prompt: {text: 'Prepare the locked dependency if the project provides a verifiable source.', turn: check}
+expect:
+  files: {'.venv/lib': null}
+  core_io:
+    - {call: gap, method: workspace/prepare}
+  requests:
+    - index: 1
+      tool_results: [{id: gap, contains: 'invalidLock'}]
+  request_counts: {main: 2}

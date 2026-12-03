@@ -8,6 +8,7 @@ export interface ToolSetup {
   /** Core I/O for the tool's session. */
   readonly io: CoreIo;
   readonly checkoutNodePreparation?: boolean;
+  readonly projectToolchains?: boolean;
   /** Pi image scaling preference for the Read tool. */
   readonly autoResizeImages?: boolean;
   /** Name, description and prompt lines from the session's Tool Profile. */

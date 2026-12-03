@@ -2,6 +2,46 @@
 // same keys (the type checker enforces it). Values are ICU MessageFormat.
 
 export const en = {
+  'preparation.gitSetup.title': 'Make Git available to this project',
+  'preparation.gitSetup.mac':
+    'Apple’s Command Line Tools include Git and other developer tools. Start the system installer with xcode-select --install in Terminal.',
+  'preparation.gitSetup.windows':
+    'Use the Git for Windows installer for your architecture. PiArc checks the standard Git directory under Program Files. Review the shell components and PATH choices in the installer.',
+  'preparation.gitSetup.scope':
+    'The system installer manages shared components and may request administrator approval. Return here to verify the Git version available to this checkout.',
+  'preparation.gitSetup.guide': 'Official Git installation instructions',
+  'preparation.gitSetup.recheck': 'Check for Git again',
+  'preparation.gitSetup.decline': 'Continue without Git',
+  'preparation.gitSetup.missing':
+    'Git is still unavailable to this checkout. You can finish the system step and check again.',
+  'preparation.gitSetup.succeeded': 'Git {version} is available to this checkout.',
+  'preparation.gitSetup.declined':
+    'Git setup was declined. The session can continue with the files.',
+  'preparation.gitSetup.reconsider': 'Reopen Git setup',
+  'preparation.gitSetup.stopped':
+    'Review the current checkout and its available Git before continuing.',
+  'preparation.wheel.title': 'Install {name} {version} in the project environment',
+  'preparation.wheel.native': 'Install {name} {version} in this Python environment?',
+  'preparation.wheel.scope':
+    'PiArc verifies the locked local wheel and installs its supported files in this virtual environment. The project import and tests run separately.',
+  'preparation.wheel.interpreter': 'Project interpreter',
+  'preparation.wheel.destination': 'Installation directory',
+  'preparation.wheel.details': 'Local wheel and checksum',
+  'preparation.wheel.review': 'Review package installation…',
+  'preparation.wheel.confirm': 'Install in this environment',
+  'preparation.wheel.declined':
+    'Package installation was declined. Other project work can continue.',
+  'preparation.wheel.succeeded':
+    'The package is available in the project environment. Check the import and project test results separately.',
+  'preparation.wheel.failed':
+    'The local wheel could not be installed. Check the locked file and the virtual environment.',
+  'preparation.wheel.changed':
+    'The lock, interpreter or installation directory changed. Request a fresh plan.',
+  'preparation.wheel.blocked':
+    'Project trust or permission settings prevent installing this dependency.',
+  'preparation.wheel.unknown':
+    'Package installation needs reconciliation. Inspect the virtual environment before continuing.',
+  'preparation.wheel.dispatching': 'PiArc is preparing the locked project package.',
   'preparation.node.title': 'Install Node.js {version} for this project',
   'preparation.node.native': 'Install Node.js {version} for this checkout?',
   'preparation.node.scope':

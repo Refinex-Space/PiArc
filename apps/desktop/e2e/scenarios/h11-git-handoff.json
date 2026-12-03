@@ -1,0 +1,15 @@
+{
+  "id": "h11-git-handoff",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "manual-git",
+          "name": "PrepareWorkspace",
+          "input": { "action": "obtainGit", "purpose": "Read project history" }
+        }
+      ]
+    },
+    { "text": "The original task received the Git handoff result." }
+  ]
+}

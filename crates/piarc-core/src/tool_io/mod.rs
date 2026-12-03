@@ -152,6 +152,8 @@ pub struct ToolIoConfig {
     /// The `gh` program to run instead of the one on the command `PATH` (tests only: L4 and
     /// session tests must never reach the machine's own `gh` and the user's GitHub account).
     pub gh_program: Option<PathBuf>,
+    /// Test override for fixed system Git locations. Candidates still undergo identity checks.
+    pub git_discovery_paths: Option<Vec<PathBuf>>,
     /// Application runtime used as the trust anchor for supported test reports.
     pub verification_node: Option<PathBuf>,
 }
@@ -185,6 +187,7 @@ impl ToolIoConfig {
             document_reader: None,
             computer_dir: None,
             gh_program: None,
+            git_discovery_paths: None,
             verification_node: None,
         }
     }
@@ -708,10 +711,11 @@ impl ToolIo {
             .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("PATH"))
             .map(|(_, v)| v.clone())
             .unwrap_or_default();
-        let program = piarc_git::git::find_program(&path, Some(workspace)).ok_or_else(|| {
+        let program = workspace_capabilities::panel_git(piarc_git::git::find_program(&path, Some(workspace)),
+            self.config.git_discovery_paths.as_deref(), workspace).ok_or_else(|| {
             ErrorObject::new(
                 ErrorKind::NotFound,
-                "git was not found on the PATH of commands",
+                "No usable Git was found in the command environment or system installation locations.",
                 false,
             )
         })?;

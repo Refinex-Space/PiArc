@@ -1,5 +1,7 @@
 //! Observations requested by a running task. Command execution remains in exec/run.
 mod declarations;
+mod installed;
+mod manager;
 pub(super) mod versions;
 
 use std::ffi::{OsStr, OsString};
@@ -30,7 +32,6 @@ type Env = [(OsString, OsString)];
 pub(super) struct Versions {
     git: Option<Version>,
     node: Option<Version>,
-    java: Option<Version>,
 }
 
 struct Version {
@@ -95,7 +96,10 @@ impl ToolIo {
         }
         let context = Observation::new(self, &session, input.cwd.as_deref()).await?;
         let fact = match input.capability {
-            Capability::Git => CapabilityFact::Git(context.git(&self.config.data_dir).await),
+            Capability::PackageManager => {
+                CapabilityFact::PackageManager(context.package_manager(self).await?)
+            }
+            Capability::Git => CapabilityFact::Git(context.git(self).await),
             Capability::Node => {
                 CapabilityFact::Node(context.toolchain(self, Capability::Node).await?)
             }
@@ -122,7 +126,8 @@ impl ToolIo {
         kind: Capability,
     ) -> Result<declarations::Project, ErrorObject> {
         let read_deny = self.read_deny(s).await?;
-        let trusted = kind == Capability::Java && self.project_trusted(s).await;
+        let trusted = matches!(kind, Capability::Java | Capability::PackageManager)
+            && self.project_trusted(s).await;
         let start = cwd.to_owned();
         let scope = s.scope.project_root();
         tokio::task::spawn_blocking(move || {
@@ -151,6 +156,7 @@ impl ToolIo {
             path: None,
             checked_at_ms: None,
             declared_version: None,
+            declared_compatibility: None,
             limit: None,
         };
         versions::apply_constraints(&mut fact, &project.declarations, Capability::Node);
@@ -172,7 +178,17 @@ impl ToolIo {
         s: &SessionIo,
     ) -> Result<(String, GitFact), ErrorObject> {
         let context = Observation::new(self, s, Some(&piarc_fs::display(s.scope.root()))).await?;
-        let git = context.git(&self.config.data_dir).await;
+        let mut git = context.git(self).await;
+        if let Some(installed) = git.installed.take() {
+            git = git_fact(
+                context.checkout.as_ref(),
+                installed,
+                &context.env,
+                s.scope.root(),
+                &context.cwd,
+            )
+            .await;
+        }
         Ok((context.checkout_id, git))
     }
 }
@@ -222,20 +238,98 @@ impl<'a> Observation<'a> {
         [root, checkout.map_or(root, |c| c.root.as_path())]
     }
 
-    async fn git(&self, neutral: &Path) -> GitFact {
+    async fn git(&self, io: &ToolIo) -> GitFact {
+        let neutral = &io.config.data_dir;
         let candidate = path_candidate(&self.env, "git", &self.roots());
         let mut cache = self.session.capability_versions.lock().await;
         let program =
             observe_version(&mut cache.git, self, neutral, candidate, Capability::Git).await;
         drop(cache);
-        git_fact(
+        let mut installed = None;
+        if program.availability != Availability::Available {
+            for path in installed::git_paths(io.config.git_discovery_paths.as_deref()) {
+                let candidate = inspect_candidate(path, ProgramSource::InstalledGit, &self.roots());
+                if candidate.is_ok() {
+                    let alternate =
+                        observe_version(&mut None, self, neutral, candidate, Capability::Git).await;
+                    if alternate.availability == Availability::Available {
+                        installed = Some(alternate);
+                        break;
+                    }
+                }
+            }
+        }
+        let mut fact = git_fact(
             self.checkout.as_ref(),
             program,
             &self.env,
             self.session.scope.root(),
             &self.cwd,
         )
-        .await
+        .await;
+        fact.installed = installed;
+        fact
+    }
+
+    async fn node_candidate(&self, io: &ToolIo, found: Lookup) -> Lookup {
+        match io.checkout_node(&self.checkout_id, true).await {
+            Ok(Some(path)) => Ok(Candidate {
+                path,
+                source: ProgramSource::CheckoutInstallation,
+                declared_version: None,
+            }),
+            Err(_) => Err((
+                Availability::Unknown,
+                Some(ProbeLimit::UnverifiedProgram),
+                None,
+            )),
+            Ok(None) => match found {
+                Ok(found) if !io.is_verification_node(&found.path).await => Err((
+                    Availability::Unknown,
+                    Some(ProbeLimit::UnverifiedProgram),
+                    Some(found),
+                )),
+                other => other,
+            },
+        }
+    }
+
+    fn java_selection(
+        &self,
+        found: Lookup,
+        project: &declarations::Project,
+    ) -> (ProgramFact, Option<ProgramFact>) {
+        let declared = |candidate| {
+            let (_, mut fact) = lookup_fact(candidate);
+            if project.complete {
+                versions::compare_declaration(&mut fact, &project.declarations, Capability::Java);
+            }
+            fact
+        };
+        let original = declared(java_candidate(&self.env, &self.roots(), found));
+        if original.declared_compatibility != Some(Availability::Available)
+            && project.complete
+            && project
+                .wrappers
+                .iter()
+                .any(|w| w.project_trusted && w.runnable_entry)
+        {
+            for path in installed::jdk_programs() {
+                let Ok(candidate) =
+                    inspect_candidate(path, ProgramSource::InstalledJdk, &self.roots())
+                else {
+                    continue;
+                };
+                if !installed::system_jdk(&candidate.path) {
+                    continue;
+                }
+                let alternate = declared(java_candidate(&[], &self.roots(), Ok(candidate)));
+                if alternate.declared_compatibility == Some(Availability::Available) {
+                    return (alternate, Some(original));
+                }
+            }
+        }
+        (original, None)
     }
 
     async fn toolchain(&self, io: &ToolIo, kind: Capability) -> Result<ToolchainFact, ErrorObject> {
@@ -251,38 +345,16 @@ impl<'a> Observation<'a> {
             },
             &self.roots(),
         );
-        let candidate = if kind == Capability::Node {
-            match io.checkout_node(&self.checkout_id, true).await {
-                Ok(Some(path)) => Ok(Candidate {
-                    path,
-                    source: ProgramSource::CheckoutInstallation,
-                    declared_version: None,
-                }),
-                Err(_) => Err((
-                    Availability::Unknown,
-                    Some(ProbeLimit::UnverifiedProgram),
-                    None,
-                )),
-                Ok(None) => match found {
-                    Ok(found) if !io.is_verification_node(&found.path).await => Err((
-                        Availability::Unknown,
-                        Some(ProbeLimit::UnverifiedProgram),
-                        Some(found),
-                    )),
-                    other => other,
-                },
-            }
+        let (mut program, original_program) = if kind == Capability::Java {
+            self.java_selection(found, &project)
         } else {
-            java_candidate(&self.env, &self.roots(), found)
+            let candidate = self.node_candidate(io, found).await;
+            let mut cache = self.session.capability_versions.lock().await;
+            let mut program =
+                observe_version(&mut cache.node, self, &io.config.data_dir, candidate, kind).await;
+            versions::apply_constraints(&mut program, &project.declarations, kind);
+            (program, None)
         };
-        let mut cache = self.session.capability_versions.lock().await;
-        let entry = if kind == Capability::Node {
-            &mut cache.node
-        } else {
-            &mut cache.java
-        };
-        let mut program = observe_version(entry, self, &io.config.data_dir, candidate, kind).await;
-        versions::apply_constraints(&mut program, &project.declarations, kind);
         if !project.complete && program.availability == Availability::Available {
             program.availability = Availability::Unknown;
             program.limit = Some(ProbeLimit::UnreadableDeclaration);
@@ -292,6 +364,7 @@ impl<'a> Observation<'a> {
             declarations: project.declarations,
             declarations_complete: project.complete,
             wrappers: project.wrappers,
+            original_program,
         })
     }
 }
@@ -456,11 +529,7 @@ fn trusted_git(path: &Path) -> bool {
     }
     #[cfg(windows)]
     {
-        ["ProgramFiles", "ProgramFiles(x86)", "ProgramW6432"]
-            .iter()
-            .filter_map(std::env::var_os)
-            .filter_map(|dir| piarc_git::canonical(&PathBuf::from(dir).join("Git")).ok())
-            .any(|dir| path.starts_with(dir))
+        installed::program_files().any(|dir| path.starts_with(dir.join("Git")))
     }
 }
 
@@ -522,7 +591,8 @@ fn java_candidate(env: &Env, roots: &[&Path], path: Lookup) -> Lookup {
     found.declared_version = found.path.parent().and_then(Path::parent).and_then(|home| {
         let scope = piarc_fs::Scope::new(home, home).ok()?;
         let path = scope.check("release", piarc_fs::Access::Read).ok()?;
-        if !path.starts_with(home) || roots.iter().any(|root| path.starts_with(root)) {
+        // Scope returns the canonical directory spelling, including Windows verbatim prefixes.
+        if !path.starts_with(scope.root()) || roots.iter().any(|root| path.starts_with(root)) {
             return None;
         }
         let stat = piarc_fs::stat(&scope, "release", false).ok()?;
@@ -585,19 +655,14 @@ fn short_options() -> ExecOptions {
     }
 }
 
-async fn observe_version(
-    cache: &mut Option<Version>,
-    context: &Observation<'_>,
-    neutral: &Path,
-    candidate: Lookup,
-    kind: Capability,
-) -> ProgramFact {
+fn lookup_fact(candidate: Lookup) -> (Option<Candidate>, ProgramFact) {
     let (candidate, availability, limit) = match candidate {
         Ok(candidate) => (Some(candidate), Availability::Unknown, None),
         Err((availability, limit, candidate)) => (candidate, availability, limit),
     };
-    let mut fact = ProgramFact {
+    let fact = ProgramFact {
         availability,
+        declared_compatibility: None,
         limit,
         version: None,
         checked_at_ms: None,
@@ -605,7 +670,18 @@ async fn observe_version(
         source: candidate.as_ref().map(|c| c.source),
         path: candidate.as_ref().map(|c| piarc_fs::display(&c.path)),
     };
-    let Some(candidate) = candidate.filter(|_| limit.is_none()) else {
+    (candidate, fact)
+}
+
+async fn observe_version(
+    cache: &mut Option<Version>,
+    context: &Observation<'_>,
+    neutral: &Path,
+    candidate: Lookup,
+    kind: Capability,
+) -> ProgramFact {
+    let (candidate, mut fact) = lookup_fact(candidate);
+    let Some(candidate) = candidate.filter(|_| fact.limit.is_none()) else {
         *cache = None;
         return fact;
     };
@@ -635,12 +711,7 @@ async fn observe_version(
         candidate.path.clone(),
         minimal,
     );
-    let flag = if kind == Capability::Java {
-        "-version"
-    } else {
-        "--version"
-    };
-    let result = runner.exec(neutral, &[flag], short_options()).await;
+    let result = runner.exec(neutral, &["--version"], short_options()).await;
     fact.checked_at_ms = Some(now_ms());
     match result {
         Ok(out) if out.success() && !out.truncated => {
@@ -686,6 +757,7 @@ async fn git_fact(
         Some(CheckoutKind::NotGit) => GitTopology::NonRepository,
     };
     let mut fact = GitFact {
+        installed: None,
         topology,
         program,
         initialization_candidate: false,
@@ -826,6 +898,28 @@ fn has_bare_markers(cwd: &Path) -> bool {
                 Ok(_) => true,
                 Err(error) => error.kind() != std::io::ErrorKind::NotFound,
             })
+    })
+}
+
+pub(super) fn panel_git(
+    path_program: Option<PathBuf>,
+    fallback: Option<&[PathBuf]>,
+    workspace: &Path,
+) -> Option<PathBuf> {
+    if let Some(program) = path_program {
+        if cfg!(target_os = "macos")
+            && piarc_git::canonical(&program).is_ok_and(|p| p == Path::new("/usr/bin/git"))
+        {
+            return inspect_candidate(program, ProgramSource::CommandPath, &[workspace])
+                .ok()
+                .map(|c| c.path);
+        }
+        return Some(program);
+    }
+    installed::git_paths(fallback).into_iter().find_map(|p| {
+        inspect_candidate(p, ProgramSource::InstalledGit, &[workspace])
+            .ok()
+            .map(|c| c.path)
     })
 }
 

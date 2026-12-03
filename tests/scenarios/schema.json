@@ -44,6 +44,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "missing_git": { "type": "boolean", "description": "Use an empty command PATH and empty machine installation inventory for Git handoff." },
         "missing_node": { "type": "boolean", "description": "Use the macOS system-only project command path." },
         "fixture_node": { "type": "boolean", "description": "Expose the pinned Node build in the isolated project command environment." },
         "files": {

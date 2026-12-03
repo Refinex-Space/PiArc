@@ -155,6 +155,7 @@ function sourceTexts() {
     'agent-host/src/runtime/subagent-session.ts',
     // T32: Bash's background results, and the notices Core writes (completion, Monitor lines).
     'agent-host/src/tools/shell.ts',
+    'agent-host/src/tools/workspace-capabilities.ts',
     'crates/piarc-core/src/tasks/feed.rs',
     // T33: the terminal task's screen-file header and its notices.
     'crates/piarc-core/src/terminal/bound.rs',

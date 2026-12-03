@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Translator } from '../../shared/i18n/index.js';
 import {
   archiveSummary,
+  gitInstallGuides,
   preparationOf,
   preparationTitle,
   type NodePlan,
@@ -47,7 +48,91 @@ function NodeDetails({ plan }: { readonly plan: NodePlan }) {
   );
 }
 
+const buttons = {
+  gitInit: ['preparation.approve', 'preparation.decline', 'preparation.reconsider'],
+  obtainGit: [
+    'preparation.gitSetup.recheck',
+    'preparation.gitSetup.decline',
+    'preparation.gitSetup.reconsider',
+  ],
+  installNode: [
+    'preparation.node.review',
+    'preparation.node.decline',
+    'preparation.node.reconsider',
+  ],
+  installWheel: [
+    'preparation.wheel.review',
+    'preparation.node.decline',
+    'preparation.node.reconsider',
+  ],
+} as const;
+
+function PlanDetails({ plan }: { readonly plan: Preparation }) {
+  const t = useT();
+  switch (plan.action) {
+    case 'installNode':
+      return <NodeDetails plan={plan} />;
+    case 'gitInit':
+      return (
+        <>
+          <p>{t('preparation.effect')}</p>
+          <p>{t('preparation.verify')}</p>
+          <code>
+            {revealBidi(plan.program)} · {revealBidi(plan.version)} · {revealBidi(plan.platform)}
+          </code>
+        </>
+      );
+    case 'obtainGit': {
+      const guide = gitInstallGuides[plan.system];
+      return (
+        <>
+          <p>{t(`preparation.gitSetup.${plan.system}`)}</p>
+          <p>{t('preparation.gitSetup.scope')}</p>
+          <a
+            href={guide}
+            onClick={(event) => {
+              event.preventDefault();
+              void window.piarc.openExternal(guide).catch((error: unknown) => {
+                console.error('[preparation] opening the Git guide failed', error);
+              });
+            }}
+          >
+            {t('preparation.gitSetup.guide')}
+          </a>
+        </>
+      );
+    }
+    case 'installWheel':
+      return (
+        <>
+          <p>{t('preparation.wheel.scope')}</p>
+          <div className="preparation-destination">
+            <span>{t('preparation.wheel.interpreter')}</span>
+            <code>{revealBidi(plan.wheel.interpreter)}</code>
+          </div>
+          <div className="preparation-destination">
+            <span>{t('preparation.wheel.destination')}</span>
+            <code>{revealBidi(plan.program)}</code>
+          </div>
+          <details className="preparation-distribution">
+            <summary>{t('preparation.wheel.details')}</summary>
+            <dl>
+              <dt>{t('preparation.node.source')}</dt>
+              <dd>{revealBidi(plan.wheel.source)}</dd>
+              <dt>{t('preparation.node.digest')}</dt>
+              <dd>
+                <code>{plan.wheel.sha256}</code>
+              </dd>
+            </dl>
+          </details>
+        </>
+      );
+  }
+}
+
 function resultText(plan: Preparation, t: Translator['t']): string {
+  if (plan.action === 'obtainGit' && plan.status === 'pending' && plan.stillMissing)
+    return t('preparation.gitSetup.missing');
   if (
     plan.action === 'gitInit' ||
     plan.status === 'expired' ||
@@ -55,6 +140,25 @@ function resultText(plan: Preparation, t: Translator['t']): string {
     plan.status === 'pending'
   )
     return t(`preparation.${plan.status}`);
+  if (plan.action === 'obtainGit') {
+    if (plan.status === 'succeeded')
+      return t('preparation.gitSetup.succeeded', { version: plan.version });
+    if (plan.status === 'declined') return t('preparation.gitSetup.declined');
+    return t('preparation.gitSetup.stopped');
+  }
+  if (plan.action === 'installWheel') {
+    if (
+      plan.status === 'succeeded' ||
+      plan.status === 'failed' ||
+      plan.status === 'changed' ||
+      plan.status === 'blocked' ||
+      plan.status === 'declined' ||
+      plan.status === 'unknown' ||
+      plan.status === 'dispatching'
+    )
+      return t(`preparation.wheel.${plan.status}`);
+    return t('preparation.wheel.failed');
+  }
   if (plan.status === 'succeeded')
     return t('preparation.node.succeeded', { version: plan.version });
   if (plan.status === 'unknown' && plan.observedInstalled !== undefined) {
@@ -92,8 +196,13 @@ export function PreparationCard({
       if (!active || revision !== generation.current || !result.ok) return;
       const current = result.value;
       setPlan(current);
-      if (current?.status === 'pending' && !running) {
+      if (
+        current?.status === 'pending' &&
+        !running &&
+        (!current.ready || current.action !== 'obtainGit')
+      ) {
         // Another session may still be working in this directory. Watch only a displayed plan.
+        // A manual handoff survives its original turn. It has no timed execution grant to expire.
         const delay = current.ready ? Math.max(100, current.expiresAt - Date.now() + 20) : 1200;
         timer = setTimeout(() => {
           void read();
@@ -125,7 +234,8 @@ export function PreparationCard({
   }, [sessionId, running, refresh, transcript]);
   if (!plan) return null;
   const pending = plan.status === 'pending';
-  const node = plan.action === 'installNode';
+  const [approveLabel, declineLabel, reconsiderLabel] = buttons[plan.action];
+  const stillMissing = plan.action === 'obtainGit' && plan.stillMissing;
   const title = preparationTitle(plan, t);
   async function decide(decision: 'approve' | 'decline' | 'reconsider') {
     if (!plan || (decision === 'approve' && (!plan.ready || running)) || inFlight.current) return;
@@ -174,24 +284,16 @@ export function PreparationCard({
             {pending && (
               <>
                 <p>{revealBidi(plan.purpose)}</p>
-                {node ? (
-                  <NodeDetails plan={plan} />
-                ) : (
-                  <>
-                    <p>{t('preparation.effect')}</p>
-                    <p>{t('preparation.verify')}</p>
-                    <code>
-                      {revealBidi(plan.program)} · {revealBidi(plan.version)} ·{' '}
-                      {revealBidi(plan.platform)}
-                    </code>
-                  </>
-                )}
+                <PlanDetails plan={plan} />
               </>
             )}
-            {(!pending || !plan.ready || running) && (
+            {(!pending || !plan.ready || running || stillMissing) && (
               <p role="status">
                 {pending && (!plan.ready || running) ? t('preparation.busy') : resultText(plan, t)}
               </p>
+            )}
+            {plan.action === 'obtainGit' && plan.status === 'succeeded' && (
+              <code className="approval-path">{revealBidi(plan.program)}</code>
             )}
             {failed && <p role="alert">{t('preparation.error')}</p>}
           </div>
@@ -206,7 +308,7 @@ export function PreparationCard({
                 void decide('reconsider');
               }}
             >
-              {t(node ? 'preparation.node.reconsider' : 'preparation.reconsider')}
+              {t(reconsiderLabel)}
             </button>
           </div>
         )}
@@ -220,7 +322,7 @@ export function PreparationCard({
                 void decide('decline');
               }}
             >
-              {t(node ? 'preparation.node.decline' : 'preparation.decline')}
+              {t(declineLabel)}
             </button>
             <button
               type="button"
@@ -230,7 +332,7 @@ export function PreparationCard({
                 void decide('approve');
               }}
             >
-              {t(node ? 'preparation.node.review' : 'preparation.approve')}
+              {t(approveLabel)}
             </button>
           </div>
         )}

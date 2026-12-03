@@ -1,0 +1,33 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>org.piarc.fixture</groupId>
+  <artifactId>project-verification</artifactId>
+  <version>1.0</version>
+  <packaging>pom</packaging>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.1.0</version>
+        <executions>
+          <execution>
+            <id>original-project-test</id>
+            <phase>test</phase>
+            <goals><goal>run</goal></goals>
+            <configuration>
+              <target>
+                <mkdir dir="${project.build.directory}/classes"/>
+                <javac srcdir="${project.basedir}/src" destdir="${project.build.directory}/classes"
+                       release="17" includeantruntime="false" encoding="UTF-8"/>
+                <java classname="ProjectCheck" fork="true" failonerror="true" dir="${project.basedir}">
+                  <classpath path="${project.build.directory}/classes"/>
+                </java>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+</project>

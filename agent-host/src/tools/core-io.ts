@@ -41,6 +41,7 @@ import type {
   ReadRange,
   SandboxReport,
   WorkspaceCapabilitiesParams,
+  WorkspacePrepareParams,
 } from '@piarc/protocol';
 
 import { parseMemoryFile } from '../harness/memory-io.js';
@@ -250,7 +251,7 @@ export class CoreIo {
   }
 
   async prepareWorkspace(
-    input: { action: 'gitInit' | 'installNode'; purpose: string },
+    input: WorkspacePrepareParams['input'],
     toolCallId: string,
     signal?: AbortSignal,
   ) {

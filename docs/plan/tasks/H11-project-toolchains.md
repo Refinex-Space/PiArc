@@ -28,3 +28,41 @@
 ## 执行提示词
 
 读取 `docs/plan/plan.md`、`docs/plan/protocol.md` 和完整 H11 卡。沿实际 checkout 的 Core 路径复用 H10，交付 Git 缺失的受控安装或明确人工交接、JDK/Wrapper 与 Python 环境复用。用隔离夹具先验证分支，再在获准的干净原生系统证明所宣称的支持范围。以原工程任务的真实验证收尾，只交接 H11。
+
+## 本卡交接（2026-12-03）
+
+**macOS ARM64 已从原会话验证 Git、Maven、Python 和 npm 四条工程路径。** 基线为本专项的 `007526fa` 工作树。两端协商 `projectToolchains` 后，模型可以查询 `packageManager`，以及提出 `obtainGit` 和 `installWheel`。较旧的 Core 保留此前已协商的动作。所有改变环境的决定仍经 H09 一次授权。机器级 Git 安装留给开发者和系统安装界面。额外付费模型调用为 0。
+
+| 工程 | 原会话的观察与实际结果 |
+|---|---|
+| Git | 空的命令 PATH 真实退出 127。机器上已有可信安装时，`git.program` 仍说明原 PATH 的结果，`git.installed` 提供已运行版本探测的绝对路径。Git 面板与 H09 初始化也能复用该安装。固定位置也缺失时，`obtainGit` 留下绑定 checkout 的手动交接，开发者可以拒绝，重复提议沿用决定，独立文件审阅可以继续。未安装时点击重检仍为同一张 `pending` 卡。实测关闭 Core、恢复同一会话，在测试系统候选处接入真正的 Apple Git 2.50.1 后重新定位。原 PATH 仍然找不到 Git，以获准的绝对路径执行 `ls-files --error-unmatch tracked.txt` 取得真实的受控文件。自动机器安装 0 次，夹具人工接入现有二进制 1 次，原生系统安装 0 次 |
+| Maven + JDK | 已确立信任的 Maven/Gradle Wrapper 报告入口、工作目录、属性文件、可识别的发行主机和声明摘要。属性声明用于提醒首次运行的下载风险。项目约束优先，Core 只读 JDK 的 release 声明。原选择不匹配时，枚举受保护的系统 JDK 目录，同时保留原选项。`declaredCompatibility` 表示元数据比较，`availability` 保持 `unknown`，真实版本及可用性由下一次获准的工程命令确认。实际使用官方 Maven Wrapper 3.3.4、Maven 3.9.12 与独立公共仓库缓存。原项目用 Temurin 25 编译，运行项目测试退出 1。重新选择 Zulu 17 后，在独立的下一次命令审批中设置本次进程的 `JAVA_HOME`，同一项目重新编译并执行通过，生成 class，测试 JVM 自报的 Java home 与选择一致。两个 `./mvnw -o` 均使用隔离设置，随后重新检查正常命令环境，仍为 JDK 25。额外 Maven/JDK 安装 0 次。真实 Gradle 发行物启动留待另测 |
+| Python | macOS 开发者工具 CPython 3.9.6 的真实项目 venv 首次导入报 `ModuleNotFoundError`。受信任 checkout 根的 `requirements.lock` 仅含一项 `name==version --hash=sha256:…`，Core 从 `wheelhouse/` 读取固定版本的本地纯 Python wheel。原生确认展示锁定摘要、源、项目解释器和目标目录，重验后在该 venv 安装标准模块与 `.dist-info`。原项目通过 `importlib.metadata` 核实版本，以实际解释器执行两组工程，收到安装成功＋项目通过、安装成功＋项目失败两种独立收据。相邻 venv 与系统解释器均未发现测试包。正常安装后亦用本 venv 的标准 pip 卸载，确认导入已不可用。损坏 RECORD、启动钩子成员、被占用路径和新增 Edit deny 均拒绝，原文件保留。缺摘要的 L2 返回 `invalidLock` |
+| npm | 套件实物 Node 24.22.3 与 npm 11.19.1 分别核对。Core 读取已辨认的 npm 发布包内有界的 package.json，实际 npm 版本由正常受权命令核验。`package.json` 中的 `engines.npm`、`packageManager` 以及实际 lockfile 和格式版本进查询结果。项目要求 8.19.4 且无兼容本地 npm 时，真实 `npm --version` 与 Core 的不兼容结论一致，额外 Node 安装 0 次。另一项目含事先放入的 npm 10.9.4，获准普通命令先核实该入口的版本，再真正以该入口运行 `npm test`，原项目核对 `npm_execpath`、版本和断言。受信任项目的脚本型管理器由普通受权命令运行 |
+
+### 权限、重检和退出
+
+- Git 交接卡给出软件标识、官方来源、附带组件、机器写入与可能的提升。系统安装器提供当时可选的包与安装范围，最终 Git 版本以同会话的实际重检为准。macOS 的已安装 Apple 开发者工具可直接复用，系统启动器本身不会用作缺失时的执行探针。本机 Homebrew 7.0.11 仅做版本盘点，未运行安装命令。Windows 固定位置取自只读 HKLM 的 Program Files 根，重新定位 Git for Windows 后检查实际二进制与版本，保留已有进程环境。未识别的便携安装、失效代理、系统源不可用或拒绝提升时，可保留文件工作、等待人工处理后重检。对原仓库的写操作仍需原有授权。
+- Python 自动路径限单个纯 Python 模块或只有 `__init__.py` 的包，且带受支持的 METADATA、WHEEL 和完整 RECORD。Core 校验外层 SHA-256、成员清单、RECORD 的每项路径/大小/摘要、项目解释器身份和私有 `.venv` 的纯包目录，仅创建先前不存在的文件。安装阶段离线，不执行 wheel 代码和 pip。复杂包、平台轮子、构建、额外依赖和无可信摘要的来源交还开发者。若发布中断，保留 `unknown` 供核实实际文件，禁止重放旧审批。正常退出或删除使用 venv 自身的工具，保留项目源文件。
+- 私有 JDK 制品、系统范围自动安装和通用包管理器安装器尚未纳入维护。下一项自动适配器需要给出来源和许可、每种 OS/架构的固定版本和完整性验证、执行与网络边界、更新及移除手续、恢复和冲突用例，并通过真实原工程进程。需要写系统目录、运行依赖脚本或提升的步骤仍进入人工交接。复用其他受信任项目脚本依旧经过其正常命令审批。
+
+### 复验入口与平台范围
+
+原始日志、脱敏收据及截图放在 `tmp/evidence/harness/H11/`。H12 可复用 `manual-git.json`、`official-maven-wrapper.json`、`wheel-project-passed.json`、`wheel-project-failed.json`、`npm-conflict.json` 与 `npm-project.json`。H15 可复用同目录契约和下面的离线用例。Rust 使用锁定工具链，macOS 设 `PIARC_GHOSTTY_VT_OFFLINE=1 CARGO_INCREMENTAL=0`，Host 及前端使用项目 Node 24.22.2。
+
+| 实际命令 | 已观察结果 |
+|---|---|
+| `cargo test -p piarc-git --test checkout`、`cargo test -p piarc-exec` | Git checkout 2 项。命令库 57 项和真实终端登录环境入口 1 项通过。另一个标记 ignored 的终端辅助用例由该入口在 PTY 中运行 |
+| `cargo test -p piarc-core --test exec_commands workspace_capabilities`、`cargo test -p piarc-testkit --test sessions git::preparation::` | 能力组 8 项通过，含独立丢失 PATH 及可信系统位置。H09 真实协商、拒绝、越界和中断恢复 12 项通过。`git-red.log` 记录相同 PATH 下缺少可复用的已有安装。`jdk-scope-red.log` 记录开发中绕过普通授权执行 JDK 版本探测的失败，对照最终实现只读声明、无运行时间戳 |
+| `cargo test -p piarc-testkit --test sessions git::h11:: -- --nocapture` | 实物 npm 复用测试额外设 `PIARC_H11_PROJECT_NPM` 为干净的公开 npm 10.9.4 安装目录，套件使用已暂存的 native Node+完整 npm。5 项测试覆盖多个成功、拒绝及工程失败分支，严格 mock 不产生费用 |
+| `cargo test -p piarc-testkit --test sessions git::h11_wrapper:: -- --nocapture` | 官方 Maven Wrapper 工程 1 项通过。从空目录运行 `python3 crates/piarc-testkit/tests/sessions/git/h11-maven/prepare.py <隔离目录> <JDK17>` 可核对官方发行物并填充公开依赖缓存。`PIARC_H11_MAVEN_ASSETS`、`PIARC_H11_JDK17`、`PIARC_H11_OTHER_JDK` 指向隔离公共资产与两个实物 JDK。未提供材料会打印 NOT RUN |
+| `cargo test -p piarc-testkit --test scenarios -- harness-project-git-handoff --exact` 与 `… harness-project-wheel-source --exact` | 每个 ID 各实际运行 1 项通过，分别覆盖拒绝去重、独立工作，以及无可信摘要时零安装。全 L2 280 通过，4 个 Windows 专项按平台跳过，219/219 项能力有映射 |
+| `npm run gen:protocol`、`node scripts/ci/check-contract-samples.mjs`、`node scripts/ci/check-protocol-drift.mjs`、`npx vitest run agent-host/src/tools/shell.test.ts agent-host/src/harness/core-reminders.test.ts packages/protocol` | 245 个契约有样本，生成物无漂移。Host 与协议定向 Vitest 1,105 项通过。沿用 H09 的持久 JSON 计划和回执，既有记录的新增可选字段可缺省，未增加数据库表 |
+| `node scripts/dev/check-prompt-originality.mjs` | 3,533 份参考文件，受检 12,143 词，连续 10 词匹配为 0 |
+| `npm run typecheck`、`npm run lint`、`cargo fmt --all -- --check` | 全库 TypeScript 类型与 ESLint 通过，Rust 格式无漂移 |
+| `cargo test --locked -p piarc-protocol -p piarc-store`、`cargo clippy --locked -p piarc-core -p piarc-host -p piarc-protocol --all-targets -- -D warnings` | Rust 协议与存储 98 项通过，Core、Host、Protocol 全目标 Clippy 通过 |
+| `cargo clippy --locked -p piarc-testkit --test sessions -- -D warnings` | 保留前序已登记的两个超长测试诊断，位于 `sessions/environments.rs:60` 和 `sessions/input.rs:142`。本卡新增的正常入口用例无诊断。Windows x64 的 `-p piarc-core -p piarc-testkit --lib` 交叉 Clippy 通过 |
+
+macOS ARM64 是上述原会话和进程验收的平台。Windows 11 x64 仅在 macOS 上做 Rust 交叉类型与 Clippy 检查，使用仓库的 C 占位编译器。Windows 11 x64/ARM64 的实际安装界面、UAC、普通用户进程、PowerShell、原生 JDK/Python 文本及路径行为，以及干净 macOS 上的系统 Git 安装均为 `NOT RUN`。应在可回收的干净 VM 或测试账户完成，分别记下安装前缺失、人工安装完整过程、原 PATH 未刷新时重新定位和原工程的退出状态。Intel Mac 原生同样待验。
+
+桌面使用原生 macOS ARM64 的开发包，Electron 的 dev 与 packaged 各 5 项，共 10/10。定向 UI Vitest 40/40。真实路径覆盖缺 Git 后重检、拒绝、wheel 原生确认后由项目解释器导入，以及两种交接卡的明暗主题 axe。Ego 在隔离本地页面实操键盘焦点、420 px 中文布局、受控官网链接和只读重检。Windows 文案布局在 macOS 上验证。人工 Git 交接跨十分钟后等待用户操作。红绿对照在 1.5 秒观察窗内从 16 次轮询降为 1 次。第一次 Git axe 夹具的环境被套件级设置覆盖，恢复独立空搜索路径后原断言通过。官方人工入口和资产说明见 [Git 的 macOS 安装页](https://git-scm.com/install/mac)、[Windows 安装页](https://git-scm.com/install/windows) 和 [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)。

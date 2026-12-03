@@ -2,6 +2,7 @@
 //! the repository lock. The database stores outcomes; live peers and deadlines stay in memory.
 mod artifact;
 mod node;
+mod wheel;
 pub(super) fn locked_node_version() -> Option<&'static str> {
     artifact::host().map(|(_, version, _)| version)
 }
@@ -76,6 +77,7 @@ struct ProposalFacts {
     platform: String,
     fingerprint: String,
     distribution: Option<Distribution>,
+    wheel: Option<piarc_protocol::preparation::Wheel>,
     download_choice: Option<crate::network::routes::Choice>,
 }
 
@@ -104,6 +106,7 @@ fn pending_plan(
         platform: facts.platform.clone(),
         fingerprint: facts.fingerprint.clone(),
         distribution: facts.distribution.clone(),
+        wheel: facts.wheel.clone(),
         observed_installed: None,
         expires_at: crate::storage::now_ms() + 600_000,
         status: Status::Pending,
@@ -121,16 +124,56 @@ impl ToolIo {
         s: &SessionIo,
         action: PreparationAction,
     ) -> Result<ProposalFacts, ErrorObject> {
+        if action == PreparationAction::InstallWheel {
+            return self.wheel_proposal(s).await;
+        }
         if action == PreparationAction::InstallNode {
             return self.node_proposal(s).await;
         }
         let (checkout, git) = self.preparation_facts(s).await?;
+        if action == PreparationAction::ObtainGit {
+            let observed = git.installed.as_ref().unwrap_or(&git.program);
+            let fingerprint = json!([
+                "obtainGit",
+                1,
+                checkout,
+                std::env::consts::OS,
+                std::env::consts::ARCH
+            ]);
+            return Ok(ProposalFacts {
+                candidate: observed.availability
+                    != piarc_protocol::workspace::Availability::Available
+                    && matches!(std::env::consts::OS, "macos" | "windows")
+                    && s.subagent.is_none(),
+                fingerprint: piarc_checkpoint::to_hex(&piarc_checkpoint::hash_of(
+                    fingerprint.to_string().as_bytes(),
+                )),
+                program: "Git".into(),
+                version: String::new(),
+                checkout,
+                wheel: None,
+                distribution: None,
+                download_choice: None,
+                platform: format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
+                reply: WorkspacePrepareResult {
+                    status: Status::Unavailable,
+                    topology: git.topology,
+                    availability: observed.availability,
+                    program: Some(observed.clone()),
+                    existing_root: git.root,
+                    dirty: git.dirty,
+                    id: None,
+                    reason: None,
+                },
+            });
+        }
         Ok(ProposalFacts {
             fingerprint: fingerprint(&checkout, s.scope.root(), &git),
             checkout,
             candidate: git.initialization_candidate,
             program: git.program.path.unwrap_or_default(),
             version: git.program.version.unwrap_or_default(),
+            wheel: None,
             distribution: None,
             download_choice: None,
             platform: format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
@@ -142,6 +185,7 @@ impl ToolIo {
                 existing_root: git.root,
                 dirty: git.dirty,
                 id: None,
+                reason: None,
             },
         })
     }
@@ -283,6 +327,10 @@ impl ToolIo {
     }
 
     fn effective_status(&self, plan: &Plan) -> Status {
+        // A manual handoff carries no installation authority across a restart.
+        if plan.action == PreparationAction::ObtainGit {
+            return plan.status;
+        }
         let current = lock(&self.preparations).get(&plan.root_session_id).cloned();
         match plan.status {
             Status::Dispatching
@@ -355,7 +403,10 @@ impl ToolIo {
                 invalid("This preparation does not belong to this conversation or revision.")
             })?;
         let target = Path::new(&plan.directory);
-        let key = if plan.action == PreparationAction::InstallNode {
+        let key = if matches!(
+            plan.action,
+            PreparationAction::InstallNode | PreparationAction::InstallWheel
+        ) {
             Path::new(&plan.program).to_owned()
         } else {
             target.join(".git")
@@ -377,6 +428,9 @@ impl ToolIo {
             return Ok(plan);
         }
         let s = self.session(owner)?;
+        if plan.action == PreparationAction::ObtainGit {
+            return self.recheck_git(hub, plan, &s, decision).await;
+        }
         let live = lock(&self.preparations)
             .get(owner)
             .cloned()
@@ -417,6 +471,50 @@ impl ToolIo {
             return self.finish_pending(plan, Status::Expired, false).await;
         }
         self.dispatch_preparation(hub, plan, &s, &live).await
+    }
+
+    async fn recheck_git(
+        &self,
+        hub: &crate::sessions::Hub,
+        mut plan: Plan,
+        s: &SessionIo,
+        decision: PreparationDecision,
+    ) -> Result<Plan, ErrorObject> {
+        if decision == PreparationDecision::Decline {
+            return self.finish_pending(plan, Status::Declined, true).await;
+        }
+        if !hub.busy_sessions(s.scope.root()).is_empty() {
+            plan.ready = false;
+            return Ok(plan);
+        }
+        let input = PreparationInput {
+            action: plan.action,
+            purpose: plan.purpose.clone(),
+        };
+        if !self.project_trusted(s).await
+            || !self
+                .preparation_allowed(s, &input, Path::new("Git"))
+                .await?
+        {
+            return self.finish_pending(plan, Status::Blocked, true).await;
+        }
+        let facts = self.proposal_facts(s, plan.action).await?;
+        if facts.checkout != plan.checkout_id || facts.fingerprint != plan.fingerprint {
+            return self.finish_pending(plan, Status::Changed, true).await;
+        }
+        if let Some(program) = facts.reply.program
+            && program.availability == piarc_protocol::workspace::Availability::Available
+            && let (Some(path), Some(version)) = (program.path, program.version)
+        {
+            plan.program = path;
+            plan.version = version;
+            plan.reason = Some("verifiedExistingGit".into());
+            return self.finish_pending(plan, Status::Succeeded, true).await;
+        }
+        plan.reason = Some("gitStillMissing".into());
+        self.save_plan(&plan, Some("pending")).await?;
+        plan.ready = true;
+        Ok(plan)
     }
 
     async fn reconsider(&self, mut plan: Plan, status: Status) -> Result<Plan, ErrorObject> {
@@ -464,7 +562,20 @@ impl ToolIo {
         plan.attempt_id = Some(attempt.id());
         plan.status = Status::Dispatching;
         self.save_plan(&plan, Some("pending")).await?;
-        let (status, evidence) = if plan.action == PreparationAction::InstallNode {
+        let (status, evidence) = if plan.action == PreparationAction::InstallWheel {
+            use piarc_protocol::verification::VerificationStatus as V;
+            match self.install_wheel(hub, s, &plan, live).await {
+                Ok(()) => (Status::Succeeded, V::Succeeded),
+                Err(reason) => {
+                    plan.reason = Some(reason.into());
+                    if reason == "partialPublication" {
+                        (Status::Unknown, V::Unknown)
+                    } else {
+                        (Status::Failed, V::Failed)
+                    }
+                }
+            }
+        } else if plan.action == PreparationAction::InstallNode {
             use piarc_protocol::verification::VerificationStatus as V;
             match self.install_node(hub, s, &plan, live).await {
                 Ok(()) => (Status::Succeeded, V::Succeeded),

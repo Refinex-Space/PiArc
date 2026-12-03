@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 
 import { exerciseElicitation } from './elicitation.js';
 import { AXE_DIR, checkState } from './a11y.js';
+import { openWheelProject } from './project-tools.js';
 import { projectPathWithoutNode } from './toolchain.js';
 import { A11Y_STATES, type A11yState } from './a11y/states.js';
 import { L4_USER_SETTINGS } from './fixtures.js';
@@ -63,6 +64,51 @@ test('scoped Git preparation in the conversation', async ({ page, app, workspace
   );
   await expect(page.getByTestId('preparation-card')).toHaveAttribute('data-status', 'pending');
   await checkState(page, 'approval:preparation');
+});
+
+test.describe('manual Git setup', () => {
+  test.use({
+    appEnv: async ({ userDataDir }, use) => {
+      await use({
+        PIARC_TEST_GH: gh.program,
+        PIARC_TEST_TOOLCHAIN_PATH: path.join(userDataDir, 'empty-tools'),
+        PIARC_TEST_GIT_DISCOVERY_PATH: path.join(userDataDir, 'not-installed', 'git'),
+      });
+    },
+  });
+  test('manual Git handoff is accessible in the current conversation', async ({
+    page,
+    app,
+    workspaces,
+  }) => {
+    await openSession(
+      app,
+      page,
+      workspaces,
+      'accessible Git handoff',
+      'h11-git-handoff',
+      'Offer to set up Git for this checkout.',
+    );
+    await expect(
+      page.getByRole('link', { name: 'Official Git installation instructions' }),
+    ).toBeVisible();
+    await checkState(page, 'approval:git-handoff');
+  });
+});
+
+test('locked Python wheel preparation exposes its scope and checksum', async ({
+  page,
+  app,
+  workspaces,
+}) => {
+  await openWheelProject(app, page, workspaces);
+  const card = page.getByTestId('preparation-card');
+  await expect(card).toHaveAttribute('data-action', 'installWheel');
+  await card.locator('summary').focus();
+  await page.keyboard.press('Enter');
+  await expect(card.locator('details')).toHaveAttribute('open', '');
+  await expect(page.getByRole('feed').getByRole('article').first()).toBeVisible();
+  await checkState(page, 'approval:project-wheel');
 });
 
 test.describe('scoped project Node preparation', () => {

@@ -2,6 +2,37 @@
 import type { MessageId } from './en.js';
 
 export const zhCN: Readonly<Record<MessageId, string>> = {
+  'preparation.gitSetup.title': '为此项目准备 Git',
+  'preparation.gitSetup.mac':
+    'Apple 命令行工具包含 Git 和其他开发工具。在终端输入 xcode-select --install 可打开系统安装界面。',
+  'preparation.gitSetup.windows':
+    '请使用与架构匹配的 Git for Windows 安装程序，在其中核对 shell 组件和 PATH 选项。PiArc 会检测 Program Files 下的标准 Git 目录。',
+  'preparation.gitSetup.scope':
+    '共享组件由系统安装程序管理，安装时可能需要管理员确认。完成后请回到这里，核验当前工作目录可用的 Git 版本。',
+  'preparation.gitSetup.guide': 'Git 官方安装说明',
+  'preparation.gitSetup.recheck': '重新检测 Git',
+  'preparation.gitSetup.decline': '继续处理，暂不准备 Git',
+  'preparation.gitSetup.missing': '这个工作目录仍找不到 Git。请先完成系统安装步骤，再重新检测。',
+  'preparation.gitSetup.succeeded': '当前工作目录已可使用 Git {version}。',
+  'preparation.gitSetup.declined': '已拒绝准备 Git，会话可以继续处理文件。',
+  'preparation.gitSetup.reconsider': '重新打开 Git 准备步骤',
+  'preparation.gitSetup.stopped': '请核对当前工作目录和可用的 Git，再继续原任务。',
+  'preparation.wheel.title': '将 {name} {version} 安装到项目环境',
+  'preparation.wheel.native': '将 {name} {version} 安装到这个 Python 环境？',
+  'preparation.wheel.scope':
+    'PiArc 将核对锁定的本地 wheel，并把支持的文件安装到这个虚拟环境。项目导入和测试会单独运行。',
+  'preparation.wheel.interpreter': '项目解释器',
+  'preparation.wheel.destination': '安装目录',
+  'preparation.wheel.details': '本地 wheel 和校验值',
+  'preparation.wheel.review': '查看依赖安装计划…',
+  'preparation.wheel.confirm': '安装到此环境',
+  'preparation.wheel.declined': '已拒绝安装此依赖，可以继续处理其他工作。',
+  'preparation.wheel.succeeded': '项目虚拟环境中已可使用此依赖。请单独查看导入和项目测试结果。',
+  'preparation.wheel.failed': '本地 wheel 安装失败。请核对锁定文件和虚拟环境。',
+  'preparation.wheel.changed': '锁文件、解释器或安装目录已变化，请重新请求计划。',
+  'preparation.wheel.blocked': '当前项目信任或权限设置阻止了这次安装。',
+  'preparation.wheel.unknown': '依赖安装结果仍待核实，请先检查虚拟环境再继续。',
+  'preparation.wheel.dispatching': 'PiArc 正在准备项目锁定的依赖。',
   'preparation.node.title': '为此项目安装 Node.js {version}',
   'preparation.node.native': '为此工作目录安装 Node.js {version}？',
   'preparation.node.scope': 'PiArc 将使用这份程序运行此工作目录中获准的命令。',

@@ -6,7 +6,7 @@ use std::process::Command;
 
 use serde_json::Value;
 
-use super::format::ScenarioSpec;
+use super::format::{ScenarioSpec, WorkspaceSpec};
 
 pub(super) fn resolve(workspace: &Path, relative: &str) -> PathBuf {
     relative
@@ -30,14 +30,21 @@ pub const INTERNAL_PROBES: [(&str, &str); 4] = [
 /// process; all private variables here are synthetic, even when an isolation assertion fails.
 pub(super) fn command_env(
     home: &Path,
-    fixture_node: Option<&Path>,
-    missing_node: bool,
+    node: &Path,
+    workspace: &WorkspaceSpec,
 ) -> Result<piarc_core::tool_io::CommandEnv, String> {
     let bin = home.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
-    if missing_node {
+    if workspace.missing_node || workspace.missing_git {
         return Ok(piarc_core::tool_io::CommandEnv::Fixed(vec![
-            ("PATH".into(), "/usr/bin:/bin".into()),
+            (
+                "PATH".into(),
+                if workspace.missing_git {
+                    bin.into_os_string()
+                } else {
+                    "/usr/bin:/bin".into()
+                },
+            ),
             ("HOME".into(), home.as_os_str().to_owned()),
         ]));
     }
@@ -72,7 +79,7 @@ pub(super) fn command_env(
     if cfg!(windows) {
         base.push(("USERPROFILE".into(), home.as_os_str().to_owned()));
     }
-    if let Some(node) = fixture_node {
+    if workspace.fixture_node {
         install_fixture_node(node, &bin)?;
         if cfg!(windows)
             && let Some((_, path)) = base

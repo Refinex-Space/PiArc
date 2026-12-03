@@ -31,6 +31,16 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'approval:git-handoff',
+    area: 'approval',
+    note: 'Manual system Git setup and an explicit recheck in the current checkout',
+  },
+  {
+    id: 'approval:project-wheel',
+    area: 'approval',
+    note: 'Local wheel, project interpreter, integrity and destination before native consent',
+  },
+  {
     id: 'approval:node-preparation',
     area: 'approval',
     note: 'Scoped Node installation, including distribution identity and verification details',

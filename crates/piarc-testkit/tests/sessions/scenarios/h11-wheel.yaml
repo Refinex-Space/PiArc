@@ -1,0 +1,9 @@
+id: h11-wheel
+steps:
+  - tool_calls:
+      - {id: original, name: Bash, input: {command: '.venv/bin/python -I -B original.py'}}
+  - tool_calls:
+      - {id: offer, name: PrepareWorkspace, input: {action: installWheel, purpose: Run the locked test dependency in this project}}
+  - tool_calls:
+      - {id: finished, name: Bash, input: {command: '.venv/bin/python -I -B original.py'}}
+  - text: The project command returned.

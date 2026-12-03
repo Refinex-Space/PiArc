@@ -1064,6 +1064,19 @@ async fn session_settings(
     Ok(settings)
 }
 impl ToolIo {
+    pub(super) async fn wheel_writes_allowed(
+        &self,
+        session: &SessionIo,
+        paths: &[std::path::PathBuf],
+    ) -> Result<bool, ErrorObject> {
+        let settings = session_settings(self.services()?, session).await?;
+        let rules = rules_of(session, &settings);
+        let places = assess::Places::new(&session.scope);
+        Ok(paths
+            .iter()
+            .all(|p| !browser_files::edit_denied(&rules, &places, p)))
+    }
+
     pub(super) async fn preparation_allowed(
         &self,
         session: &SessionIo,
@@ -1079,7 +1092,14 @@ impl ToolIo {
             assess::other_call(&rules, &places, "PrepareWorkspace", &serde_json::Map::new());
         let params = to_value(input)?.as_object().cloned().unwrap_or_default();
         assess::param_rules(&rules, "PrepareWorkspace", &params, &mut assessment.input);
-        if input.action == piarc_protocol::preparation::PreparationAction::InstallNode {
+        if input.action == piarc_protocol::preparation::PreparationAction::ObtainGit {
+            return Ok(assessment.input.enterprise.is_none() && assessment.input.deny.is_none());
+        }
+        if matches!(
+            input.action,
+            piarc_protocol::preparation::PreparationAction::InstallNode
+                | piarc_protocol::preparation::PreparationAction::InstallWheel
+        ) {
             return Ok(
                 super::subagents::current_mode(session) != PermissionMode::Plan
                     && assessment.input.enterprise.is_none()

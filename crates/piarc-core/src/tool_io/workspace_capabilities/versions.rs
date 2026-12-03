@@ -44,6 +44,7 @@ pub(super) fn parse_output(kind: Capability, stdout: &[u8], stderr: &str) -> Opt
                     .all(|b| b.is_ascii_alphanumeric() || b".-_".contains(&b)))
             .then(|| v.to_owned())
         }
+        Capability::PackageManager => reported_java(text),
         Capability::Node => {
             let version = text.strip_prefix('v')?;
             let core = version.split(['-', '+']).next()?;
@@ -74,6 +75,20 @@ pub(super) fn reported_java(raw: &str) -> Option<String> {
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b".-_+".contains(&b)))
     .then(|| raw.to_owned())
+}
+
+pub(super) fn compare_declaration(
+    program: &mut ProgramFact,
+    constraints: &[VersionDeclaration],
+    kind: Capability,
+) {
+    if let Some(version) = &program.declared_version {
+        let mut comparison = program.clone();
+        comparison.version = Some(version.clone());
+        comparison.availability = Availability::Available;
+        apply_constraints(&mut comparison, constraints, kind);
+        program.declared_compatibility = Some(comparison.availability);
+    }
 }
 
 pub(in crate::tool_io) fn apply_constraints(

@@ -323,3 +323,40 @@ async fn git_worktrees_bare_independent_and_bad_metadata_have_distinct_facts() {
     assert_eq!(module["git"]["topology"], "submodule", "{module}");
     assert_eq!(module["git"]["root"], shown(&root.join("child module")));
 }
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_missing_command_path_reports_a_reusable_git_without_claiming_it_is_on_path() {
+    let f = Fixture::new(
+        "h11-stale-path",
+        controlled_env(Path::new("/missing-tools")),
+    );
+    let result = observe(&f, "git", None).await;
+    assert_eq!(result["git"]["program"]["availability"], "missing");
+    assert_eq!(
+        result["git"]["installed"]["availability"], "available",
+        "{result}"
+    );
+    assert_eq!(result["git"]["installed"]["path"], shown(&installed_git()));
+    assert!(result["git"]["installed"]["version"].is_string());
+}
+
+#[cfg(target_os = "macos")]
+#[tokio::test]
+async fn a_system_jdk_version_is_only_a_declaration_until_the_approved_project_command() {
+    let Some(home) = std::env::var_os("PIARC_H11_JDK17").map(PathBuf::from) else {
+        eprintln!("NOT RUN: provide the installed system JDK with PIARC_H11_JDK17");
+        return;
+    };
+    let f = Fixture::new(
+        "jdk-declaration",
+        CommandEnv::Fixed(vec![("JAVA_HOME".into(), home.into_os_string())]),
+    );
+    std::fs::write(f.ws().join(".java-version"), "17").unwrap();
+    let info = observe(&f, "java", None).await;
+    let fact = &info["java"]["program"];
+    assert_eq!(fact["availability"], "unknown", "{info}");
+    assert!(fact["checkedAtMs"].is_null() && fact["version"].is_null());
+    assert!(fact["declaredVersion"].as_str().unwrap().starts_with("17."));
+    assert_eq!(fact["declaredCompatibility"], "available");
+}

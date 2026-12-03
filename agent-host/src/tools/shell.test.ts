@@ -334,6 +334,33 @@ describe('createToolSet', () => {
     expect(schema(true)).toContain('installNode');
   });
 
+  it('limits project toolchain actions and manager facts to a negotiated Core', () => {
+    const { io } = fakeCore(base);
+    const declarations = (enabled: boolean) => {
+      const tools = createToolSet(
+        io,
+        DEFAULT_PROFILE,
+        { bash: true, powershell: false },
+        true,
+        undefined,
+        true,
+        true,
+        true,
+        enabled,
+      );
+      return JSON.stringify(
+        tools
+          .filter(({ name }) => name === 'WorkspaceCapabilities' || name === 'PrepareWorkspace')
+          .map(({ parameters }) => parameters),
+      );
+    };
+    for (const action of ['obtainGit', 'installWheel', 'packageManager']) {
+      expect(declarations(true)).toContain(action);
+      expect(declarations(false)).not.toContain(action);
+    }
+    expect(declarations(false)).toContain('installNode');
+  });
+
   it('offers Bash and PowerShell by the shells Core found', () => {
     const { io } = fakeCore(base);
     const names = (bash: boolean, powershell: boolean): string[] =>

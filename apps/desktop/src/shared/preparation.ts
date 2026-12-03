@@ -55,6 +55,11 @@ interface Distribution {
 export type Preparation = CommonPlan &
   (
     | { action: 'gitInit' }
+    | { action: 'obtainGit'; system: 'mac' | 'windows'; stillMissing: boolean }
+    | {
+        action: 'installWheel';
+        wheel: { name: string; source: string; sha256: string; interpreter: string };
+      }
     | {
         action: 'installNode';
         distribution: Distribution;
@@ -63,6 +68,12 @@ export type Preparation = CommonPlan &
       }
   );
 export type NodePlan = Extract<Preparation, { action: 'installNode' }>;
+export type WheelPlan = Extract<Preparation, { action: 'installWheel' }>;
+
+export const gitInstallGuides = {
+  mac: 'https://git-scm.com/install/mac',
+  windows: 'https://git-scm.com/install/windows',
+} as const;
 
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -137,6 +148,33 @@ export function preparationOf(row: unknown, urls: UrlApi): Preparation | null | 
     status,
   };
   if (row.action === 'gitInit') return { ...common, action: 'gitInit' };
+  if (row.action === 'obtainGit') {
+    const system = platform.startsWith('macos/')
+      ? 'mac'
+      : platform.startsWith('windows/')
+        ? 'windows'
+        : undefined;
+    return system
+      ? { ...common, action: 'obtainGit', system, stillMissing: row.reason === 'gitStillMissing' }
+      : undefined;
+  }
+  if (row.action === 'installWheel') {
+    if (!record(row.wheel)) return undefined;
+    const { name, source, sha256, interpreter } = row.wheel;
+    if (
+      typeof name !== 'string' ||
+      !name ||
+      typeof source !== 'string' ||
+      !source ||
+      source.includes('://') ||
+      typeof interpreter !== 'string' ||
+      !interpreter ||
+      typeof sha256 !== 'string' ||
+      !/^[a-f0-9]{64}$/u.test(sha256)
+    )
+      return undefined;
+    return { ...common, action: 'installWheel', wheel: { name, source, sha256, interpreter } };
+  }
   if (row.action !== 'installNode') return undefined;
   const distribution = distributionOf(row.distribution, urls);
   if (!distribution) return undefined;
@@ -153,9 +191,16 @@ export function preparationOf(row: unknown, urls: UrlApi): Preparation | null | 
 }
 
 export function preparationTitle(plan: Preparation, t: Translator['t']): string {
-  return plan.action === 'installNode'
-    ? t('preparation.node.title', { version: plan.version })
-    : t('preparation.title');
+  switch (plan.action) {
+    case 'obtainGit':
+      return t('preparation.gitSetup.title');
+    case 'installWheel':
+      return t('preparation.wheel.title', { name: plan.wheel.name, version: plan.version });
+    case 'installNode':
+      return t('preparation.node.title', { version: plan.version });
+    case 'gitInit':
+      return t('preparation.title');
+  }
 }
 
 export function archiveSummary(plan: NodePlan, t: Translator['t']): string {

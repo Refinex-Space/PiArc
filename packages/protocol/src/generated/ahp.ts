@@ -540,7 +540,7 @@ export type RecoveryReason =
  */
 export type VerificationStatus =
   'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
-export type PreparationAction = 'gitInit' | 'installNode';
+export type PreparationAction = 'gitInit' | 'obtainGit' | 'installWheel' | 'installNode';
 export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
 export type ProbeLimit =
   | 'customResolution'
@@ -550,7 +550,13 @@ export type ProbeLimit =
   | 'unreadableDeclaration'
   | 'unsupportedConstraint'
   | 'conflictingConstraints';
-export type ProgramSource = 'commandPath' | 'checkoutInstallation' | 'developerTools' | 'javaHome';
+export type ProgramSource =
+  | 'commandPath'
+  | 'checkoutInstallation'
+  | 'developerTools'
+  | 'javaHome'
+  | 'installedGit'
+  | 'installedJdk';
 export type PreparationStatus =
   | 'pending'
   | 'unavailable'
@@ -573,7 +579,7 @@ export type GitTopology =
   | 'nonRepository'
   | 'metadataUnreadable'
   | 'unknown';
-export type Capability2 = 'git' | 'node' | 'java';
+export type Capability2 = 'git' | 'node' | 'java' | 'packageManager';
 export type Relevance = 'required' | 'recommended' | 'optional';
 export type WorkspaceCapabilitiesResult = {
   checkoutId: string;
@@ -591,6 +597,9 @@ export type WorkspaceCapabilitiesResult1 =
     }
   | {
       java: ToolchainFact;
+    }
+  | {
+      packageManager: PackageManagerFact;
     };
 export type WrapperKind = 'maven' | 'gradle';
 /**
@@ -3920,12 +3929,17 @@ export interface WorkspacePrepareResult {
   existingRoot?: string | null;
   id?: string | null;
   program?: ProgramFact | null;
+  reason?: string | null;
   status: PreparationStatus;
   topology: GitTopology;
 }
 export interface ProgramFact {
   availability: Availability;
   checkedAtMs?: number | null;
+  /**
+   * Comparison of installation metadata with project constraints, without executing the program.
+   */
+  declaredCompatibility?: Availability | null;
   /**
    * Version declared in installation metadata. The program has not verified this value.
    */
@@ -3975,6 +3989,10 @@ export interface GitFact {
    */
   dirty?: boolean | null;
   initializationCandidate: boolean;
+  /**
+   * A verified fallback outside the command PATH. Use its absolute path for a new command.
+   */
+  installed?: ProgramFact | null;
   program: ProgramFact;
   root?: string | null;
   topology: GitTopology;
@@ -3983,6 +4001,10 @@ export interface GitFact {
 export interface ToolchainFact {
   declarations: VersionDeclaration[];
   declarationsComplete: boolean;
+  /**
+   * Actual original command-environment observation before selecting another JDK.
+   */
+  originalProgram?: ProgramFact | null;
   program: ProgramFact;
   wrappers?: WrapperEntry[];
 }
@@ -3993,6 +4015,14 @@ export interface VersionDeclaration {
 }
 export interface WrapperEntry {
   cwd: string;
+  /**
+   * Host-only disclosure from distributionUrl; a cold Wrapper may fetch this distribution.
+   */
+  distributionHost?: string | null;
+  /**
+   * A syntactically valid SHA-256 in the properties, not evidence of a verified download.
+   */
+  distributionSha256?: string | null;
   kind: WrapperKind;
   marker: string;
   path: string;
@@ -4001,6 +4031,20 @@ export interface WrapperEntry {
    * Entry and conventional marker are present. Normal command authorization still applies.
    */
   runnableEntry: boolean;
+}
+/**
+ * Project requirements, lockfile evidence and the first npm selected by the command environment.
+ */
+export interface PackageManagerFact {
+  declarations: VersionDeclaration[];
+  declarationsComplete: boolean;
+  lockfiles: string[];
+  npmLockVersion?: number | null;
+  program: ProgramFact;
+  /**
+   * A project entry is never executed by discovery. Use the normal command gate.
+   */
+  projectNpmEntry?: string | null;
 }
 /**
  * Successful response to `policy/tools`.
@@ -13020,6 +13064,7 @@ export interface PreparationPlan {
   topLevel?: string | null;
   turnId: string;
   version: string;
+  wheel?: Wheel | null;
 }
 /**
  * Product-locked artifact and the destination/route shown by the trusted desktop.
@@ -13030,6 +13075,15 @@ export interface Distribution {
   route: string;
   sha256: string;
   size: number;
+  source: string;
+}
+/**
+ * One local, hash-locked pure wheel and the project interpreter that owns its target.
+ */
+export interface Wheel {
+  interpreter: string;
+  name: string;
+  sha256: string;
   source: string;
 }
 /**

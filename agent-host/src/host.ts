@@ -53,6 +53,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'workspaceCapabilities',
   'workspacePreparation',
   'checkoutNodePreparation',
+  'projectToolchains',
   'hooks',
   'planMode',
   'todo',
@@ -808,6 +809,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
+        projectToolchains: welcome.enabled.includes('projectToolchains'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,

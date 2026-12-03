@@ -660,12 +660,31 @@ export function confirmationText(
 const CANCELLED = JSON.stringify({ failure: { kind: 'cancelled' } });
 
 function preparationConfirmation(
-  plan: Preparation,
+  plan: Exclude<Preparation, { action: 'obtainGit' }>,
   t: Translator,
 ): {
   shown: ShownConfirmation;
   button: string;
 } {
+  if (plan.action === 'installWheel') {
+    return {
+      shown: {
+        message: t.t('preparation.wheel.native', {
+          name: reveal(plan.wheel.name),
+          version: reveal(plan.version),
+        }),
+        detail: [
+          reveal(plan.directory),
+          t.t('preparation.wheel.scope'),
+          t.t('preparation.wheel.interpreter') + '\n' + reveal(plan.wheel.interpreter),
+          t.t('preparation.node.source') + '\n' + reveal(plan.wheel.source),
+          t.t('preparation.node.digest') + '\n' + plan.wheel.sha256,
+          t.t('preparation.wheel.destination') + '\n' + reveal(plan.program),
+        ].join('\n\n'),
+      },
+      button: t.t('preparation.wheel.confirm'),
+    };
+  }
   if (plan.action === 'installNode') {
     const { distribution } = plan;
     return {
@@ -741,15 +760,17 @@ export function registerGitHandlers(
         !p.ready
       )
         return CANCELLED;
-      const t = translator();
-      const { shown, button } = preparationConfirmation(p, t);
-      if (
-        !(await confirm.ask(BrowserWindow.fromWebContents(event.sender), shown, [
-          button,
-          t.t('dialog.cancel'),
-        ]))
-      )
-        return CANCELLED;
+      if (p.action !== 'obtainGit') {
+        const t = translator();
+        const { shown, button } = preparationConfirmation(p, t);
+        if (
+          !(await confirm.ask(BrowserWindow.fromWebContents(event.sender), shown, [
+            button,
+            t.t('dialog.cancel'),
+          ]))
+        )
+          return CANCELLED;
+      }
     }
     const action = confirmationFor(request);
     if (action !== undefined) {

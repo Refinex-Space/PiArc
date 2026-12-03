@@ -217,6 +217,9 @@ pub struct WorkspaceSpec {
     /// Restrict project commands to the macOS system path, leaving the Host runtime alone.
     #[serde(default)]
     pub missing_node: bool,
+    /// Isolate PATH and the fixed system Git locations for manual-handoff scenarios.
+    #[serde(default)]
+    pub missing_git: bool,
     /// Relative path (forward slashes) to content.
     #[serde(default)]
     pub files: BTreeMap<String, String>,

@@ -8,6 +8,8 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum PreparationAction {
     GitInit,
+    ObtainGit,
+    InstallWheel,
     InstallNode,
 }
 
@@ -58,6 +60,8 @@ pub struct WorkspacePrepareResult {
     pub dirty: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -80,6 +84,16 @@ pub struct Distribution {
     pub route: String,
 }
 
+/// One local, hash-locked pure wheel and the project interpreter that owns its target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Wheel {
+    pub name: String,
+    pub source: String,
+    pub sha256: String,
+    pub interpreter: String,
+}
+
 /// Immutable display and binding fields with bounded facts filled in after the decision.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -98,6 +112,8 @@ pub struct PreparationPlan {
     pub platform: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub distribution: Option<Distribution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub wheel: Option<Wheel>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub observed_installed: Option<bool>,
     pub fingerprint: String,
