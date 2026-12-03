@@ -728,8 +728,10 @@ impl DirectoryBinding {
     /// The directory moved, changed or still contains a file.
     pub fn remove_empty(self) -> Result<()> {
         self.verify()?;
-        self.dir
-            .try_clone()
+        // Windows opens directories without delete sharing: removing through a clone fails
+        // while the original handle is still open, so consume the last handle when possible.
+        Arc::try_unwrap(self.dir)
+            .or_else(|shared| shared.try_clone())
             .and_then(Dir::remove_open_dir)
             .map_err(|e| Error::io(&self.path, e))
     }
@@ -749,5 +751,66 @@ impl DirectoryBinding {
         drop(observed);
         self.publish_new(source, name, name)
             .map_err(|e| Error::io(&self.path.join(name), e))
+    }
+}
+
+#[cfg(test)]
+mod staging_tests {
+    use super::*;
+    use crate::testing::TempTree;
+    use std::io::Write as _;
+
+    /// The private toolchain lifecycle: reserve two files, write and close them, optionally
+    /// publish one, then remove only the recorded identities from a freshly bound stage.
+    fn lifecycle(publish: bool) {
+        let tree = TempTree::new(if publish {
+            "stage-published"
+        } else {
+            "stage-failed"
+        });
+        tree.dir("data");
+        let data = tree.path("data").canonicalize().expect("data directory");
+        let base = DirectoryBinding::existing_directory(&data).expect("bind data");
+        let parent = base.private_child("toolchains", true).expect("toolchains");
+        let stage = parent.private_child(".stage-plan", false).expect("stage");
+        let ids = ["archive", "member.exe"].map(|name| {
+            let mut file = stage.new_private_file(name).expect("reserve");
+            let id = DirectoryBinding::file_id(&file).expect("identity");
+            file.write_all(name.as_bytes()).expect("write");
+            id
+        });
+        let stage_id = stage.identity();
+        if publish {
+            let target = parent.private_child("key", false).expect("target");
+            target
+                .publish_member(&stage, "member.exe", ids[1])
+                .expect("publish");
+        }
+        drop(stage);
+        let location = data.join("toolchains").join(".stage-plan");
+        let again = DirectoryBinding::existing_directory(&location).expect("rebind stage");
+        assert_eq!(again.identity(), stage_id);
+        again
+            .remove_owned_file("archive", ids[0])
+            .expect("remove the recorded archive");
+        again
+            .remove_owned_file("member.exe", ids[1])
+            .expect("remove or skip the recorded member");
+        again.remove_empty().expect("remove the empty stage");
+        assert!(!location.exists());
+        assert_eq!(
+            std::fs::read(data.join("toolchains/key/member.exe")).ok(),
+            publish.then(|| b"member.exe".to_vec())
+        );
+    }
+
+    #[test]
+    fn a_failed_stage_removes_only_its_recorded_files() {
+        lifecycle(false);
+    }
+
+    #[test]
+    fn a_published_stage_keeps_the_member_and_removes_the_rest() {
+        lifecycle(true);
     }
 }
