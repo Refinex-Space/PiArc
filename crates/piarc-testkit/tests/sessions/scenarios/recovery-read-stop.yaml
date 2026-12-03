@@ -1,0 +1,9 @@
+id: recovery-read-stop
+steps:
+  - tool_calls:
+      - {id: sample-1, name: Read, input: {path: sample.txt}}
+  - tool_calls:
+      - {id: sample-2, name: Read, input: {path: sample.txt}}
+  - tool_calls:
+      - {id: sample-3, name: Read, input: {path: sample.txt}}
+  - text: 'Read after the user changed the input.'

@@ -1,0 +1,28 @@
+id: orchestration-unavailable-todo
+description: The conservative profile performs three distinct authorized reads with TodoWrite denied in user settings. Its next model request never directs the user or model to a tool excluded from that very request.
+capabilities: [CAP-MODEL-PROFILE-001, CAP-TODO-001]
+workspace:
+  files: { one.txt: first, two.txt: second, three.txt: third }
+  run_files:
+    'data 数据/settings.json': '{"modelProviders":{"models":{"mock-main/mock-model":{"toolProfile":"conservative"}}},"permissions":{"deny":["TodoWrite"]}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls: [{ id: first, name: Read, input: { path: one.txt } }]
+      - tool_calls: [{ id: second, name: Read, input: { path: two.txt } }]
+      - tool_calls: [{ id: third, name: Read, input: { path: three.txt } }]
+      - text: 'The three files say first, second, third.'
+actions:
+  - prompt: { text: 'Read one.txt, two.txt, and three.txt.' }
+expect:
+  request_counts: { main: 4 }
+  requests:
+    - { index: 0, tools_exclude: [TodoWrite, Agent] }
+    - index: 3
+      tools_exclude: [TodoWrite, Agent]
+      not_contains: ['there is no task list yet']
+      tool_results:
+        - { id: first, is_error: false, contains: first }
+        - { id: second, is_error: false, contains: second }
+        - { id: third, is_error: false, contains: third }

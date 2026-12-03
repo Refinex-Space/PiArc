@@ -31,7 +31,7 @@ import { registerUsageHandlers } from './core/usage-ipc.js';
 import { registerDiagnosticsHandlers } from './core/diagnostics-ipc.js';
 import { registerDataHandlers } from './core/data-ipc.js';
 import { registerImageExportHandlers } from './core/image-export-ipc.js';
-import { browserProxyRoutes, registerProxyHandlers, SystemProxy } from './core/proxy-ipc.js';
+import { systemProxyRoutes, registerProxyHandlers, SystemProxy } from './core/proxy-ipc.js';
 import { FaultInjector, registerSessionHandlers } from './core/session-ipc.js';
 import { startupFailure } from './core/startup-error.js';
 import { installTestHooks } from './core/test-hooks.js';
@@ -280,9 +280,7 @@ function startBrowser(
   const links = new LinkConfirmations();
   const devPort = devServer === undefined ? undefined : Number(new URL(devServer.origin).port);
   const denied = new Set<number>(devPort === undefined || devPort === 0 ? [] : [devPort]);
-  core.runtime.setBrowserProxyResolver((url) =>
-    browserProxyRoutes(url, preferences.get().proxy, session.defaultSession),
-  );
+  core.runtime.setBrowserProxyResolver((url) => systemProxyRoutes(url, session.defaultSession));
   const service = new BrowserService({
     core: core.runtime,
     windows: () => appShell.mainWindows(),

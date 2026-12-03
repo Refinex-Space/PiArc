@@ -53,7 +53,7 @@ pub mod proxy;
 pub mod seatbelt;
 mod session;
 
-pub use env::sandbox_env;
+pub use env::{command_proxy_env, sandbox_env};
 pub use error::{Error, Result};
 pub use platform::{CommandSandbox, SandboxedLaunch, launch_failed, platform_sandbox};
 #[cfg(target_os = "macos")]

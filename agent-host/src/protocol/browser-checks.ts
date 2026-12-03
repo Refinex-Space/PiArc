@@ -9,6 +9,10 @@ export function browserChecks(value: unknown): BrowserCheck[] | undefined {
     if (!item || typeof item !== 'object') return undefined;
     const c: Record<string, unknown> = { ...item };
     if (
+      (c.sampledAt !== undefined &&
+        (typeof c.sampledAt !== 'number' ||
+          !Number.isSafeInteger(c.sampledAt) ||
+          c.sampledAt < 0)) ||
       typeof c.selector !== 'string' ||
       c.selector.length > 512 ||
       typeof c.expected !== 'string' ||
@@ -35,6 +39,7 @@ export function browserChecks(value: unknown): BrowserCheck[] | undefined {
       }
     }
     result.push({
+      ...(typeof c.sampledAt === 'number' ? { sampledAt: c.sampledAt } : {}),
       selector: c.selector,
       expected: c.expected,
       actual: c.actual,

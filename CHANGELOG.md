@@ -6,6 +6,16 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
+### Added
+
+- Sessions can check a project's Git setup and toolchains, request approval to initialize Git or install Node for that checkout, then run the project's original check.
+- Open a command or browser check in the conversation to see its evidence. Results show when an input changed after the check ran.
+
+### Fixed
+
+- After compaction or an interruption, sessions use confirmed file changes and execution receipts to continue within the current model's context window and avoid repeating an uncertain write.
+- Supported Node and npm commands and managed toolchain downloads follow the configured proxy.
+
 ## [1.2.2] - 2026-12-03
 
 ### Added

@@ -18,7 +18,7 @@ function render() {
       contents: `
         import { assembleSystem } from './agent-host/src/harness/prompts/system.ts';
         import * as notice from './agent-host/src/harness/prompts/notices.ts';
-        import { SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
+        import { LEGACY_FILE_HISTORY, SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
         import { CANONICAL_TOOLS, DEFAULT_PROFILE, conservativeProfile } from './agent-host/src/tools/profile.ts';
         import * as web from './agent-host/src/harness/prompts/web-fetch.ts';
         import * as sub from './agent-host/src/harness/prompts/subagents.ts';
@@ -49,10 +49,12 @@ function render() {
           notice.fileChangedNotice('', 'modified'), notice.fileChangedNotice('', 'deleted'),
           notice.backgroundTaskNotice('', ''), notice.RESTORE_INTRO,
           notice.restoredPlan('', 'default'), notice.restoredTodos(todo),
+          notice.restoredStatus('plan', { name: '', id: '' }), notice.planReference(''),
+          notice.earlierDelivery(''), notice.NO_DELIVERY_RECEIPT, notice.DELIVERY_REFERENCE, notice.omittedDeliveries(0),
           notice.restoredSkill('', ''), notice.restoredFile('', ''), notice.omittedFiles(['']),
           notice.cutNote(0), SUMMARY_SYSTEM,
           summaryPrompt({ transcript: '', turnStart: '', previousSummary: '', focus: '',
-            hookInstructions: '' }), fileLists([''], ['']),
+            hookInstructions: '', fileFacts: ' ' }), fileLists([''], [''], true), LEGACY_FILE_HISTORY,
           // T29: the task list nudge of the conservative profile and WebFetch's extraction.
           notice.startListNotice(0), web.EXTRACT_SYSTEM, web.extractionPrompt('', '', '', true),
           web.crossHostRedirect('', '', 301),
@@ -150,10 +152,12 @@ function sourceTexts() {
     'agent-host/src/harness/reminders.ts',
     'agent-host/src/harness/interruption.ts',
     'agent-host/src/harness/tool-results.ts',
+    'agent-host/src/tools/edit.ts',
     'agent-host/src/runtime/subagents.ts',
     'agent-host/src/runtime/subagent-session.ts',
     // T32: Bash's background results, and the notices Core writes (completion, Monitor lines).
     'agent-host/src/tools/shell.ts',
+    'agent-host/src/tools/workspace-capabilities.ts',
     'crates/piarc-core/src/tasks/feed.rs',
     // T33: the terminal task's screen-file header and its notices.
     'crates/piarc-core/src/terminal/bound.rs',

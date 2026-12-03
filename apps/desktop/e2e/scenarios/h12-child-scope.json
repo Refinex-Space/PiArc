@@ -1,0 +1,20 @@
+{
+  "id": "h12-child-scope",
+  "steps": [
+    {
+      "tool_calls": [
+        { "id": "h12-source-marker", "name": "Bash", "input": { "command": "echo ROOT_SCOPE" } },
+        {
+          "id": "inspect-child-scope",
+          "name": "Agent",
+          "input": {
+            "description": "Inspect the child scope",
+            "subagent_type": "reviewer",
+            "prompt": "Check command evidence. [[piarc-scenario:h12-source]]"
+          }
+        }
+      ]
+    },
+    { "text": "Both command sources returned." }
+  ]
+}

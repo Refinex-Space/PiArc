@@ -1,0 +1,11 @@
+id: recovery-red-change
+steps:
+  - tool_calls:
+      - {id: check-1, name: Bash, input: {command: 'node --test --test-reporter=tap sample.test.cjs', verification_inputs: [flag.txt]}}
+  - tool_calls:
+      - {id: check-2, name: Bash, input: {command: 'node --test --test-reporter=tap sample.test.cjs', verification_inputs: [flag.txt]}}
+  - tool_calls:
+      - {id: fix-input, name: Bash, input: {command: 'node fix.cjs'}}
+  - tool_calls:
+      - {id: check-3, name: Bash, input: {command: 'node --test --test-reporter=tap sample.test.cjs', verification_inputs: [flag.txt]}}
+  - text: 'The changed input passed.'

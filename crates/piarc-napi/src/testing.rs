@@ -194,6 +194,25 @@ impl CoreRuntime {
                     .map(str::to_owned)
                     .collect();
             }
+            if let Some(path) = std::env::var_os("PIARC_TEST_TOOLCHAIN_PATH") {
+                let mut base: Vec<_> = std::env::vars_os()
+                    .filter(|(k, _)| !k.eq_ignore_ascii_case("PATH"))
+                    .collect();
+                base.push(("PATH".into(), path));
+                config.command_env = Some(piarc_core::tool_io::CommandEnv::Fixed(base));
+            }
+            if let Some(path) = std::env::var_os("PIARC_TEST_GIT_DISCOVERY_PATH") {
+                config.git_discovery_paths = Some(vec![std::path::PathBuf::from(path)]);
+            }
+            if let Ok(origin) = std::env::var("PIARC_TEST_TOOLCHAIN_ORIGIN") {
+                let ca = std::env::var_os("PIARC_TEST_TOOLCHAIN_CA")
+                    .and_then(|p| std::fs::read(p).ok())
+                    .ok_or_else(|| piarc_core::Error::InvalidArgument {
+                        field: "toolchain fixture",
+                        reason: "missing test CA".into(),
+                    })?;
+                config.web.toolchain_fixture = Some((origin, ca));
+            }
             config.market = test_market();
             config.updates = test_updates(config.updates.current.clone());
             if let Ok(list) = std::env::var("PIARC_TEST_SEARCH_ENDPOINTS") {

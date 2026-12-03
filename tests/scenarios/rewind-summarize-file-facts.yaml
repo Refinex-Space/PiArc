@@ -1,0 +1,106 @@
+id: rewind-summarize-file-facts
+description: Summarizing a branch records its confirmed edits, even after switching back from a sibling that edited the rejected path (H03).
+capabilities: [CAP-REWIND-SUMMARIZE-001]
+workspace:
+  trusted: true
+  files:
+    accepted.txt: "before\n"
+    'declined 文件.txt': "before\n"
+sessions:
+  main: { provider: main, mode: default }
+providers:
+  main:
+    wire: anthropic
+    # A branch summary and the next input are adjacent user messages.
+    validation: { rules: { role_order: false } }
+    steps:
+      - tool_calls:
+          - { id: read-accepted, name: Read, input: { path: accepted.txt } }
+          - { id: read-declined, name: Read, input: { path: 'declined 文件.txt' } }
+      - tool_calls:
+          - id: accept-edit
+            name: Edit
+            input: { path: accepted.txt, edits: [{ oldText: before, newText: after }] }
+          - id: decline-edit
+            name: Edit
+            input: { path: 'declined 文件.txt', edits: [{ oldText: before, newText: after }] }
+      - text: The edit attempts are over.
+      - text: Neutral branch summary.
+      - text: Continued.
+      - tool_calls: [{ id: sibling-read, name: Read, input: { path: 'declined 文件.txt' } }]
+      - tool_calls:
+          - id: sibling-edit
+            name: Edit
+            input: { path: 'declined 文件.txt', edits: [{ oldText: before, newText: sibling }] }
+      - text: The sibling made its edit.
+      - text: Neutral original-branch summary.
+      - text: Continued on the original branch.
+actions:
+  - prompt: { text: Attempt both edits., turn: edits }
+  - wait: { method: turn/completed, turn: edits }
+  - rewind: { turn: edits, scope: summarize, preview: { accepted.txt: restore }, outcomes: {} }
+  - prompt: { text: Continue the work., turn: continued }
+  - wait: { method: turn/completed, turn: continued }
+  - check_files: { files: { accepted.txt: "after\n", 'declined 文件.txt': "before\n" } }
+  - prompt: { text: Edit the second file on this branch., turn: sibling }
+  - wait: { method: turn/completed, turn: sibling }
+  - switch_branch: { to: Attempt both edits. }
+  - check_branch: { texts: [Attempt both edits., The edit attempts are over.] }
+  - rewind:
+      turn: edits
+      scope: summarize
+      preview: { accepted.txt: restore, 'declined 文件.txt': restore }
+      outcomes: {}
+  - prompt: { text: Continue after switching back. }
+approvals:
+  - { tool: Edit, call: accept-edit, decision: allow }
+  - { tool: Edit, call: decline-edit, decision: deny }
+  - { tool: Edit, call: sibling-edit, decision: allow }
+expect:
+  request_counts: { main: 10 }
+  requests:
+    - index: 2
+      tool_results:
+        - { id: read-accepted, is_error: false }
+        - { id: read-declined, is_error: false }
+        - { id: accept-edit, is_error: false }
+        - { id: decline-edit, is_error: true }
+    - index: 3
+      user_message_contains:
+        - |-
+          <confirmed-file-operations>
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt
+          </confirmed-file-operations>
+    - index: 4
+      not_contains: ['- accepted.txt\n- declined 文件.txt']
+      user_message_contains:
+        - |-
+          Neutral branch summary.
+
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt</summary>
+    - index: 7
+      tool_results:
+        - { id: sibling-read, is_error: false }
+        - { id: sibling-edit, is_error: false }
+    - index: 9
+      not_contains: ['- accepted.txt\n- declined 文件.txt', 'The sibling made its edit.']
+      user_message_contains:
+        - |-
+          Neutral original-branch summary.
+
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt</summary>
+  files:
+    accepted.txt: "after\n"
+    'declined 文件.txt': "sibling\n"

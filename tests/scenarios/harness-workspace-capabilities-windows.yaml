@@ -1,0 +1,39 @@
+id: harness-workspace-capabilities-windows
+description: Use a trusted project wrapper in a directory with a space and Chinese text via the normal PowerShell command approval. Discovery does not execute the cmd file.
+capabilities: [CAP-HARNESS-WORKSPACE-001]
+platforms: [windows]
+platform_reason: Uses PowerShell and cmd.exe to run the Maven Wrapper for Windows.
+workspace:
+  trusted: true
+  files:
+    'build 模块/pom.xml': '<project><properties><maven.compiler.release>17</maven.compiler.release></properties></project>'
+    'build 模块/.mvn/wrapper/maven-wrapper.properties': '# offline fixture'
+    'build 模块/mvnw.cmd': "@echo off\r\necho %1>>.wrapper-calls\r\nif not %1==verify exit /b 9\r\necho passed>build-result.txt\r\nexit /b 0\r\n"
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: select-cmd, name: WorkspaceCapabilities, input: {capability: java, relevance: required, purpose: Find the project-local build entry, cwd: 'build 模块'}}
+      - tool_calls:
+          - id: build-cmd
+            name: PowerShell
+            input:
+              command: "Set-Location -LiteralPath 'build 模块'; & .\\mvnw.cmd verify; exit $LASTEXITCODE"
+      - text: The selected cmd wrapper passed.
+approvals:
+  - {tool: PowerShell, call: build-cmd, decision: allow}
+actions:
+  - prompt: {text: 'Build the module using its existing wrapper.', turn: build}
+expect:
+  files:
+    'build 模块/.wrapper-calls': "verify\r\n"
+    'build 模块/build-result.txt': "passed\r\n"
+  core_io:
+    - {call: select-cmd, method: workspace/capabilities}
+    - {call: build-cmd, method: exec/run}
+  requests:
+    - index: 1
+      tool_results:
+        - {id: select-cmd, is_error: false, contains: 'mvnw.cmd'}
+  request_counts: {main: 3}

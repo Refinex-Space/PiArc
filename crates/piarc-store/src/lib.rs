@@ -42,11 +42,14 @@ mod memory_imports;
 pub mod migrate;
 mod packages;
 pub mod pi_session;
+mod preparation;
 pub mod records;
+pub mod recovery;
 pub mod search;
 mod store;
 pub mod time;
 mod usage;
+mod verification;
 pub mod worktrees;
 
 pub use background_tasks::TaskRow;

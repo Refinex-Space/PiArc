@@ -186,6 +186,7 @@ fn check_references(spec: &ScenarioSpec, action: &Action, field: &str, problems:
         | Action::SetEffort { .. }
         | Action::SideChat { .. }
         | Action::Compact { .. }
+        | Action::DecidePreparation { .. }
         | Action::SetMode { .. }
         | Action::Abort { .. }
         | Action::RestartCore {}

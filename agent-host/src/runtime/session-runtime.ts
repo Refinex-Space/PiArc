@@ -10,9 +10,7 @@ import {
   SettingsManager,
   type AgentSessionRuntime,
   type CreateAgentSessionRuntimeFactory,
-  type ExtensionFactory,
   type SessionManager,
-  type ToolDefinition,
 } from '@earendil-works/pi-coding-agent';
 
 import { IDENTITY } from '../harness/prompts/system.js';
@@ -20,6 +18,7 @@ import { policyGate } from '../harness/policy.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import type { SessionHooks } from '../harness/hooks.js';
 import type { SessionMemory } from '../harness/session-memory.js';
+import { hidingOthers, toolGate } from '../harness/subagents/tool-filter.js';
 import { selectedInputContext } from './selected-input-context.js';
 import { interruptedContext } from '../harness/interruption.js';
 import { takeOverProjectTrust, type TrustTakeover } from '../harness/project-trust.js';
@@ -31,14 +30,6 @@ import type { ToolProfile } from '../tools/profile.js';
 import { withoutPiPackages } from './pi-settings.js';
 import { onlyConservative, scheduled, shellsFor } from './session-helpers.js';
 import { PI_NATIVE_TOOLS, type RegistryOptions } from './session-types.js';
-
-/** A child session's tool set (T31): the canonical names it may use, and the gate. */
-export interface ChildTools {
-  /** Applied to each custom tool (hides the others from requests). */
-  readonly wrap: (tool: ToolDefinition) => ToolDefinition;
-  /** Runs before the permission gate. */
-  readonly gate: ExtensionFactory;
-}
 
 export interface RuntimeSpec {
   readonly options: RegistryOptions;
@@ -60,8 +51,8 @@ export interface RuntimeSpec {
   /** The Auto mode reviewer decided a call (T46): its item shows the decision. */
   readonly reviewed?: (toolCallId: string, review: ToolReview) => void;
   readonly log: (line: string) => void;
-  /** Set for a subagent's session. */
-  readonly child?: ChildTools;
+  /** Canonical tools allowed to this child. Its declarations, gate and reminders share this set. */
+  readonly childTools?: ReadonlySet<string>;
   /** The extension packages' Pi extension entries to load (T40). */
   readonly extensions?: readonly string[];
 }
@@ -94,6 +85,10 @@ export async function createSessionRuntime(
                 settingsManager.getImageAutoResize(),
                 options.memoryBridge ? memory.searched : undefined,
                 harness.tools(),
+                options.workspaceCapabilities,
+                options.workspacePreparation,
+                options.checkoutNodePreparation,
+                options.projectToolchains,
               ),
               spec.conservative,
               canonical,
@@ -101,9 +96,14 @@ export async function createSessionRuntime(
             batches,
           )
         : { tools: PI_NATIVE_TOOLS };
-    const { child } = spec;
-    if (child !== undefined && 'customTools' in sessionTools) {
-      sessionTools = { ...sessionTools, customTools: sessionTools.customTools.map(child.wrap) };
+    const { childTools } = spec;
+    if (childTools !== undefined && 'customTools' in sessionTools) {
+      sessionTools = {
+        ...sessionTools,
+        customTools: sessionTools.customTools.map((tool) =>
+          hidingOthers(tool, childTools, canonical),
+        ),
+      };
     }
     // Long tool results go to the session's temporary directory (Harness Kit).
     const budget =
@@ -142,7 +142,7 @@ export async function createSessionRuntime(
           // PiArc's MCP extension replaces Pi's (T36): first, so its tools are registered
           // before the gates prune them and its servers' notes are ready for the system prompt.
           ...(spec.mcp === undefined ? [] : [spec.mcp.extension]),
-          ...(child === undefined ? [] : [child.gate]),
+          ...(childTools === undefined ? [] : [toolGate(childTools, canonical)]),
           ...(tools.kind === 'core'
             ? [
                 policyGate(
@@ -167,7 +167,7 @@ export async function createSessionRuntime(
           interruptedContext,
           selectedInputContext,
           memory.extension,
-          ...(tools.kind === 'core' ? harness.extensions() : []),
+          ...(tools.kind === 'core' ? harness.extensions(childTools) : []),
         ],
         // Extension tools (MCP, project extensions) run under the same batches.
         extensionsOverride: (result) => batches.wrapExtensions(result),

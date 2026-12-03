@@ -44,6 +44,9 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "missing_git": { "type": "boolean", "description": "Use an empty command PATH and empty machine installation inventory for Git handoff." },
+        "missing_node": { "type": "boolean", "description": "Use the macOS system-only project command path." },
+        "fixture_node": { "type": "boolean", "description": "Expose the pinned Node build in the isolated project command environment." },
         "files": {
           "description": "Initial files: relative path (forward slashes) to UTF-8 content.",
           "type": "object",
@@ -1247,6 +1250,16 @@
             "branches": {
               "type": ["array", "null"]
             }
+          }
+        },
+        "decide_preparation": {
+          "description": "Supply the desktop decision for the exact latest Core-owned plan.",
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["decision"],
+          "properties": {
+            "session": { "$ref": "#/$defs/label" },
+            "decision": { "enum": ["approve", "decline", "reconsider"] }
           }
         },
         "check_files": {

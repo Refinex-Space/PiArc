@@ -148,6 +148,7 @@ impl Request {
             .session_call_within::<M>(&self.id, params, MOVE_TIMEOUT)
             .await
             .map_err(host_error)?;
+        self.tool_io.invalidate_preparation(&self.id.0);
         self.tool_io.reset_file_states(&self.id.0);
         self.tool_io
             .set_initial_mode(&self.id.0, rewound.permission_mode)

@@ -1,0 +1,5 @@
+id: recovery-missing-command
+steps:
+  - tool_calls:
+      - {id: missing-program, name: Bash, input: {command: 'piarc_missing_h06_fixture'}}
+  - text: 'The executable needs checking.'

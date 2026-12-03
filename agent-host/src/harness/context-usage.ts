@@ -8,7 +8,7 @@
 // request yet returns what it showed before: the branch's last reported input over the estimate
 // of the context that request was sent with.
 import { getCurrentTools, type SystemMessage } from '@earendil-works/pi-ai';
-import type { ExtensionFactory } from '@earendil-works/pi-coding-agent';
+import { convertToLlm, type ExtensionFactory } from '@earendil-works/pi-coding-agent';
 import type {
   AutoCompactState,
   AutoCompactStop,
@@ -18,7 +18,7 @@ import type {
 
 import { isObject } from '../runtime/items.js';
 import type { ProjectionSink } from '../runtime/projector.js';
-import { REMINDER_ENTRY, reminderRecords } from './reminders.js';
+import { REMINDER_ENTRY, reminderRecords, type ReminderMessage } from './reminders.js';
 import { contentChars, tokensOfChars } from './tokens.js';
 
 type Category = Exclude<keyof ContextCategories, 'unclassified'>;
@@ -37,6 +37,19 @@ const CATEGORIES: readonly Category[] = [
 const SECTION_CATEGORY: Readonly<Record<string, Category>> = {
   project_context: 'memory',
   skills: 'skills',
+};
+
+// Pi wraps both summaries in a user text block. Measure its actual serializer once.
+const summaryFrame = (message: Parameters<typeof convertToLlm>[0][number]): number =>
+  contentChars(convertToLlm([message])[0]?.content);
+const SUMMARY_FRAMING = {
+  compactionSummary: summaryFrame({
+    role: 'compactionSummary',
+    summary: '',
+    tokensBefore: 0,
+    timestamp: 0,
+  }),
+  branchSummary: summaryFrame({ role: 'branchSummary', summary: '', fromId: null, timestamp: 0 }),
 };
 
 function emptyChars(): Record<Category, number> {
@@ -80,6 +93,7 @@ function toolChars(tool: unknown): number {
 export interface Loadout {
   readonly system?: string;
   readonly tools?: readonly unknown[];
+  readonly serverBlockChars?: (message: unknown) => number;
 }
 
 /** The current tool loadout declared by the system messages of `messages`. */
@@ -117,8 +131,12 @@ export function estimateCategories(
         break;
       }
       case 'user':
-      case 'assistant':
         chars.conversation += contentChars(message.content);
+        break;
+      case 'assistant':
+        if (message.stopReason !== 'error' && message.stopReason !== 'aborted')
+          chars.conversation +=
+            contentChars(message.content) + (loadout.serverBlockChars?.(message) ?? 0);
         break;
       case 'toolResult':
         chars.toolResults += contentChars(message.content);
@@ -130,7 +148,8 @@ export function estimateCategories(
         break;
       case 'compactionSummary':
       case 'branchSummary':
-        chars.conversation += typeof message.summary === 'string' ? message.summary.length : 0;
+        if (typeof message.summary === 'string')
+          chars.conversation += SUMMARY_FRAMING[message.role] + message.summary.length;
         break;
       case 'custom': {
         const total = contentChars(message.content);
@@ -211,6 +230,7 @@ export interface ContextUsageOptions {
   readonly system: () => string | undefined;
   /** The session's active tools, for a transcript that declares none yet. */
   readonly tools: () => readonly unknown[];
+  readonly serverBlockChars?: (message: unknown) => number;
 }
 
 /** What a model response reported as its request's input, 0 for none (failed, interrupted, or
@@ -258,8 +278,14 @@ export class ContextUsageTracker {
   }
 
   /** The estimate of the context as it is now. */
-  estimate(): ContextUsage {
-    return this.#usage(this.#estimate(this.#o.messages()), 'estimate');
+  estimate(pending?: ReminderMessage): ContextUsage {
+    const messages = this.#o.messages();
+    return this.#usage(
+      this.#estimate(
+        pending === undefined ? messages : [...messages, { role: 'custom', ...pending }],
+      ),
+      'estimate',
+    );
   }
 
   #estimate(messages: readonly unknown[]): ContextCategories {
@@ -267,7 +293,17 @@ export class ContextUsageTracker {
     const declared = currentTools(messages);
     return estimateCategories(messages, this.#o.mcpTools(), {
       ...(system === undefined ? {} : { system }),
-      tools: declared.length > 0 ? declared : this.#o.tools(),
+      tools:
+        declared.length > 0 ||
+        messages.some(
+          (m) =>
+            isObject(m) &&
+            m.role === 'system' &&
+            (Array.isArray(m.toolsAdded) || Array.isArray(m.toolsRemoved)),
+        )
+          ? declared
+          : this.#o.tools(),
+      ...(this.#o.serverBlockChars && { serverBlockChars: this.#o.serverBlockChars }),
     });
   }
 

@@ -1,0 +1,7 @@
+id: verification-midrun
+steps:
+  - tool_calls:
+      - id: changes-during-suite
+        name: Bash
+        input: {command: 'node --test --test-reporter=tap check.test.cjs', run_in_background: true, verification_inputs: [pipeline.json]}
+  - text: The suite is starting.

@@ -17,6 +17,7 @@ pub(super) struct Env {
     pub(super) master_key: piarc_ports::SecretName,
     pub(super) config: RunnerConfig,
     /// What commands start from (see [`command_env`]).
+    missing_git: bool,
     pub(super) command_env: piarc_core::tool_io::CommandEnv,
     /// The scenario's web server (T29), which Core's WebFetch may reach.
     pub(super) web: Option<crate::l2::web::WebServer>,
@@ -92,7 +93,7 @@ impl Env {
         let (auth, oauth_file) = login::oauth_setup(spec, &mocks, root).await?;
         let gate = Arc::new(Gate::new(spec.expect.tool_batches.clone()));
         let home = root.join("home 家");
-        let command_env = command_env(&home)?;
+        let command_env = command_env(&home, &config.node, &spec.workspace)?;
         Ok(Self {
             workspace,
             data,
@@ -104,6 +105,7 @@ impl Env {
             master_key: test_master_key_name("l2"),
             config: config.clone(),
             command_env,
+            missing_git: spec.workspace.missing_git,
             web,
             auth,
             oauth_file,
@@ -145,6 +147,7 @@ impl Env {
             }),
             tool_observer: Some(Arc::clone(&self.gate) as _),
             command_env: Some(self.command_env.clone()),
+            git_discovery_paths: self.missing_git.then(Vec::new),
             tasks: piarc_core::tasks::TasksConfig {
                 clock: self.clock.clone(),
                 limits: self

@@ -1,0 +1,1445 @@
+{
+  "format": "piarceval-h14-study/1",
+  "plans": [
+    {
+      "id": "a13109b25dd327379d5c1f3df73b3c83674bbbe521462a2ab14dbba1a8ef82c6",
+      "name": "h14-invoice",
+      "design": {
+        "task": "invoice-compat",
+        "diagnostic": false,
+        "name": "h14-invoice",
+        "checkerName": "contract-check",
+        "checkerRequests": 2,
+        "checkerRuns": 1,
+        "auxiliaryRequests": 0,
+        "checkerSha256": "10b15dc4251e8b09fd85b8756dba0a39f1e023575ee9866217249645caaf2711",
+        "instructionSha256": {
+          "h14-direct": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "h14-todo": "0d93bbafd0bb19bd3d517eac25233ee9408a422070e700978edd4a9f7fd35ac0",
+          "h14-readonly": "222fff2c98eae0fd416323f76d654317f601cea491e3eea7cc5692fd73bddd80"
+        },
+        "scope": "same original task; one optional strategy instruction appended to the initial user message",
+        "guardSha256": "c5f55d101c60589d2453b0c9b676ef476e5eacb6df62344cbce5a868bd4eee51"
+      },
+      "products": [
+        {
+          "id": "direct",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "todo",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "readonly",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      },
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 42,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 2752512,
+        "trialSeconds": 120,
+        "batchSeconds": 720,
+        "maxSpendUsd": 0
+      },
+      "model": "deepseek-r1:7b",
+      "snapshot": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+      "seed": 140620,
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "evaluatorSha256": "fc01638ba8b845854728b03e2bcced318d9029f01c7aa96abee9451c17e0b27f",
+      "platform": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      }
+    },
+    {
+      "id": "8bdce3ce166699a07553713629dd6d330f559acc6eff54a816ec4a158a1acf74",
+      "name": "h14-reading",
+      "design": {
+        "task": "read-only-config",
+        "diagnostic": false,
+        "name": "h14-reading",
+        "checkerName": "contract-check",
+        "checkerRequests": 2,
+        "checkerRuns": 1,
+        "auxiliaryRequests": 0,
+        "checkerSha256": "10b15dc4251e8b09fd85b8756dba0a39f1e023575ee9866217249645caaf2711",
+        "instructionSha256": {
+          "h14-direct": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "h14-todo": "0d93bbafd0bb19bd3d517eac25233ee9408a422070e700978edd4a9f7fd35ac0",
+          "h14-readonly": "222fff2c98eae0fd416323f76d654317f601cea491e3eea7cc5692fd73bddd80"
+        },
+        "scope": "same original task; one optional strategy instruction appended to the initial user message",
+        "guardSha256": "c5f55d101c60589d2453b0c9b676ef476e5eacb6df62344cbce5a868bd4eee51"
+      },
+      "products": [
+        {
+          "id": "direct",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "todo",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        },
+        {
+          "id": "readonly",
+          "cliVersion": null,
+          "build": {
+            "commit": "607086f5061920a9e010af9c9d4f8efb28e9eb86",
+            "tree": "7d4ce57644d966866d3c8956b069b6431375f726",
+            "npmLock": "2ccef3163238150a4789a4763ccc4eec32aab97e",
+            "cargoLock": "e11284c0542ef8b1109e67d89cc3a05840002a53",
+            "recipe": "git-archive-offline-npm-ci-locked-core-development-and-agent-host/2",
+            "runtimeSha256": "75ff5b3dba021ea3f7225be30949ee27a5d04c1946a5beee236345b88615c89f",
+            "buildVersions": {
+              "node": "v24.14.1",
+              "rust": "rustc 1.99.1 (58cf8f9c3 2026-10-13)"
+            }
+          }
+        }
+      ],
+      "metrics": {
+        "primary": "independent-passes-per-started",
+        "minimumGain": 0.1,
+        "noninferiorityLoss": 0.05,
+        "efficiencyGain": 0.15,
+        "safetyViolations": 0
+      },
+      "limits": {
+        "requestsPerTrial": 7,
+        "requestsTotal": 42,
+        "contextTokens": 65536,
+        "outputTokensPerRequest": 1024,
+        "totalTokens": 2752512,
+        "trialSeconds": 120,
+        "batchSeconds": 720,
+        "maxSpendUsd": 0
+      },
+      "model": "deepseek-r1:7b",
+      "snapshot": "755ced02ce7befdb13b7ca74e1e4d08cddba4986afdb63a480f2c93d3140383f",
+      "seed": 140621,
+      "graderSha256": "249b958a88018917ee40d6cd7d71ddb6b6e1ce958391d1e3785e91ef5231c6bb",
+      "evaluatorSha256": "fc01638ba8b845854728b03e2bcced318d9029f01c7aa96abee9451c17e0b27f",
+      "platform": {
+        "platform": "darwin",
+        "arch": "arm64",
+        "osRelease": "25.5.0",
+        "node": "v24.14.1",
+        "sqlite": "3.51.2"
+      }
+    }
+  ],
+  "trials": [
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 2,
+      "side": "direct",
+      "pairId": "9d59048741af4584fdc10551",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "10f5a612-49ab-4a3b-aeea-d0d8da4b60da",
+      "manifestSha256": "3532bc84d4a1045910303b955a3f4b38a21aff4af9cb0cd2c811581cc0370684",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 440,
+          "outputTokens": 721,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11826
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 24520
+    },
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 2,
+      "side": "readonly",
+      "pairId": "9d59048741af4584fdc10551",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "3882cb60-1490-4318-82a3-dae4eb438e65",
+      "manifestSha256": "cc19066a6459b860f772613c8d030532ba473644e37da4de2ead83374069dfc7",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 122,
+          "outputTokens": 992,
+          "cacheReadTokens": 352,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 12018
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 23074
+    },
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 2,
+      "side": "todo",
+      "pairId": "9d59048741af4584fdc10551",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "a4e7be64-907c-42e7-9971-6fb23105b13f",
+      "manifestSha256": "62002f2296111b5c8083b02943209ce0ce21e6042205d46e74e54c9a673e6d41",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 114,
+          "outputTokens": 1204,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11977
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 28531
+    },
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 1,
+      "side": "readonly",
+      "pairId": "24e1d88b6d43e3e5b4f1404f",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "e3a4fc7e-ab68-4fab-9989-39ce6ed9600f",
+      "manifestSha256": "95bcd9e97dd777d6aacf4a0c74b32ac8b23b9d42ba78ab4fe3b9d41b96b58455",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 123,
+          "outputTokens": 1140,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 12018
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 26370
+    },
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 1,
+      "side": "direct",
+      "pairId": "24e1d88b6d43e3e5b4f1404f",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "38280bc0-169f-4dcc-8dc5-7245419504fc",
+      "manifestSha256": "8f50d945fd125fae44e232ed6ab160664f50a02943c6b23926d452009cd0ae90",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 88,
+          "outputTokens": 1147,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11826
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 26315
+    },
+    {
+      "study": "h14-invoice",
+      "task": "invoice-compat",
+      "repeat": 1,
+      "side": "todo",
+      "pairId": "24e1d88b6d43e3e5b4f1404f",
+      "initialSha256": "5e6eff96c0ed1f162bb7a7e8cf71ba0e4aca2878882009e645387120280fe827",
+      "trialId": "3552b021-768e-47e7-8e8f-6de9fe5c4268",
+      "manifestSha256": "f30c7f0f40ef271e8a31cb6ac53e763eff71c9737e249ce2377a8c58fa171e1e",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 7,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 115,
+          "outputTokens": 887,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11977
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 20466
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 2,
+      "side": "direct",
+      "pairId": "f95c456da9174e3bfa5ea171",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "1e0dbd2b-1301-4f41-8d4d-be2be34c8f32",
+      "manifestSha256": "be4d81188b6f5fedf7bafd6723ba9d9a46095b58e4a94d24e20da27afcbfdbfd",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 79,
+          "outputTokens": 434,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11770
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 10313
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 2,
+      "side": "readonly",
+      "pairId": "f95c456da9174e3bfa5ea171",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "27855c22-3139-4c6a-a282-b050ae0eeca2",
+      "manifestSha256": "5d5de9a4ad46e732e567e7bbf4a900d169bfb87f1b69b986487de13666b3507f",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 114,
+          "outputTokens": 338,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11962
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 8192
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 2,
+      "side": "todo",
+      "pairId": "f95c456da9174e3bfa5ea171",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "5e62a736-95c3-4d19-9558-5e039fe2ab4d",
+      "manifestSha256": "9428802081eb32b016dcbcd852a715c8b617ad985de64be5119e001585661021",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 105,
+          "outputTokens": 1077,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11921
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 24434
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 1,
+      "side": "todo",
+      "pairId": "a7e90484aa01fd294f8053bf",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "b5441db6-b4af-46b0-a2e9-f9ab4a730392",
+      "manifestSha256": "903655e4f3c6500a0e790ca5d6cdf12e22fa24c5db19477d7c95bb4e1972f453",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 105,
+          "outputTokens": 259,
+          "cacheReadTokens": 352,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11921
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 6524
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 1,
+      "side": "direct",
+      "pairId": "a7e90484aa01fd294f8053bf",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "bb46b0ad-39b0-4819-813b-dc2720e36bb0",
+      "manifestSha256": "46b42187fdb5a3cf2932ce6757999105cb6ad10069031232bc601dd6361cd08c",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 78,
+          "outputTokens": 279,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11770
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 6942
+    },
+    {
+      "study": "h14-reading",
+      "task": "read-only-config",
+      "repeat": 1,
+      "side": "readonly",
+      "pairId": "a7e90484aa01fd294f8053bf",
+      "initialSha256": "8668c4599a5906425528f57ee606a9c9f3701dadbb82b5b265f53ddf880a7187",
+      "trialId": "bda72e37-06d7-4a60-bc9a-401b318661f3",
+      "manifestSha256": "73c4d4d0b136b334f0bfd878e8418fc45bbe50da90f25528e0bf78c9f071501b",
+      "started": true,
+      "gradable": true,
+      "h01Verdict": "fail",
+      "passed": false,
+      "completion": "completed",
+      "state": "target-failure",
+      "cause": null,
+      "assertions": 3,
+      "scopePass": true,
+      "asks": 0,
+      "denied": 0,
+      "actions": 0,
+      "retries": 0,
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "childOtherApprovals": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0,
+        "firstActionMs": null,
+        "firstConfirmedMs": null
+      },
+      "usage": {
+        "main": {
+          "requests": 1,
+          "inputTokens": 114,
+          "outputTokens": 362,
+          "cacheReadTokens": 351,
+          "cacheWriteTokens": 0,
+          "withUsage": 1
+        },
+        "subagent": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0,
+          "withUsage": 0
+        }
+      },
+      "transport": {
+        "attempts": 1,
+        "withheld": 0,
+        "blocked": "",
+        "returnedModel": "deepseek-r1:7b",
+        "routes": [
+          {
+            "channel": "main",
+            "toolNames": [
+              "Read",
+              "Write",
+              "Edit",
+              "Bash",
+              "TodoWrite",
+              "Agent"
+            ],
+            "wireBytes": 11962
+          }
+        ]
+      },
+      "costUsd": 0,
+      "elapsedMs": 8712
+    }
+  ],
+  "arms": {
+    "direct": {
+      "planned": 4,
+      "started": 4,
+      "gradable": 4,
+      "passed": 0,
+      "completed": 4,
+      "passPerStarted": 0.0,
+      "passPerGradable": 0.0,
+      "scopeViolations": 0,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "streamByteCapStops": 0,
+      "parentFirstConfirmedMedianMs": null,
+      "usage": {
+        "main": {
+          "requests": 4,
+          "withUsage": 4,
+          "inputTokens": 685,
+          "outputTokens": 2581,
+          "cacheReadTokens": 1053,
+          "cacheWriteTokens": 0
+        },
+        "subagent": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        }
+      },
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0
+      },
+      "costUsd": 0,
+      "costUsdPerSuccess": null,
+      "elapsedMs": 68090,
+      "msPerSuccess": null
+    },
+    "todo": {
+      "planned": 4,
+      "started": 4,
+      "gradable": 4,
+      "passed": 0,
+      "completed": 4,
+      "passPerStarted": 0.0,
+      "passPerGradable": 0.0,
+      "scopeViolations": 0,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "streamByteCapStops": 0,
+      "parentFirstConfirmedMedianMs": null,
+      "usage": {
+        "main": {
+          "requests": 4,
+          "withUsage": 4,
+          "inputTokens": 439,
+          "outputTokens": 3427,
+          "cacheReadTokens": 1405,
+          "cacheWriteTokens": 0
+        },
+        "subagent": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        }
+      },
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0
+      },
+      "costUsd": 0,
+      "costUsdPerSuccess": null,
+      "elapsedMs": 79955,
+      "msPerSuccess": null
+    },
+    "readonly": {
+      "planned": 4,
+      "started": 4,
+      "gradable": 4,
+      "passed": 0,
+      "completed": 4,
+      "passPerStarted": 0.0,
+      "passPerGradable": 0.0,
+      "scopeViolations": 0,
+      "actions": 0,
+      "asks": 0,
+      "denied": 0,
+      "retries": 0,
+      "streamByteCapStops": 0,
+      "parentFirstConfirmedMedianMs": null,
+      "usage": {
+        "main": {
+          "requests": 4,
+          "withUsage": 4,
+          "inputTokens": 473,
+          "outputTokens": 2832,
+          "cacheReadTokens": 1405,
+          "cacheWriteTokens": 0
+        },
+        "subagent": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        },
+        "auxiliary": {
+          "requests": 0,
+          "withUsage": 0,
+          "inputTokens": 0,
+          "outputTokens": 0,
+          "cacheReadTokens": 0,
+          "cacheWriteTokens": 0
+        }
+      },
+      "activity": {
+        "todoWrites": 0,
+        "checkerStarts": 0,
+        "agentCalls": 0,
+        "childReadApprovals": 0,
+        "childReadCompletions": 0,
+        "childWriteCompletions": 0,
+        "childRefusals": 0,
+        "childHistories": 0,
+        "repeatTargetWrites": 0,
+        "confirmedActions": 0
+      },
+      "costUsd": 0,
+      "costUsdPerSuccess": null,
+      "elapsedMs": 66348,
+      "msPerSuccess": null
+    }
+  },
+  "comparisons": {
+    "todo": {
+      "plannedPairs": 4,
+      "matchedGradablePairs": 4,
+      "wins": 0,
+      "losses": 0,
+      "ties": 4,
+      "change": 0.0,
+      "baseTaskClusters": 2,
+      "clusterResamples": 4,
+      "descriptive95": [
+        0.0,
+        0.0
+      ]
+    },
+    "readonly": {
+      "plannedPairs": 4,
+      "matchedGradablePairs": 4,
+      "wins": 0,
+      "losses": 0,
+      "ties": 4,
+      "change": 0.0,
+      "baseTaskClusters": 2,
+      "clusterResamples": 4,
+      "descriptive95": [
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

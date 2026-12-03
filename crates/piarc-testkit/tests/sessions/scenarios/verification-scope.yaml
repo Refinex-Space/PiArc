@@ -1,0 +1,6 @@
+id: verification-scope
+steps:
+  - tool_calls:
+      - {id: excluded-input, name: Bash, input: {command: 'node --test --test-reporter=tap check.test.cjs', verification_inputs: [private.json]}}
+      - {id: admitted-input, name: Bash, input: {command: 'node --test --test-reporter=tap check.test.cjs', verification_inputs: [pipeline.json]}}
+  - text: Recorded both scopes.

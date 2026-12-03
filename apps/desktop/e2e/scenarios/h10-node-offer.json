@@ -1,0 +1,15 @@
+{
+  "id": "h10-node-offer",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "offer-node",
+          "name": "PrepareWorkspace",
+          "input": { "action": "installNode", "purpose": "Run the project test" }
+        }
+      ]
+    },
+    { "text": "The preparation result reached the original session." }
+  ]
+}

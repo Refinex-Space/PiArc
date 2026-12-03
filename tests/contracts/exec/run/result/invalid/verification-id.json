@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": 25,
+  "result": {
+    "exitCode": 0,
+    "killed": false,
+    "verificationId": 31
+  }
+}

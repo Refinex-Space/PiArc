@@ -139,6 +139,9 @@ pub struct FileStat {
     /// range and the content has not changed since (the earlier result still holds).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unchanged: Option<bool>,
+    /// The initial read probe recovered from an observed transient OS error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<crate::recovery::RecoveryDecision>,
 }
 
 /// How `fs/read` returns the content.

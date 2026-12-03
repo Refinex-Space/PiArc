@@ -1,0 +1,4 @@
+id: verification-child
+steps:
+  - tool_calls: [{id: child-owned, name: Bash, input: {command: 'echo observed'}}]
+  - text: Child done.

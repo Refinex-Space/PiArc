@@ -1,0 +1,6 @@
+id: verification-reuse
+steps:
+  - tool_calls: [{id: repeated, name: Bash, input: {command: 'node --test --test-reporter=tap check.test.cjs'}}]
+  - text: First observation.
+  - tool_calls: [{id: repeated, name: Bash, input: {command: 'node --test --test-reporter=tap check.test.cjs'}}]
+  - text: Second observation.

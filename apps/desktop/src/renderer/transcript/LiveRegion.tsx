@@ -12,6 +12,7 @@ import { LIVE_ANNOUNCE } from './constants.js';
 import { ThrottledAnnouncer, type AnnouncerClock } from './live-announcer.js';
 import { ERROR_TITLE } from './rows/status.js';
 import { targetOf } from './rows/summary.js';
+import { verificationHeadline } from './rows/VerificationReceipt.js';
 import { useShownRowIds, useTranscriptView, useTurn } from './services.js';
 
 type Translate = (id: MessageId, values?: Record<string, string | number>) => string;
@@ -88,6 +89,31 @@ export function LiveRegion({ clock }: { readonly clock?: AnnouncerClock }) {
   const announcer = useRef<ThrottledAnnouncer | null>(null);
   announcer.current ??= new ThrottledAnnouncer(setText, clock);
   useEffect(() => () => announcer.current?.dispose(), []);
+  useEffect(() => {
+    const running = new Set(
+      transcript
+        .verificationRows()
+        .flatMap(({ fact }) => (fact.taskId && fact.status === 'running' ? [fact.attemptId] : [])),
+    );
+    return transcript.subscribeChanges((ids) => {
+      for (const id of ids) {
+        const row = transcript.row(id);
+        if (row?.kind !== 'item' || row.item.type !== 'commandExecution' || !row.receipt) continue;
+        const { fact, unavailable } = row.receipt;
+        if (!fact.taskId || unavailable) continue;
+        if (fact.status === 'running') running.add(fact.attemptId);
+        else if (running.delete(fact.attemptId)) {
+          const command = row.item.command;
+          announcer.current?.progress(() =>
+            t('verification.live', {
+              outcome: t(verificationHeadline(fact)),
+              command: excerpt(command),
+            }),
+          );
+        }
+      }
+    });
+  }, [t, transcript]);
   useEffect(() => {
     if (!turn.running) return;
     // Streaming text lives in the store. A delta only schedules a read: counting and

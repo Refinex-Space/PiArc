@@ -1,0 +1,7 @@
+id: h09-own-turn
+steps:
+  - tool_calls:
+      - {id: offer-while-working, name: PrepareWorkspace, input: {action: gitInit, purpose: Track the draft when this turn finishes}}
+      - {id: hold, name: Bash, input: {command: 'while [ ! -f go ]; do sleep 0.05; done; echo go'}}
+  - text: The independent work finished.
+  - text: The decision reached the original task.

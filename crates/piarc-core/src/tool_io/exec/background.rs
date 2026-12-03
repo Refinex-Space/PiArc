@@ -30,8 +30,12 @@ use crate::tool_io::lock;
 /// How a command's exit code is read.
 #[derive(Debug, Clone)]
 pub(in crate::tool_io) struct Judge {
+    /// Keeps the approved ordinary process's adapter alive through foreground-to-background promotion.
+    pub _route: Option<Arc<piarc_sandbox::proxy::NetworkProxy>>,
     pub shell: ExecShell,
     pub command: String,
+    pub attempt: Option<crate::tool_io::verification::Attempt>,
+    pub report: Option<crate::tool_io::verification::node::Selected>,
 }
 
 impl Judge {
@@ -94,6 +98,7 @@ pub(super) async fn consume(
     mut rx: mpsc::Receiver<OutputChunk>,
     mut switch: Option<oneshot::Receiver<Switch>>,
     mut sink: Sink,
+    report: Option<crate::tool_io::verification::node::Selected>,
 ) -> Option<OutputCapture> {
     loop {
         let chunk = if let Some(pending) = switch.as_mut() {
@@ -111,16 +116,25 @@ pub(super) async fn consume(
         } else {
             rx.recv().await
         };
-        let Some(chunk) = chunk else {
+        let Some(mut chunk) = chunk else {
+            if let Some(report) = &report {
+                let tail = report.remaining();
+                if !tail.is_empty() {
+                    sink.push(OutputChunk {
+                        stream: Stream::Stderr,
+                        bytes: tail,
+                    });
+                }
+            }
             break;
         };
-        match &mut sink {
-            Sink::Foreground { capture, display } => {
-                capture.push(chunk.stream, &chunk.bytes);
-                display.push(chunk.stream, chunk.bytes);
+        if let Some(report) = &report {
+            chunk.bytes = report.filter(chunk.stream, chunk.bytes);
+            if chunk.bytes.is_empty() {
+                continue;
             }
-            Sink::Background(feed) => feed.push(chunk.stream, &chunk.bytes),
         }
+        sink.push(chunk);
     }
     match sink {
         Sink::Foreground { capture, display } => {
@@ -131,6 +145,18 @@ pub(super) async fn consume(
             let lines = lock(&feed.log).finish();
             feed.tell(lines);
             None
+        }
+    }
+}
+
+impl Sink {
+    fn push(&mut self, chunk: OutputChunk) {
+        match self {
+            Sink::Foreground { capture, display } => {
+                capture.push(chunk.stream, &chunk.bytes);
+                display.push(chunk.stream, chunk.bytes);
+            }
+            Sink::Background(feed) => feed.push(chunk.stream, &chunk.bytes),
         }
     }
 }
@@ -217,7 +243,12 @@ pub(in crate::tool_io) fn start_task(
         task_id: reserved.task_id.clone(),
         monitor,
     };
-    let consumer = tokio::spawn(consume(rx, None, Sink::Background(feed)));
+    let consumer = tokio::spawn(consume(
+        rx,
+        None,
+        Sink::Background(feed),
+        judge.report.clone(),
+    ));
     let runner = runner.clone();
     let started = Arc::new(std::sync::OnceLock::new());
     tasks.set_tree(
@@ -259,6 +290,34 @@ pub(super) fn watch_to_end(
                 ..Ended::default()
             },
         };
-        tasks.ended(&task_id, ended);
+        if let Some(attempt) = judge.attempt {
+            let current = attempt.end_inputs().await;
+            tasks.ended_with(&task_id, ended, |task| {
+                use piarc_protocol::tasks::TaskStatus;
+                use piarc_protocol::verification::VerificationStatus as Status;
+                let status = match task.status {
+                    TaskStatus::Completed => Status::Succeeded,
+                    TaskStatus::Failed if task.exit_code.is_none() && task.signal.is_none() => {
+                        Status::Unknown
+                    }
+                    TaskStatus::Failed => Status::Failed,
+                    _ => Status::Interrupted,
+                };
+                let write = current.and_then(|stamp| {
+                    attempt.finish_command(
+                        status,
+                        task.exit_code,
+                        task.signal,
+                        Some(&task_id),
+                        stamp,
+                    )
+                });
+                if let Err(error) = write {
+                    tracing::error!(%error,"could not record background verification");
+                }
+            });
+        } else {
+            tasks.ended(&task_id, ended);
+        }
     });
 }

@@ -269,10 +269,10 @@ impl ToolIo {
             ));
         }
         let (registry_key, s) = self.server_scope(caller)?;
-        let check_run = || -> Result<(),ErrorObject> {
+        let check_run = || -> Result<(), ErrorObject> {
             if let Some(agent) = &request.agent {
-                let session=self.session(caller)?;
-                if !lock(&session.running).get(&format!("browser:{}",agent.tool_call_id)).is_some_and(|token|!token.is_cancelled()){
+                let session = self.session(caller)?;
+                if !session.browser_call_running(&agent.tool_call_id) {
                     return Err(refused_start(&request.name));
                 }
             }
@@ -502,6 +502,9 @@ impl ToolIo {
             timeout: None,
         };
         let judge = Judge {
+            _route: None,
+            attempt: None,
+            report: None,
             shell: ExecShell::Bash,
             command,
         };

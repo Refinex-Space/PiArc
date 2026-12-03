@@ -18,6 +18,8 @@ use super::{ToolIo, lock, policy, to_value};
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WebConfig {
     pub limits: FetchLimits,
+    /// Synthetic HTTPS origin and CA for development tests. Product metadata stays locked.
+    pub toolchain_fixture: Option<(String, Vec<u8>)>,
     /// Hosts and address ranges reachable although not public (`piarc_web::Allowlist`); the
     /// test HTTP servers of L2 and L4 are admitted through it. Not read from project settings:
     /// a repository must not open the user's network to its own commands.

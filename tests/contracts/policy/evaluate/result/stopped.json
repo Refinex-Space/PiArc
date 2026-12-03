@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "result": {
+    "allowed": false,
+    "reason": "This operation was denied.",
+    "recovery": {
+      "delivery": "notDispatched",
+      "reason": "userDenied",
+      "action": "stop",
+      "inputId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

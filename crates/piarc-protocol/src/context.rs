@@ -57,6 +57,8 @@ pub enum ReminderType {
     /// The agent changed front-end files a running development server serves: look at the
     /// page (ADR-0092 rule 6, `autoVerify`).
     BrowserVerify,
+    /// Core outcome of a user-decided preparation.
+    PreparationResult,
     /// The session's browser changed between the agent's calls (design addendum B2.7.3): the
     /// user took a Space over or handed it back, or pages moved on. Environment state, not
     /// instructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].

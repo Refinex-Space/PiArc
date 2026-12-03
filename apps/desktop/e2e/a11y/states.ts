@@ -30,6 +30,31 @@ export type A11yState =
   | (Base & { readonly area: 'row'; readonly row: string });
 
 export const A11Y_STATES = [
+  {
+    id: 'state:verification-receipt',
+    area: 'state',
+    note: 'An expanded Core verification result with source and scope in completed work',
+  },
+  {
+    id: 'approval:git-handoff',
+    area: 'approval',
+    note: 'Manual system Git setup and an explicit recheck in the current checkout',
+  },
+  {
+    id: 'approval:project-wheel',
+    area: 'approval',
+    note: 'Local wheel, project interpreter, integrity and destination before native consent',
+  },
+  {
+    id: 'approval:node-preparation',
+    area: 'approval',
+    note: 'Scoped Node installation, including distribution identity and verification details',
+  },
+  {
+    id: 'approval:preparation',
+    area: 'approval',
+    note: 'Idle session with a scoped Git initialization proposal',
+  },
   // Windows.
   { id: 'window:welcome', area: 'window', note: 'main window without a workspace' },
   { id: 'state:composer-add', area: 'state', note: 'Grouped composer actions' },

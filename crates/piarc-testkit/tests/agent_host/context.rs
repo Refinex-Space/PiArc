@@ -8,8 +8,12 @@
 use std::io::Write;
 
 use piarc_core::agent_host::{HostEvent, HostSupervisor};
-use piarc_protocol::context::{ReminderType, SessionRemind, SessionRemindParams};
-use piarc_protocol::session::{SessionCompact, SessionCompactParams, SessionId};
+use piarc_protocol::context::{
+    ContextUsage, ReminderType, SessionGetContextUsage, SessionRemind, SessionRemindParams,
+    UsageSource,
+};
+use piarc_protocol::session::{SessionCompact, SessionCompactParams, SessionId, SessionTarget};
+use piarc_testkit::RequestRecord;
 use serde_json::{Value, json};
 
 use crate::harness::{Env, Recorder, SMALL_WINDOW_SCENARIO, open};
@@ -60,6 +64,218 @@ fn rand_id() -> u32 {
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.subsec_nanos());
     nanos ^ std::process::id()
+}
+
+const BUDGET_SCRIPT: &str = r#"
+id: small-window
+steps:
+  - tool_calls:
+      - {id: read1, name: Read, input: {path: file-1.txt, limit: 1}}
+      - {id: read2, name: Read, input: {path: file-2.txt, limit: 1}}
+      - {id: read3, name: Read, input: {path: file-3.txt, limit: 1}}
+  - text: "Three files inspected."
+  - text: "TAIL"
+  - text: "The earlier check failed. Inspect the pending result."
+  - {text: "Done.", usage: {input_tokens: 2718, cache_read_tokens: 200}}
+"#;
+
+/// Measure the strict mock's real next Anthropic request, including its frozen prefix,
+/// compacted history, retained assistant message and pending reminder. Log lengths only.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn restored_files_fit_the_full_small_window_request() {
+    let tail = "当前任务：检查 fn run() 🧪。".repeat(320);
+    let script = BUDGET_SCRIPT.replace("TAIL", &tail);
+    let env = Env::new(
+        "restore budget",
+        &[&script],
+        json!({"compaction":{"keepRecentTokens":1000}}),
+    )
+    .await;
+    for file in ["file-1.txt", "file-2.txt", "file-3.txt"] {
+        std::fs::write(env.ws[0].join(file), "x".repeat(60_000)).expect("fixture");
+    }
+    let (host, mut events, core) = env.start(&[]);
+    events
+        .until(|event| matches!(event, HostEvent::Connected { .. }))
+        .await;
+    let session = open(&host, &core, &env.cwd(0), "mock-small").await;
+    for (id, input) in [
+        ("one", "Read the three fixture files."),
+        ("two", "What is pending?"),
+    ] {
+        let turn = host.prompt(&session, id, input).await.expect("accepted");
+        assert_eq!(
+            events.turn_completed(&turn.turn_id.0).await["status"],
+            "completed"
+        );
+    }
+    let pending = "Waiting on the existing test.".repeat(72);
+    host.session_call::<SessionRemind>(
+        &session,
+        None,
+        SessionRemindParams {
+            session_id: session.clone(),
+            kind: ReminderType::BackgroundTask,
+            source: "check".into(),
+            text: pending.clone(),
+            key: None,
+            wake: false,
+        },
+    )
+    .await
+    .expect("queued");
+    let compact = host
+        .session_call::<SessionCompact>(
+            &session,
+            Some("compact"),
+            SessionCompactParams {
+                session_id: session.clone(),
+                request_id: "compact".into(),
+                instructions: None,
+            },
+        )
+        .await
+        .expect("compact accepted");
+    assert_eq!(
+        events.turn_completed(&compact.turn_id.0).await["status"],
+        "completed"
+    );
+    let estimate = current_usage(&host, &session).await;
+    println!(
+        "projected_estimate={} categories={:?}",
+        estimate.tokens, estimate.categories
+    );
+    assert_eq!(estimate.source, UsageSource::Estimate);
+    assert!(estimate.tokens < estimate.auto_compact_threshold);
+    let next = host
+        .prompt(&session, "next", "Continue.")
+        .await
+        .expect("accepted");
+    let done = events.turn_completed(&next.turn_id.0).await;
+    assert_eq!(done["status"], "completed");
+    let reported = current_usage(&host, &session).await;
+    assert_eq!(reported.source, UsageSource::Provider);
+    assert_eq!(reported.tokens, 2918);
+    check_restored_request(
+        &env.requests(SMALL_WINDOW_SCENARIO),
+        &tail,
+        &pending,
+        &estimate,
+    );
+    host.shutdown().await;
+}
+
+async fn current_usage(host: &HostSupervisor, session: &SessionId) -> ContextUsage {
+    host.session_call::<SessionGetContextUsage>(
+        session,
+        None,
+        SessionTarget {
+            session_id: session.clone(),
+        },
+    )
+    .await
+    .expect("context usage")
+}
+
+fn request_texts(body: &Value) -> Vec<&str> {
+    let messages = body["messages"].as_array().expect("messages");
+    messages
+        .iter()
+        .flat_map(|m| {
+            m["content"].as_str().into_iter().chain(
+                m["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|block| block["text"].as_str()),
+            )
+        })
+        .collect()
+}
+
+fn check_restored_request(
+    requests: &[RequestRecord],
+    tail: &str,
+    pending: &str,
+    estimate: &ContextUsage,
+) {
+    assert_eq!(requests.len(), 5, "one summary and one follow-up");
+    let before = requests[0].body_json().expect("original request");
+    let last = requests[4].body_json().expect("post-compact request");
+    assert_eq!(last["system"], before["system"]);
+    assert_eq!(last["tools"], before["tools"]);
+    let texts = request_texts(&last);
+    let count = |needle: &str| {
+        texts
+            .iter()
+            .map(|t| t.matches(needle).count())
+            .sum::<usize>()
+    };
+    for once in [
+        tail,
+        pending,
+        "The earlier check failed.",
+        "[PiArc reminder]",
+        "Continue.",
+    ] {
+        assert_eq!(
+            count(once),
+            1,
+            "expected one block for {} UTF-16 units",
+            once.encode_utf16().count()
+        );
+    }
+    let units = |text: &str| text.encode_utf16().count();
+    let system = last["system"]
+        .as_array()
+        .expect("system blocks")
+        .iter()
+        .filter_map(|b| b["text"].as_str())
+        .map(units)
+        .sum::<usize>();
+    let tools = units(&last["tools"].to_string());
+    let history = texts
+        .iter()
+        .filter(|t| !t.contains("[PiArc reminder]"))
+        .map(|t| units(t))
+        .sum::<usize>();
+    let restored = texts
+        .iter()
+        .filter(|t| t.contains("[PiArc reminder]"))
+        .map(|t| units(t))
+        .sum::<usize>();
+    let input = (system + tools + history + restored).div_ceil(4);
+    let notice = texts
+        .iter()
+        .find_map(|t| t.rsplit("\n\n").find(|part| part.ends_with(pending)))
+        .expect("queued notice on the wire");
+    let kept_chars = history - units("Continue.");
+    let fixed_messages = kept_chars + units("[PiArc reminder]\n\n") + units(notice);
+    let fixed = estimate.tokens - estimate.categories.conversation
+        + u64::try_from(fixed_messages.div_ceil(4)).expect("fixture fits");
+    println!(
+        "fixed_estimate={fixed} available={} summary_chars={} kept_tail_chars={} pending_framed_chars={} next_chars={}",
+        estimate.auto_compact_threshold - 1 - fixed,
+        kept_chars - units(tail),
+        units(tail),
+        units(notice),
+        units("Continue.")
+    );
+    println!(
+        "window=32000 output=4096 threshold=14904 system_chars={system} tools_json_chars={tools} history_and_next_chars={history} restore_and_pending_chars={restored} pending_body_chars={} wire_estimate={input} requests=5",
+        units(pending)
+    );
+    assert!(
+        input < 14_904,
+        "complete next input estimated at {input} tokens"
+    );
+    for file in ["file-1.txt", "file-2.txt", "file-3.txt"] {
+        assert!(
+            texts
+                .iter()
+                .any(|t| t.contains("[PiArc reminder]") && t.contains(file))
+        );
+    }
 }
 
 /// A started Agent Host with one `mock-small` session that has answered one prompt.

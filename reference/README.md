@@ -20,6 +20,7 @@
 | `reference/codex` | https://github.com/openai/codex | OpenAI Codex CLI / 本地编码智能体 |
 | `reference/cua` | https://github.com/trycua/cua | Cua Driver 桌面操控；PiArc Computer Use 上游 |
 | `reference/ego-lite` | https://github.com/citrolabs/ego-lite | 智能体浏览器 SDK；内置浏览器移植来源（ADR-0091） |
+| `reference/mini-swe-agent` | https://github.com/SWE-agent/mini-swe-agent | 简单编码智能体和试验预算；Harness 专项的复杂度对照 |
 | `reference/open-claude-ui` | https://github.com/Caho1/open-claude-ui | Claude 设计系统与交互物理（令牌、动效、滚动、IME） |
 | `reference/open-claudex-computer-use` | https://github.com/OpenCodexLabs/open-codex-computer-use | macOS 后台电脑操控（Swift MCP、虚拟光标） |
 | `reference/openai-skills` | https://github.com/openai/skills | OpenAI / Codex Skills 目录（上游已弃用） |

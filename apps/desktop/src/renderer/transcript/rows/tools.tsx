@@ -27,6 +27,8 @@ import { useElapsedText, useNow } from './common.js';
 import { revealBidi } from '../reveal.js';
 import { projectPath } from '../../files/file-path.js';
 import { ReviewNote } from './review.js';
+import { FoldedVerification, VerificationReceipt } from './VerificationReceipt.js';
+import { useListActions } from './list-actions.js';
 import { CommandText, DiffPill, Segments, StepRow, type StepState } from './parts.js';
 import {
   STATUS_MESSAGE,
@@ -156,6 +158,7 @@ export function ToolGroupRow({
   readonly members: readonly string[];
 }) {
   const items = useMemberItems(members);
+  const { revealVerification } = useListActions();
   const summary = summarize(items);
   const outcome = useOutcome();
   // Open while it is the running turn's newest work; folded into its summary once text follows
@@ -203,6 +206,18 @@ export function ToolGroupRow({
           <CallBody id={members[0] ?? ''} item={only} />
         )}
       </StepRow>
+      {(!expanded || only !== undefined) && (
+        <FoldedVerification
+          ids={members}
+          onSource={
+            only === undefined && revealVerification
+              ? (toolId) => {
+                  revealVerification(id, toolId);
+                }
+              : undefined
+          }
+        />
+      )}
       {only === undefined ? null : <ReadImage item={only} />}
     </div>
   );
@@ -368,6 +383,7 @@ const ToolCall = memo(function ToolCall({ id }: { readonly id: string }) {
       >
         <CallBody id={id} item={item} />
       </StepRow>
+      {row.receipt && <VerificationReceipt receipt={row.receipt} item={item} />}
       <ReadImage item={item} />
     </div>
   );
@@ -406,12 +422,15 @@ export function BashCard({
 }) {
   const { t, format } = useApp();
   const elapsedText = useElapsedText();
+  const row = useTranscriptRow(id);
+  const receipt = row?.kind === 'item' ? row.receipt : undefined;
+  const fact = receipt?.fact;
   const running = item.status === 'inProgress';
   const now = useNow(1000, running && startedAt !== undefined);
   const elapsed = startedAt === undefined ? 0 : now - startedAt;
   const execution = item.execution ?? undefined;
-  const exitCode = execution?.exitCode ?? undefined;
-  const signal = execution?.signal ?? undefined;
+  const exitCode = fact?.exitCode ?? execution?.exitCode ?? undefined;
+  const signal = fact?.signal ?? execution?.signal ?? undefined;
   const meaning = execution?.meaning ?? undefined;
   const fullOutputPath = execution?.fullOutputPath ?? undefined;
   const cwdReset = execution?.cwdReset ?? undefined;
@@ -419,20 +438,27 @@ export function BashCard({
   const task = execution?.task ?? undefined;
   const [open, setOpen] = useExpanded(id, false);
   const output = item.output ?? '';
-  const outcome = execution?.outcome ?? (item.status === 'completed' ? 'success' : 'failure');
+  const outcome =
+    fact?.status === 'failed'
+      ? 'failure'
+      : (execution?.outcome ?? (item.status === 'completed' ? 'success' : 'failure'));
   const background = task !== undefined && item.status === 'completed';
   const finished = item.status === 'completed' || item.status === 'failed';
-  const state: StepState = running
-    ? 'busy'
-    : finished
-      ? outcome === 'success'
-        ? 'done'
-        : 'failed'
-      : stepState(item.status);
+  const state: StepState =
+    running || fact?.status === 'running'
+      ? 'busy'
+      : fact?.status === 'interrupted' || fact?.status === 'unknown'
+        ? 'stopped'
+        : finished
+          ? outcome === 'success'
+            ? 'done'
+            : 'failed'
+          : stepState(item.status);
   // The outcome word: none for a success; the failure, the background or the stop otherwise.
   let stateText: string | undefined;
   if (running) stateText = undefined;
-  else if (background) stateText = t('transcript.bash.background');
+  else if (background)
+    stateText = fact?.status === 'running' || !fact ? t('transcript.bash.background') : undefined;
   else if (finished) stateText = outcome === 'success' ? undefined : t('transcript.bash.failure');
   else stateText = t(STATUS_MESSAGE[item.status]);
   const notes: ReactNode[] = [];
@@ -475,7 +501,7 @@ export function BashCard({
       data-testid="bash-card"
       data-row-id={id}
       data-status={item.status}
-      data-outcome={running ? 'running' : outcome}
+      data-outcome={running || fact?.status === 'running' ? 'running' : outcome}
     >
       <StepRow
         verb={
@@ -553,6 +579,10 @@ export function BashCard({
           )}
         </div>
       </StepRow>
+      {receipt && <VerificationReceipt receipt={receipt} item={item} />}
+      {!receipt && row?.kind === 'item' && row.historical && item.status !== 'declined' && (
+        <p className="verification-empty">{t('verification.notRecorded')}</p>
+      )}
       {running && !open && output !== '' ? (
         <pre className="tool-output is-live" data-testid="bash-output">
           {lastLines(output, LIVE_OUTPUT_LINES)}

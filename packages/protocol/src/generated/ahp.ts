@@ -9,6 +9,7 @@ export type ProtocolValue =
   | RewindPreview
   | RewindRequest
   | RewindReport
+  | TranscriptWindow
   | ChangesView
   | DiscardRequest
   | PackagesList
@@ -36,6 +37,7 @@ export type ProtocolValue =
   | LaunchView
   | DevServerStart
   | GitCall
+  | PreparationPlan
   | GitStatus
   | GitProbe
   | GitChanges
@@ -98,6 +100,10 @@ export type AhpMessage =
   | PolicyRecoverRequest
   | PolicyRecoverResponse
   | PolicyToolsRequest
+  | WorkspacePrepareRequest
+  | WorkspacePrepareResponse
+  | WorkspaceCapabilitiesRequest
+  | WorkspaceCapabilitiesResponse
   | PolicyToolsResponse
   | ModelsListRequest
   | ModelsListResponse
@@ -511,6 +517,92 @@ export type PolicyInputChunkResult = Record<string, never>;
  * Core finished cancelling the expired preflight, or it was already gone.
  */
 export type PolicyCancelled = Record<string, never>;
+/**
+ * The observation source.
+ */
+export type VerificationKind = 'command' | 'browser' | 'preparation';
+export type RecoveryAction =
+  'retryDelivery' | 'useResult' | 'queryTask' | 'verifyWithUser' | 'changeInput' | 'stop';
+export type Delivery = 'notDispatched' | 'unknown' | 'dispatched' | 'resultKnown';
+export type RecoveryReason =
+  | 'notSent'
+  | 'recovered'
+  | 'noProgress'
+  | 'userDenied'
+  | 'cancelled'
+  | 'receiptLost'
+  | 'recordedAttempt'
+  | 'testFailed'
+  | 'programUnavailable'
+  | 'programLookupRequired'
+  | 'pendingApprovalExpired';
+/**
+ * A Core attempt's terminal or provisional state. A successful command only proves its exit.
+ */
+export type VerificationStatus =
+  'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
+export type PreparationAction = 'gitInit' | 'obtainGit' | 'installWheel' | 'installNode';
+export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
+export type ProbeLimit =
+  | 'customResolution'
+  | 'unverifiedProgram'
+  | 'launchFailed'
+  | 'invalidVersion'
+  | 'unreadableDeclaration'
+  | 'unsupportedConstraint'
+  | 'conflictingConstraints';
+export type ProgramSource =
+  | 'commandPath'
+  | 'checkoutInstallation'
+  | 'developerTools'
+  | 'javaHome'
+  | 'installedGit'
+  | 'installedJdk';
+export type PreparationStatus =
+  | 'pending'
+  | 'unavailable'
+  | 'declined'
+  | 'reconsidered'
+  | 'expired'
+  | 'changed'
+  | 'blocked'
+  | 'dispatching'
+  | 'succeeded'
+  | 'failed'
+  | 'unknown';
+export type GitTopology =
+  | 'repository'
+  | 'linkedWorktree'
+  | 'submodule'
+  | 'separateGitDir'
+  | 'independent'
+  | 'bare'
+  | 'nonRepository'
+  | 'metadataUnreadable'
+  | 'unknown';
+export type Capability2 = 'git' | 'node' | 'java' | 'packageManager';
+export type Relevance = 'required' | 'recommended' | 'optional';
+export type WorkspaceCapabilitiesResult = {
+  checkoutId: string;
+  cwd: string;
+  observedAtMs: number;
+  query: CapabilityQuery;
+  scopeRoot: string;
+} & WorkspaceCapabilitiesResult1;
+export type WorkspaceCapabilitiesResult1 =
+  | {
+      git: GitFact;
+    }
+  | {
+      node: ToolchainFact;
+    }
+  | {
+      java: ToolchainFact;
+    }
+  | {
+      packageManager: PackageManagerFact;
+    };
+export type WrapperKind = 'maven' | 'gradle';
 /**
  * Acknowledges a successful provider operation.
  */
@@ -1069,6 +1161,7 @@ export type ReminderType =
   | 'inputReferences'
   | 'outputStyle'
   | 'browserVerify'
+  | 'preparationResult'
   | 'browserState';
 /**
  * Why a review has no answer (T46).
@@ -1116,6 +1209,10 @@ export type LineEndings = 'asWritten' | 'matchFile';
  * A shell commands run with.
  */
 export type ExecShell = 'bash' | 'powershell';
+/**
+ * The runner whose parent report supplied the case counts.
+ */
+export type TestRunner = 'nodeTest';
 /**
  * The kinds of [`SandboxDenial`].
  */
@@ -1627,6 +1724,20 @@ export type RewindScope = 'codeAndConversation' | 'conversation' | 'code' | 'sum
  */
 export type FileOutcome = 'restored' | 'deleted' | 'unchanged' | 'kept' | 'failed' | 'skipped';
 /**
+ * Which recorded inputs were observable again at read-back.
+ */
+export type Applicability =
+  | 'inputsMatch'
+  | 'changedDuringRun'
+  | 'stale'
+  | 'scopeUnknown'
+  | 'observationOnly'
+  | 'notApplicable';
+/**
+ * Case-level conclusion, restricted to the cases observed by the named runner.
+ */
+export type CaseOutcome = 'passed' | 'failed' | 'noCases' | 'interrupted' | 'unknown';
+/**
  * How a file differs from its base in the Changes panel.
  */
 export type ChangeKind = 'created' | 'modified' | 'deleted';
@@ -1869,6 +1980,24 @@ export type LaunchSource = 'piarc' | 'claude';
  * A request of `gitRequest`.
  */
 export type GitRequest =
+  | {
+      op: 'preparation';
+    }
+  | {
+      /**
+       * One user decision.
+       */
+      decision: PreparationDecision;
+      /**
+       * Revision displayed in the trusted dialog.
+       */
+      fingerprint: string;
+      /**
+       * Opaque Core proposal identity.
+       */
+      id: string;
+      op: 'decidePreparation';
+    }
   | {
       op: 'probe';
     }
@@ -2451,6 +2580,7 @@ export type GitRequest =
        */
       remote: string;
     };
+export type PreparationDecision = 'approve' | 'decline' | 'reconsider';
 /**
  * A range of changes the panel shows (ADR-0084 rule 1). The session scope is not a Git
  * range: the client reads it from `sessionChanges`.
@@ -3706,14 +3836,20 @@ export interface PolicyRecoverRequest {
  * Lookup during recovery for each incomplete tool call in the last model response.
  */
 export interface PolicyRecoverParams {
+  kind?: VerificationKind | null;
   /**
    * Session being resumed.
    */
   sessionId: SessionId;
+  targetDigest?: string | null;
   /**
    * The call whose result is missing.
    */
   toolCallId: string;
+  /**
+   * Branch-bound command identity when the Host has the original input.
+   */
+  turnId?: string | null;
 }
 /**
  * Successful response to `policy/recover`.
@@ -3732,6 +3868,23 @@ export interface PolicyRecoverResult {
    * The error result the restored conversation must give the model.
    */
   reason?: string | null;
+  /**
+   * What Core could establish, with no grant or permission.
+   */
+  recovery?: RecoveryDecision | null;
+}
+export interface RecoveryDecision {
+  action: RecoveryAction;
+  attemptId?: string | null;
+  attempts?: number | null;
+  delivery: Delivery;
+  exitCode?: number | null;
+  inputId?: string | null;
+  lastCode?: string | null;
+  reason: RecoveryReason;
+  status?: VerificationStatus | null;
+  taskId?: string | null;
+  waitedMs?: number | null;
 }
 /**
  * Request for `policy/tools`.
@@ -3754,6 +3907,159 @@ export interface PolicyToolsParams {
    * Canonical tool names.
    */
   tools: string[];
+}
+/**
+ * Request for `workspace/prepare`.
+ */
+export interface WorkspacePrepareRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'workspace/prepare';
+  params: WorkspacePrepareParams;
+}
+export interface WorkspacePrepareParams {
+  input: PreparationInput;
+  sessionId: string;
+  toolCallId: string;
+}
+export interface PreparationInput {
+  action: PreparationAction;
+  purpose: string;
+}
+/**
+ * Successful response to `workspace/prepare`.
+ */
+export interface WorkspacePrepareResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: WorkspacePrepareResult;
+}
+/**
+ * Only observed proposal facts cross AHP. The model has no method for consuming the plan.
+ */
+export interface WorkspacePrepareResult {
+  availability: Availability;
+  dirty?: boolean | null;
+  existingRoot?: string | null;
+  id?: string | null;
+  program?: ProgramFact | null;
+  reason?: string | null;
+  status: PreparationStatus;
+  topology: GitTopology;
+}
+export interface ProgramFact {
+  availability: Availability;
+  checkedAtMs?: number | null;
+  /**
+   * Comparison of installation metadata with project constraints, without executing the program.
+   */
+  declaredCompatibility?: Availability | null;
+  /**
+   * Version declared in installation metadata. The program has not verified this value.
+   */
+  declaredVersion?: string | null;
+  limit?: ProbeLimit | null;
+  path?: string | null;
+  source?: ProgramSource | null;
+  version?: string | null;
+}
+/**
+ * Request for `workspace/capabilities`.
+ */
+export interface WorkspaceCapabilitiesRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'workspace/capabilities';
+  params: WorkspaceCapabilitiesParams;
+}
+export interface WorkspaceCapabilitiesParams {
+  input: CapabilityQuery;
+  sessionId: string;
+  toolCallId: string;
+}
+/**
+ * Selects exactly one capability for the current engineering task.
+ */
+export interface CapabilityQuery {
+  capability: Capability2;
+  cwd?: string | null;
+  purpose: string;
+  relevance: Relevance;
+}
+/**
+ * Successful response to `workspace/capabilities`.
+ */
+export interface WorkspaceCapabilitiesResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: WorkspaceCapabilitiesResult;
+}
+export interface GitFact {
+  branch?: string | null;
+  commonDir?: string | null;
+  /**
+   * Scope-limited status. Omitted when it cannot be confirmed.
+   */
+  dirty?: boolean | null;
+  initializationCandidate: boolean;
+  /**
+   * A verified fallback outside the command PATH. Use its absolute path for a new command.
+   */
+  installed?: ProgramFact | null;
+  program: ProgramFact;
+  root?: string | null;
+  topology: GitTopology;
+  unborn?: boolean | null;
+}
+export interface ToolchainFact {
+  declarations: VersionDeclaration[];
+  declarationsComplete: boolean;
+  /**
+   * Actual original command-environment observation before selecting another JDK.
+   */
+  originalProgram?: ProgramFact | null;
+  program: ProgramFact;
+  wrappers?: WrapperEntry[];
+}
+export interface VersionDeclaration {
+  field: string;
+  file: string;
+  range: string;
+}
+export interface WrapperEntry {
+  cwd: string;
+  /**
+   * Host-only disclosure from distributionUrl; a cold Wrapper may fetch this distribution.
+   */
+  distributionHost?: string | null;
+  /**
+   * A syntactically valid SHA-256 in the properties, not evidence of a verified download.
+   */
+  distributionSha256?: string | null;
+  kind: WrapperKind;
+  marker: string;
+  path: string;
+  projectTrusted: boolean;
+  /**
+   * Entry and conventional marker are present. Normal command authorization still applies.
+   */
+  runnableEntry: boolean;
+}
+/**
+ * Project requirements, lockfile evidence and the first npm selected by the command environment.
+ */
+export interface PackageManagerFact {
+  declarations: VersionDeclaration[];
+  declarationsComplete: boolean;
+  lockfiles: string[];
+  npmLockVersion?: number | null;
+  program: ProgramFact;
+  /**
+   * A project entry is never executed by discovery. Use the normal command gate.
+   */
+  projectNpmEntry?: string | null;
 }
 /**
  * Successful response to `policy/tools`.
@@ -5152,6 +5458,10 @@ export interface HistoryItem {
    */
   turnId?: TurnId | null;
   /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
+  /**
    * Only on the final answer's last block, when a success marker is on this branch.
    */
   work?: CompletedWork | null;
@@ -5499,6 +5809,10 @@ export interface BrowserCheck {
    */
   passed: boolean;
   /**
+   * Unix milliseconds when the desktop sampled this document.
+   */
+  sampledAt?: number | null;
+  /**
    * CSS selector observed in this page.
    */
   selector: string;
@@ -5645,6 +5959,10 @@ export interface PolicyEvaluateResult {
    * Reason visible to the model, including feedback on refusal.
    */
   reason?: string | null;
+  /**
+   * A negative operation fact, scoped to the user intent.
+   */
+  recovery?: RecoveryDecision | null;
   /**
    * The reviewer model decided the call in Auto mode (T46): the Agent Host records it on
    * the branch (`piarc.autoReview`) and the call's item shows it.
@@ -6415,6 +6733,10 @@ export interface FileStat {
    */
   readonly: boolean;
   /**
+   * The initial read probe recovered from an observed transient OS error.
+   */
+  recovery?: RecoveryDecision | null;
+  /**
    * Size in bytes (0 for directories on some platforms).
    */
   size: number;
@@ -7138,6 +7460,10 @@ export interface ExecRunResult {
    */
   meaning?: string | null;
   /**
+   * Registered case counts from a selected, authenticated test runner.
+   */
+  observedTests?: NodeTestCounts | null;
+  /**
    * Whether the command did what it was asked, judged by what its exit code means.
    */
   outcome?: CommandOutcome | null;
@@ -7167,6 +7493,21 @@ export interface ExecRunResult {
    * The timeout the command ran with.
    */
   timeout?: ExecTimeout | null;
+  /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
+}
+/**
+ * Actual registered cases reported by Node's parent test runner. Skips include TODO cases.
+ */
+export interface NodeTestCounts {
+  cancelled: number;
+  failed: number;
+  passed: number;
+  runner: TestRunner;
+  skipped: number;
+  version: string;
 }
 /**
  * A command's output as the model sees it.
@@ -9167,6 +9508,10 @@ export interface BrowserRunResult {
    * The output was longer than the budget; the whole text is in `spill`.
    */
   truncated?: boolean | null;
+  /**
+   * Opaque Core reference, checked against the owner and call at read-back.
+   */
+  verificationId?: string | null;
   /**
    * The run requested a human step.
    */
@@ -11567,6 +11912,85 @@ export interface FileResult {
   path: string;
 }
 /**
+ * Only Core produces this desktop response. The Host's HistoryWindow has no evidence field.
+ */
+export interface TranscriptWindow {
+  /**
+   * The branch points on the current branch (capability `checkpoints`, T28).
+   */
+  branches?: BranchPoint[] | null;
+  /**
+   * The plan and task list at the head of the branch (T26).
+   */
+  harness?: HarnessState | null;
+  /**
+   * The items, in conversation order.
+   */
+  items: HistoryItem[];
+  /**
+   * Index of the first returned item.
+   */
+  start: number;
+  /**
+   * How many items the history has.
+   */
+  total: number;
+  verification: VerificationEvidence[];
+}
+/**
+ * Session-private, bounded read-back. No command arguments, output, page text or image.
+ */
+export interface VerificationEvidence {
+  applicability: Applicability;
+  attemptId: string;
+  checkoutId?: string | null;
+  checks?: PageObservation[];
+  cwd?: string | null;
+  endedAt?: number | null;
+  environmentDigest?: string | null;
+  exitCode?: number | null;
+  /**
+   * Actual HEAD when the associated input scope could be sampled in a committed repository.
+   */
+  gitCommit?: string | null;
+  inputDigest?: string | null;
+  /**
+   * The complete scope of inputsMatch: selected project files and manifest presence.
+   * External services, undeclared dependencies and other checkout files remain unobserved.
+   */
+  inputPaths?: string[];
+  kind: VerificationKind;
+  platform: string;
+  rootSessionId: string;
+  rootTurnId?: string | null;
+  /**
+   * Whether this particular command was actually sent through the sandbox launcher.
+   */
+  sandboxed?: boolean | null;
+  sessionId: string;
+  signal?: number | null;
+  startedAt: number;
+  status: VerificationStatus;
+  targetDigest: string;
+  taskId?: string | null;
+  testStatus?: CaseOutcome | null;
+  tests?: NodeTestCounts | null;
+  toolCallId: string;
+  turnId?: string | null;
+  waitingForUser?: boolean;
+}
+/**
+ * One immutable page observation. Its index selects the existing session-private BrowserCheck.
+ * The digest binds its selector, expectation, actual text, bounded origin and viewport.
+ */
+export interface PageObservation {
+  digest: string;
+  index: number;
+  passed: boolean;
+  sampledAt?: number | null;
+  width: number;
+}
+/**
  * The session's changes (Core API `sessionChanges`).
  */
 export interface ChangesView {
@@ -12707,6 +13131,54 @@ export interface GitRebaseStep {
    * The full commit id.
    */
   sha: string;
+}
+/**
+ * Immutable display and binding fields with bounded facts filled in after the decision.
+ */
+export interface PreparationPlan {
+  action: PreparationAction;
+  attemptId?: string | null;
+  checkoutId: string;
+  directory: string;
+  dirty?: boolean | null;
+  distribution?: Distribution | null;
+  expiresAt: number;
+  fingerprint: string;
+  id: string;
+  observedInstalled?: boolean | null;
+  platform: string;
+  program: string;
+  purpose: string;
+  ready?: boolean;
+  reason?: string | null;
+  rootSessionId: string;
+  sessionId: string;
+  status: PreparationStatus;
+  toolCallId: string;
+  topLevel?: string | null;
+  turnId: string;
+  version: string;
+  wheel?: Wheel | null;
+}
+/**
+ * Product-locked artifact and the destination/route shown by the trusted desktop.
+ */
+export interface Distribution {
+  archive: string;
+  destination: string;
+  route: string;
+  sha256: string;
+  size: number;
+  source: string;
+}
+/**
+ * One local, hash-locked pure wheel and the project interpreter that owns its target.
+ */
+export interface Wheel {
+  interpreter: string;
+  name: string;
+  sha256: string;
+  source: string;
 }
 /**
  * `status`: the repository and its uncommitted files.

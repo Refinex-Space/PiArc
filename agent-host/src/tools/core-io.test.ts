@@ -46,6 +46,23 @@ function io(answer: (sent: Sent) => { result: unknown } | { error: AhpError }): 
 const origin = { tool: 'Read', toolCallId: 'call-1' } as const;
 
 describe('CoreIo', () => {
+  it('limits restore reads at Core while checking decoded length and keeping whole characters', async () => {
+    const { io: ascii, sent } = io(({ params }) => {
+      const length = Number(params.length);
+      return { result: { bytesRead: length, eof: false, text: 'x'.repeat(length) } };
+    });
+    expect(await ascii.restoreText('big', 32)).toBeUndefined();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.params).toMatchObject({ path: 'big', restore: true, offset: 0, length: 33 });
+    expect(sent[0]?.params).not.toHaveProperty('origin');
+    const { io: utf8 } = io(({ params }) => ({
+      result:
+        params.offset === 0
+          ? { bytesRead: 7, eof: false, text: '甲🧪' }
+          : { bytesRead: 3, eof: true, text: '乙' },
+    }));
+    expect(await utf8.restoreText('mixed', 4)).toBe('甲🧪乙');
+  });
   it('reads a file range by range with the session and origin on every request', async () => {
     const pieces = ['第一', 'line\n'];
     const { io: core, sent } = io((request) => {

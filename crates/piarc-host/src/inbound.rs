@@ -30,6 +30,7 @@ pub trait InboundHandler: Send + Sync {
 pub struct Peer {
     writer: mpsc::Sender<Vec<u8>>,
     epoch: u64,
+    prompt: Option<crate::CallRecord>,
 }
 
 /// The connection ended: nothing sent through a [`Peer`] reaches the Agent Host any more.
@@ -39,7 +40,22 @@ pub struct PeerClosed;
 
 impl Peer {
     pub(crate) fn new(writer: mpsc::Sender<Vec<u8>>, epoch: u64) -> Self {
-        Self { writer, epoch }
+        Self {
+            writer,
+            epoch,
+            prompt: None,
+        }
+    }
+
+    pub(crate) fn with_prompt(mut self, prompt: Option<crate::CallRecord>) -> Self {
+        self.prompt = prompt;
+        self
+    }
+
+    /// The HostLedger prompt acknowledged on the same connection when this request arrived.
+    #[must_use]
+    pub fn owning_prompt(&self) -> Option<&crate::CallRecord> {
+        self.prompt.as_ref()
     }
 
     /// A peer whose frames go to the returned receiver, for driving a handler without an

@@ -1,6 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 // Real browser guests exercise storage, focus, durable page assertions and manual return.
-import type { ElectronApplication } from '@playwright/test';
+import type { ElectronApplication, Page } from '@playwright/test';
 import { acceptImages, clickInPage, observe, openPage, serve } from './browser-b3.js';
 import { expect, test, startSession, relaunch, row } from './sessions.js';
 import { idle, openSession, requests, userTexts } from './t19.js';
@@ -217,12 +217,36 @@ test('a verification left open at restart requires an explicit fresh review', as
   }
 });
 
+async function expectMixedBrowserReceipt(view: Page) {
+  const card = view.getByTestId('browser-card');
+  const work = view.getByTestId('completed-work-toggle');
+  if (
+    !(await card.isVisible()) &&
+    (await work.count()) === 1 &&
+    (await work.getAttribute('aria-expanded')) === 'false'
+  ) {
+    await work.click();
+  }
+  const receipt = card.getByTestId('verification-receipt');
+  await expect(receipt).toHaveAttribute('data-status', 'failed');
+  await expect(receipt).toHaveAttribute('data-applicability', 'observationOnly');
+  if ((await receipt.getAttribute('open')) === null) {
+    await receipt.locator('summary').focus();
+    await view.keyboard.press('Enter');
+  }
+  await expect(receipt).toHaveAttribute('open', '');
+  await expect(receipt.locator('summary')).toContainText('1 assertion passed · 2 failed');
+  return receipt;
+}
+
 test('keeps page measurements separate from a successful script exit', async ({
   app,
   page,
   workspaces,
-}) => {
-  await openSession(
+  appForm,
+  userDataDir,
+}, info) => {
+  const { id } = await openSession(
     app,
     page,
     workspaces,
@@ -232,12 +256,50 @@ test('keeps page measurements separate from a successful script exit', async ({
   );
   await idle(page);
   const card = page.getByTestId('browser-card');
-  const row = card.getByTestId('browser-verification');
-  if (!(await row.first().isVisible())) await card.getByRole('button').first().click();
-  await expect(row).toHaveCount(3);
-  await expect(row.nth(0)).toContainText('Check passed');
-  await expect(row.nth(1)).toContainText('Check failed');
-  await expect(row.nth(2)).toContainText('0 matches');
+  const assertions = card.getByTestId('browser-verification');
+  if (!(await assertions.first().isVisible())) await card.getByRole('button').first().click();
+  await expect(assertions).toHaveCount(3);
+  await expect(assertions.nth(0)).toContainText('Check passed');
+  await expect(assertions.nth(1)).toContainText('Check failed');
+  await expect(assertions.nth(2)).toContainText('0 matches');
+  const read = async (view: typeof page) => {
+    const raw: unknown = JSON.parse(
+      await view.evaluate((session) => window.piarc.transcriptWindow(session, null, 50), id),
+    );
+    if (
+      typeof raw !== 'object' ||
+      raw === null ||
+      !('verification' in raw) ||
+      !Array.isArray(raw.verification)
+    ) {
+      throw new Error('The transcript has no Core verification records');
+    }
+    return raw.verification as unknown[];
+  };
+  const before = await read(page);
+  expect(before).toMatchObject([
+    {
+      kind: 'browser',
+      status: 'failed',
+      applicability: 'observationOnly',
+      checks: [{ passed: true }, { passed: false }, { passed: false }],
+    },
+  ]);
+  const receipt = await expectMixedBrowserReceipt(page);
+  await receipt.screenshot({ path: info.outputPath('browser-observation-receipt.png') });
+  await writeFile(
+    info.outputPath('core-browser-verification.json'),
+    JSON.stringify(before, null, 2),
+  );
+  await app.close();
+  const next = await relaunch(appForm, userDataDir);
+  try {
+    await row(next.page, id).getByTestId('session-title').click();
+    expect(await read(next.page)).toEqual(before);
+    await expectMixedBrowserReceipt(next.page);
+  } finally {
+    await next.app.close();
+  }
 });
 
 test('two sibling agents of the same type wait and resume their own pages', async ({

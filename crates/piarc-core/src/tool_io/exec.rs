@@ -271,12 +271,20 @@ impl Exec {
     ) -> Result<ExecRunResult, ErrorObject> {
         let kind = p.shell.unwrap_or(ExecShell::Bash);
         let tracked = launch.tracked && !p.background;
-        let (spec, probe) = self.spec(session, &p, &launch, wrap, tracked).await?;
+        let route = wrap.route.clone();
+        let (mut spec, probe) = self.spec(session, &p, &launch, wrap, tracked).await?;
+        let report = place.attempt.as_ref().and_then(|a| {
+            let r = a.runner.as_ref()?;
+            r.instrument(&mut spec, &a.id()).then(|| r.clone())
+        });
         let program = spec.program.clone();
         let timeout = self.limits.timeout(p.timeout_ms.map(Duration::from_millis));
         let judge = background::Judge {
+            _route: route,
             shell: kind,
             command: p.command.clone(),
+            attempt: place.attempt.clone(),
+            report: report.clone(),
         };
         let new_task = place.command_task(&p, &launch.dir);
         if p.background {
@@ -298,7 +306,7 @@ impl Exec {
         let executed = self
             .execute(
                 spec,
-                (session.tmp_dir.clone(), spill_name),
+                (session.tmp_dir.clone(), spill_name, report),
                 &p.request_id,
                 peer,
                 token.clone(),
@@ -359,6 +367,8 @@ fn finished(ran: &Ran<'_>, exit: CommandExit, capture: OutputCapture) -> ExecRun
         };
         let success = !exit.killed && !exit.timed_out && reading.success;
         ExecRunResult {
+            verification_id: None,
+            observed_tests: None,
             exit_code: exit.status.code,
             signal: exit.status.signal,
             killed: exit.killed,
@@ -396,17 +406,30 @@ impl Exec {
         tracked: bool,
     ) -> Result<(CommandSpec, Option<CwdProbe>), ErrorObject> {
         let kind = p.shell.unwrap_or(ExecShell::Bash);
-        let program = self.program(kind)?;
+        let direct = launch.checkout_node.as_ref();
         let (mut env, probe) = self
-            .command_env(session, p, kind, launch, wrap.env, tracked)
+            .command_env(
+                session,
+                p,
+                kind,
+                launch,
+                wrap.env,
+                tracked && direct.is_none(),
+            )
             .await?;
-        let args = match kind {
-            ExecShell::Bash => {
-                let (args, carried) = bash_invocation(&p.command);
-                env.extend(carried);
-                args
-            }
-            ExecShell::Powershell => powershell_args(&program, &p.command),
+        let (program, args) = if let Some(selected) = direct {
+            selected.clone()
+        } else {
+            let program = self.program(kind)?;
+            let args = match kind {
+                ExecShell::Bash => {
+                    let (args, carried) = bash_invocation(&p.command);
+                    env.extend(carried);
+                    args
+                }
+                ExecShell::Powershell => powershell_args(&program, &p.command),
+            };
+            (program, args)
         };
         let spec = CommandSpec {
             program,
@@ -579,7 +602,20 @@ impl Exec {
                 "PowerShell is only available on Windows",
             ),
         };
-        found.ok_or_else(|| ErrorObject::new(ErrorKind::InvalidParams, missing, false))
+        found.ok_or_else(|| {
+            use piarc_protocol::recovery::{
+                Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+            };
+            super::recovery::failure(
+                ErrorKind::InvalidParams,
+                missing,
+                &RecoveryDecision::new(
+                    Delivery::NotDispatched,
+                    RecoveryReason::ProgramUnavailable,
+                    RecoveryAction::ChangeInput,
+                ),
+            )
+        })
     }
 
     /// Runs `spec`, feeding the capture and the live view, until it exits (both done) or
@@ -588,7 +624,11 @@ impl Exec {
     async fn execute(
         &self,
         spec: CommandSpec,
-        (tmp_dir, spill_name): (PathBuf, String),
+        (tmp_dir, spill_name, report): (
+            PathBuf,
+            String,
+            Option<super::verification::node::Selected>,
+        ),
         request_id: &str,
         peer: Peer,
         token: CancellationToken,
@@ -616,6 +656,7 @@ impl Exec {
                 capture: Box::new(capture),
                 display: Arc::clone(&display),
             },
+            report,
         ));
         let forward = tokio::spawn(display.forward(peer, request_id.to_owned(), token.clone()));
         let runner = self.runner.clone();
@@ -668,6 +709,7 @@ struct Running {
 /// Where a session's commands become tasks: the task manager, the session, its main session
 /// and workspace, and the main session's `tasks/` directory.
 pub(super) struct Place {
+    pub attempt: Option<super::verification::Attempt>,
     pub tasks: crate::tasks::TaskManager,
     pub session_id: String,
     pub owner_session_id: String,
@@ -710,6 +752,8 @@ fn task_result(
     reset: Option<CwdReset>,
 ) -> ExecRunResult {
     ExecRunResult {
+        verification_id: None,
+        observed_tests: None,
         exit_code: None,
         signal: None,
         killed: false,

@@ -3,6 +3,8 @@
 import { createContext, useContext, useLayoutEffect } from 'react';
 
 export interface ListActions {
+  /** Opens the folded work and group that contain an explicitly selected evidence source. */
+  readonly revealVerification?: (rowId: string, toolId: string) => void;
   /** Selects every row of the exchange `rowId` belongs to (for copying). */
   readonly selectExchange: (rowId: string) => void;
   /**

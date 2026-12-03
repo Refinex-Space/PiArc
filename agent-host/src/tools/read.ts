@@ -8,6 +8,8 @@
 // - `.pdf` files return the text of their pages (`pages` parameter, Core's `fs/pdf`), `.ipynb`
 //   files their cells with output summaries (`documents.ts`);
 // - images keep Pi's handling; for a model without image input only the explanation remains.
+import path from 'node:path';
+
 import {
   defineTool,
   createReadToolDefinition,
@@ -18,6 +20,7 @@ import {
 import type { FileStat, ReadRange } from '@piarc/protocol';
 import { Type } from 'typebox';
 
+import { recoveryFromError, recoveryText } from '../protocol/recovery.js';
 import { asFileError, errorCode, FileError, type CoreIo, type Origin } from './core-io.js';
 import { formatNotebook, formatPdf } from './documents.js';
 import { numberedChunks, numberedText } from './line-numbers.js';
@@ -40,6 +43,10 @@ const readSchema = Type.Object({
 });
 
 type ReadResult = Awaited<ReturnType<(typeof template)['execute']>>;
+type ReadDetails = ReadToolDetails & {
+  fileOperationPath?: string;
+  recovery?: FileStat['recovery'];
+};
 
 /** What the path lookup found: the file, or why it is not readable. */
 interface Lookup {
@@ -53,7 +60,7 @@ export function createReadTool({
   presentation,
   autoResizeImages = true,
 }: ToolSetup): ToolDefinition {
-  return defineTool<typeof readSchema, ReadToolDetails | undefined>({
+  return defineTool<typeof readSchema, ReadDetails | undefined>({
     ...presentationOf(presentation),
     parameters: readSchema,
     ...(template.constrainedSampling === undefined
@@ -62,17 +69,42 @@ export function createReadTool({
     async execute(toolCallId, params, signal, onUpdate, ctx) {
       const origin: Origin = { tool: 'Read', toolCallId };
       const range = readRange(params);
-      const lookup = await find(io, resolveToolPath(params.path, ctx.cwd), origin, range);
+      const resolved = resolveToolPath(params.path, ctx.cwd);
+      const lookup = await find(io, resolved, origin, range, signal);
+      const failedProbe = recoveryFromError(lookup.error);
+      if (failedProbe && lookup.error instanceof Error) {
+        return {
+          isError: true,
+          content: [
+            { type: 'text', text: `${lookup.error.message}\n${recoveryText(failedProbe)}` },
+          ],
+          details: { recovery: failedProbe },
+        };
+      }
+      const fileOperationPath =
+        lookup.path === resolved ? params.path : path.relative(ctx.cwd, lookup.path);
+      const observation = (result: ReadResult) => {
+        const recovery = lookup.stat?.recovery;
+        return {
+          ...result,
+          content: recovery
+            ? [...result.content, { type: 'text' as const, text: recoveryText(recovery) }]
+            : result.content,
+          details: { ...result.details, fileOperationPath, ...(recovery ? { recovery } : {}) },
+        };
+      };
       if (lookup.stat?.unchanged === true) {
-        return text(
+        const result = text(
           `${params.path} is unchanged since your last Read of it with the same range: that ` +
             'result still holds, so it is not repeated here.',
         );
+        return observation(result);
       }
       const finish = async (result: ReadResult) => {
         signal?.throwIfAborted();
-        if (lookup.stat?.kind === 'file') await io.stat(lookup.path, origin, false, range, true);
-        return result;
+        if (lookup.stat?.kind === 'file')
+          await io.stat(lookup.path, origin, false, range, true, signal);
+        return observation(result);
       };
       const document = lookup.stat?.kind === 'file' ? documentKind(lookup.path) : undefined;
       if (document === 'pdf') {
@@ -162,10 +194,14 @@ async function find(
   resolved: string,
   origin: Origin,
   range: ReadRange,
+  signal?: AbortSignal,
 ): Promise<Lookup> {
   for (const candidate of readPathCandidates(resolved)) {
     try {
-      return { path: candidate, stat: await io.stat(candidate, origin, true, range) };
+      return {
+        path: candidate,
+        stat: await io.stat(candidate, origin, true, range, false, signal),
+      };
     } catch (error) {
       if (errorCode(error) !== 'ENOENT') {
         // Outside the workspace, unreadable: the other spellings would fare no better.

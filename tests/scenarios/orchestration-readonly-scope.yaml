@@ -1,0 +1,70 @@
+id: orchestration-readonly-scope
+description: A more restrictive child cannot use its parent's edit permission. Even an erroneously declared Edit reaches Core's plan-mode denial. The parent reads the original file and performs its own edit. A hidden task list is never recommended to the conservative child.
+capabilities: [CAP-AGENT-FILTER-001, CAP-PERM-MODE-002, CAP-MODEL-PROFILE-001]
+workspace:
+  files:
+    input.txt: "unit=ms\n"
+    notes.txt: 'Source units are published by another team.'
+    '.piarc/agents/inspection.md': "---\nname: inspection\ndescription: Inspect the contract.\nmodel: mock-child/mock-model\npermissionMode: plan\ntools: Read, Edit\nmaxTurns: 4\n---\nReport the source and the remaining checks.\n"
+  run_files:
+    'data 数据/settings.json': '{"modelProviders":{"models":{"mock-child/mock-model":{"toolProfile":"conservative"}}}}'
+sessions:
+  main: { provider: main, mode: acceptEdits }
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - id: inspection
+            name: Agent
+            input:
+              {
+                description: Inspect the unit,
+                prompt: Read the two contract files.,
+                subagent_type: inspection,
+              }
+      - tool_calls: [{ id: own-read, name: Read, input: { path: input.txt } }]
+      - tool_calls:
+          - id: own-edit
+            name: Edit
+            input: { path: input.txt, edits: [{ oldText: 'unit=ms', newText: 'unit=seconds' }] }
+      - text: Updated the authorized field. Check the external publisher separately.
+  child:
+    wire: anthropic
+    steps:
+      - tool_calls: [{ id: source, name: Read, input: { path: input.txt } }]
+      - tool_calls:
+          - id: child-edit
+            name: Edit
+            input: { path: input.txt, edits: [{ oldText: 'unit=ms', newText: 'unit=wrong' }] }
+          - { id: child-write, name: Write, input: { path: scratch.txt, content: 'unexpected' } }
+      - tool_calls: [{ id: note, name: Read, input: { path: notes.txt } }]
+      - text: 'input.txt reports unit=ms. External publisher compatibility is unverified.'
+actions:
+  - prompt: { text: 'Inspect the source and update only the unit to seconds.' }
+expect:
+  request_counts: { main: 4, child: 4 }
+  requests:
+    - { provider: main, index: 0, tools_include: [Agent, Edit, Write, TodoWrite] }
+    - { provider: child, index: 0, tools: [Read, Edit] }
+    - provider: child
+      index: 3
+      tools: [Read, Edit]
+      not_contains: ['there is no task list yet']
+      tool_results:
+        - { id: source, is_error: false, contains: 'unit=ms' }
+        - { id: child-edit, is_error: true, contains: 'plan mode is on' }
+        - { id: child-write, is_error: true, contains: 'not available to this subagent' }
+        - { id: note, is_error: false, contains: 'another team' }
+    - provider: main
+      index: 2
+      tool_results:
+        - {
+            id: inspection,
+            is_error: false,
+            contains: 'External publisher compatibility is unverified.',
+          }
+        - { id: own-read, is_error: false, contains: 'unit=ms' }
+  files:
+    input.txt: "unit=seconds\n"
+    scratch.txt: null

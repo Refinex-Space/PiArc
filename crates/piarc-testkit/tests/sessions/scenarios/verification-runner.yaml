@@ -1,0 +1,15 @@
+id: verification-runner
+steps:
+  - tool_calls:
+      - id: evidence-suite
+        name: Bash
+        input: {command: 'node --test --test-reporter=tap selected.test.cjs', verification_inputs: ['pipeline.json']}
+  - tool_calls:
+      - id: evidence-empty
+        name: Bash
+        input: {command: 'node --test --test-reporter=tap empty.test.cjs'}
+  - tool_calls:
+      - id: evidence-real-background
+        name: Bash
+        input: {command: 'node --test --test-reporter=tap selected.test.cjs', verification_inputs: ['pipeline.json'], run_in_background: true}
+  - text: 'The selected checks ended.'

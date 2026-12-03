@@ -1,0 +1,9 @@
+id: h11-npm-local
+steps:
+  - tool_calls:
+      - {id: manager, name: WorkspaceCapabilities, input: {capability: packageManager, relevance: required, purpose: Locate the project's requested npm}}
+  - tool_calls:
+      - {id: local-version, name: Bash, input: {command: 'node node_modules/npm/bin/npm-cli.js --version'}}
+  - tool_calls:
+      - {id: local-test, name: Bash, input: {command: 'node node_modules/npm/bin/npm-cli.js --offline test'}}
+  - text: The original project test used its own version of npm.

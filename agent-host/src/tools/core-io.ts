@@ -6,6 +6,7 @@
 // directory, access '<path>'`, with `code`, `syscall` and `path`), naming the path the tool
 // asked for: Pi's tool code formats them into its results, and the model then sees what it would
 // see with Pi's local file operations.
+import { recoveryDecision } from '../protocol/recovery.js';
 import { browserChecks } from '../protocol/browser-checks.js';
 import { randomUUID } from 'node:crypto';
 
@@ -25,6 +26,7 @@ import type {
   TaskStarted,
   TaskStatus,
   CommandOutcome,
+  NodeTestCounts,
   CommandOutput,
   CwdReset,
   DirEntry,
@@ -38,6 +40,8 @@ import type {
   LineEndings,
   ReadRange,
   SandboxReport,
+  WorkspaceCapabilitiesParams,
+  WorkspacePrepareParams,
 } from '@piarc/protocol';
 
 import { parseMemoryFile } from '../harness/memory-io.js';
@@ -159,6 +163,8 @@ export class ExecOutputRouter {
 
 /** How a command ended, as Core reports it (`exec/run`'s result, validated). */
 export interface CommandResult {
+  readonly verificationId?: string;
+  readonly observedTests?: NodeTestCounts;
   readonly exitCode: number | undefined;
   readonly signal: number | undefined;
   /** `exec/kill`, an interruption or the connection's end stopped it. */
@@ -244,6 +250,35 @@ export class CoreIo {
     return this.#options.sessionId;
   }
 
+  async prepareWorkspace(
+    input: WorkspacePrepareParams['input'],
+    toolCallId: string,
+    signal?: AbortSignal,
+  ) {
+    return this.#request(
+      'workspace/prepare',
+      { input, toolCallId },
+      (result) => (isRecord(result) && typeof result.status === 'string' ? result : undefined),
+      signal,
+    );
+  }
+
+  async workspaceCapabilities(
+    input: WorkspaceCapabilitiesParams['input'],
+    toolCallId: string,
+    signal?: AbortSignal,
+  ): Promise<Record<string, unknown>> {
+    return this.#request(
+      'workspace/capabilities',
+      { input, toolCallId },
+      (result) =>
+        isRecord(result) && isRecord(result[input.capability]) && typeof result.cwd === 'string'
+          ? result
+          : undefined,
+      signal,
+    );
+  }
+
   /** The content of a blob Core made (an attachment, a file read in blob mode). */
   async readBlob(blob: BlobRef): Promise<Buffer> {
     return this.#options.readBlob(blob);
@@ -259,6 +294,7 @@ export class CoreIo {
     detectImage = false,
     read?: ReadRange,
     completeRead = false,
+    signal?: AbortSignal,
   ): Promise<FileStat> {
     return this.#request(
       'fs/stat',
@@ -270,6 +306,7 @@ export class CoreIo {
         ...(completeRead ? { completeRead: true } : {}),
       },
       parseStat,
+      signal,
     );
   }
 
@@ -335,7 +372,9 @@ export class CoreIo {
       signal?.throwIfAborted();
       const chunk = await this.#request(
         'fs/read',
-        { path, restore: true, offset },
+        // Core reads byte ranges and leaves an incomplete character for the next range.
+        // One character beyond the allowance distinguishes an exact fit from a long file.
+        { path, restore: true, offset, length: Math.max(8, maxChars - length + 1) },
         parseRead,
         signal,
       );
@@ -345,7 +384,8 @@ export class CoreIo {
         if (length > maxChars) return undefined;
       }
       offset += chunk.bytesRead;
-      if (chunk.eof || chunk.bytesRead === 0) return parts.join('');
+      if (chunk.eof) return parts.join('');
+      if (chunk.bytesRead === 0) return undefined;
     }
   }
 
@@ -728,6 +768,8 @@ function parseStat(result: unknown): FileStat | undefined {
   if (typeof result.imageMimeType === 'string') stat.imageMimeType = result.imageMimeType;
   if (isCount(result.modifiedMs)) stat.modifiedMs = result.modifiedMs;
   if (typeof result.unchanged === 'boolean') stat.unchanged = result.unchanged;
+  const decision = recoveryDecision(result.recovery);
+  if (decision) stat.recovery = decision;
   return stat;
 }
 
@@ -907,7 +949,30 @@ function parseRunResult(result: unknown): CommandResult | undefined {
   }
   const timeout = isRecord(result.timeout) ? result.timeout : {};
   const outcome = result.outcome;
+  const counts = result.observedTests;
+  const tests: NodeTestCounts | undefined =
+    isRecord(counts) &&
+    counts.runner === 'nodeTest' &&
+    typeof counts.version === 'string' &&
+    typeof counts.passed === 'number' &&
+    typeof counts.failed === 'number' &&
+    typeof counts.skipped === 'number' &&
+    typeof counts.cancelled === 'number' &&
+    [counts.passed, counts.failed, counts.skipped, counts.cancelled].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+      ? {
+          runner: counts.runner,
+          version: counts.version,
+          passed: counts.passed,
+          failed: counts.failed,
+          skipped: counts.skipped,
+          cancelled: counts.cancelled,
+        }
+      : undefined;
   return {
+    ...(typeof result.verificationId === 'string' ? { verificationId: result.verificationId } : {}),
+    ...(tests === undefined ? {} : { observedTests: tests }),
     exitCode: integer(result.exitCode),
     signal: integer(result.signal),
     killed: result.killed,
@@ -1150,6 +1215,7 @@ export function parseBrowserRun(v: unknown): BrowserRunResult | undefined {
   if (v.spill != null && typeof v.spill !== 'string') return undefined;
   return {
     output: v.output,
+    ...(typeof v.verificationId === 'string' ? { verificationId: v.verificationId } : {}),
     ...(checks.length ? { checks } : {}),
     ...(v.waitingForUser === true ? { waitingForUser: true } : {}),
     ...(v.truncated === true ? { truncated: true } : {}),

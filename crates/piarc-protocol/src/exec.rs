@@ -104,6 +104,12 @@ pub enum ExecShell {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ExecRunResult {
+    /// Opaque Core reference, checked against the owner and call at read-back.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verification_id: Option<String>,
+    /// Registered case counts from a selected, authenticated test runner.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_tests: Option<crate::verification::NodeTestCounts>,
     /// The exit code, when the command exited normally.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub exit_code: Option<i32>,

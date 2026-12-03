@@ -2,6 +2,180 @@
 // same keys (the type checker enforces it). Values are ICU MessageFormat.
 
 export const en = {
+  'verification.backgroundRunning': 'Background check running',
+  'verification.running': 'Check running',
+  'verification.commandSucceeded': 'Command completed',
+  'verification.commandFailed': 'Command failed',
+  'verification.testsPassed': 'Selected tests passed',
+  'verification.testsPartial': 'Some tests were skipped',
+  'verification.testsFailed': 'Selected tests failed',
+  'verification.noCases': 'No test cases ran',
+  'verification.notRun': 'No verification ran',
+  'verification.notRecorded': 'Verification was not recorded',
+  'verification.testsNotRecorded': 'No test case results were recorded.',
+  'verification.browserPassed': 'Observed page checks passed',
+  'verification.browserFailed': 'Page verification failed',
+  'verification.browserNotRun': 'No page checks ran',
+  'verification.preparationSucceeded': 'Environment preparation completed',
+  'verification.preparationFailed': 'Environment preparation failed',
+  'verification.interrupted': 'Verification interrupted',
+  'verification.unknown': 'Verification outcome unknown',
+  'verification.waitingForUser': 'Waiting for you',
+  'verification.live': '{outcome} for {command}',
+  'verification.cases':
+    '{passed, number} passed · {failed, number} failed · {skipped, number} skipped · {cancelled, number} cancelled',
+  'verification.passedCount': '{count, number} passed',
+  'verification.failedCount': '{count, number} failed',
+  'verification.skippedCount': '{count, number} skipped',
+  'verification.cancelledCount': '{count, number} cancelled',
+  'verification.assertions':
+    '{passed, plural, one {# assertion passed} other {# assertions passed}} · {failed, plural, one {# failed} other {# failed}}',
+  'verification.node': 'Node.js {version}',
+  'verification.source': 'Evidence source',
+  'verification.source.command': 'Core command runner',
+  'verification.source.browser': 'Page observation',
+  'verification.source.preparation': 'Core environment preparation',
+  'verification.started': 'Started',
+  'verification.ended': 'Finished',
+  'verification.platform': 'Platform',
+  'verification.directory': 'Working directory',
+  'verification.result': 'Process result',
+  'verification.signal': 'Signal',
+  'verification.inputs': 'Input paths checked for content or presence',
+  'verification.openSource': 'Show original tool step',
+  'verification.scope.inputsMatch':
+    'The recorded files and execution environment matched at the last check.',
+  'verification.scope.changedDuringRun':
+    'Inputs changed during this run. The result may cover an earlier version.',
+  'verification.scope.stale': 'Inputs changed since this run.',
+  'verification.scope.scopeUnknown': 'Current scope could not be verified.',
+  'verification.scope.observationOnly': 'Applies to the observed page, viewport, and time.',
+  'verification.scope.notApplicable': 'This result belongs to a different checkout.',
+  'verification.current.changedDuringRun': 'Inputs changed during the run',
+  'verification.current.stale': 'Result is out of date',
+  'verification.current.scopeUnknown': 'Current scope unconfirmed',
+  'verification.current.notApplicable': 'Result is for a different checkout',
+  'verification.previous': 'Previous result: {outcome}',
+  'preparation.originalPlan': 'Review the original preparation plan',
+  'preparation.gitSetup.verify':
+    'Check again in this conversation after setup to verify the Git program and version available to this checkout.',
+  'preparation.wheel.verify':
+    'PiArc verifies the locked wheel and checks its publication in this environment. Your project checks run separately.',
+  'preparation.gitSetup.title': 'Make Git available to this project',
+  'preparation.gitSetup.mac':
+    'Apple’s Command Line Tools include Git and other developer tools. Start the system installer with xcode-select --install in Terminal.',
+  'preparation.gitSetup.windows':
+    'Use the Git for Windows installer for your architecture. PiArc checks the standard Git directory under Program Files. Review the shell components and PATH choices in the installer.',
+  'preparation.gitSetup.scope':
+    'The system installer manages shared components and may request administrator approval. Return here to verify the Git version available to this checkout.',
+  'preparation.gitSetup.guide': 'Official Git installation instructions',
+  'preparation.gitSetup.recheck': 'Check for Git again',
+  'preparation.gitSetup.decline': 'Continue without Git',
+  'preparation.gitSetup.missing':
+    'Git is still unavailable to this checkout. You can finish the system step and check again.',
+  'preparation.gitSetup.succeeded': 'Git {version} is available to this checkout.',
+  'preparation.gitSetup.declined':
+    'Git setup was declined. The session can continue with the files.',
+  'preparation.gitSetup.reconsider': 'Reopen Git setup',
+  'preparation.gitSetup.stopped':
+    'Review the current checkout and its available Git before continuing.',
+  'preparation.wheel.title': 'Install {name} {version} in the project environment',
+  'preparation.wheel.native': 'Install {name} {version} in this Python environment?',
+  'preparation.wheel.scope':
+    'PiArc verifies the locked local wheel and installs its supported files in this virtual environment. The project import and tests run separately.',
+  'preparation.wheel.interpreter': 'Project interpreter',
+  'preparation.wheel.destination': 'Installation directory',
+  'preparation.wheel.details': 'Local wheel and checksum',
+  'preparation.wheel.review': 'Review package installation…',
+  'preparation.wheel.confirm': 'Install in this environment',
+  'preparation.wheel.declined':
+    'Package installation was declined. Other project work can continue.',
+  'preparation.wheel.succeeded':
+    'The package is available in the project environment. Check the import and project test results separately.',
+  'preparation.wheel.failed':
+    'The local wheel could not be installed. Check the locked file and the virtual environment.',
+  'preparation.wheel.changed':
+    'The lock, interpreter or installation directory changed. Request a fresh plan.',
+  'preparation.wheel.blocked':
+    'Project trust or permission settings prevent installing this dependency.',
+  'preparation.wheel.unknown':
+    'Package installation needs reconciliation. Inspect the virtual environment before continuing.',
+  'preparation.wheel.dispatching': 'PiArc is preparing the locked project package.',
+  'preparation.node.title': 'Install Node.js {version} for this project',
+  'preparation.node.native': 'Install Node.js {version} for this checkout?',
+  'preparation.node.scope':
+    'PiArc will use this executable for approved commands in this checkout.',
+  'preparation.node.archive': '{platform} · {archive} · {bytes, number} bytes from {host}',
+  'preparation.node.route.direct': 'Direct connection',
+  'preparation.node.route.system': 'System proxy settings',
+  'preparation.node.route.manual': 'Configured proxy',
+  'preparation.node.route.unavailable': 'Download route unavailable',
+  'preparation.node.destination': 'Private installation directory',
+  'preparation.node.distribution': 'Distribution and verification',
+  'preparation.node.source': 'Source',
+  'preparation.node.digest': 'SHA-256',
+  'preparation.node.verify':
+    'PiArc checks the archive size and SHA-256, then verifies the installed executable before running project commands.',
+  'preparation.node.cleanup':
+    'Cleanup covers temporary files created by this download. Changed files may need inspection.',
+  'preparation.node.review': 'Review installation…',
+  'preparation.node.confirm': 'Install for this project',
+  'preparation.node.decline': 'Continue without installing',
+  'preparation.node.reconsider': 'Request a new installation plan',
+  'preparation.node.declined': 'Installation declined. The session can continue with other work.',
+  'preparation.node.succeeded':
+    'Node.js {version} is ready in this checkout. Results of project checks are recorded separately.',
+  'preparation.node.failed':
+    'Installation failed. Review the preparation result before trying again.',
+  'preparation.node.changed': 'The checkout or installation plan changed. Request a fresh plan.',
+  'preparation.node.blocked': 'The current settings prevent installation.',
+  'preparation.node.unknown':
+    'Installation needs verification. Check the executable before resuming.',
+  'preparation.node.observed':
+    'A matching executable is present in this checkout. The earlier installation still needs reconciliation.',
+  'preparation.node.unverified':
+    'PiArc could not verify a matching executable in this checkout. Check the installation before resuming.',
+  'preparation.node.dispatching': 'PiArc is preparing the project executable.',
+  'preparation.node.unavailable': 'A compatible local installation is unavailable.',
+  'preparation.node.stage.proxy': 'The configured proxy could not complete the connection.',
+  'preparation.node.stage.tls': 'The TLS connection could not be verified.',
+  'preparation.node.stage.download': 'The distribution could not be downloaded.',
+  'preparation.node.stage.integrity': 'The archive failed its size or SHA-256 check.',
+  'preparation.node.stage.archive': 'The archive could not be safely unpacked for this platform.',
+  'preparation.node.stage.publish':
+    'The verified executable could not be placed in its private directory.',
+  'preparation.node.stage.activation':
+    'The private executable could not be verified for this checkout.',
+  'preparation.node.stage.cancelled': 'Preparation was cancelled.',
+  'preparation.node.stage.disk': 'PiArc could not write to the private installation directory.',
+  'preparation.node.stage.diskFull': 'The installation volume has insufficient space.',
+  'preparation.node.stage.conflict': 'The installation directory changed or is already occupied.',
+  'preparation.failed': 'Preparation failed.',
+  'transcript.reminder.preparationResult': 'Environment preparation result',
+  'preparation.reconsider': 'Request a new plan',
+  'preparation.reconsidered': 'A fresh plan has been requested.',
+  'preparation.title': 'Initialize a Git repository',
+  'preparation.effect':
+    'Create .git metadata here on branch main. Existing files stay as they are. No files will be staged or committed.',
+  'preparation.verify':
+    'PiArc uses the local Git program without templates or network access, then verifies the repository root and working tree.',
+  'preparation.busy': 'Waiting for sessions using this directory to finish.',
+  'preparation.pending': 'You can continue editing without Git.',
+  'preparation.approve': 'Review initialization…',
+  'preparation.decline': 'Continue without Git',
+  'preparation.declined': 'Initialization declined. The session can continue with the files.',
+  'preparation.succeeded': 'Repository created and verified. The session can continue.',
+  'preparation.changed':
+    'The directory or repository changed. Review its current state before preparing it again.',
+  'preparation.expired': 'This plan expired. Request a fresh plan in the conversation.',
+  'preparation.blocked': 'Current trust or permission settings prevent initialization.',
+  'preparation.unknown':
+    'Delivery is uncertain. Inspect the repository before taking another action.',
+  'preparation.dispatching': 'Preparing and verifying the repository…',
+  'preparation.unavailable': 'Git initialization is unavailable here.',
+  'preparation.error': 'The decision could not be delivered. Check the current plan and try again.',
+  'preparation.native': 'Initialize a Git repository in this directory?',
+  'preparation.confirm': 'Initialize repository',
   'app.name': 'PiArc',
   'settings.providers': 'Models & providers',
   'settings.permissions': 'Permissions',
@@ -2412,7 +2586,8 @@ export const en = {
   'env.resource.search': 'Search resources',
   'env.resource.name': 'Resource name',
   'env.resource.alias': 'Stable alias',
-  'env.resource.purposeHint': 'When you allow agent access, the model can read this description. Keep passwords and tokens out of this field.',
+  'env.resource.purposeHint':
+    'When you allow agent access, the model can read this description. Keep passwords and tokens out of this field.',
   'env.resource.description': 'Purpose',
   'env.resource.host': 'Host',
   'env.resource.port': 'Port',

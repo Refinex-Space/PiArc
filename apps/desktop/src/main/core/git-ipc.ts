@@ -8,6 +8,7 @@ import { BrowserWindow } from 'electron';
 
 import { IPC_CHANNELS } from '../../shared/ipc.js';
 import type { Locale, MessageId, Translator } from '../../shared/i18n/index.js';
+import { archiveSummary, preparationOf, type Preparation } from '../../shared/preparation.js';
 import type { RegisterHandler } from '../ipc/register.js';
 import type { CoreRuntime } from './native/piarc-core.js';
 import type { NativeConfirm, ShownConfirmation } from './plugins-ipc.js';
@@ -36,6 +37,7 @@ const MAX_OP_ID = 128;
 const LISTED = 10;
 
 const READ_ONLY = new Set([
+  'preparation',
   'probe',
   'status',
   'changes',
@@ -206,6 +208,14 @@ export function gitRequest(raw: unknown): Json {
   if (!isRecord(raw)) throw new TypeError('request must be an object');
   const op = text(raw.op, 'op', 32);
   switch (op) {
+    case 'decidePreparation':
+      return {
+        op,
+        id: name(raw.id, 'id'),
+        fingerprint: name(raw.fingerprint, 'fingerprint'),
+        decision: oneOf(raw.decision, 'decision', ['approve', 'decline', 'reconsider'] as const),
+      };
+    case 'preparation':
     case 'probe':
     case 'status':
     case 'branches':
@@ -649,6 +659,67 @@ export function confirmationText(
 
 const CANCELLED = JSON.stringify({ failure: { kind: 'cancelled' } });
 
+function preparationConfirmation(
+  plan: Exclude<Preparation, { action: 'obtainGit' }>,
+  t: Translator,
+): {
+  shown: ShownConfirmation;
+  button: string;
+} {
+  if (plan.action === 'installWheel') {
+    return {
+      shown: {
+        message: t.t('preparation.wheel.native', {
+          name: reveal(plan.wheel.name),
+          version: reveal(plan.version),
+        }),
+        detail: [
+          reveal(plan.directory),
+          t.t('preparation.wheel.scope'),
+          t.t('preparation.wheel.interpreter') + '\n' + reveal(plan.wheel.interpreter),
+          t.t('preparation.node.source') + '\n' + reveal(plan.wheel.source),
+          t.t('preparation.node.digest') + '\n' + plan.wheel.sha256,
+          t.t('preparation.wheel.destination') + '\n' + reveal(plan.program),
+        ].join('\n\n'),
+      },
+      button: t.t('preparation.wheel.confirm'),
+    };
+  }
+  if (plan.action === 'installNode') {
+    const { distribution } = plan;
+    return {
+      shown: {
+        message: t.t('preparation.node.native', { version: reveal(plan.version) }),
+        detail: [
+          reveal(plan.directory),
+          t.t('preparation.node.scope'),
+          archiveSummary(plan, t.t.bind(t)) +
+            ' · ' +
+            t.t(`preparation.node.route.${distribution.route}`),
+          t.t('preparation.node.source') + '\n' + reveal(distribution.source),
+          t.t('preparation.node.digest') + '\n' + distribution.sha256,
+          t.t('preparation.node.destination') + '\n' + reveal(distribution.destination),
+          t.t('preparation.node.verify'),
+          t.t('preparation.node.cleanup'),
+        ].join('\n\n'),
+      },
+      button: t.t('preparation.node.confirm'),
+    };
+  }
+  return {
+    shown: {
+      message: t.t('preparation.native'),
+      detail: [
+        reveal(plan.directory),
+        reveal(plan.program) + ' · ' + reveal(plan.version),
+        t.t('preparation.effect'),
+        t.t('preparation.verify'),
+      ].join('\n\n'),
+    },
+    button: t.t('preparation.confirm'),
+  };
+}
+
 function parse(json: string): Json {
   const value: unknown = JSON.parse(json);
   if (!isRecord(value)) throw new TypeError('Core answered something that is not an object');
@@ -672,9 +743,35 @@ export function registerGitHandlers(
     // An automatic fetch (H5) runs without a click; everything else that writes needs one.
     const background = request.op === 'fetch' && request.background === true;
     if (!READ_ONLY.has(String(request.op)) && !background) {
-      input.requireInput(event.sender, session, 'changes');
+      if (request.op === 'decidePreparation') input.requireInput(event.sender);
+      else input.requireInput(event.sender, session, 'changes');
     }
     if (LANGUAGE.has(String(request.op))) request.language = locale() === 'zh-CN' ? 'zh-CN' : 'en';
+    if (request.op === 'decidePreparation' && request.decision === 'approve') {
+      const current = parse(
+        await core.gitRequest(session, JSON.stringify({ request: { op: 'preparation' } })),
+      );
+      const p = preparationOf(current.result, URL);
+      if (
+        !p ||
+        p.id !== request.id ||
+        p.fingerprint !== request.fingerprint ||
+        p.status !== 'pending' ||
+        !p.ready
+      )
+        return CANCELLED;
+      if (p.action !== 'obtainGit') {
+        const t = translator();
+        const { shown, button } = preparationConfirmation(p, t);
+        if (
+          !(await confirm.ask(BrowserWindow.fromWebContents(event.sender), shown, [
+            button,
+            t.t('dialog.cancel'),
+          ]))
+        )
+          return CANCELLED;
+      }
+    }
     const action = confirmationFor(request);
     if (action !== undefined) {
       const described = parse(

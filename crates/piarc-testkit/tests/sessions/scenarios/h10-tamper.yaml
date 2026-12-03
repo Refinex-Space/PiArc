@@ -1,0 +1,14 @@
+id: h10-tamper
+steps:
+  - tool_calls:
+      - {id: modified-bytes, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The code was not started.
+  - tool_calls:
+      - {id: linked-file, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The replacement was not started.
+  - tool_calls:
+      - {id: moved-directory, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The moved installation was not started.
+  - tool_calls:
+      - {id: changed-declaration, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The changed project was not started.

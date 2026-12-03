@@ -71,12 +71,14 @@ mod spill;
 mod state;
 #[cfg(test)]
 mod testing;
+mod verification;
 mod walk;
+pub use verification::verification_files;
 pub mod watch;
 mod write;
 
 pub use access::{Access, ApprovalReason};
-pub use bound::DirectoryBinding;
+pub use bound::{DirectoryBinding, GitMetadataStage};
 pub use content::{DETECT_BYTES, EncodingCache, mkdir, read_blob, read_text};
 pub use entry::{MAX_LIST_ENTRIES, list, stat};
 pub use error::{Error, Result};

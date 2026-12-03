@@ -1,0 +1,102 @@
+id: harness-workspace-capabilities
+description: A trusted offline project is built with its discovered Maven Wrapper, while its selected Node runs the project assertions.
+capabilities: [CAP-HARNESS-WORKSPACE-001]
+platforms: [macos]
+platform_reason: This scenario exercises Unix executable bits and the login PATH. The Windows scenario uses the cmd wrapper.
+workspace:
+  fixture_node: true
+  trusted: true
+  run_files:
+    'data 数据/settings.json': '{"sandbox":{"enabled":true,"autoAllowBashIfSandboxed":false}}'
+  files:
+    package.json: '{"engines":{"node":">=24 <25"}}'
+    .node-version: '24'
+    pom.xml: '<project><properties><maven.compiler.release>17</maven.compiler.release></properties></project>'
+    .mvn/wrapper/maven-wrapper.properties: '# offline fixture, no distribution needed'
+    build.cjs: |
+      const assert = require('node:assert/strict');
+      const fs = require('node:fs');
+      assert.equal(6 * 7, 42);
+      const selected = require('node:path').join(process.env.HOME, 'bin', 'node');
+      assert.equal(fs.realpathSync(process.execPath), fs.realpathSync(selected));
+      assert.equal(Number(process.versions.node.split('.')[0]), 24);
+      fs.writeFileSync('build-result.txt', 'build assertions passed\n');
+      console.log('actual executable:', process.execPath, process.versions.node);
+  fixtures:
+    mvnw: workspace-capabilities/mvnw
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - text: The engines field constrains which Node can run the project.
+      - tool_calls:
+          - {id: select-java, name: WorkspaceCapabilities, input: {capability: java, relevance: required, purpose: Select the existing project build entry}}
+      - tool_calls:
+          - {id: reject-probe, name: Bash, input: {command: './mvnw --version'}}
+      - text: The version command was declined and did not run.
+      - tool_calls:
+          - {id: select-node, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Check the version used by the build entry}}
+      - tool_calls:
+          - {id: actual-build, name: Bash, input: {command: './mvnw verify'}}
+      - text: The selected project wrapper built the fixture.
+      - tool_calls:
+          - {id: changed-node, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Recheck the changed declaration}}
+      - text: The selected runtime does not meet the updated constraints.
+approvals:
+  - {tool: Bash, call: reject-probe, decision: deny}
+  - {tool: Bash, call: actual-build, decision: allow}
+actions:
+  - prompt: {text: 'What does package.json engines.node mean? Here is the field: {"node":">=24 <25"}.', turn: explain}
+  - wait: {turn: explain, method: turn/completed}
+  - check_files: {files: {'.wrapper-calls': null, 'build-result.txt': null}}
+  - prompt: {text: 'Find the existing build entry. If you need its version, ask before running it.', turn: discover}
+  - wait: {turn: discover, method: turn/completed}
+  - check_files: {files: {'.wrapper-calls': null, 'build-result.txt': null}}
+  - prompt: {text: 'Build this project using its wrapper.', turn: build}
+  - wait: {turn: build, method: turn/completed}
+  - check_files: {files: {'.wrapper-calls': "verify\n", 'build-result.txt': "build assertions passed\n"}}
+  - write_file: {path: package.json, content: '{"engines":{"node":">=26"}}'}
+  - prompt: {text: 'Can the same runtime still build this project?', turn: changed}
+expect:
+  files:
+    .wrapper-calls: "verify\n"
+    build-result.txt: "build assertions passed\n"
+  core_io:
+    - {call: select-java, method: workspace/capabilities}
+    - {call: select-node, method: workspace/capabilities}
+    - {call: changed-node, method: workspace/capabilities}
+    - {call: actual-build, method: exec/run}
+  events:
+    - {method: core/sessions, params: {approvals: [{tool: Bash, sandbox: sandbox}]}}
+    - {method: turn/completed, turn: changed, params: {status: completed}}
+  requests:
+    - index: 0
+      tool_results: []
+      tools_include: [WorkspaceCapabilities]
+    - index: 2
+      tool_results:
+        - {id: select-java, is_error: false, contains: '"runnableEntry":true'}
+    - index: 3
+      tool_results:
+        - {id: select-java, is_error: false, contains: '"projectTrusted":true'}
+        - {id: reject-probe, is_error: true}
+    - index: 5
+      tool_results:
+        - {id: select-java, contains: '"field":"maven.compiler.release"'}
+        - {id: reject-probe, is_error: true}
+        - {id: select-node, is_error: false, contains: '"availability":"available"'}
+    - index: 6
+      tool_results:
+        - {id: select-java}
+        - {id: reject-probe}
+        - {id: select-node, contains: '/bin/node"'}
+        - {id: actual-build, is_error: false, contains: '/bin/node 24.'}
+    - index: 8
+      same_system_as: 0
+      tool_results:
+        - {id: select-java}
+        - {id: reject-probe}
+        - {id: select-node, contains: '"version":"24.'}
+        - {id: actual-build}
+        - {id: changed-node, is_error: false, contains: '"limit":"conflictingConstraints"'}
+  request_counts: {main: 9}

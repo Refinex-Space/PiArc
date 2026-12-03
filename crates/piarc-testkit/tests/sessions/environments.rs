@@ -56,6 +56,65 @@ async fn create_in(
     (scope, list[0]["id"].as_str().unwrap().to_owned())
 }
 
+fn assert_private_resource_hidden(first: &Value, id: &str) {
+    assert!(
+        !first["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Environment")
+    );
+    let messages = first["messages"].to_string();
+    assert!(
+        messages.contains("No resources are available to this session"),
+        "missing selected-environment notice"
+    );
+    assert!(messages.contains("Dev") && messages.contains("Docker"));
+    for private in [
+        "business",
+        "private-host.invalid",
+        "private_schema",
+        "private_user",
+        "fixture-private-password",
+        id,
+    ] {
+        assert!(!messages.contains(private));
+    }
+}
+
+fn assert_enabled_resource_disclosure(mock: &piarc_testkit::MockProvider, id: &str) {
+    let calls = mock.records();
+    let visible = calls[1].body_json().unwrap();
+    assert!(
+        visible["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|t| t["name"] == "Environment")
+    );
+    assert!(
+        visible["messages"]
+            .to_string()
+            .contains("start with Environment list")
+    );
+    assert!(
+        !visible["messages"]
+            .to_string()
+            .contains("No resources are available to this session")
+    );
+    let result = calls[2].body_json().unwrap();
+    let catalog = tool_result(&result["messages"], "discover");
+    assert!(catalog.contains("business") && catalog.contains(id));
+    for private in [
+        "private-host.invalid",
+        "private_schema",
+        "private_user",
+        "fixture-private-password",
+    ] {
+        assert!(!result["messages"].to_string().contains(private));
+    }
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn selected_environment_reaches_first_request_without_revealing_private_resources() {
     let env = Env::new("env-selection-context").await;
@@ -83,30 +142,7 @@ async fn selected_environment_reaches_first_request_without_revealing_private_re
         events.turn_completed(&session, &turn).await["status"],
         "completed"
     );
-    let first = mock.records()[0].body_json().unwrap();
-    assert!(
-        !first["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|t| t["name"] == "Environment")
-    );
-    let messages = first["messages"].to_string();
-    assert!(
-        messages.contains("No resources are available to this session"),
-        "missing selected-environment notice"
-    );
-    assert!(messages.contains("Dev") && messages.contains("Docker"));
-    for private in [
-        "business",
-        "private-host.invalid",
-        "private_schema",
-        "private_user",
-        "fixture-private-password",
-        &id,
-    ] {
-        assert!(!messages.contains(private));
-    }
+    assert_private_resource_hidden(&mock.records()[0].body_json().unwrap(), &id);
     let rows = request!(core, environment_resources, &scope).unwrap();
     let row = &rows[0];
     let mut fields = row["fields"].clone();
@@ -123,36 +159,7 @@ async fn selected_environment_reaches_first_request_without_revealing_private_re
         events.turn_completed(&session, &turn).await["status"],
         "completed"
     );
-    let calls = mock.records();
-    let visible = calls[1].body_json().unwrap();
-    assert!(
-        visible["tools"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|t| t["name"] == "Environment")
-    );
-    assert!(
-        visible["messages"]
-            .to_string()
-            .contains("start with Environment list")
-    );
-    assert!(
-        !visible["messages"]
-            .to_string()
-            .contains("No resources are available to this session")
-    );
-    let result = calls[2].body_json().unwrap();
-    let catalog = tool_result(&result["messages"], "discover");
-    assert!(catalog.contains("business") && catalog.contains(&id));
-    for private in [
-        "private-host.invalid",
-        "private_schema",
-        "private_user",
-        "fixture-private-password",
-    ] {
-        assert!(!result["messages"].to_string().contains(private));
-    }
+    assert_enabled_resource_disclosure(&mock, &id);
 
     let target: Value = serde_json::from_str(&scope).unwrap();
     let path = std::path::PathBuf::from(target["workspace"].as_str().unwrap());

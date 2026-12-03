@@ -1,0 +1,37 @@
+{
+  "id": "h10-node-test",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "inspect-node",
+          "name": "WorkspaceCapabilities",
+          "input": {
+            "capability": "node",
+            "relevance": "required",
+            "purpose": "Run the project's test"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "offer-node",
+          "name": "PrepareWorkspace",
+          "input": { "action": "installNode", "purpose": "Run the project's test" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "verify-project",
+          "name": "Bash",
+          "input": { "command": "node --test --test-reporter=tap original.test.cjs" }
+        }
+      ]
+    },
+    { "text": "The project command returned its test result." }
+  ]
+}

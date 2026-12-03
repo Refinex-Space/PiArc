@@ -1,0 +1,96 @@
+id: ctx-compact-file-facts
+description: Manual and repeated compaction carry confirmed edits across a restart and leave rejected and unsuccessful edits unlisted (H03).
+capabilities: [CAP-CTX-COMPACT-001]
+workspace:
+  trusted: true
+  files:
+    .pi/settings.json: '{"compaction":{"keepRecentTokens":1}}'
+    accepted.txt: "before\n"
+    'declined 文件.txt': "before\n"
+sessions:
+  main: { provider: main, mode: default }
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: read-accepted, name: Read, input: { path: accepted.txt } }
+          - { id: read-declined, name: Read, input: { path: 'declined 文件.txt' } }
+      - tool_calls:
+          - id: accept-edit
+            name: Edit
+            input: { path: accepted.txt, edits: [{ oldText: before, newText: after }] }
+          - id: decline-edit
+            name: Edit
+            input: { path: 'declined 文件.txt', edits: [{ oldText: before, newText: after }] }
+          - id: fail-edit
+            name: Edit
+            input: { path: accepted.txt, edits: [{ oldText: missing, newText: different }] }
+      - text: The edit attempts are over.
+      - text: Neutral compaction summary.
+      - text: Continued.
+      - text: Neutral repeated summary.
+      - text: Finished.
+actions:
+  - prompt: { text: Attempt both edits., turn: edits }
+  - wait: { method: turn/completed, turn: edits }
+  - compact: {}
+  - wait: { method: turn/completed, count: 2, params: { status: completed } }
+  - restart_core: {}
+  - resume: {}
+  - prompt: { text: Continue the work., turn: continued }
+  - wait: { method: turn/completed, turn: continued }
+  - compact: {}
+  - wait: { method: turn/completed, count: 4, params: { status: completed } }
+  - prompt: { text: Finish the work. }
+approvals:
+  - { tool: Edit, call: accept-edit, decision: allow }
+  - { tool: Edit, call: decline-edit, decision: deny }
+  - { tool: Edit, call: fail-edit, decision: allow }
+expect:
+  request_counts: { main: 7 }
+  requests:
+    - index: 2
+      tool_results:
+        - { id: read-accepted, is_error: false }
+        - { id: read-declined, is_error: false }
+        - { id: accept-edit, is_error: false }
+        - { id: decline-edit, is_error: true }
+        - { id: fail-edit, is_error: true, contains: Could not find the exact text }
+    - index: 3
+      user_message_contains:
+        - |-
+          <confirmed-file-operations>
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt
+          </confirmed-file-operations>
+    - index: 4
+      not_contains: ['- accepted.txt\n- declined 文件.txt']
+      user_message_contains:
+        - |-
+          Neutral compaction summary.
+
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt
+          </summary>
+    - index: 6
+      not_contains: ['- accepted.txt\n- declined 文件.txt']
+      user_message_contains:
+        - |-
+          Neutral repeated summary.
+
+          Files read in the summarized part:
+          - declined 文件.txt
+
+          Files with successful writes or edits in the summarized part:
+          - accepted.txt
+          </summary>
+  files:
+    accepted.txt: "after\n"
+    'declined 文件.txt': "before\n"

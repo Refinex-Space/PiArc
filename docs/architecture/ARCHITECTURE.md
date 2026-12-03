@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.99（2026-12-01） |
+| 版本 | 2.101（2026-12-03） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -490,6 +490,8 @@ PiArc.app/Contents/
 
 #### 6.1.1 规范名与 Tool Profile
 
+默认直接执行。工程任务中可以按既有权限使用计划、任务清单与子 agent，Todo 提醒依当次活动工具和授权产生。用户显式指定的工具说明与提示短句分别生效，能力协商和工具的实际执行继续由 Host 闸门与 Core 核验。[工具配置](../../agent-host/src/tools/profile.ts) · [专项设计](addenda/harness-refinement.md)
+
 - **规范名采用 Claude Code 的工具名**：`Read`、`Write`、`Edit`、`Bash`、`PowerShell`（仅 Windows）、`Glob`、`Grep`、`WebFetch`、`WebSearch`、`Agent`、`TodoWrite`、`AskUserQuestion`、`EnterPlanMode`、`ExitPlanMode`、`Skill`、`ToolSearch`、`NotebookEdit`、`KillShell`、`Monitor`，MCP 工具为 `mcp__<server>__<tool>`。权限规则、hooks matcher、子 agent 的 `tools` 列表一律使用规范名，这样用户现有的 Claude Code 配置可以直接生效。
 - **Tool Profile** 决定某个模型看到的工具名、描述和参数风格。默认 Profile 直接使用规范名；针对特定模型家族可以调整描述文字或参数命名，但规则与 hooks 始终按规范名匹配。Agent Host 维护"模型可见名 ↔ 规范名"映射表。
 - 实现方式：用 Pi 的 `createReadTool/createEditTool/createWriteTool/createBashTool/...` 加 Operations 委托（6.1.3）创建内置工具，再包装成规范名与 PiArc 自写的描述。M0 S4 已验证改名与委托可行，Pi 1.5.2 的 Operations 不足以零绕过的部分由替身路径与自写 Grep 解决（ADR-0020）。
@@ -568,6 +570,8 @@ T07 实测（S4，ADR-0020）：Pi 1.5.2 的 Operations 覆盖 bash、find（给
 | ToolSearch | 延迟加载工具检索（复用 Pi `tool_search`） | 否 | M3 |
 | KillShell / Monitor | 后台任务（6.11） | 否 / 是 | M3 |
 | NotebookEdit | Jupyter cell 编辑 | 是 | M4 |
+| WorkspaceCapabilities | 经 `workspace/capabilities` 查询本次任务需要的 checkout、Git、运行时或 Wrapper 事实 | 按查询的实际操作裁决 | Harness H07/H11 |
+| PrepareWorkspace | 经 `workspace/prepare` 向 Core 提议具体准备操作。Core 绑定目标、版本、来源和副作用，处理批准、拒绝和重检 | 改变环境须本机用户确认 | Harness H09–H11 |
 
 T42 落地（ADR-0060）：`NotebookEdit` 的参数沿用 Claude Code（`notebook_path`、`cell_id`、`new_source`、`cell_type`、`edit_mode`），`Edit(...)` 规则覆盖它。编辑只替换、插入或删除一个 cell 的字节区间（`piarc_fs::notebook`，Agent Host 的 `tools/notebook-text.ts` 是同一算法，两边跑 `tests/notebook/` 的共享向量），cell 之外逐字节不变；替换代码 cell 的源码清空它的输出与执行计数。没有 id 的旧版 notebook 按序号定位，新 cell 的 id 由工具调用 id 派生。先读后改、外部修改、检查点、`fileChange` diff 与受保护路径同 `Write`/`Edit`。
 
@@ -578,6 +582,12 @@ T29 落地（ADR-0045）：WebFetch 的网络请求由 Core 发起（AHP `web/fe
 T38 落地（ADR-0055）：`WebSearch` 的参数为 `query`、可选的 `allowed_domains`、`blocked_domains`，与其他工具一样经 `tool_call` 闸门（Manual 询问，`WebSearch` 规则与 PreToolUse、PermissionRequest hooks 生效）。会话打开时，模型支持原生搜索（能力表的 `nativeWebSearch`：服务商 `anthropic` 且线协议为 Anthropic Messages，或用户的每模型设置）或 Core 的 `web/searchBackend` 报告第三方后端可用，才注册该工具。执行时：原生后端经辅助模型通道向会话的模型发一次请求，`onPayload` 只加入 `web_search_20250305`（`max_uses` 1），`onProviderStreamEvent` 收集 `web_search_tool_result` 与引用（`agent-host/src/providers/web-search.ts`）；第三方后端经 Core 的 `web/search`（消费同一调用、同一查询的授权，`piarc_web::search` 的 `Backend` 适配，首个为 Brave Search，key 在保险箱 `websearch/<后端>`，Agent Host 读不到，写 `webSearch` 审计）。结果统一为标题、URL、摘要（至多 10 条，按域名过滤），工具结果列出地址并要求回答注明来源，transcript 的 `webSearch` 条目显示来源链接，点击经第 8.5 节的确认后打开。设置是用户级的 `webSearch.backend` 与每模型的 `nativeWebSearch`。
 
 ### 6.2 权限系统
+
+工程环境准备只在 Core 将具体操作、目标 checkout、版本和副作用绑定到用户确认后执行。Git 初始化在目标空闲时重新核实拓扑并取锁，子进程选用私有工具链时重新核实身份。工具链下载和获准的命令按消费者应用用户的出网路由，macOS 沙箱保留本地域名准入。各平台支持范围由专项用例记录。[ADR-0131](../adr/0131-harness-network-routes.md) · [ADR-0132](../adr/0132-scoped-environment-preparation.md) · [设计增补](addenda/harness-refinement.md)
+
+Core 把前台命令、后台任务和浏览器断言的观测与原调用、会话分支及输入范围关联。进程退出码、观测到的测试数和页面检查各自保留。输入改变可令收据过期；后台终态更新原调用。桌面通过 `transcriptWindow`、`subagentTranscript` 读取本分支的证据。安装或准备完成后，用原项目的检查单独判断用户任务。[验证协议](../../crates/piarc-protocol/src/verification.rs) · [实现与适用范围](addenda/harness-refinement.md)
+
+回复丢失时，Core 按派发记录决定下一步。已知结果直接使用，已启动的后台工作按原任务号查询，结果未知的副作用先对账或交给用户核实。取消、用户拒绝、输入未变的重复失败各有停止依据。新的用户请求重新走原授权流程。权限规则仍按当前生效的规则裁决。[恢复协议](../../crates/piarc-protocol/src/recovery.rs) · [故障点与动作](../plan/tasks/H06-recovery-and-reconciliation.md)
 
 #### 6.2.1 模式
 
@@ -792,7 +802,7 @@ T27 落地（ADR-0043）：`reminders.ts` 是模型可见运行时提示的唯�
 - 使用 Pi 的压缩机制（manual / threshold / overflow 三种触发），通过 `session_before_compact` 替换为 PiArc 自写的摘要提示，并支持用户在 `/compact` 时附加重点说明。
 - 阈值按模型上下文窗口计算，默认在剩余空间低于"预留输出 + 安全余量"时触发（初始公式见 6.15）；用户可设置自动压缩窗口上限（例如对 1M 窗口的模型限定在 300K 以控制成本）。
 - PreCompact hook 可阻断压缩或提供摘要指令；PostCompact 通知。
-- 压缩后重新注入：memory 文件、当前计划、任务清单状态、最近调用的 skill 正文、最近读写过的文件内容。各项上限见第 6.15 节"压缩后恢复"；超出文件上限的部分只给路径提示。
+- 压缩时按工具调用、目标和成功回执归集已读与已修改文件。拒绝、取消和失败保留为尝试。恢复时先考虑当前模型窗口中已有的系统提示、工具声明、保留历史和输出余量，再按第 6.15 节的类别上限补入 memory、计划、清单、skill 和文件。空间不足时保留可重读的路径。压缩、重启或切换模型后，可从 Core 恢复有归属的未决动作与收据。
 - 连续多次压缩后上下文立即又满（例如单个超大工具输出）时停止自动压缩并报告，避免空转。
 - 自动上下文管理按模型选择。缺省使用客户端策略；Anthropic Messages 能力表列出的模型可选服务端工具结果清理（`clear_tool_uses_20250919`），其中支持阈值压缩的也可选服务端摘要（`compact_20260112`）。模型设置保存在用户级 `modelProviders.models` 的 `serverContextEdit`。全局关闭自动压缩时两种自动策略都停止；显式 `/compact` 保留 T27 的用户指定重点与客户端摘要路径。
 - 服务端策略接管时，Pi 的客户端自动阈值与溢出压缩关闭。请求在 `before_provider_request` 合并服务端编辑配置与所需 beta；已有的工具和 thinking beta 一起保留。PreCompact 在将编辑配置交给服务端之前执行，阻断仅跳过该次编辑；对服务端摘要，其 stdout 可以指定摘要指令。PostCompact 只在服务端返回非空摘要后触发。工具清理没有摘要。服务端策略激活时停止后台暖缓存请求，避免它触发新的编辑或 hook。
@@ -1028,7 +1038,7 @@ T41 落地（ADR-0059）：诊断报告的每个来源都是同一种文件报�
 | 自动压缩触发 | 当前上下文 ≥ 窗口 − min(最大输出, 20K) − 13K（token）；窗口取模型窗口与 `autoCompactWindow` 的较小值（T27：`harness/compaction-threshold.ts`，经 Pi 的 `compaction.reserveTokens` 生效，L2 `ctx-compact-threshold`、`ctx-compact-window-cap` 锁定边界） |
 | 压缩熔断 | 连续 3 次自动压缩失败或无效后停止自动压缩，提示用户（T27：`AUTO_COMPACT_FAILURE_LIMIT`，L2 `ctx-compact-breaker`） |
 | 压缩摘要结构 | 固定分节（任务目标、关键决策、已改文件、错误与修复、待办、当前进展等），便于压缩后续接 |
-| 压缩后恢复 | 最多重新附带 5 个最近读写的文件，合计不超过 50K token；已调用 skill 正文单个 5K、合计 25K token（T27：`RESTORE_LIMITS`，另设单个文件 20K、memory 每个 10K 合计 20K、计划 10K、任务清单 2K） |
+| 压缩后恢复 | 受整次请求的剩余窗口和以下分类上限共同约束。最多重新附带 5 个最近读写的文件，合计不超过 50K token；已调用 skill 正文单个 5K、合计 25K token（T27：`RESTORE_LIMITS`，另设单个文件 20K、memory 每个 10K 合计 20K、计划 10K、任务清单 2K） |
 | 工具结果截断 | 单个结果超过 50K 字符落盘，模型收到约 2KB 预览与路径；单条消息内工具结果合计上限 200K 字符（T16：`agent-host/src/harness/tool-results.ts` 的 `TOOL_RESULT_LIMITS`，Read 不参与） |
 | 重复读取 | 文件自上次读取后未变化、且读取范围相同时，`Read` 返回简短存根而非全文（T16：Core 的文件状态表判断） |
 | 缓存断点 | system prompt 分为静态段与动态段并分别缓存；动态信息走 system-reminder；每个请求只放一个消息级缓存断点（Anthropic）；其他服务商按 pi-ai 的缓存策略 |
@@ -1609,7 +1619,7 @@ macOS 通过 Electron 的原生缓冲区回调交付 `app:` 资源，Windows 继
 **渲染进程**（按 Electron 官方安全清单逐项落实，清单原文见 `docs/research/electron-stack.md` 第 3 节）：
 
 - 所有窗口开启 `sandbox` 与 `contextIsolation`，关闭 `nodeIntegration`；不使用 `<webview>`；不开启实验特性与 `enableBlinkFeatures`；不关闭 `webSecurity`。
-- 界面通过自定义协议（`app://` 一类，具体名称随应用标识确定；当前为 `app://piarc`，以 `standard`、`secure` 注册）从 app.asar 提供，不使用 `file://`，并关闭 `GrantFileProtocolExtraPrivileges` fuse。
+- 界面通过自定义协议（`app://` 一类，具体名称随应用标识确定；当前为 `app://piarc`，以 `standard`、`secure` 注册，并为打包工作台的脚本启用 Chromium 的 V8 代码缓存）从 app.asar 提供，不使用 `file://`，并关闭 `GrantFileProtocolExtraPrivileges` fuse。
 - CSP 由主进程以响应头下发：`default-src 'self'`，`script-src 'self'`（不允许内联脚本与 `eval`），`connect-src` 只允许应用自身协议，工作台图片只允许应用自身协议、`data:` 与 ADR-0076 的短期本地文档地址；媒体和预览子框架仅接受专用 `piarc-document:` 来源。子文档没有业务 preload、应用 IPC 或网络请求权限。渲染进程不直接访问网络，模型请求都在 Agent Host 中发出。内置浏览器的 guest 不是应用的渲染进程：它在独立分区里加载网页，网络经 Core 的浏览器代理（ADR-0088）。
 - 模型输出与仓库内容一律当作不可信数据：Markdown 渲染不使用 `innerHTML` / `dangerouslySetInnerHTML`，原始 HTML 当文本显示；代码高亮与公式渲染只输出受控的元素和样式。
 - 导航与新窗口：`will-navigate` 中用 `new URL()` 比较 origin，只允许应用自身协议；`setWindowOpenHandler` 默认返回 `deny`；只为主进程已授权的一次性本地工具窗放行（ADR-0075，子窗口禁止创建后继窗口），外部链接由主进程在用户确认后用 `shell.openExternal` 打开，并只放行 `https:`、`http:`、`mailto:`。
@@ -1974,6 +1984,8 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.101 | 2026-12-03 | 将已实现的环境发现和准备、验证收据、故障对账及窗口内恢复预算并入第 6 章。第 10.3 节记入可信应用脚本的代码缓存。 |
+| 2.100 | 2026-12-03 | 接受 ADR-0131 与 ADR-0132，补充第 6.2 节的命令出网、项目工具链和环境准备授权约定。 |
 | 2.99 | 2026-12-01 | ADR-0123 修订日常 CI、专项验收与正式标签发布的触发方式。 |
 | 2.98 | 2026-12-01 | 输入器加号改用单层分组面板，文件与命令候选和输入卡片等宽（ADR-0122）。 |
 | 2.97 | 2026-11-30 | 记录环境业务数据进入模型、hooks 和会话历史前的披露边界（ADR-0121）。 |

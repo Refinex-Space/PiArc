@@ -1,0 +1,17 @@
+id: h10-existing
+steps:
+  - tool_calls:
+      - {id: inspect, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Inspect the requested runtime}}
+  - tool_calls:
+      - {id: existing-check, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The command returned.
+  - tool_calls:
+      - {id: first-inspect, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Inspect the requested runtime}}
+  - tool_calls:
+      - {id: first-check, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The command returned.
+  - tool_calls:
+      - {id: changed-inspect, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Inspect the requested runtime}}
+  - tool_calls:
+      - {id: changed-check, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - text: The command returned.

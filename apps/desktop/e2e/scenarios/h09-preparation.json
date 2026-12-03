@@ -1,0 +1,15 @@
+{
+  "id": "h09-preparation",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "offer-repository",
+          "name": "PrepareWorkspace",
+          "input": { "action": "gitInit", "purpose": "Track the requested draft" }
+        }
+      ]
+    },
+    { "text": "Resumed the original draft task after the preparation decision." }
+  ]
+}

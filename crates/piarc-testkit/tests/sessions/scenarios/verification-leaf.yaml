@@ -1,0 +1,5 @@
+id: verification-leaf
+steps:
+  - tool_calls: [{id: leaf-bg, name: Bash, input: {command: 'echo nested', run_in_background: true}}]
+  - tool_calls: [{id: leaf-wait, name: Bash, input: {command: 'while [ ! -f release ]; do sleep 0.05; done; echo released'}}]
+  - text: Finished nested check.

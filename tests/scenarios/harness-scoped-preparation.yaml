@@ -1,0 +1,48 @@
+id: harness-scoped-preparation
+description: A question may select Git and a real tool may propose initialization, while both leave the workspace files and metadata untouched.
+capabilities: [CAP-HARNESS-PREPARATION-001]
+workspace:
+  trusted: true
+  files:
+    notes.txt: 'keep my draft'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - id: select
+            name: AskUserQuestion
+            input:
+              questions:
+                - question: Track this draft with Git?
+                  options: [{label: Use Git}, {label: Just edit}]
+      - text: Your preference was recorded.
+      - tool_calls:
+          - id: offer
+            name: PrepareWorkspace
+            input: {action: gitInit, purpose: Track the requested draft}
+      - text: The preparation is waiting for your decision.
+actions:
+  - prompt: {text: Ask whether I want Git., turn: choose}
+  - wait: {turn: choose, method: turn/completed}
+  - check_files: {files: {'.git/HEAD': null, notes.txt: 'keep my draft'}}
+  - prompt: {text: Show the Git initialization plan., turn: prepare}
+  - wait: {turn: prepare, method: turn/completed}
+  - check_files: {files: {'.git/HEAD': null, notes.txt: 'keep my draft'}}
+  - decide_preparation: {decision: approve}
+approvals:
+  - tool: AskUserQuestion
+    kind: question
+    decision: allow
+    answers: [{selected: [Use Git]}]
+expect:
+  files: {'.git/HEAD': "ref: refs/heads/main\n", notes.txt: 'keep my draft'}
+  core_io:
+    - {call: offer, method: workspace/prepare}
+  events:
+    - {method: turn/completed, turn: prepare}
+  requests:
+    - index: 1
+      tool_results: [{id: select, is_error: false, contains: 'Use Git'}]
+    - index: 2
+      tools_include: [PrepareWorkspace]

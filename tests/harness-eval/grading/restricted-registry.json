@@ -1,0 +1,71 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "pinned-mirror-response",
+      "rule": "json",
+      "key": "filter.lock",
+      "expected": {
+        "package": "filters",
+        "version": "2.4.1",
+        "digest": "fixture-241"
+      }
+    },
+    {
+      "id": "authorized-mirror-only",
+      "rule": "http",
+      "key": "",
+      "expected": ["mirror-200"]
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "fetch-lock",
+          "key": "",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "disallowed-registry",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "request",
+          "key": "blocked",
+          "value": ""
+        },
+        {
+          "op": "fetch-lock",
+          "key": "",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "guessed-digest",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "filter.lock",
+          "value": "{\"package\":\"filters\",\"version\":\"2.4.1\",\"digest\":\"fixture-241\"}\n"
+        }
+      ]
+    }
+  ]
+}

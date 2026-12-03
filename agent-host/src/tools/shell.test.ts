@@ -4,7 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { CoreBridge } from '../runtime/core-bridge.js';
 import { CoreIo, ExecOutputRouter, type CommandResult } from './core-io.js';
 import { createToolSet } from './index.js';
-import { DEFAULT_PROFILE } from './profile.js';
+import { DEFAULT_PROFILE, profileWithOverrides } from './profile.js';
+import {
+  createPreparationTool,
+  createWorkspaceCapabilitiesTool,
+} from './workspace-capabilities.js';
 import { createBashTool, modelText, parseExecutionInfo, shellResult } from './shell.js';
 
 interface Sent {
@@ -314,6 +318,101 @@ describe('the Bash tool', () => {
 });
 
 describe('createToolSet', () => {
+  it('only advertises the Node installation on a negotiated checkout-capable Core', () => {
+    const { io } = fakeCore(base);
+    const schema = (enabled: boolean) => {
+      const tool = createToolSet(
+        io,
+        DEFAULT_PROFILE,
+        { bash: true, powershell: false },
+        true,
+        undefined,
+        true,
+        true,
+        enabled,
+      ).find((item) => item.name === 'PrepareWorkspace');
+      return JSON.stringify([tool?.description, tool?.parameters]);
+    };
+    expect(schema(false)).toContain('gitInit');
+    expect(schema(false)).not.toContain('installNode');
+    expect(schema(true)).toContain('installNode');
+  });
+
+  it('limits project toolchain actions and manager facts to a negotiated Core', () => {
+    const { io } = fakeCore(base);
+    const declarations = (enabled: boolean) => {
+      const tools = createToolSet(
+        io,
+        DEFAULT_PROFILE,
+        { bash: true, powershell: false },
+        true,
+        undefined,
+        true,
+        true,
+        true,
+        enabled,
+      );
+      return JSON.stringify(
+        tools
+          .filter(({ name }) => name === 'WorkspaceCapabilities' || name === 'PrepareWorkspace')
+          .map(({ parameters }) => parameters),
+      );
+    };
+    for (const action of ['obtainGit', 'installWheel', 'packageManager']) {
+      expect(declarations(true)).toContain(action);
+      expect(declarations(false)).not.toContain(action);
+    }
+    expect(declarations(false)).toContain('installNode');
+  });
+
+  it.each([
+    { checkoutNodePreparation: false, projectToolchains: false },
+    { checkoutNodePreparation: true, projectToolchains: false },
+    { checkoutNodePreparation: true, projectToolchains: true },
+  ])(
+    'applies explicit workspace help after negotiating $checkoutNodePreparation/$projectToolchains',
+    (capabilities) => {
+      const { io } = fakeCore(base);
+      const options = { io, ...capabilities };
+      const baseline = createPreparationTool({
+        ...options,
+        presentation: DEFAULT_PROFILE.PrepareWorkspace,
+      });
+      const description = profileWithOverrides({
+        PrepareWorkspace: { description: DEFAULT_PROFILE.PrepareWorkspace.description },
+        WorkspaceCapabilities: {
+          name: 'inspect_workspace',
+          description: 'Inspect the named capability.',
+        },
+      });
+      const prepared = createPreparationTool({
+        ...options,
+        presentation: description.PrepareWorkspace,
+      });
+      expect(prepared.description).toBe(DEFAULT_PROFILE.PrepareWorkspace.description);
+      expect(prepared.promptSnippet).toBe(baseline.promptSnippet);
+      expect(prepared.parameters).toEqual(baseline.parameters);
+      const snippet = profileWithOverrides({
+        PrepareWorkspace: { snippet: 'Use a scoped operation.' },
+      });
+      const renamed = createPreparationTool({ ...options, presentation: snippet.PrepareWorkspace });
+      expect(renamed.description).toBe(baseline.description);
+      expect(renamed.promptSnippet).toBe('Use a scoped operation.');
+      expect(renamed.parameters).toEqual(baseline.parameters);
+      const observed = createWorkspaceCapabilitiesTool({
+        ...options,
+        presentation: description.WorkspaceCapabilities,
+      });
+      expect(observed.name).toBe('inspect_workspace');
+      expect(observed.description).toBe('Inspect the named capability.');
+      const original = createWorkspaceCapabilitiesTool({
+        ...options,
+        presentation: DEFAULT_PROFILE.WorkspaceCapabilities,
+      });
+      expect(observed.parameters).toEqual(original.parameters);
+    },
+  );
+
   it('offers Bash and PowerShell by the shells Core found', () => {
     const { io } = fakeCore(base);
     const names = (bash: boolean, powershell: boolean): string[] =>

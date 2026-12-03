@@ -42,6 +42,7 @@ use crate::route::RouteKey;
 mod changes;
 pub(crate) mod notices;
 pub(crate) mod presence;
+mod recovery;
 mod rewind;
 mod side_chat;
 mod title;
@@ -506,6 +507,12 @@ impl SessionActor {
                     self.fail(message);
                 }
                 SessionMsg::Close(reply) => {
+                    self.ctx
+                        .git
+                        .active
+                        .lock()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .remove(&self.id);
                     self.close(reply);
                     return;
                 }
@@ -629,6 +636,31 @@ impl SessionActor {
 
     async fn deliver(&mut self, notification: SessionEventNotification) {
         let seq = notification.params.header.seq;
+        if notification.method == "turn/completed"
+            && let Some(turn) = notification
+                .params
+                .payload
+                .get("turnId")
+                .and_then(Value::as_str)
+        {
+            self.end_recovery_tracking(turn).await;
+        }
+        if notification.method == "item/completed"
+            && notification.params.payload["item"]["type"] == "userMessage"
+            && let Some(turn) = notification.params.payload["turnId"].as_str()
+            && self.active_turn.as_deref() == Some(turn)
+        {
+            let (id, turn) = (self.id.clone(), turn.to_owned());
+            if let Err(error) = self
+                .ctx
+                .storage
+                .run(move |s| s.user_intent_changed(&id, &turn))
+                .await
+                .and_then(|r| Ok(r?))
+            {
+                self.fail(error.to_string());
+            }
+        }
         self.observe(&notification);
         let payload = json!({ "method": notification.method, "params": notification.params });
         self.emit(&payload).await;
@@ -680,6 +712,7 @@ impl SessionActor {
                 self.active_turn = None;
                 self.ctx.tool_io.turn_completed(&self.id);
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
+                self.send_notices();
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
                     SessionStatus::Error
@@ -805,6 +838,7 @@ impl SessionActor {
     }
 
     async fn on_uncertain(&mut self, call: &CallRecord) {
+        self.retain_uncertain(call).await;
         let payload = json!({
             "method": "session/uncertain",
             "params": {
@@ -893,6 +927,19 @@ impl SessionActor {
 
     fn report_busy(&mut self) {
         let busy = self.ops > 0 || self.active_turn.is_some();
+        {
+            let mut active = self
+                .ctx
+                .git
+                .active
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if self.starting > 0 || self.exclusive || self.active_turn.is_some() {
+                active.insert(self.id.clone(), self.cwd.clone());
+            } else {
+                active.remove(&self.id);
+            }
+        }
         if busy != self.busy {
             self.busy = busy;
             self.ws.busy(&self.id, busy);
@@ -970,7 +1017,7 @@ impl Request {
             .await?
     }
 
-    async fn run(&self, op: Op) -> Result<Value> {
+    async fn run_once(&self, op: Op) -> Result<Value> {
         // Files only need Core; the conversation steps acquire the Agent Host themselves.
         if let Op::Environment {
             fingerprint,
@@ -1074,7 +1121,7 @@ impl Request {
         let supervisor = self.host().await?;
         // A turn starting now takes every finished task's notice with it (ADR-0049 rule 5).
         if matches!(op, Op::Prompt(_) | Op::Steer(_) | Op::FollowUp(_)) {
-            notices::deliver(&supervisor, &self.id.0, &self.tool_io).await;
+            notices::deliver(&supervisor, &self.id.0, &self.tool_io, false).await;
         }
         match op {
             Op::Prompt(input) => {
@@ -1177,6 +1224,9 @@ impl Request {
             Some(key) => key,
             None => new_session_id()?,
         };
+        if let Some(answer) = self.reconcile_input(&request_id).await? {
+            return Ok(answer);
+        }
         let params = SessionPromptParams {
             session_id: self.id.clone(),
             request_id: request_id.clone(),

@@ -1,0 +1,19 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "result": {
+    "path": "sample.txt",
+    "kind": "file",
+    "size": 1,
+    "readonly": false,
+    "recovery": {
+      "delivery": "resultKnown",
+      "reason": "recovered",
+      "action": "executeAgain",
+      "inputId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "attempts": 2,
+      "waitedMs": 25,
+      "lastCode": "EBUSY"
+    }
+  }
+}

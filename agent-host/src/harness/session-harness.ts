@@ -27,6 +27,7 @@ import type {
 import { AhpError } from '../protocol/errors.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import type { ProjectionSink } from '../runtime/projector.js';
+import { selectedInputProjection } from '../runtime/selected-input-context.js';
 import type { CoreIo } from '../tools/core-io.js';
 import type { ToolProfile } from '../tools/profile.js';
 import { SessionCompaction } from './compaction.js';
@@ -179,6 +180,7 @@ export class SessionHarness {
         ),
       );
     }
+    const projectInputs = selectedInputProjection();
     this.usage = new ContextUsageTracker({
       // `session/usage` is a method of the `context` capability.
       sink: context === undefined ? SILENT : options.sink,
@@ -189,9 +191,11 @@ export class SessionHarness {
             .filter((tool) => tool.namespace !== undefined)
             .map((tool) => tool.name),
         ),
-      messages: () => options.session()?.sessionManager.buildSessionProjection().messages ?? [],
+      messages: () =>
+        projectInputs(options.manager.buildSessionProjection().messages, options.manager),
       system: () => this.#memory?.systemText,
       tools: () => options.session()?.agent.state.tools ?? [],
+      serverBlockChars: (message) => this.compaction.serverBlockChars(message),
     });
   }
 
@@ -335,16 +339,20 @@ export class SessionHarness {
 
   /** Extensions in order: the stale-list watch queues at `turn_end`, usage and compaction
    * observe, then the reminders deliver. */
-  extensions(): ExtensionFactory[] {
+  extensions(childTools?: ReadonlySet<string>): ExtensionFactory[] {
     return [
       // Index and style changes are queued before the reminders deliver (T37).
       ...(this.skills === undefined ? [] : [this.skills.extension]),
-      todoWatch(
-        this.#o.manager,
-        this.reminders,
-        this.#o.canonical,
-        () => this.#o.conservative === true,
-      ),
+      ...(childTools === undefined || childTools.has('TodoWrite')
+        ? [
+            todoWatch(
+              this.#o.manager,
+              this.reminders,
+              this.#o.canonical,
+              () => this.#o.conservative === true,
+            ),
+          ]
+        : []),
       this.usage.extension,
       this.compaction.extension,
       this.reminders.extension,

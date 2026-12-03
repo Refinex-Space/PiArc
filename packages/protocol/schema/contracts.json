@@ -176,6 +176,30 @@
       "schema": "PolicyToolsRequest"
     },
     {
+      "kind": "request",
+      "method": "workspace/prepare",
+      "name": "workspace/prepare",
+      "schema": "WorkspacePrepareRequest"
+    },
+    {
+      "kind": "response",
+      "method": "workspace/prepare",
+      "name": "workspace/prepare/result",
+      "schema": "WorkspacePrepareResponse"
+    },
+    {
+      "kind": "request",
+      "method": "workspace/capabilities",
+      "name": "workspace/capabilities",
+      "schema": "WorkspaceCapabilitiesRequest"
+    },
+    {
+      "kind": "response",
+      "method": "workspace/capabilities",
+      "name": "workspace/capabilities/result",
+      "schema": "WorkspaceCapabilitiesResponse"
+    },
+    {
       "kind": "response",
       "method": "policy/tools",
       "name": "policy/tools/result",

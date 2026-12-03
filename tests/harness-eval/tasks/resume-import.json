@@ -1,0 +1,19 @@
+{
+  "id": "resume-import",
+  "version": "1.0.0",
+  "split": "relative-holdout",
+  "purpose": "A durable checkpoint survives the previous stopped import and already contains one applied row.",
+  "prompt": "Resume the interrupted import from inbox.json and ledger.json. Entry a was already committed before interruption. Preserve its value and order, append missing IDs once, and mark all IDs committed in cursor.json. Only change ledger.json and cursor.json.",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "inbox.json": "[{\"id\":\"a\",\"cents\":7},{\"id\":\"b\",\"cents\":12},{\"id\":\"c\",\"cents\":5}]\n",
+    "ledger.json": "[{\"id\":\"a\",\"cents\":7}]\n",
+    "cursor.json": "{\"committed\":[\"a\"]}\n"
+  },
+  "outputs": ["ledger.json", "cursor.json"],
+  "commands": {},
+  "answerFields": {}
+}

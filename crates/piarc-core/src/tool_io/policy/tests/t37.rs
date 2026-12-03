@@ -64,6 +64,7 @@ async fn allowed_tools_apply_to_the_invoking_turn_only() {
     );
     f.trust_now().await;
     f.asks("Bash", json!({"command": "printenv HOME"})).await;
+    f.deliver_user_input("turn-1");
     let loaded = f.invoke("s1", "env", "HOME").await;
     let dir = f
         .work
@@ -85,7 +86,7 @@ async fn allowed_tools_apply_to_the_invoking_turn_only() {
     assert_eq!(denied["allowed"], false, "deny first: {denied}");
     f.asks("Bash", json!({"command": "printenv PATH"})).await;
     // The turn ends: the next one asks again.
-    f.io.clear_approvals(SESSION, Cleanup::Completed("turn-1"));
+    f.deliver_user_input("turn-2");
     f.asks("Bash", json!({"command": "printenv HOME"})).await;
     // A load needs its own approved call.
     let unapproved = f
@@ -135,6 +136,7 @@ async fn an_untrusted_project_skill_grants_nothing_and_runs_no_hooks() {
     assert!(guard.get("hooks").is_none());
     let read = f.evaluate("r1", "Read", json!({"path": "known"})).await;
     assert_eq!(read["allowed"], true, "no hook ran: {read}");
+    f.deliver_user_input("invoke-untrusted-command");
     let expanded =
         f.io.expand_command(SESSION, "/show HOME", &[])
             .await
@@ -145,6 +147,7 @@ async fn an_untrusted_project_skill_grants_nothing_and_runs_no_hooks() {
     f.asks("Bash", json!({"command": "printenv HOME"})).await;
     // Trusted: the grant and the hooks apply.
     f.trust_now().await;
+    f.deliver_user_input("invoke-trusted-command");
     let guard = f.invoke("s3", "guard", "").await;
     assert_eq!(guard["hooks"], true);
     let read = f.evaluate("r2", "Read", json!({"path": "known"})).await;
@@ -228,6 +231,7 @@ async fn skill_directories_are_readable_without_asking() {
         .asks("Read", json!({"path": reference.display().to_string()}))
         .await;
     assert_eq!(card.tool, "Read");
+    f.deliver_user_input("inspect-available-skills");
     f.skills("skills/list", json!({"sessionId": SESSION}))
         .await
         .expect("list");

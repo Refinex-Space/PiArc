@@ -108,12 +108,38 @@ impl Reader {
     /// The runner's errors; [`GitError::Failed`] when git refuses the repository (for
     /// example its ownership).
     pub async fn open(git: Git, cwd: &Path) -> Result<Option<Self>, GitError> {
+        Self::open_inner(git, cwd, None, READ_TIMEOUT).await
+    }
+
+    /// Opens a repository only if Git and the checkout metadata agree on its top level.
+    /// A caller with a narrower file scope must still limit its own pathspecs.
+    ///
+    /// # Errors
+    /// As in [`Self::open`].
+    pub async fn open_matching(
+        git: Git,
+        cwd: &Path,
+        expected_root: &Path,
+        timeout: std::time::Duration,
+    ) -> Result<Option<Self>, GitError> {
+        Self::open_inner(git, cwd, Some(expected_root), timeout).await
+    }
+
+    async fn open_inner(
+        git: Git,
+        cwd: &Path,
+        expected_root: Option<&Path>,
+        timeout: std::time::Duration,
+    ) -> Result<Option<Self>, GitError> {
         let fixed = fixed_overrides();
-        let Some(repo) = discover(&git, cwd, &fixed).await? else {
+        let Some(repo) = discover(&git, cwd, &fixed, timeout).await? else {
             return Ok(None);
         };
+        if expected_root.is_some_and(|expected| repo.root != expected) {
+            return Ok(None);
+        }
         let mut overrides = fixed.clone();
-        overrides.extend(filter_overrides(&git, &repo.root, &fixed).await?);
+        overrides.extend(filter_overrides(&git, &repo.root, &fixed, timeout).await?);
         Ok(Some(Self {
             git,
             repo,
@@ -365,7 +391,12 @@ pub(crate) fn failed<S: AsRef<OsStr>>(args: &[S], output: &ExecOutput) -> GitErr
     }
 }
 
-async fn discover(git: &Git, cwd: &Path, fixed: &[OsString]) -> Result<Option<Repo>, GitError> {
+async fn discover(
+    git: &Git,
+    cwd: &Path,
+    fixed: &[OsString],
+    timeout: std::time::Duration,
+) -> Result<Option<Repo>, GitError> {
     let mut args = fixed.to_vec();
     args.extend(
         [
@@ -376,9 +407,7 @@ async fn discover(git: &Git, cwd: &Path, fixed: &[OsString]) -> Result<Option<Re
         ]
         .map(OsString::from),
     );
-    let output = git
-        .exec(cwd, &args, ExecOptions::timeout(READ_TIMEOUT))
-        .await?;
+    let output = git.exec(cwd, &args, ExecOptions::timeout(timeout)).await?;
     if !output.success() {
         let stderr = output.stderr.to_ascii_lowercase();
         if stderr.contains("not a git repository") || stderr.contains("must be run in a work tree")
@@ -413,6 +442,7 @@ async fn filter_overrides(
     git: &Git,
     root: &Path,
     fixed: &[OsString],
+    timeout: std::time::Duration,
 ) -> Result<Vec<OsString>, GitError> {
     let mut args = fixed.to_vec();
     args.extend(
@@ -425,9 +455,10 @@ async fn filter_overrides(
         ]
         .map(OsString::from),
     );
-    let output = git
-        .exec(root, &args, ExecOptions::timeout(READ_TIMEOUT))
-        .await?;
+    let output = git.exec(root, &args, ExecOptions::timeout(timeout)).await?;
+    if output.truncated {
+        return Err(failed(&args, &output));
+    }
     match output.code {
         Some(0) => {}
         Some(1) => return Ok(Vec::new()),

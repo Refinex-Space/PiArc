@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { browserProxyRoutes, proxyFromRules, SystemProxy } from './proxy-ipc.js';
+import { systemProxyRoutes, proxyFromRules, SystemProxy } from './proxy-ipc.js';
 
 describe('the system proxy (ADR-0082)', () => {
   it('takes the first proxy Node can use from Chromium’s answer', () => {
@@ -37,23 +37,27 @@ it('evaluates the actual browser URL and keeps the PAC route order', async () =>
     .fn()
     .mockResolvedValueOnce('DIRECT')
     .mockResolvedValueOnce('SOCKS5 a.test:1080; HTTPS b.test:443; PROXY c.test:80; DIRECT');
-  const auto = { mode: 'auto' as const, url: '' };
-  await expect(
-    browserProxyRoutes('http://intranet.test/wiki', auto, { resolveProxy }),
-  ).resolves.toEqual(['DIRECT']);
-  await expect(
-    browserProxyRoutes('https://external.test/', auto, { resolveProxy }),
-  ).resolves.toEqual(['socks5://a.test:1080', 'https://b.test:443', 'http://c.test:80', 'DIRECT']);
+  await expect(systemProxyRoutes('http://intranet.test/wiki', { resolveProxy })).resolves.toEqual([
+    'DIRECT',
+  ]);
+  await expect(systemProxyRoutes('https://external.test/', { resolveProxy })).resolves.toEqual([
+    'socks5://a.test:1080',
+    'https://b.test:443',
+    'http://c.test:80',
+    'DIRECT',
+  ]);
   expect(resolveProxy.mock.calls.flat()).toEqual([
     'http://intranet.test/wiki',
     'https://external.test/',
   ]);
-  await expect(
-    browserProxyRoutes(
-      'https://external.test/',
-      { mode: 'manual', url: 'http://local.test:7897' },
-      { resolveProxy },
-    ),
-  ).resolves.toEqual(['http://local.test:7897']);
-  expect(resolveProxy).toHaveBeenCalledTimes(2);
+  resolveProxy.mockResolvedValueOnce('UNKNOWN proxy.test:80; DIRECT');
+  await expect(systemProxyRoutes('https://third.test/', { resolveProxy })).resolves.toEqual([
+    'UNSUPPORTED',
+    'DIRECT',
+  ]);
+  resolveProxy.mockResolvedValueOnce('PROXY first.test:80; OTHER opaque-value');
+  await expect(systemProxyRoutes('https://fourth.test/', { resolveProxy })).resolves.toEqual([
+    'http://first.test:80',
+    'UNSUPPORTED',
+  ]);
 });

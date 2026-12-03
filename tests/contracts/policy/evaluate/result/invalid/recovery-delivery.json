@@ -1,0 +1,13 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "result": {
+    "allowed": false,
+    "recovery": {
+      "delivery": "granted",
+      "reason": "userDenied",
+      "action": "stop",
+      "inputId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  }
+}

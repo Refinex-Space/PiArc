@@ -1,0 +1,32 @@
+{
+  "id": "h12-delivery",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "offer-node",
+          "name": "PrepareWorkspace",
+          "input": { "action": "installNode", "purpose": "Run the checkout's verification" }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "h12-selected",
+          "name": "Bash",
+          "input": { "command": "node --test --test-reporter=tap selected.test.cjs" }
+        },
+        {
+          "id": "h12-delayed",
+          "name": "Bash",
+          "input": {
+            "command": "node --test --test-reporter=tap delayed.test.cjs",
+            "run_in_background": true
+          }
+        }
+      ]
+    },
+    { "text": "Both suites passed." }
+  ]
+}

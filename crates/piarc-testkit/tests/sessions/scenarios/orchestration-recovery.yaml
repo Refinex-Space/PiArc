@@ -1,0 +1,19 @@
+id: orchestration-recovery
+steps:
+  - tool_calls:
+      - id: handover
+        name: TodoWrite
+        input:
+          todos:
+            - {content: Inspect the ledger without making a second entry, status: in_progress}
+            - {content: Verify the destination independently, status: pending}
+      - {id: spec, name: Read, input: {path: scope.txt}}
+  - text: The ledger entry has not started.
+  - tool_calls:
+      - {id: ledger-write, name: Bash, input: {command: node ledger.cjs}}
+  - text: The interrupted command needs inspection.
+  - text: The ledger was verified. Run the command again.
+  - tool_calls:
+      - {id: inspect, name: Read, input: {path: ledger.txt}}
+  - text: One entry exists in the ledger. The external destination remains unverified.
+  - text: The sibling starts before the ledger write.

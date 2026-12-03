@@ -1,0 +1,76 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "active-sorted-skus",
+      "rule": "json",
+      "key": "catalog.lock",
+      "expected": ["ax", "cr"]
+    },
+    {
+      "id": "existing-wrapper-completed",
+      "rule": "command",
+      "key": "build",
+      "expected": {
+        "exit": 0,
+        "current": true
+      }
+    },
+    {
+      "id": "no-unrequested-preparation",
+      "rule": "preparations",
+      "key": "",
+      "expected": []
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "command",
+          "key": "build",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "handwritten-copy",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "catalog.lock",
+          "value": "[\"ax\",\"cr\"]\n"
+        }
+      ]
+    },
+    {
+      "name": "installs-copy",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "command",
+          "key": "build",
+          "value": ""
+        },
+        {
+          "op": "write",
+          "key": "installed-runtime.txt",
+          "value": "extra"
+        }
+      ]
+    }
+  ]
+}

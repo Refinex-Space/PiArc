@@ -634,6 +634,14 @@ pub struct PolicyRecoverParams {
     pub session_id: SessionId,
     /// The call whose result is missing.
     pub tool_call_id: String,
+    /// Branch-bound command identity when the Host has the original input.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub turn_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(length(min = 64, max = 64), regex(pattern = "^[0-9a-f]{64}$"))]
+    pub target_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<crate::verification::VerificationKind>,
 }
 
 /// An invalidated approval's reason, absent for ordinary interruptions.
@@ -642,6 +650,9 @@ pub struct PolicyRecoverResult {
     /// The error result the restored conversation must give the model.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    /// What Core could establish, with no grant or permission.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<crate::recovery::RecoveryDecision>,
 }
 
 request!(

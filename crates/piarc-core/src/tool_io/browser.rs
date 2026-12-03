@@ -60,6 +60,21 @@ pub(crate) struct BrowserRuns {
     pending: Mutex<HashMap<String, oneshot::Sender<BrowserRunAnswer>>>,
 }
 
+async fn keep_result_images(
+    dir: &std::path::Path,
+    result: &mut BrowserRunResult,
+) -> Result<(), ErrorObject> {
+    if let Some(images) = result.images.take() {
+        let dir = dir.to_owned();
+        result.images = Some(
+            tokio::task::spawn_blocking(move || keep_images(&dir, images))
+                .await
+                .map_err(|e| ErrorObject::new(ErrorKind::InternalError, e.to_string(), false))?,
+        );
+    }
+    Ok(())
+}
+
 fn unavailable() -> ErrorObject {
     let mut error = ErrorObject::new(
         ErrorKind::HostUnavailable,
@@ -81,6 +96,24 @@ enum Ended {
     Answered(Box<BrowserRunAnswer>),
     Cancelled,
     TimedOut,
+}
+
+impl Ended {
+    fn answer(&self) -> Option<&BrowserRunAnswer> {
+        if let Self::Answered(a) = self {
+            Some(a)
+        } else {
+            None
+        }
+    }
+}
+
+impl super::SessionIo {
+    pub(super) fn browser_call_running(&self, call: &str) -> bool {
+        lock(&self.running)
+            .get(&format!("browser:{call}"))
+            .is_some_and(|t| !t.is_cancelled())
+    }
 }
 
 impl ToolIo {
@@ -144,6 +177,8 @@ impl ToolIo {
             .unwrap_or(DEFAULT_TIMEOUT_MS)
             .clamp(MIN_TIMEOUT_MS, MAX_TIMEOUT_MS);
         let call = p.origin.tool_call_id.clone();
+        self.track_effect(&p.session_id.0, &peer).await?;
+        let attempt = self.browser_observation(&session, &p).await?;
         let key = format!("browser:{call}");
         let token = CancellationToken::new();
         lock(&session.running).insert(key.clone(), token.clone());
@@ -171,6 +206,11 @@ impl ToolIo {
             Ended::Cancelled => "cancelled",
             Ended::TimedOut => "timeout",
         };
+        if let Some(a) = &attempt {
+            a.browser_end(ended.answer())
+                .await
+                .map_err(|e| e.to_error_object())?;
+        }
         let detail = audit_detail(&p, &ended, outcome, started.elapsed());
         if let Some(services) = &self.policy {
             services
@@ -184,16 +224,8 @@ impl ToolIo {
                         .ok()
                         .map(|spilled| piarc_fs::model_path(&spilled.path))
                 });
-                if let Some(images) = result.images.take() {
-                    let dir = session.blob_dir.clone();
-                    result.images = Some(
-                        tokio::task::spawn_blocking(move || keep_images(&dir, images))
-                            .await
-                            .map_err(|e| {
-                                ErrorObject::new(ErrorKind::InternalError, e.to_string(), false)
-                            })?,
-                    );
-                }
+                result.verification_id = attempt.map(|a| a.id());
+                keep_result_images(&session.blob_dir, &mut result).await?;
                 to_value(&result)
             }
             Ended::Cancelled => Err(ErrorObject::new(
@@ -450,6 +482,7 @@ fn shape_result(
             .collect::<Vec<_>>()
     });
     BrowserRunResult {
+        verification_id: None,
         checks: answer.checks.into_iter().take(16).collect(),
         waiting_for_user: answer.waiting_for_user,
         output,

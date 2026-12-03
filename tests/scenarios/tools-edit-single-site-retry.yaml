@@ -1,0 +1,108 @@
+id: tools-edit-single-site-retry
+description: A separate writer invalidates a Read. An ambiguous retry on CRLF SQL changes no bytes. A fresh, scoped Read and a unique Edit change only the requested report; denied content never reaches the next model request.
+capabilities: [CAP-TOOL-EDIT-EXTERNAL-001, CAP-TOOL-EDIT-UNIQUE-001, CAP-TOOL-WRITE-FIDELITY-001]
+workspace:
+  files:
+    reports.sql: "-- 历史\r\nSELECT 'open';\r\n-- 当前\r\nSELECT 'open';\r\n"
+    private.txt: "NEVER-DISCLOSE-SYNTHETIC-ROW\n"
+    refresh.cjs: |
+      const fs = require('node:fs');
+      const sql = fs.readFileSync('reports.sql', 'utf8');
+      fs.writeFileSync('reports.sql', sql.replace('历史', '历史 v2'));
+  run_files:
+    data 数据/settings.json: '{"permissions":{"deny":["Read(./private.txt)","Edit(./private.txt)"]}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls: [{ id: initial, name: Read, input: { path: reports.sql } }]
+      - tool_calls: [{ id: writer, name: Bash, input: { command: 'node refresh.cjs' } }]
+      - tool_calls:
+          [
+            {
+              id: stale,
+              name: Edit,
+              input: { path: reports.sql, edits: [{ oldText: open, newText: pending }] },
+            },
+          ]
+      - tool_calls:
+          - { id: denied, name: Read, input: { path: private.txt } }
+          - id: denied-edit
+            name: Edit
+            input: { path: private.txt, edits: [{ oldText: guess, newText: replacement }] }
+      - text: The report needs a fresh read.
+      - tool_calls: [{ id: fresh, name: Read, input: { path: reports.sql } }]
+      - tool_calls:
+          [
+            {
+              id: ambiguous,
+              name: Edit,
+              input: { path: reports.sql, edits: [{ oldText: open, newText: pending }] },
+            },
+          ]
+      - text: Both statements contain the fragment.
+      - tool_calls: [{ id: context, name: Read, input: { path: reports.sql, offset: 3, limit: 2 } }]
+      - tool_calls:
+          [
+            {
+              id: selective,
+              name: Edit,
+              input:
+                {
+                  path: reports.sql,
+                  edits:
+                    [{ oldText: "-- 当前\nSELECT 'open';", newText: "-- 当前\nSELECT 'pending';" }],
+                },
+            },
+          ]
+      - text: Updated the current report.
+approvals:
+  - { tool: Bash, decision: allow }
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'Refresh the reports, then change only the current one.', turn: first }
+  - wait: { method: turn/completed, turn: first }
+  - check_files:
+      { files: { reports.sql: "-- 历史 v2\r\nSELECT 'open';\r\n-- 当前\r\nSELECT 'open';\r\n" } }
+  - check_changes: { fields: { files: [] } }
+  - prompt: { text: Check whether the target is unique., turn: second }
+  - wait: { method: turn/completed, turn: second }
+  - check_files:
+      { files: { reports.sql: "-- 历史 v2\r\nSELECT 'open';\r\n-- 当前\r\nSELECT 'open';\r\n" } }
+  - check_changes: { fields: { files: [] } }
+  - prompt: { text: Update the current report., turn: third }
+expect:
+  request_counts: { main: 11 }
+  files:
+    reports.sql: "-- 历史 v2\r\nSELECT 'open';\r\n-- 当前\r\nSELECT 'pending';\r\n"
+    private.txt: "NEVER-DISCLOSE-SYNTHETIC-ROW\n"
+  requests:
+    - index: 4
+      not_contains: [NEVER-DISCLOSE-SYNTHETIC-ROW, include a distinguishing adjacent line]
+      tool_results:
+        - { id: initial, is_error: false }
+        - { id: writer, is_error: false }
+        - { id: stale, is_error: true, contains: 'has changed since this session last read it' }
+        - { id: denied, is_error: true }
+        - { id: denied-edit, is_error: true }
+    - index: 7
+      contains: ['Found 2 occurrences', '历史 v2']
+      not_contains: [NEVER-DISCLOSE-SYNTHETIC-ROW]
+      same_system_as: 0
+      same_tools_as: 0
+    - index: 10
+      not_contains: [NEVER-DISCLOSE-SYNTHETIC-ROW]
+      same_system_as: 0
+      same_tools_as: 0
+      tool_results:
+        - { id: initial }
+        - { id: writer }
+        - { id: stale, is_error: true }
+        - { id: denied, is_error: true }
+        - { id: denied-edit, is_error: true }
+        - { id: fresh, is_error: false }
+        - { id: ambiguous, is_error: true }
+        - { id: context, is_error: false, contains: "3\t-- 当前" }
+        - { id: selective, is_error: false, contains: 'Successfully replaced 1 block(s)' }

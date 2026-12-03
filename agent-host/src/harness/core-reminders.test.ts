@@ -10,6 +10,7 @@ describe('reminders Core pushes', () => {
       'monitorOutput',
       'browserVerify',
       'browserState',
+      'preparationResult',
     ]);
     expect(isRemindType('browserVerify')).toBe(true);
     expect(isRemindType('hookContext')).toBe(false);

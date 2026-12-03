@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "method": "workspace/capabilities",
+  "params": {
+    "sessionId": "workspace-session",
+    "toolCallId": "observe",
+    "input": {
+      "capability": "git",
+      "relevance": "unrelated",
+      "purpose": "Not part of the task"
+    }
+  }
+}

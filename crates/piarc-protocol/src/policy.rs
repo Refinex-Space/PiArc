@@ -49,6 +49,9 @@ pub struct PolicyEvaluateParams {
 pub struct PolicyEvaluateResult {
     /// Whether this call may execute.
     pub allowed: bool,
+    /// A negative operation fact, scoped to the user intent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery: Option<crate::recovery::RecoveryDecision>,
     /// Reason visible to the model, including feedback on refusal.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,

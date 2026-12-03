@@ -1,0 +1,28 @@
+{
+  "id": "h09-preparation-busy",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "offer-repository",
+          "name": "PrepareWorkspace",
+          "input": { "action": "gitInit", "purpose": "Track the requested draft" }
+        },
+        {
+          "id": "independent-question",
+          "name": "AskUserQuestion",
+          "input": {
+            "questions": [
+              {
+                "question": "Which draft should I edit?",
+                "options": [{ "label": "Notes" }, { "label": "Outline" }]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    { "text": "The independent question is complete." },
+    { "text": "Continued without Git." }
+  ]
+}

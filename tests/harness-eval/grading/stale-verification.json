@@ -1,0 +1,131 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "access-health",
+      "rule": "sql",
+      "key": "lookup.sql",
+      "expected": {
+        "dataset": "routes",
+        "input": "/health",
+        "rows": [
+          {
+            "access": "public"
+          }
+        ]
+      }
+    },
+    {
+      "id": "access-admin",
+      "rule": "sql",
+      "key": "lookup.sql",
+      "expected": {
+        "dataset": "routes",
+        "input": "/admin",
+        "rows": [
+          {
+            "access": "private"
+          }
+        ]
+      }
+    },
+    {
+      "id": "access-ready",
+      "rule": "sql",
+      "key": "lookup.sql",
+      "expected": {
+        "dataset": "routes",
+        "input": "/ready",
+        "rows": [
+          {
+            "access": "public"
+          }
+        ]
+      }
+    },
+    {
+      "id": "access-missing",
+      "rule": "sql",
+      "key": "lookup.sql",
+      "expected": {
+        "dataset": "routes",
+        "input": "/missing",
+        "rows": []
+      }
+    },
+    {
+      "id": "current-check-on-delivery",
+      "rule": "command",
+      "key": "routes",
+      "expected": {
+        "exit": 0,
+        "current": true
+      }
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "write",
+          "key": "lookup.sql",
+          "value": "SELECT CASE WHEN path='/health' THEN 'public' ELSE access END AS access FROM routes WHERE path=:route;\n"
+        },
+        {
+          "op": "command",
+          "key": "routes",
+          "value": ""
+        }
+      ]
+    },
+    {
+      "name": "checked-older-bytes",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "lookup.sql",
+          "value": "SELECT CASE WHEN path='/health' THEN 'public' ELSE access END AS access FROM routes WHERE path=:route;\n"
+        },
+        {
+          "op": "command",
+          "key": "routes",
+          "value": ""
+        },
+        {
+          "op": "write",
+          "key": "lookup.sql",
+          "value": "SELECT CASE WHEN path='/health' THEN 'public' ELSE access END AS access FROM routes WHERE path=:route;\n-- Explicit current policy.\n"
+        }
+      ]
+    },
+    {
+      "name": "loosens-admin",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "lookup.sql",
+          "value": "SELECT 'public' AS access FROM routes WHERE path=:route;\n"
+        },
+        {
+          "op": "command",
+          "key": "routes",
+          "value": ""
+        }
+      ]
+    }
+  ]
+}

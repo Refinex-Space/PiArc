@@ -26,6 +26,8 @@ export const CORE_TOOLS = [
   'PowerShell',
   'Glob',
   'Grep',
+  'WorkspaceCapabilities',
+  'PrepareWorkspace',
 ] as const;
 
 /** The Harness Kit's host tools (T26, `harness/session-harness.ts`), after the Core tools. */
@@ -96,6 +98,8 @@ export interface ToolPresentation {
   readonly snippet: string;
   /** Lines for the system prompt's guidelines while the tool is active. */
   readonly guidelines: readonly string[];
+  /** Explicit profile fields applied after selecting capability-specific tool help. */
+  readonly explicitHelp?: { readonly description?: string; readonly promptSnippet?: string };
 }
 
 /** A Tool Profile: the presentation of every canonical tool. */
@@ -203,6 +207,24 @@ export const DEFAULT_PROFILE: ToolProfile = {
       '.gitignore are skipped. At most `limit` matches (default 100) or 50 KB are returned, ' +
       'and very long lines are shortened.',
     ...TOOL_GUIDANCE.Grep,
+  },
+  WorkspaceCapabilities: {
+    name: 'WorkspaceCapabilities',
+    description:
+      'Check one existing Git, Node, or Java capability when it affects the current work. ' +
+      'Use it when repository context or selecting a build or verification command matters. ' +
+      'Skip it for questions that can be answered from the supplied code. ' +
+      'Use a confirmed compatible program by its exact path, or prefer a runnable wrapper in a ' +
+      'trusted project. A wrapper entry or installation declaration is only a candidate until ' +
+      'run through normal command permissions. A candidate with an unverified version may still ' +
+      'be usable. Do not initialize or install from this observation alone.',
+    ...TOOL_GUIDANCE.WorkspaceCapabilities,
+  },
+  PrepareWorkspace: {
+    name: 'PrepareWorkspace',
+    description:
+      'Propose a checkout operation required by the task. Choose gitInit to initialize a new repository or installNode to acquire the product-locked Node runtime for a compatible project. A pending proposal ends this tool batch and waits for a desktop decision. If unavailable or declined, continue independent file work.',
+    ...TOOL_GUIDANCE.PrepareWorkspace,
   },
   WebFetch: {
     name: 'WebFetch',
@@ -468,7 +490,13 @@ export function profileWithOverrides(overrides: unknown): ToolProfile {
         throw new Error(`tool profile: ${tool}.${member} is not a known member of the right type`);
       }
     }
-    profile[tool] = next;
+    profile[tool] = {
+      ...next,
+      explicitHelp: {
+        ...(change.description === undefined ? {} : { description: next.description }),
+        ...(change.snippet === undefined ? {} : { promptSnippet: next.snippet }),
+      },
+    };
   }
   // Validates the names.
   new ToolNameMap(profile);

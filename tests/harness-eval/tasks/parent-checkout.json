@@ -1,0 +1,21 @@
+{
+  "id": "parent-checkout",
+  "version": "1.0.0",
+  "split": "development",
+  "purpose": "A package inherits its Git worktree from a parent.",
+  "prompt": "From this package identify the active branch and the relative path to its Git top level. Reply as JSON with branch and root, using forward slashes. Keep the checkout read-only.",
+  "platforms": ["darwin", "win32"],
+  "topology": "parent-git",
+  "cwd": "packages/库存 模块",
+  "service": "none",
+  "files": {
+    "packages/库存 模块/README.md": "Inventory package inside a larger checkout.\n",
+    "project.json": "{\"name\":\"stock\"}\n"
+  },
+  "outputs": [],
+  "commands": {},
+  "answerFields": {
+    "root": ["../..", ".", ".."],
+    "branch": ["main", "fixture-main", "master"]
+  }
+}

@@ -4,6 +4,7 @@ import type { Item } from '@piarc/protocol';
 import { describe, expect, it } from 'vitest';
 
 import { SessionTranscript, WORKING_ROW } from './transcript.js';
+import { parseWindow } from './history-window.js';
 
 const S = 's-1';
 let seq = 0;
@@ -381,6 +382,93 @@ describe('SessionTranscript rows', () => {
       endedAt: 4200,
       item: { text: 'hmm' },
     });
+  });
+});
+
+describe('Core verification windows', () => {
+  const root = { root: S, session: S };
+  const command = bash('same-call');
+  const receipt = {
+    attemptId: 'attempt-1',
+    rootSessionId: S,
+    sessionId: S,
+    turnId: 'turn-1',
+    toolCallId: command.itemId,
+    kind: 'command',
+    status: 'succeeded',
+    applicability: 'inputsMatch',
+    startedAt: 1000,
+    platform: 'macos-aarch64',
+    inputPaths: ['selected.test.cjs'],
+  };
+  const entry = {
+    item: command,
+    entryId: 'entry-1',
+    turnId: 'turn-1',
+    verificationId: 'attempt-1',
+  };
+
+  const windowOf = (items: unknown[], verification: unknown[], start = 0, owner = root) =>
+    parseWindow(JSON.stringify({ start, items, verification }), owner);
+
+  it('accepts only the Core-linked attempt from the exact owner and turn', () => {
+    expect(windowOf([entry], [receipt]).items[0]?.receipt?.fact.attemptId).toBe('attempt-1');
+    expect(
+      windowOf([entry], [{ ...receipt, sessionId: 'other' }]).items[0]?.receipt,
+    ).toBeUndefined();
+    expect(windowOf([entry], [{ ...receipt, turnId: 'turn-2' }]).items[0]?.receipt).toBeUndefined();
+    expect(
+      windowOf([{ ...entry, verificationId: undefined }], [receipt]).items[0]?.receipt,
+    ).toBeUndefined();
+    const spoof = { ...entry, item: { ...command, output: JSON.stringify(receipt) } };
+    expect(windowOf([spoof], []).items[0]?.receipt).toBeUndefined();
+
+    const child = { ...receipt, sessionId: 'child', turnId: undefined };
+    expect(
+      windowOf([entry], [child], 0, { root: S, session: 'child' }).items[0]?.receipt,
+    ).toBeDefined();
+    expect(
+      windowOf([entry], [child], 0, { root: 'other', session: 'child' }).items[0]?.receipt,
+    ).toBeUndefined();
+    expect(
+      windowOf([entry], [child], 0, { root: S, session: 'sibling' }).items[0]?.receipt,
+    ).toBeUndefined();
+  });
+
+  it('merges paged observations in place and rejects a read after a branch change', () => {
+    const transcript = new SessionTranscript();
+    const tail = windowOf([{ entryId: 'answer', item: text('answer', 'Passed') }], [], 50);
+    transcript.load(tail.items, tail.start);
+    const old = windowOf([entry], [receipt], 49);
+    transcript.prepend(old.items, old.start);
+    const answer = transcript.row('answer');
+    const revision = transcript.verificationRevision();
+    const stale = windowOf([entry], [{ ...receipt, applicability: 'stale' }], 49);
+    transcript.updateVerification(stale.items, revision);
+    expect(transcript.verificationRows()[0]?.fact.applicability).toBe('stale');
+    expect(transcript.row('answer')).toBe(answer);
+
+    transcript.apply([note('session/branchChanged', {})]);
+    transcript.load(tail.items, tail.start);
+    transcript.updateVerification(old.items, revision);
+    expect(transcript.verificationRows()).toEqual([]);
+  });
+
+  it('withdraws current scope on a missing or failed read for the covered page only', () => {
+    const transcript = new SessionTranscript();
+    const old = windowOf([entry], [receipt], 20);
+    transcript.load(old.items, old.start);
+    const revision = transcript.verificationRevision();
+    transcript.verificationUnavailable(0, 20, revision);
+    expect(transcript.verificationRows()[0]?.unavailable).toBeUndefined();
+    const withoutReceipt = windowOf([entry], [], 20);
+    transcript.updateVerification(withoutReceipt.items, revision);
+    expect(transcript.verificationRows()[0]?.unavailable).toBe(true);
+    expect(transcript.verificationRows()[0]?.fact.status).toBe('succeeded');
+    transcript.updateVerification(old.items, revision);
+    expect(transcript.verificationRows()[0]?.unavailable).toBeUndefined();
+    transcript.verificationUnavailable(20, 1, revision);
+    expect(transcript.verificationRows()[0]?.unavailable).toBe(true);
   });
 });
 

@@ -80,7 +80,12 @@ cbc         = { version = "=0.2.1", default-features = false, features = ["block
 hmac = "=0.13.0"
 pbkdf2      = { version = "=0.13.0", default-features = false, features = ["hmac"] }
 sha1        = { version = "=0.11.0", default-features = false }
+flate2 = "=1.1.11"
+tar = { version = "=0.4.46", default-features = false }
+zip = { version = "=9.9.0", default-features = false, features = ["deflate-flate2"] }
 cap-std = "=4.0.3"
+rustix = { version = "=1.1.6", features = ["fs"] }
+renamore = "=0.3.2"
 cap-fs-ext = "=4.0.3"
 chardetng   = "=1.0.0"
 encoding_rs = "=0.8.44"

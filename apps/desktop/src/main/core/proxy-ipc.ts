@@ -38,12 +38,10 @@ export function proxyFromRules(rules: string): string | null {
 
 /** Chromium's ordered routes for this target, including explicit direct fallbacks. The
  * guest's own session always points at Core, so resolve through the system session instead. */
-export async function browserProxyRoutes(
+export async function systemProxyRoutes(
   target: string,
-  choice: { readonly mode: 'auto' | 'manual'; readonly url: string },
   system: Pick<Session, 'resolveProxy'>,
 ): Promise<string[]> {
-  if (choice.mode === 'manual') return [choice.url || 'DIRECT'];
   const rules = await system.resolveProxy(target);
   const schemes: Readonly<Record<string, string>> = {
     PROXY: 'http',
@@ -54,11 +52,17 @@ export async function browserProxyRoutes(
   };
   const routes: string[] = [];
   for (const entry of rules.split(';')) {
-    const [kind = '', address] = entry.trim().split(/\s+/u);
-    if (kind.toUpperCase() === 'DIRECT') routes.push('DIRECT');
+    const [kind = '', address, extra] = entry.trim().split(/\s+/u);
+    if (!kind) continue;
+    if (kind.toUpperCase() === 'DIRECT' && !address) routes.push('DIRECT');
     else {
       const scheme = schemes[kind.toUpperCase()];
-      if (scheme && address) routes.push(scheme + '://' + address);
+      // Preserve its position without passing an opaque PAC directive or credentials to Core.
+      routes.push(
+        scheme && address && !extra && !/[@/?#]/u.test(address)
+          ? scheme + '://' + address
+          : 'UNSUPPORTED',
+      );
     }
   }
   if (!routes.length) throw new Error('System proxy resolution returned no supported route');

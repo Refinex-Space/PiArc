@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "method": "policy/recover",
+  "params": {
+    "sessionId": "s",
+    "toolCallId": "c",
+    "turnId": "t",
+    "targetDigest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "kind": "receipt"
+  }
+}

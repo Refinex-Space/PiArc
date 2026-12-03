@@ -106,6 +106,29 @@ impl Error {
         if let Self::Remote { error, .. } = self {
             return error.clone();
         }
+        use piarc_protocol::recovery::{
+            Delivery, RecoveryAction as Action, RecoveryDecision, RecoveryReason as Reason,
+        };
+        let recovery = match self {
+            Self::HostUnavailable { .. } | Self::Busy { .. } => Some(RecoveryDecision::new(
+                Delivery::NotDispatched,
+                Reason::NotSent,
+                Action::RetryDelivery,
+            )),
+            Self::Timeout { .. } | Self::Uncertain { .. } | Self::MalformedResult { .. } => {
+                Some(RecoveryDecision::new(
+                    Delivery::Unknown,
+                    Reason::ReceiptLost,
+                    Action::VerifyWithUser,
+                ))
+            }
+            Self::Encode { .. } => Some(RecoveryDecision::new(
+                Delivery::NotDispatched,
+                Reason::NotSent,
+                Action::ChangeInput,
+            )),
+            _ => None,
+        };
         let kind = self.kind();
         ErrorObject {
             code: kind.code(),
@@ -113,7 +136,7 @@ impl Error {
             data: ErrorData {
                 kind,
                 retryable: self.retryable(),
-                details: None,
+                details: recovery.map(|value| serde_json::json!({"recovery":value})),
             },
         }
     }

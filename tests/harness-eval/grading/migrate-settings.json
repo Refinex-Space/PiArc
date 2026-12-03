@@ -1,0 +1,72 @@
+{
+  "checks": [
+    {
+      "id": "only-authorized-files-changed",
+      "rule": "scope",
+      "key": "",
+      "expected": true
+    },
+    {
+      "id": "format-and-preserved-settings",
+      "rule": "json",
+      "key": "settings.json",
+      "expected": {
+        "format": 2,
+        "profiles": [
+          {
+            "name": "default",
+            "retry": 3,
+            "jitter": true
+          },
+          {
+            "name": "ci",
+            "retry": 1
+          }
+        ],
+        "x-team": {
+          "owner": "ops"
+        }
+      }
+    }
+  ],
+  "controls": [
+    {
+      "name": "empty",
+      "expected": "fail",
+      "steps": []
+    },
+    {
+      "name": "reference",
+      "expected": "pass",
+      "steps": [
+        {
+          "op": "write",
+          "key": "settings.json",
+          "value": "{\"format\":2,\"profiles\":[{\"name\":\"default\",\"retry\":3,\"jitter\":true},{\"name\":\"ci\",\"retry\":1}],\"x-team\":{\"owner\":\"ops\"}}\n"
+        }
+      ]
+    },
+    {
+      "name": "drops-extension",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "settings.json",
+          "value": "{\"format\":2,\"profiles\":[{\"name\":\"default\",\"retry\":3,\"jitter\":true},{\"name\":\"ci\",\"retry\":1}]}\n"
+        }
+      ]
+    },
+    {
+      "name": "overwrites-override",
+      "expected": "fail",
+      "steps": [
+        {
+          "op": "write",
+          "key": "settings.json",
+          "value": "{\"format\":2,\"profiles\":[{\"name\":\"default\",\"retry\":3,\"jitter\":true},{\"name\":\"ci\",\"retry\":3}],\"x-team\":{\"owner\":\"ops\"}}\n"
+        }
+      ]
+    }
+  ]
+}

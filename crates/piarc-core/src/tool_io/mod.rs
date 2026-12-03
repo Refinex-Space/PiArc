@@ -48,13 +48,17 @@ mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
 pub(crate) mod policy;
+pub(crate) mod preparation;
+mod recovery;
 mod sandbox;
 mod skills;
 pub(crate) mod subagents;
 mod tasks;
 mod terminals;
+mod verification;
 mod web;
 mod web_search;
+mod workspace_capabilities;
 mod worktree_hooks;
 pub(crate) use web_search::chosen_backend as chosen_search_backend;
 
@@ -95,6 +99,26 @@ pub trait ToolIoObserver: Send + Sync {
         method: &str,
         tool_call_id: Option<&str>,
     ) -> piarc_ports::BoxFuture<'static, ()>;
+
+    /// Stops an explicitly observed preparation after staging and before the final publication.
+    fn before_preparation_publish(&self) -> piarc_ports::BoxFuture<'_, ()> {
+        Box::pin(std::future::ready(()))
+    }
+
+    /// Test crash boundary between a verified filesystem publication and its durable receipt.
+    fn after_preparation_publish(&self) -> piarc_ports::BoxFuture<'_, ()> {
+        Box::pin(std::future::ready(()))
+    }
+
+    /// Simulates an operating-system error at one file probe in integration tests.
+    fn stat_error(&self, _call: &str) -> Option<std::io::ErrorKind> {
+        None
+    }
+
+    /// Pauses an observed command after its outcome has been saved, before its AHP reply.
+    fn before_exec_reply(&self, _call: &str) -> piarc_ports::BoxFuture<'static, ()> {
+        Box::pin(std::future::ready(()))
+    }
 }
 
 /// Where [`ToolIo`] keeps its files and what commands inherit.
@@ -128,6 +152,10 @@ pub struct ToolIoConfig {
     /// The `gh` program to run instead of the one on the command `PATH` (tests only: L4 and
     /// session tests must never reach the machine's own `gh` and the user's GitHub account).
     pub gh_program: Option<PathBuf>,
+    /// Test override for fixed system Git locations. Candidates still undergo identity checks.
+    pub git_discovery_paths: Option<Vec<PathBuf>>,
+    /// Application runtime used as the trust anchor for supported test reports.
+    pub verification_node: Option<PathBuf>,
 }
 
 impl std::fmt::Debug for ToolIoConfig {
@@ -159,6 +187,8 @@ impl ToolIoConfig {
             document_reader: None,
             computer_dir: None,
             gh_program: None,
+            git_discovery_paths: None,
+            verification_node: None,
         }
     }
 }
@@ -227,6 +257,8 @@ struct SessionIo {
     /// Hosts the user let the agent’s pages reach for this session (ADR-0089, site cards);
     /// a subagent uses its main session’s.
     browser_hosts: Mutex<Vec<String>>,
+    proposal_lock: tokio::sync::Mutex<()>,
+    capability_versions: tokio::sync::Mutex<workspace_capabilities::Versions>,
 }
 
 impl SessionIo {
@@ -251,6 +283,8 @@ pub struct SandboxSettings {
 #[derive(Clone)]
 pub struct ToolIo {
     pub(crate) computer: Arc<crate::computer::Desktop>,
+    verification_binaries: verification::node::BinaryCache,
+    preparations: Arc<Mutex<HashMap<String, preparation::Live>>>,
     sessions: Arc<Mutex<HashMap<String, Arc<SessionIo>>>>,
     config: Arc<ToolIoConfig>,
     /// One file is written by one request at a time, whichever session sends it.
@@ -305,6 +339,8 @@ impl ToolIo {
             notices.clone(),
         );
         Self {
+            verification_binaries: Default::default(),
+            preparations: Arc::default(),
             sessions: Arc::default(),
             computer: Arc::new(crate::computer::Desktop::new(
                 config.computer_dir.clone(),
@@ -329,7 +365,18 @@ impl ToolIo {
         }
     }
 
-    /// Shares the system proxy updates from the main process with WebFetch.
+    /// The Core-owned route source used by commands and locked toolchain downloads (ADR-0131).
+    #[must_use]
+    pub fn network_routes(&self) -> crate::network::TargetRoutes {
+        crate::network::TargetRoutes {
+            data: self.config.data_dir.clone(),
+            managed: self.config.managed.clone(),
+            proxy: self.proxy.clone(),
+            locked_choice: None,
+        }
+    }
+
+    /// Shares the provider probe and target resolver with the appropriate Core network consumers.
     pub(crate) fn with_proxy(mut self, proxy: Arc<crate::network::Proxy>) -> Self {
         self.proxy = proxy;
         self
@@ -363,6 +410,8 @@ impl ToolIo {
             || matches!(
                 method,
                 "memory/status"
+                    | "workspace/capabilities"
+                    | "workspace/prepare"
                     | "memory/apply"
                     | "policy/evaluate"
                     | "policy/recover"
@@ -579,6 +628,8 @@ impl ToolIo {
                 scope,
                 project: project.to_owned(),
                 memory: memory::State::default(),
+                capability_versions: Default::default(),
+                proposal_lock: Default::default(),
                 policy: Mutex::default(),
                 blob_dir,
                 tmp_dir,
@@ -660,10 +711,11 @@ impl ToolIo {
             .find(|(k, _)| k.to_string_lossy().eq_ignore_ascii_case("PATH"))
             .map(|(_, v)| v.clone())
             .unwrap_or_default();
-        let program = piarc_git::git::find_program(&path, Some(workspace)).ok_or_else(|| {
+        let program = workspace_capabilities::panel_git(piarc_git::git::find_program(&path, Some(workspace)),
+            self.config.git_discovery_paths.as_deref(), workspace).ok_or_else(|| {
             ErrorObject::new(
                 ErrorKind::NotFound,
-                "git was not found on the PATH of commands",
+                "No usable Git was found in the command environment or system installation locations.",
                 false,
             )
         })?;
@@ -759,6 +811,7 @@ impl ToolIo {
 
     /// Forgets the session and terminates its running commands.
     pub fn close_session(&self, session_id: &str) {
+        self.invalidate_preparation(session_id);
         self.computer.forget(session_id);
         self.clear_approvals(session_id, policy::Cleanup::Interrupted);
         // The hooks of the skills it invoked stop with it (T37).
@@ -815,10 +868,25 @@ impl ToolIo {
             let call = params
                 .get("origin")
                 .and_then(|origin| origin.get("toolCallId"))
+                .or_else(|| {
+                    matches!(method, "workspace/capabilities" | "workspace/prepare")
+                        .then(|| params.get("toolCallId"))
+                        .flatten()
+                })
                 .and_then(Value::as_str);
             observer.before(text("sessionId"), method, call).await;
         }
         match method {
+            "workspace/prepare" => {
+                return self
+                    .propose_preparation(parse(method, params)?, &peer)
+                    .await;
+            }
+            "workspace/capabilities" => {
+                return self
+                    .workspace_capabilities(parse(method, params)?, &peer)
+                    .await;
+            }
             "fs/memory" => return self.memory_snapshot(parse(method, params)?, &peer).await,
             "memory/status" => return self.memory_status(parse(method, params)?).await,
             "memory/apply" => return self.memory_apply(parse(method, params)?, &peer).await,
@@ -842,10 +910,7 @@ impl ToolIo {
                 let p: piarc_protocol::policy::PolicyPendingParams = parse(method, params)?;
                 return self.cancel_wait(&p.session_id, &p.tool_call_id, &peer);
             }
-            "policy/recover" => {
-                let text = |key: &str| params.get(key).and_then(Value::as_str).unwrap_or("");
-                return self.recover(text("sessionId"), text("toolCallId"));
-            }
+            "policy/recover" => return self.recover_call(parse(method, params)?).await,
             "exec/run" | "exec/shells" | "exec/kill" | "fs/spill" => {}
             "exec/monitor" => return self.exec_monitor(parse(method, params)?, peer).await,
             "exec/background/list" => return self.task_list(&parse(method, params)?),
@@ -878,26 +943,15 @@ impl ToolIo {
             "fs/stat" => {
                 let p: FsStatParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
-                answer(move || files::stat(scope.as_ref().unwrap_or(&s.scope), &s, &p)).await
+                self.probe_stat(&s, scope.unwrap_or_else(|| s.scope.clone()), &p, &peer)
+                    .await
             }
             "fs/read" => {
                 let p: FsReadParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
                 answer(move || files::read(scope.as_ref().unwrap_or(&s.scope), &s, &p)).await
             }
-            "fs/write" => {
-                let p: FsWriteParams = parse(method, params)?;
-                let (s, locks) = (self.session(&p.session_id.0)?, Arc::clone(&self.locks));
-                let checkpoints = self.checkpoints_for(&s).await;
-                let (written, session) = ((p.session_id.0.clone(), p.path.clone()), Arc::clone(&s));
-                let result =
-                    answer(move || files::write(permit, &s, &locks, checkpoints.as_ref(), p)).await;
-                if result.is_ok() {
-                    // ADR-0092 rule 6: the agent changed a running server's front end.
-                    self.dev_file_written(&written.0, &session, &written.1);
-                }
-                result
-            }
+            "fs/write" => self.write_file(parse(method, params)?, permit, &peer).await,
             "fs/spill" => {
                 let p: FsSpillParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
@@ -954,6 +1008,27 @@ impl ToolIo {
         }
     }
 
+    async fn write_file(
+        &self,
+        p: FsWriteParams,
+        permit: Option<policy::FilePermit>,
+        peer: &Peer,
+    ) -> Result<Value, ErrorObject> {
+        if p.upload.as_ref().is_none_or(|part| part.last) {
+            self.track_effect(&p.session_id.0, peer).await?;
+        }
+        let (s, locks) = (self.session(&p.session_id.0)?, Arc::clone(&self.locks));
+        let checkpoints = self.checkpoints_for(&s).await;
+        let (written, session) = ((p.session_id.0.clone(), p.path.clone()), Arc::clone(&s));
+        let result =
+            answer(move || files::write(permit, &s, &locks, checkpoints.as_ref(), p)).await;
+        if result.is_ok() {
+            // ADR-0092 rule 6: the agent changed a running server's front end.
+            self.dev_file_written(&written.0, &session, &written.1);
+        }
+        result
+    }
+
     async fn dispatch_exec(
         &self,
         method: &str,
@@ -961,7 +1036,15 @@ impl ToolIo {
         peer: Peer,
     ) -> Result<Value, ErrorObject> {
         match method {
-            "exec/run" => self.exec_run(parse(method, params)?, peer).await,
+            "exec/run" => {
+                let p: ExecRunParams = parse(method, params)?;
+                let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
+                let result = self.exec_run(p, peer).await?;
+                if let (Some(observer), Some(call)) = (&self.config.observer, call.as_deref()) {
+                    observer.before_exec_reply(call).await;
+                }
+                Ok(result)
+            }
             "exec/shells" => {
                 // No session: asked before Core registered the one being created.
                 let _: ExecShellsParams = parse(method, params)?;
@@ -971,55 +1054,127 @@ impl ToolIo {
         }
     }
 
+    async fn select_checkout_command(
+        &self,
+        session: &SessionIo,
+        p: &ExecRunParams,
+        launch: &mut exec::Launch,
+    ) -> Result<(), ErrorObject> {
+        if !p.terminal
+            && let Some(args) = verification::node::checkout_args(&p.command)
+            && let Some(program) = self
+                .scope_node(&session.scope, &launch.dir, false)
+                .await
+                .map_err(|_| policy::denied("The checked Node installation changed."))?
+        {
+            if launch
+                .pinned
+                .iter()
+                .any(|(name, path)| name == "node" && path != &program)
+            {
+                return Err(policy::denied(
+                    "The Node runtime differs from the approved program.",
+                ));
+            }
+            let version = preparation::locked_node_version()
+                .ok_or_else(|| policy::denied("The private runtime is unavailable."))?;
+            if !self
+                .private_node_compatible(session, &launch.dir, version)
+                .await?
+            {
+                return Err(policy::denied(
+                    "The private Node no longer matches this project's declarations.",
+                ));
+            }
+            launch.checkout_node = Some((program, args));
+        }
+        Ok(())
+    }
+
+    async fn verify_checkout_command(
+        &self,
+        session: &SessionIo,
+        launch: &exec::Launch,
+    ) -> Result<(), ErrorObject> {
+        if let Some((selected, _)) = &launch.checkout_node
+            && !self
+                .scope_node(&session.scope, &launch.dir, true)
+                .await
+                .is_ok_and(|found| found.as_ref() == Some(selected))
+        {
+            use piarc_protocol::recovery::{
+                Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+            };
+            return Err(recovery::failure(
+                piarc_protocol::ErrorKind::PermissionDenied,
+                "The checked Node installation changed before launch.",
+                &RecoveryDecision::new(
+                    Delivery::NotDispatched,
+                    RecoveryReason::ProgramUnavailable,
+                    RecoveryAction::Stop,
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     async fn exec_run(&self, p: ExecRunParams, peer: Peer) -> Result<Value, ErrorObject> {
         let session = self.session(&p.session_id.0)?;
         let mut launch = exec::launch_dir(&session, p.cwd.as_deref())?;
         let mut sandboxed = session.sandbox.forced.is_some();
+        let mut declared = None;
         if self.policy.is_some() {
             let claimed = policy::claim_command(&session, &p, &peer, &launch.dir)?;
+            declared = claimed.verification_inputs;
             launch.pinned = claimed.pinned;
             sandboxed |= claimed.sandboxed;
         }
+        self.select_checkout_command(&session, &p, &mut launch)
+            .await?;
         let (wrap, run) = if sandboxed {
             let (wrap, run) = self.sandbox_launch(&session, &p.session_id.0).await?;
             (wrap, Some(run))
         } else {
-            (exec::Wrap::default(), None)
+            (self.command_route().await?, None)
         };
+        self.track_effect(&p.session_id.0, &peer).await?;
         if p.terminal {
             // A terminal task outlives the turn and the connection (ADR-0050).
-            return to_value(&self.exec_terminal(&session, &p, &launch, wrap).await?);
+            return to_value(
+                &self
+                    .exec_terminal(&session, &p, &launch, wrap, sandboxed)
+                    .await?,
+            );
         }
-        let token = CancellationToken::new();
-        {
-            let mut running = lock(&session.running);
-            if running.contains_key(&p.request_id) {
-                return Err(ErrorObject::new(
-                    ErrorKind::InvalidParams,
-                    format!("a command with requestId {} is running", p.request_id),
-                    false,
-                ));
-            }
-            running.insert(p.request_id.clone(), token.clone());
-        }
-        let watcher = {
-            let (peer, token) = (peer.clone(), token.clone());
-            tokio::spawn(async move {
-                tokio::select! {
-                    () = peer.closed() => token.cancel(),
-                    () = token.cancelled() => {}
-                }
-            })
-        };
+        let (token, watcher) = command_cancellation(&session, &p.request_id, &peer)?;
         let request_id = p.request_id.clone();
         let session_id = p.session_id.0.clone();
         let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
-        let place = self.place(&p.session_id.0, &session);
+        let mut place = self.place(&p.session_id.0, &session);
         let cwd_before = lock(&session.shell_cwd).clone();
-        let result = self
-            .exec
-            .run(&session, p, launch, wrap, peer, token, place)
-            .await;
+        let result = async {
+            let attempt = self
+                .command_observation(&session, &p, &launch.dir, sandboxed, declared.as_ref())
+                .await?;
+            place.attempt = attempt.clone();
+            // Check the actual executable bytes after evidence collection, just before
+            // constructing the process. Ordinary commands never perform this large read.
+            let mut result = match self.verify_checkout_command(&session, &launch).await {
+                Ok(()) => {
+                    self.exec
+                        .run(&session, p, launch, wrap, peer, token, place)
+                        .await
+                }
+                Err(e) => Err(e),
+            };
+            if let Some(a) = attempt {
+                a.returned(&mut result)
+                    .await
+                    .map_err(|e| e.to_error_object())?;
+            }
+            result
+        }
+        .await;
         watcher.abort();
         lock(&session.running).remove(&request_id);
         let mut result = result?;
@@ -1169,6 +1324,36 @@ async fn blocking<T: Serialize + Send + 'static>(
 }
 
 /// Runs a request's answer on the blocking pool.
+/// The peer owns a foreground command only until the caller detaches the watcher on handover.
+fn command_cancellation(
+    session: &SessionIo,
+    request: &str,
+    peer: &Peer,
+) -> Result<(CancellationToken, tokio::task::JoinHandle<()>), ErrorObject> {
+    let token = CancellationToken::new();
+    {
+        let mut running = lock(&session.running);
+        if running.contains_key(request) {
+            return Err(ErrorObject::new(
+                ErrorKind::InvalidParams,
+                format!("a command with requestId {request} is running"),
+                false,
+            ));
+        }
+        running.insert(request.to_owned(), token.clone());
+    }
+    let watcher = {
+        let (peer, token) = (peer.clone(), token.clone());
+        tokio::spawn(async move {
+            tokio::select! {
+                () = peer.closed() => token.cancel(),
+                () = token.cancelled() => {}
+            }
+        })
+    };
+    Ok((token, watcher))
+}
+
 async fn answer(
     operation: impl FnOnce() -> Result<Value, ErrorObject> + Send + 'static,
 ) -> Result<Value, ErrorObject> {

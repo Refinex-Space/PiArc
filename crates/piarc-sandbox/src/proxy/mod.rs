@@ -69,7 +69,23 @@ pub const DENIED_HEADER: &str = "x-piarc-proxy-denied";
 /// server that is not up yet, which the built-in browser waits for (design addendum B1.3.1).
 pub const UPSTREAM_HEADER: &str = "x-piarc-proxy-error";
 
-/// A direct connection or a tunnel supplied by the browser's upstream proxy.
+/// A bounded refusal received from an admitted request's chosen upstream. Avoid sending an
+/// authentication challenge or credentials from the upstream to the process.
+#[derive(Debug, thiserror::Error)]
+pub enum UpstreamFailure {
+    #[error("the upstream proxy requires authentication (HTTP 407)")]
+    Authentication,
+    #[error("the upstream proxy refused the connection (HTTP {0})")]
+    Status(u16),
+    #[error("the upstream proxy certificate could not be verified")]
+    Tls,
+    #[error("the upstream proxy is unreachable")]
+    Unreachable,
+    #[error("{0}")]
+    Route(&'static str),
+}
+
+/// A direct connection or a tunnel supplied by a chosen upstream proxy.
 pub trait ProxyStream: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> ProxyStream for T {}
 
@@ -86,7 +102,7 @@ pub trait Network: Send + Sync {
     fn connect(&self, addr: SocketAddr) -> BoxFuture<'_, io::Result<TcpStream>>;
 
     /// Opens one of the already-checked addresses. Browser partitions may route via a
-    /// system-selected upstream. The command sandbox always uses the direct implementation.
+    /// system-selected upstream. Core also applies the selected route for command proxies.
     fn open<'a>(
         &'a self,
         _url: &'a str,
@@ -213,6 +229,14 @@ pub struct Refused {
 
 /// What the proxy asks and tells its owner.
 pub trait ProxyHooks: Send + Sync {
+    /// Called after binding but before accepting the first connection.
+    fn listening(&self, _port: u16) {}
+
+    /// Live Core-owned ports that a browser must refuse between process-port scans.
+    fn protected_loopback(&self, _port: u16) -> bool {
+        false
+    }
+
     /// Whether one connection to `host:port`, outside the allowlist, may go ahead. The
     /// connection waits for the answer.
     fn unlisted<'a>(&'a self, host: &'a str, port: u16) -> BoxFuture<'a, bool>;
@@ -330,6 +354,7 @@ impl NetworkProxy {
     ) -> io::Result<Self> {
         let listener = TcpListener::bind((IpAddr::from([127, 0, 0, 1]), 0)).await?;
         let port = listener.local_addr()?.port();
+        hooks.listening(port);
         let stop = CancellationToken::new();
         let allowlist = Arc::new(RwLock::new(allowlist));
         let shared = Arc::new(Shared {
@@ -517,7 +542,24 @@ async fn check(shared: &Shared, host: &str, port: u16) -> Result<Vec<SocketAddr>
             format!("{host} is not in the sandbox network allowlist"),
         ));
     }
-    let addrs = match shared.network.resolve(host, port).await {
+    if browser.is_some()
+        && host
+            .parse::<IpAddr>()
+            .is_ok_and(|ip| ip.to_canonical().is_loopback())
+        && shared.hooks.protected_loopback(port)
+    {
+        return Err(refuse(
+            DenyReason::BlockedAddress,
+            "port that PiArc itself listens on".into(),
+        ));
+    }
+    let resolved = tokio::time::timeout(
+        shared.limits.connect_timeout,
+        shared.network.resolve(host, port),
+    )
+    .await
+    .map_err(|_| Refusal::bad_gateway("destination name resolution timed out".into()))?;
+    let addrs = match resolved {
         Ok(addrs) if !addrs.is_empty() => addrs,
         Ok(_) => return Err(Refusal::bad_gateway(format!("{host} has no address"))),
         Err(error) => {
@@ -528,6 +570,12 @@ async fn check(shared: &Shared, host: &str, port: u16) -> Result<Vec<SocketAddr>
     };
     if let Some((addr, reason)) = addrs.iter().find_map(|addr| {
         match &browser {
+            Some(_)
+                if addr.ip().to_canonical().is_loopback()
+                    && shared.hooks.protected_loopback(addr.port()) =>
+            {
+                Some("port that PiArc itself listens on")
+            }
             Some(policy) => policy.blocked_reason(host, *addr),
             None => blocked_reason(addr.ip()),
         }
@@ -783,7 +831,25 @@ fn bad_gateway(message: &str) -> Response<ProxyBody> {
 /// The `502` for a target the proxy could not connect to; a refusal is marked as such.
 fn unreachable(host: &str, port: u16, error: &io::Error) -> Response<ProxyBody> {
     let mut response = bad_gateway(&format!("cannot connect to {host}:{port}: {error}"));
-    if error.kind() == io::ErrorKind::ConnectionRefused {
+    if let Some(reason) = error
+        .get_ref()
+        .and_then(|e| e.downcast_ref::<UpstreamFailure>())
+    {
+        let (status, code) = match reason {
+            UpstreamFailure::Authentication => (
+                StatusCode::PROXY_AUTHENTICATION_REQUIRED,
+                "proxy-authentication",
+            ),
+            UpstreamFailure::Status(_) => (StatusCode::BAD_GATEWAY, "proxy-refused"),
+            UpstreamFailure::Tls => (StatusCode::BAD_GATEWAY, "proxy-tls"),
+            UpstreamFailure::Unreachable => (StatusCode::BAD_GATEWAY, "proxy-unreachable"),
+            UpstreamFailure::Route(_) => (StatusCode::BAD_GATEWAY, "proxy-route"),
+        };
+        *response.status_mut() = status;
+        response
+            .headers_mut()
+            .insert(UPSTREAM_HEADER, HeaderValue::from_static(code));
+    } else if error.kind() == io::ErrorKind::ConnectionRefused {
         response.headers_mut().insert(
             UPSTREAM_HEADER,
             HeaderValue::from_static("connection-refused"),

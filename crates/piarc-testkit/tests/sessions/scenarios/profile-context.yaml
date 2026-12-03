@@ -1,0 +1,6 @@
+id: profile-context
+steps:
+  - tool_calls: [{ id: first, name: Read, input: { path: facts.txt } }]
+  - tool_calls: [{ id: same, name: Read, input: { path: facts.txt } }]
+  - tool_calls: [{ id: search, name: Grep, input: { path: rows.txt, pattern: match } }]
+  - text: Observed.

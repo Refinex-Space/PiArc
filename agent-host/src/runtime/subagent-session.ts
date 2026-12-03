@@ -23,7 +23,6 @@ import type { Persona } from '../harness/prompts/system.js';
 import { EMPTY_REPORT } from '../harness/prompts/subagents.js';
 import type { AgentToolHost } from '../harness/subagents/agent-tool.js';
 import { SUBAGENT_ENTRY } from '../harness/subagents/definitions.js';
-import { hidingOthers, toolGate } from '../harness/subagents/tool-filter.js';
 import { CONCURRENCY_SAFE_TOOLS, ToolBatches } from '../harness/tool-batches.js';
 import { capabilities } from '../providers/catalog.js';
 import { describeError } from '../protocol/errors.js';
@@ -271,10 +270,7 @@ export class ChildSession {
       declined: () => undefined,
       log,
       ...(spec.extensions === undefined ? {} : { extensions: spec.extensions }),
-      child: {
-        wrap: (tool) => hidingOthers(tool, spec.allowed, canonical),
-        gate: toolGate(spec.allowed, canonical),
-      },
+      childTools: spec.allowed,
     });
     opened.session = runtime.session;
     if (spec.agents || spec.inherited) trackForkContext(runtime.session, spec.inherited);

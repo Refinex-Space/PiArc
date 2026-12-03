@@ -45,6 +45,7 @@ struct Partition {
 /// The running proxies, keyed by partition.
 pub struct BrowserProxies {
     network: Arc<BrowserNetwork>,
+    command_ports: Arc<crate::network::routes::CommandPorts>,
     proxies: tokio::sync::Mutex<HashMap<String, Partition>>,
     /// Ports PiArc's own process group listens on (the port scan, `ports.rs`): refused on
     /// loopback by every partition's proxy, its own port included (ADR-0088 rule 5).
@@ -61,8 +62,16 @@ impl BrowserProxies {
     /// Proxies that resolve and connect through `network`.
     #[must_use]
     pub fn new(network: Arc<dyn Network>) -> Self {
+        Self::with_command_ports(network, Arc::default())
+    }
+
+    pub(crate) fn with_command_ports(
+        network: Arc<dyn Network>,
+        command_ports: Arc<crate::network::routes::CommandPorts>,
+    ) -> Self {
         Self {
             network: Arc::new(BrowserNetwork::new(network)),
+            command_ports,
             proxies: tokio::sync::Mutex::default(),
             own_ports: std::sync::Mutex::default(),
         }
@@ -92,7 +101,7 @@ impl BrowserProxies {
         let proxy = NetworkProxy::start_browser(
             policy,
             self.network.clone(),
-            Arc::new(LogRefusals),
+            Arc::new(LogRefusals(self.command_ports.clone())),
             ProxyLimits::default(),
         )
         .await
@@ -197,9 +206,13 @@ fn policy(request: &BrowserProxyRequest) -> Result<BrowserPolicy> {
 }
 
 /// Hooks of a browser proxy: it never asks (every host is listed), refusals go to the log.
-struct LogRefusals;
+struct LogRefusals(Arc<crate::network::routes::CommandPorts>);
 
 impl ProxyHooks for LogRefusals {
+    fn protected_loopback(&self, port: u16) -> bool {
+        self.0.contains(port)
+    }
+
     fn unlisted<'a>(&'a self, _host: &'a str, _port: u16) -> BoxFuture<'a, bool> {
         Box::pin(async { true })
     }

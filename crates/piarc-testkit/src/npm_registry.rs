@@ -262,7 +262,11 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
         .unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-pub(crate) fn server_tls() -> std::io::Result<Arc<rustls::ServerConfig>> {
+/// TLS configuration for the loopback HTTPS fixtures, using only the checked-in test identity.
+///
+/// # Errors
+/// The fixture certificate, private key or TLS protocol configuration is invalid.
+pub fn server_tls() -> std::io::Result<Arc<rustls::ServerConfig>> {
     use rustls::pki_types::pem::PemObject as _;
     use rustls::pki_types::{CertificateDer, PrivateKeyDer};
     let invalid = |e: String| std::io::Error::new(std::io::ErrorKind::InvalidData, e);

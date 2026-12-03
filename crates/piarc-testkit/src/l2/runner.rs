@@ -576,6 +576,9 @@ impl Driver<'_> {
             Action::Discard(spec) => self.discard(spec).await,
             Action::SwitchBranch(spec) => self.switch_branch(spec).await,
             Action::CheckBranch(spec) => self.check_branch(spec).await,
+            Action::DecidePreparation { session, decision } => {
+                self.decide_preparation(session.as_deref(), *decision).await
+            }
             Action::CheckFiles(spec) => self.check_files_now(spec),
             Action::SignIn(spec) => self.sign_in(spec).await,
             Action::SignOut {} => self.sign_out().await,

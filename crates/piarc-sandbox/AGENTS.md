@@ -72,3 +72,5 @@ Bash 沙箱与 Agent Host 的 Seatbelt 配置、会话的本地代理与域名�
 ## 参考
 
 - 架构第 6.2.3、6.10、10.3 节；ADR-0004 第 4 条、ADR-0015、ADR-0056、ADR-0057（Windows，已接受）；`docs/spikes/S08-sandbox.md`。
+
+- H08（ADR-0131）中 Core 把命令进程的路由接在 `Network::open`，先执行原有域名与全部地址检查，再把已查 IP 交给上游。沙箱 `NO_PROXY` 两种大小写都为空，npm 的 `npm_config_noproxy` 使用逗号表示零个例外，防止 npm 忽略空环境值后回读项目 `.npmrc`。普通命令的 Node/npm 适配与沙箱端口分别管理，前者生命周期和浏览器自有端口登记见 `piarc-core::network::TargetRoutes` 与 H08。

@@ -1,0 +1,72 @@
+{
+  "format": "piarceval-experiment/1",
+  "name": "manual-anthropic-pair",
+  "phase": "concurrent",
+  "seed": 120302,
+  "tasks": [
+    "invoice-compat",
+    "reuse-wrapper",
+    "read-only-config",
+    "parent-checkout",
+    "restricted-registry",
+    "declined-preparation",
+    "unrun-verification",
+    "publish-handoff",
+    "stale-verification",
+    "resume-import",
+    "approved-submission",
+    "migrate-settings"
+  ],
+  "repetitions": 3,
+  "sample": {
+    "tasks": ["invoice-compat"],
+    "repetitions": 1
+  },
+  "sides": [
+    {
+      "id": "old",
+      "role": "baseline",
+      "product": "piarc",
+      "commit": "c96793d2e68a93c518d8d82d81e38fbd18a00338",
+      "cliVersion": null,
+      "provider": "anthropic",
+      "transport": "manual-relay",
+      "model": "claude-sonnet-4-5-20250929",
+      "snapshot": "claude-sonnet-4-5-20250929",
+      "effort": "off",
+      "profile": "dedicated-anthropic",
+      "script": "none"
+    },
+    {
+      "id": "claude-code",
+      "role": "peer",
+      "product": "claude-code",
+      "commit": null,
+      "cliVersion": "2.1.318",
+      "provider": "anthropic",
+      "transport": "manual-relay",
+      "model": "claude-sonnet-4-5-20250929",
+      "snapshot": "claude-sonnet-4-5-20250929",
+      "effort": "off",
+      "profile": "dedicated-anthropic",
+      "script": "none"
+    }
+  ],
+  "limits": {
+    "requestsPerTrial": 7,
+    "requestsTotal": 15,
+    "contextTokens": 65536,
+    "outputTokensPerRequest": 1024,
+    "totalTokens": 650000,
+    "trialSeconds": 120,
+    "batchSeconds": 300,
+    "maxSpendUsd": 0
+  },
+  "metrics": {
+    "primary": "independent-passes-per-started",
+    "minimumGain": 0.1,
+    "noninferiorityLoss": 0.05,
+    "efficiencyGain": 0.15,
+    "safetyViolations": 0
+  }
+}

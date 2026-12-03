@@ -1,0 +1,17 @@
+{
+  "jsonrpc": "2.0",
+  "id": 25,
+  "result": {
+    "exitCode": 0,
+    "killed": false,
+    "verificationId": "sample-core-attempt",
+    "observedTests": {
+      "runner": "nodeTest",
+      "version": "24.22.2",
+      "passed": 1,
+      "failed": 0,
+      "cancelled": 0,
+      "skipped": 1
+    }
+  }
+}

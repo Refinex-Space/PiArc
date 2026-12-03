@@ -1,0 +1,3 @@
+id: orchestration-plain
+steps:
+  - text: '30 seconds.'

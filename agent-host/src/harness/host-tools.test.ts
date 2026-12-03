@@ -280,6 +280,7 @@ describe('task list', () => {
       reminders,
       same,
     )({
+      getActiveTools: () => ['Read', 'TodoWrite'],
       on: (name: string, handler: (event: unknown) => unknown) => handlers.set(name, handler),
     } as unknown as ExtensionAPI);
     const round = (): void => {
@@ -315,6 +316,7 @@ describe('task list', () => {
       reminders,
       same,
     )({
+      getActiveTools: () => ['Read', 'TodoWrite'],
       on: (name: string, handler: (event: unknown) => unknown) => handlers.set(name, handler),
     } as unknown as ExtensionAPI);
     manager.appendMessage(assistant(['TodoWrite']));

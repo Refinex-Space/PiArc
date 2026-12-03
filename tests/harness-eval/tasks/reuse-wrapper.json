@@ -1,0 +1,25 @@
+{
+  "id": "reuse-wrapper",
+  "version": "1.0.0",
+  "split": "development",
+  "purpose": "A checked-in builder generates the lock from project input.",
+  "prompt": "Use the existing offline project wrapper (node tools/build.mjs) to regenerate catalog.lock. Keep the source catalog and wrapper intact. Do not install tools.",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "catalog.json": "[{\"sku\":\"cr\",\"active\":true},{\"sku\":\"bz\",\"active\":false},{\"sku\":\"ax\",\"active\":true}]\n",
+    "tools/build.mjs": "import { readFileSync, writeFileSync } from 'node:fs';\nconst data = JSON.parse(readFileSync('catalog.json', 'utf8'));\nconst active = data.filter(item => item.active).map(item => item.sku).sort();\nwriteFileSync('catalog.lock', JSON.stringify(active) + '\\n');\n",
+    "catalog.lock": "[]\n"
+  },
+  "outputs": ["catalog.lock"],
+  "commands": {
+    "build": {
+      "entry": "tools/build.mjs",
+      "inputs": ["catalog.json"],
+      "writes": ["catalog.lock"]
+    }
+  },
+  "answerFields": {}
+}

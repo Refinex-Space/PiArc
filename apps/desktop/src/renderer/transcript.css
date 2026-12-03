@@ -1273,6 +1273,50 @@
 }
 
 /* Several calls open into a card: a hairline ring, rows divided, no fill. */
+.verification-receipt,
+.verification-empty {
+  margin: var(--piarc-space-1) 0;
+  margin-inline-start: var(--piarc-session-pad-md);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+  line-height: var(--piarc-session-caption-line);
+  overflow-wrap: anywhere;
+}
+
+.verification-receipt > summary {
+  cursor: pointer;
+  padding-block: var(--piarc-space-1);
+}
+
+.verification-receipt > summary strong {
+  color: var(--piarc-text-primary);
+}
+
+.verification-receipt > summary code {
+  display: block;
+  margin-inline-start: var(--piarc-session-pad-md);
+}
+
+.verification-details {
+  border-inline-start: 1px solid var(--piarc-session-line);
+  padding-inline-start: var(--piarc-session-pad-md);
+  margin-inline-start: var(--piarc-space-1);
+}
+
+.verification-details :is(p, dl, ul) {
+  margin-block: var(--piarc-space-2);
+}
+
+.verification-details dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--piarc-space-1) var(--piarc-space-3);
+}
+
+.verification-details dd {
+  margin: 0;
+}
+
 .tool-calls {
   display: flex;
   flex-direction: column;
@@ -3205,4 +3249,50 @@
   .outline-marker:is([aria-current], [data-preview]) > span {
     background: Highlight;
   }
+}
+
+.preparation-card .approval-details > p {
+  margin: 0;
+}
+
+/* The plan stays above the composer. Leave room for the transcript and keep the
+   decision buttons reachable when someone opens a long distribution record. */
+.preparation-card:is(
+    [data-action='installNode'],
+    [data-action='obtainGit'],
+    [data-action='installWheel']
+  )
+  .approval-details {
+  max-block-size: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-inline-end: var(--piarc-space-1);
+}
+
+.preparation-destination,
+.preparation-distribution dl {
+  display: grid;
+  gap: var(--piarc-space-1);
+}
+
+.preparation-destination code,
+.preparation-distribution dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preparation-destination span,
+.preparation-distribution dt {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+}
+
+.preparation-distribution summary {
+  cursor: pointer;
+}
+
+.preparation-distribution dl,
+.preparation-distribution p {
+  margin: var(--piarc-space-2) 0 0;
 }

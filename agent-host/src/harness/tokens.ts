@@ -44,6 +44,7 @@ export function truncateToTokens(
   const total = estimateTokens(text);
   if (total <= maxTokens) return { text, truncated: false };
   // The note's length barely depends on the number in it: size it for the whole text.
+  if (maxTokens * 4 <= note(total).length + 1) return { text: '', truncated: true };
   const room = Math.max(0, maxTokens * 4 - note(total).length - 1);
   let end = Math.min(room, text.length);
   // Never between the two halves of a surrogate pair.

@@ -11,7 +11,7 @@ import { securityHeaders } from './security/csp.js';
 /** Registration passed to Electron before ready. No CSP bypass or service workers. */
 export const APP_SCHEME_REGISTRATION: CustomScheme = {
   scheme: APP_SCHEME,
-  privileges: { standard: true, secure: true, supportFetchAPI: true },
+  privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true },
 };
 
 interface Asset {

@@ -30,3 +30,5 @@ WebFetch 的网络侧（架构第 6.1.4 节，ADR-0045）：SSRF 检查（`ssrf`
 - htmd 跳过 `head`，所以页面标题不进正文；`<title>` 之外的内容按 turndown 风格转换。
 - `tests/fetch.rs` 的跨站重定向用同一台服务器的 `127.0.0.1` 与另一个测试主机名，不要换成 `localhost`（解析结果因机器而异）。
 - Windows 交叉 clippy（根 `AGENTS.md` 的命令）靠 C 占位编译 ring，只检查不链接。
+
+- H08 的 `Downloader::download_locked` 供 Core 的 `TargetRoutes::download_toolchain` 使用。逐跳准入锁声明的精确 HTTPS 原点和所有 DNS 结果，CONNECT 只交已查 IP，目标 TLS 名称保持原值，取消与总限包括完整文件的摘要。调用方传入独占的私有暂存文件；已有部分可能续传或被完整性检查删除。更新、模型和市场继续走各自既有接口。

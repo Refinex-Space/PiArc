@@ -1,0 +1,8 @@
+id: h09-prepare
+steps:
+  - tool_calls:
+      - id: offer-git
+        name: PrepareWorkspace
+        input: {action: gitInit, purpose: Track the requested draft}
+  - text: I can continue with the draft.
+  - text: The original task continued.

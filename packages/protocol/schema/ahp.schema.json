@@ -438,6 +438,18 @@
         }
       ]
     },
+    "Applicability": {
+      "description": "Which recorded inputs were observable again at read-back.",
+      "enum": [
+        "inputsMatch",
+        "changedDuringRun",
+        "stale",
+        "scopeUnknown",
+        "observationOnly",
+        "notApplicable"
+      ],
+      "type": "string"
+    },
     "ApprovalAnswer": {
       "description": "Answer bound to the request as displayed.",
       "properties": {
@@ -965,6 +977,10 @@
       "required": ["purpose", "tokens"],
       "type": "object"
     },
+    "Availability": {
+      "enum": ["available", "incompatible", "missing", "unknown"],
+      "type": "string"
+    },
     "BackgroundTask": {
       "description": "One background task as the task manager knows it.",
       "properties": {
@@ -1211,6 +1227,12 @@
         "passed": {
           "description": "True only for an exact match at a unique visible target.",
           "type": "boolean"
+        },
+        "sampledAt": {
+          "description": "Unix milliseconds when the desktop sampled this document.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
         },
         "selector": {
           "description": "CSS selector observed in this page.",
@@ -1681,6 +1703,10 @@
           "description": "The output was longer than the budget; the whole text is in `spill`.",
           "type": ["boolean", "null"]
         },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
+        },
         "waitingForUser": {
           "description": "The run requested a human step.",
           "type": "boolean"
@@ -1909,6 +1935,39 @@
     },
     "Capability": {
       "description": "A named optional protocol feature, for example `planMode`.\n\nCapabilities are open strings rather than an enum: a peer must accept capability names\nit does not know, because that is how newer minor versions announce additions.",
+      "type": "string"
+    },
+    "Capability2": {
+      "enum": ["git", "node", "java", "packageManager"],
+      "type": "string"
+    },
+    "CapabilityQuery": {
+      "additionalProperties": false,
+      "description": "Selects exactly one capability for the current engineering task.",
+      "properties": {
+        "capability": {
+          "$ref": "#/$defs/Capability2"
+        },
+        "cwd": {
+          "maxLength": 512,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "purpose": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        },
+        "relevance": {
+          "$ref": "#/$defs/Relevance"
+        }
+      },
+      "required": ["capability", "relevance", "purpose"],
+      "type": "object"
+    },
+    "CaseOutcome": {
+      "description": "Case-level conclusion, restricted to the cases observed by the named runner.",
+      "enum": ["passed", "failed", "noCases", "interrupted", "unknown"],
       "type": "string"
     },
     "CatalogModel": {
@@ -3523,6 +3582,10 @@
         }
       ]
     },
+    "Delivery": {
+      "enum": ["notDispatched", "unknown", "dispatched", "resultKnown"],
+      "type": "string"
+    },
     "DevServerAgent": {
       "description": "The `Browser` call that starts a server.",
       "properties": {
@@ -4061,6 +4124,34 @@
         }
       },
       "required": ["path", "version"],
+      "type": "object"
+    },
+    "Distribution": {
+      "additionalProperties": false,
+      "description": "Product-locked artifact and the destination/route shown by the trusted desktop.",
+      "properties": {
+        "archive": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["source", "archive", "size", "sha256", "destination", "route"],
       "type": "object"
     },
     "EffortLevel": {
@@ -4963,6 +5054,17 @@
           "description": "What a non-zero exit code of a successful command means (`no matches`).",
           "type": ["string", "null"]
         },
+        "observedTests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeTestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Registered case counts from a selected, authenticated test runner."
+        },
         "outcome": {
           "anyOf": [
             {
@@ -5026,6 +5128,10 @@
             }
           ],
           "description": "The timeout the command ran with."
+        },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
         }
       },
       "required": ["killed"],
@@ -5293,6 +5399,17 @@
         "readonly": {
           "description": "Whether the file has no write permission at all.",
           "type": "boolean"
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The initial read probe recovered from an observed transient OS error."
         },
         "size": {
           "description": "Size in bytes (0 for directories on some platforms).",
@@ -7364,6 +7481,48 @@
         }
       ]
     },
+    "GitFact": {
+      "properties": {
+        "branch": {
+          "type": ["string", "null"]
+        },
+        "commonDir": {
+          "type": ["string", "null"]
+        },
+        "dirty": {
+          "description": "Scope-limited status. Omitted when it cannot be confirmed.",
+          "type": ["boolean", "null"]
+        },
+        "initializationCandidate": {
+          "type": "boolean"
+        },
+        "installed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A verified fallback outside the command PATH. Use its absolute path for a new command."
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "root": {
+          "type": ["string", "null"]
+        },
+        "topology": {
+          "$ref": "#/$defs/GitTopology"
+        },
+        "unborn": {
+          "type": ["boolean", "null"]
+        }
+      },
+      "required": ["topology", "program", "initializationCandidate"],
+      "type": "object"
+    },
     "GitFailure": {
       "description": "A failed operation.",
       "properties": {
@@ -8657,6 +8816,40 @@
     "GitRequest": {
       "description": "A request of `gitRequest`.",
       "oneOf": [
+        {
+          "description": "Read the session's latest scoped environment plan, including a durable receipt.",
+          "properties": {
+            "op": {
+              "const": "preparation",
+              "type": "string"
+            }
+          },
+          "required": ["op"],
+          "type": "object"
+        },
+        {
+          "description": "The trusted desktop answers the plan it displayed.",
+          "properties": {
+            "decision": {
+              "$ref": "#/$defs/PreparationDecision",
+              "description": "One user decision."
+            },
+            "fingerprint": {
+              "description": "Revision displayed in the trusted dialog.",
+              "type": "string"
+            },
+            "id": {
+              "description": "Opaque Core proposal identity.",
+              "type": "string"
+            },
+            "op": {
+              "const": "decidePreparation",
+              "type": "string"
+            }
+          },
+          "required": ["op", "id", "fingerprint", "decision"],
+          "type": "object"
+        },
         {
           "description": "The repository's fingerprint: cheap, polled while the panel is visible.",
           "properties": {
@@ -10099,6 +10292,20 @@
         }
       ]
     },
+    "GitTopology": {
+      "enum": [
+        "repository",
+        "linkedWorktree",
+        "submodule",
+        "separateGitDir",
+        "independent",
+        "bare",
+        "nonRepository",
+        "metadataUnreadable",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "GrepLine": {
       "description": "One line of grep output: a match or a context line.",
       "properties": {
@@ -10333,6 +10540,10 @@
             }
           ],
           "description": "The enclosing turn, or its first user entry in session files without PiArc turn IDs."
+        },
+        "verificationId": {
+          "description": "Opaque Core reference, checked against the owner and call at read-back.",
+          "type": ["string", "null"]
         },
         "work": {
           "anyOf": [
@@ -15034,6 +15245,40 @@
       "description": "Acknowledges a successful provider operation.",
       "type": "object"
     },
+    "NodeTestCounts": {
+      "additionalProperties": false,
+      "description": "Actual registered cases reported by Node's parent test runner. Skips include TODO cases.",
+      "properties": {
+        "cancelled": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "failed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passed": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "runner": {
+          "$ref": "#/$defs/TestRunner"
+        },
+        "skipped": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": ["runner", "version", "passed", "failed", "skipped", "cancelled"],
+      "type": "object"
+    },
     "Notification": {
       "description": "A notification (no `id`, no response) whose method is not interpreted.",
       "properties": {
@@ -15362,6 +15607,40 @@
         }
       ]
     },
+    "PackageManagerFact": {
+      "description": "Project requirements, lockfile evidence and the first npm selected by the command environment.",
+      "properties": {
+        "declarations": {
+          "items": {
+            "$ref": "#/$defs/VersionDeclaration"
+          },
+          "type": "array"
+        },
+        "declarationsComplete": {
+          "type": "boolean"
+        },
+        "lockfiles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "npmLockVersion": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "projectNpmEntry": {
+          "description": "A project entry is never executed by discovery. Use the normal command gate.",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["program", "declarations", "declarationsComplete", "lockfiles"],
+      "type": "object"
+    },
     "PackageScope": {
       "description": "Where a package is declared (and so where it applies).",
       "oneOf": [
@@ -15454,6 +15733,34 @@
         }
       },
       "required": ["packages"],
+      "type": "object"
+    },
+    "PageObservation": {
+      "description": "One immutable page observation. Its index selects the existing session-private BrowserCheck.\nThe digest binds its selector, expectation, actual text, bounded origin and viewport.",
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "sampledAt": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "width": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["index", "passed", "digest", "width"],
       "type": "object"
     },
     "PdfPage": {
@@ -15780,6 +16087,17 @@
           "description": "Reason visible to the model, including feedback on refusal.",
           "type": ["string", "null"]
         },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A negative operation fact, scoped to the user intent."
+        },
         "review": {
           "anyOf": [
             {
@@ -15916,13 +16234,33 @@
     "PolicyRecoverParams": {
       "description": "Lookup during recovery for each incomplete tool call in the last model response.",
       "properties": {
+        "kind": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerificationKind"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "sessionId": {
           "$ref": "#/$defs/SessionId",
           "description": "Session being resumed."
         },
+        "targetDigest": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": ["string", "null"]
+        },
         "toolCallId": {
           "description": "The call whose result is missing.",
           "type": "string"
+        },
+        "turnId": {
+          "description": "Branch-bound command identity when the Host has the original input.",
+          "type": ["string", "null"]
         }
       },
       "required": ["sessionId", "toolCallId"],
@@ -15971,6 +16309,17 @@
         "reason": {
           "description": "The error result the restored conversation must give the model.",
           "type": ["string", "null"]
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RecoveryDecision"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What Core could establish, with no grant or permission."
         }
       },
       "type": "object"
@@ -16212,6 +16561,153 @@
       "required": ["denied"],
       "type": "object"
     },
+    "PreparationAction": {
+      "enum": ["gitInit", "obtainGit", "installWheel", "installNode"],
+      "type": "string"
+    },
+    "PreparationDecision": {
+      "enum": ["approve", "decline", "reconsider"],
+      "type": "string"
+    },
+    "PreparationInput": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PreparationAction"
+        },
+        "purpose": {
+          "maxLength": 160,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": ["action", "purpose"],
+      "type": "object"
+    },
+    "PreparationPlan": {
+      "description": "Immutable display and binding fields with bounded facts filled in after the decision.",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/PreparationAction"
+        },
+        "attemptId": {
+          "type": ["string", "null"]
+        },
+        "checkoutId": {
+          "type": "string"
+        },
+        "directory": {
+          "type": "string"
+        },
+        "dirty": {
+          "type": ["boolean", "null"]
+        },
+        "distribution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expiresAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "fingerprint": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        },
+        "observedInstalled": {
+          "type": ["boolean", "null"]
+        },
+        "platform": {
+          "type": "string"
+        },
+        "program": {
+          "type": "string"
+        },
+        "purpose": {
+          "type": "string"
+        },
+        "ready": {
+          "default": false,
+          "type": "boolean"
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "rootSessionId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/PreparationStatus"
+        },
+        "toolCallId": {
+          "type": "string"
+        },
+        "topLevel": {
+          "type": ["string", "null"]
+        },
+        "turnId": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string"
+        },
+        "wheel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Wheel"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "action",
+        "purpose",
+        "rootSessionId",
+        "sessionId",
+        "turnId",
+        "toolCallId",
+        "checkoutId",
+        "directory",
+        "program",
+        "version",
+        "platform",
+        "fingerprint",
+        "expiresAt",
+        "status"
+      ],
+      "type": "object"
+    },
+    "PreparationStatus": {
+      "enum": [
+        "pending",
+        "unavailable",
+        "declined",
+        "reconsidered",
+        "expired",
+        "changed",
+        "blocked",
+        "dispatching",
+        "succeeded",
+        "failed",
+        "unknown"
+      ],
+      "type": "string"
+    },
     "PriceSource": {
       "description": "Where a model's price comes from.",
       "oneOf": [
@@ -16264,6 +16760,83 @@
       },
       "required": ["inputTokensAbove", "input", "output", "cacheRead", "cacheWrite"],
       "type": "object"
+    },
+    "ProbeLimit": {
+      "enum": [
+        "customResolution",
+        "unverifiedProgram",
+        "launchFailed",
+        "invalidVersion",
+        "unreadableDeclaration",
+        "unsupportedConstraint",
+        "conflictingConstraints"
+      ],
+      "type": "string"
+    },
+    "ProgramFact": {
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        },
+        "checkedAtMs": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "declaredCompatibility": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Availability"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Comparison of installation metadata with project constraints, without executing the program."
+        },
+        "declaredVersion": {
+          "description": "Version declared in installation metadata. The program has not verified this value.",
+          "type": ["string", "null"]
+        },
+        "limit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProbeLimit"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "path": {
+          "type": ["string", "null"]
+        },
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "version": {
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["availability"],
+      "type": "object"
+    },
+    "ProgramSource": {
+      "enum": [
+        "commandPath",
+        "checkoutInstallation",
+        "developerTools",
+        "javaHome",
+        "installedGit",
+        "installedJdk"
+      ],
+      "type": "string"
     },
     "PromptAccepted": {
       "description": "Result of `session/prompt`: the turn was accepted and will report `turn/started` and\n`turn/completed` with this id.",
@@ -16763,6 +17336,89 @@
       },
       "type": "object"
     },
+    "RecoveryAction": {
+      "enum": ["retryDelivery", "useResult", "queryTask", "verifyWithUser", "changeInput", "stop"],
+      "type": "string"
+    },
+    "RecoveryDecision": {
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/RecoveryAction"
+        },
+        "attemptId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "attempts": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "delivery": {
+          "$ref": "#/$defs/Delivery"
+        },
+        "exitCode": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "inputId": {
+          "maxLength": 64,
+          "minLength": 64,
+          "pattern": "^[0-9a-f]{64}$",
+          "type": ["string", "null"]
+        },
+        "lastCode": {
+          "type": ["string", "null"]
+        },
+        "reason": {
+          "$ref": "#/$defs/RecoveryReason"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/VerificationStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "taskId": {
+          "maxLength": 64,
+          "minLength": 1,
+          "type": ["string", "null"]
+        },
+        "waitedMs": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["delivery", "reason", "action"],
+      "type": "object"
+    },
+    "RecoveryReason": {
+      "enum": [
+        "notSent",
+        "recovered",
+        "noProgress",
+        "userDenied",
+        "cancelled",
+        "receiptLost",
+        "recordedAttempt",
+        "testFailed",
+        "programUnavailable",
+        "programLookupRequired",
+        "pendingApprovalExpired"
+      ],
+      "type": "string"
+    },
+    "Relevance": {
+      "enum": ["required", "recommended", "optional"],
+      "type": "string"
+    },
     "ReminderRef": {
       "description": "One reminder of a reminder message: its type and where it came from.",
       "properties": {
@@ -16849,6 +17505,11 @@
         {
           "const": "browserVerify",
           "description": "The agent changed front-end files a running development server serves: look at the\npage (ADR-0092 rule 6, `autoVerify`).",
+          "type": "string"
+        },
+        {
+          "const": "preparationResult",
+          "description": "Core outcome of a user-decided preparation.",
           "type": "string"
         },
         {
@@ -22379,6 +23040,11 @@
         }
       ]
     },
+    "TestRunner": {
+      "description": "The runner whose parent report supplied the case counts.",
+      "enum": ["nodeTest"],
+      "type": "string"
+    },
     "TextStage": {
       "description": "How settled a piece of recognized text is.",
       "oneOf": [
@@ -22509,6 +23175,91 @@
         }
       },
       "required": ["verdict", "reason", "model"],
+      "type": "object"
+    },
+    "ToolchainFact": {
+      "properties": {
+        "declarations": {
+          "items": {
+            "$ref": "#/$defs/VersionDeclaration"
+          },
+          "type": "array"
+        },
+        "declarationsComplete": {
+          "type": "boolean"
+        },
+        "originalProgram": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Actual original command-environment observation before selecting another JDK."
+        },
+        "program": {
+          "$ref": "#/$defs/ProgramFact"
+        },
+        "wrappers": {
+          "items": {
+            "$ref": "#/$defs/WrapperEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["program", "declarations", "declarationsComplete"],
+      "type": "object"
+    },
+    "TranscriptWindow": {
+      "description": "Only Core produces this desktop response. The Host's HistoryWindow has no evidence field.",
+      "properties": {
+        "branches": {
+          "description": "The branch points on the current branch (capability `checkpoints`, T28).",
+          "items": {
+            "$ref": "#/$defs/BranchPoint"
+          },
+          "type": ["array", "null"]
+        },
+        "harness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HarnessState"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The plan and task list at the head of the branch (T26)."
+        },
+        "items": {
+          "description": "The items, in conversation order.",
+          "items": {
+            "$ref": "#/$defs/HistoryItem"
+          },
+          "type": "array"
+        },
+        "start": {
+          "description": "Index of the first returned item.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "total": {
+          "description": "How many items the history has.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verification": {
+          "items": {
+            "$ref": "#/$defs/VerificationEvidence"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["start", "total", "items", "verification"],
       "type": "object"
     },
     "TrustGetParams": {
@@ -23375,6 +24126,165 @@
       "required": ["requests", "input", "output", "cacheRead", "cacheWrite", "reasoning"],
       "type": "object"
     },
+    "VerificationEvidence": {
+      "description": "Session-private, bounded read-back. No command arguments, output, page text or image.",
+      "properties": {
+        "applicability": {
+          "$ref": "#/$defs/Applicability"
+        },
+        "attemptId": {
+          "type": "string"
+        },
+        "checkoutId": {
+          "type": ["string", "null"]
+        },
+        "checks": {
+          "items": {
+            "$ref": "#/$defs/PageObservation"
+          },
+          "type": "array"
+        },
+        "cwd": {
+          "type": ["string", "null"]
+        },
+        "endedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "environmentDigest": {
+          "type": ["string", "null"]
+        },
+        "exitCode": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "gitCommit": {
+          "description": "Actual HEAD when the associated input scope could be sampled in a committed repository.",
+          "type": ["string", "null"]
+        },
+        "inputDigest": {
+          "type": ["string", "null"]
+        },
+        "inputPaths": {
+          "description": "The complete scope of inputsMatch: selected project files and manifest presence.\nExternal services, undeclared dependencies and other checkout files remain unobserved.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/VerificationKind"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "rootSessionId": {
+          "type": "string"
+        },
+        "rootTurnId": {
+          "type": ["string", "null"]
+        },
+        "sandboxed": {
+          "description": "Whether this particular command was actually sent through the sandbox launcher.",
+          "type": ["boolean", "null"]
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "signal": {
+          "format": "int32",
+          "type": ["integer", "null"]
+        },
+        "startedAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/VerificationStatus"
+        },
+        "targetDigest": {
+          "type": "string"
+        },
+        "taskId": {
+          "type": ["string", "null"]
+        },
+        "testStatus": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CaseOutcome"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tests": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/NodeTestCounts"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "toolCallId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "waitingForUser": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "attemptId",
+        "rootSessionId",
+        "sessionId",
+        "toolCallId",
+        "kind",
+        "status",
+        "applicability",
+        "startedAt",
+        "platform",
+        "targetDigest"
+      ],
+      "type": "object"
+    },
+    "VerificationKind": {
+      "description": "The observation source.",
+      "enum": ["command", "browser", "preparation"],
+      "type": "string"
+    },
+    "VerificationStatus": {
+      "description": "A Core attempt's terminal or provisional state. A successful command only proves its exit.",
+      "enum": [
+        "notRun",
+        "running",
+        "succeeded",
+        "failed",
+        "interrupted",
+        "unknown",
+        "waitingForUser"
+      ],
+      "type": "string"
+    },
+    "VersionDeclaration": {
+      "properties": {
+        "field": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "range": {
+          "type": "string"
+        }
+      },
+      "required": ["file", "field", "range"],
+      "type": "object"
+    },
     "WebContentFormat": {
       "description": "How `content` was produced.",
       "oneOf": [
@@ -23737,6 +24647,267 @@
           "type": "string"
         }
       ]
+    },
+    "Wheel": {
+      "additionalProperties": false,
+      "description": "One local, hash-locked pure wheel and the project interpreter that owns its target.",
+      "properties": {
+        "interpreter": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["name", "source", "sha256", "interpreter"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/CapabilityQuery"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesRequest": {
+      "description": "Request for `workspace/capabilities`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "workspace/capabilities",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspaceCapabilitiesParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesResponse": {
+      "description": "Successful response to `workspace/capabilities`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/WorkspaceCapabilitiesResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "WorkspaceCapabilitiesResult": {
+      "oneOf": [
+        {
+          "properties": {
+            "git": {
+              "$ref": "#/$defs/GitFact"
+            }
+          },
+          "required": ["git"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/ToolchainFact"
+            }
+          },
+          "required": ["node"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "java": {
+              "$ref": "#/$defs/ToolchainFact"
+            }
+          },
+          "required": ["java"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "packageManager": {
+              "$ref": "#/$defs/PackageManagerFact"
+            }
+          },
+          "required": ["packageManager"],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "checkoutId": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "observedAtMs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "query": {
+          "$ref": "#/$defs/CapabilityQuery"
+        },
+        "scopeRoot": {
+          "type": "string"
+        }
+      },
+      "required": ["query", "cwd", "scopeRoot", "checkoutId", "observedAtMs"],
+      "type": "object"
+    },
+    "WorkspacePrepareParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/PreparationInput"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "WorkspacePrepareRequest": {
+      "description": "Request for `workspace/prepare`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "workspace/prepare",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/WorkspacePrepareParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "WorkspacePrepareResponse": {
+      "description": "Successful response to `workspace/prepare`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/WorkspacePrepareResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "WorkspacePrepareResult": {
+      "description": "Only observed proposal facts cross AHP. The model has no method for consuming the plan.",
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        },
+        "dirty": {
+          "type": ["boolean", "null"]
+        },
+        "existingRoot": {
+          "type": ["string", "null"]
+        },
+        "id": {
+          "type": ["string", "null"]
+        },
+        "program": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "type": ["string", "null"]
+        },
+        "status": {
+          "$ref": "#/$defs/PreparationStatus"
+        },
+        "topology": {
+          "$ref": "#/$defs/GitTopology"
+        }
+      },
+      "required": ["status", "topology", "availability"],
+      "type": "object"
+    },
+    "WrapperEntry": {
+      "properties": {
+        "cwd": {
+          "type": "string"
+        },
+        "distributionHost": {
+          "description": "Host-only disclosure from distributionUrl; a cold Wrapper may fetch this distribution.",
+          "type": ["string", "null"]
+        },
+        "distributionSha256": {
+          "description": "A syntactically valid SHA-256 in the properties, not evidence of a verified download.",
+          "type": ["string", "null"]
+        },
+        "kind": {
+          "$ref": "#/$defs/WrapperKind"
+        },
+        "marker": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "projectTrusted": {
+          "type": "boolean"
+        },
+        "runnableEntry": {
+          "description": "Entry and conventional marker are present. Normal command authorization still applies.",
+          "type": "boolean"
+        }
+      },
+      "required": ["kind", "path", "cwd", "marker", "runnableEntry", "projectTrusted"],
+      "type": "object"
+    },
+    "WrapperKind": {
+      "enum": ["maven", "gradle"],
+      "type": "string"
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -23827,6 +24998,18 @@
     },
     {
       "$ref": "#/$defs/PolicyToolsRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspacePrepareRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspacePrepareResponse"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceCapabilitiesRequest"
+    },
+    {
+      "$ref": "#/$defs/WorkspaceCapabilitiesResponse"
     },
     {
       "$ref": "#/$defs/PolicyToolsResponse"

@@ -330,6 +330,7 @@ pub(in crate::tool_io) fn file_permit(
 
 /// What a consumed command grant carries to the execution.
 pub(in crate::tool_io) struct Claimed {
+    pub verification_inputs: Option<Value>,
     /// Programs an automatic allowance pinned.
     pub pinned: Vec<(String, PathBuf)>,
     /// The command runs in the sandbox (T39).
@@ -383,6 +384,7 @@ pub(in crate::tool_io) fn claim_command(
         .grants
         .remove(&origin.tool_call_id)
         .map(|g| Claimed {
+            verification_inputs: g.input.get("verification_inputs").cloned(),
             pinned: g.programs,
             sandboxed: g.sandboxed,
         })
@@ -430,6 +432,7 @@ pub(in crate::tool_io) fn claim_monitor(
         .grants
         .remove(&origin.tool_call_id)
         .map(|g| Claimed {
+            verification_inputs: g.input.get("verification_inputs").cloned(),
             pinned: g.programs,
             sandboxed: g.sandboxed,
         })

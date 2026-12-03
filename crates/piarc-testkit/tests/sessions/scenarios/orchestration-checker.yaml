@@ -1,0 +1,6 @@
+id: orchestration-checker
+steps:
+  - tool_calls: [{ id: source, name: Read, input: { path: reader.json } }]
+    usage: { input_tokens: 100, output_tokens: 10 }
+  - text: 'reader.json accepts ttlMs divided by 1000. I did not inspect the writer or any downstream service.'
+    usage: { input_tokens: 100, output_tokens: 10 }

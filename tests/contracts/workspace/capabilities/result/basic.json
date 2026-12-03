@@ -1,0 +1,16 @@
+{
+  "jsonrpc": "2.0",
+  "id": 17,
+  "result": {
+    "query": { "capability": "git", "relevance": "required", "purpose": "Determine the repository" },
+    "cwd": "workspace/subdir",
+    "scopeRoot": "workspace",
+    "checkoutId": "checkout-test",
+    "observedAtMs": 1000,
+    "git": {
+      "topology": "nonRepository",
+      "program": { "availability": "missing" },
+      "initializationCandidate": false
+    }
+  }
+}

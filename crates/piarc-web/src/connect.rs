@@ -118,12 +118,21 @@ impl Connector {
         let port = url.port_or_known_default().unwrap_or(443);
         let tcp = match proxy {
             Some(proxy) => self.tunnel(proxy, &format!("{host}:{port}")).await?,
-            None => self.direct(url, &host, port).await?,
+            None => {
+                self.dial_checked(&self.checked_addresses(url).await?, None)
+                    .await?
+            }
         };
+        self.target_tls(url, tcp).await
+    }
+
+    /// Verify the original destination name even when the TCP tunnel names a checked IP.
+    pub(crate) async fn target_tls(&self, url: &Url, tcp: Stream) -> Result<Stream, DownloadError> {
+        let host = url.host_str().unwrap_or_default();
         let name = match url.host() {
             Some(Host::Ipv4(ip)) => rustls::pki_types::ServerName::IpAddress(IpAddr::V4(ip).into()),
             Some(Host::Ipv6(ip)) => rustls::pki_types::ServerName::IpAddress(IpAddr::V6(ip).into()),
-            _ => rustls::pki_types::ServerName::try_from(host.clone())
+            _ => rustls::pki_types::ServerName::try_from(host.to_owned())
                 .map_err(|_| DownloadError::Refused("host name"))?,
         };
         let tls = tokio::time::timeout(
@@ -136,29 +145,53 @@ impl Connector {
         Ok(Stream(Box::new(tls)))
     }
 
-    async fn direct(&self, url: &Url, host: &str, port: u16) -> Result<Stream, DownloadError> {
+    pub(crate) async fn checked_addresses(
+        &self,
+        url: &Url,
+    ) -> Result<Vec<SocketAddr>, DownloadError> {
+        let host = url.host_str().unwrap_or_default();
+        let port = url.port_or_known_default().unwrap_or(443);
         let addresses = match url.host() {
             Some(Host::Ipv4(ip)) => vec![IpAddr::V4(ip)],
             Some(Host::Ipv6(ip)) => vec![IpAddr::V6(ip)],
-            _ => self
-                .resolver
-                .resolve(host, port)
+            _ => tokio::time::timeout(STALL, self.resolver.resolve(host, port))
                 .await
-                .map_err(|e| DownloadError::Network(e.to_string()))?,
+                .map_err(|_| DownloadError::Network("name resolution timed out".into()))?
+                .map_err(|_| DownloadError::Network("name resolution failed".into()))?,
         };
+        if addresses.is_empty() {
+            return Err(DownloadError::Network("no destination address".into()));
+        }
         let checked =
             ssrf::check(host, &addresses, &self.allow).map_err(|_| DownloadError::Blocked)?;
-        let mut last = None;
-        for ip in checked {
-            match tokio::time::timeout(STALL, TcpStream::connect(SocketAddr::new(ip, port))).await {
-                Ok(Ok(stream)) => return Ok(Stream(Box::new(stream))),
-                Ok(Err(e)) => last = Some(e.to_string()),
-                Err(_) => last = Some("timed out".into()),
+        Ok(checked
+            .into_iter()
+            .map(|ip| SocketAddr::new(ip, port))
+            .collect())
+    }
+
+    pub(crate) async fn dial_checked(
+        &self,
+        addresses: &[SocketAddr],
+        proxy: Option<&str>,
+    ) -> Result<Stream, DownloadError> {
+        let mut last = DownloadError::Network("no destination address".into());
+        for &addr in addresses {
+            if let Some(proxy) = proxy {
+                match self.tunnel(proxy, &addr.to_string()).await {
+                    Ok(stream) => return Ok(stream),
+                    Err(error @ DownloadError::Proxy(502..=504)) => last = error,
+                    Err(error) => return Err(error),
+                }
+            } else {
+                match tokio::time::timeout(STALL, TcpStream::connect(addr)).await {
+                    Ok(Ok(stream)) => return Ok(Stream(Box::new(stream))),
+                    Ok(Err(error)) => last = DownloadError::Network(error.to_string()),
+                    Err(_) => last = DownloadError::Network("connecting timed out".into()),
+                }
             }
         }
-        Err(DownloadError::Network(
-            last.unwrap_or_else(|| "no address".into()),
-        ))
+        Err(last)
     }
 
     /// `CONNECT host:port` through the proxy (an address the user or system chose, so not
@@ -172,7 +205,7 @@ impl Connector {
     }
 }
 
-/// Connections for the built-in browser after its partition policy admitted the target.
+/// Upstream connections after Core admitted the destination address.
 pub struct ProxyTunnels {
     tls: Arc<rustls::ClientConfig>,
 }
@@ -192,10 +225,20 @@ impl ProxyTunnels {
         proxy: &str,
         addr: SocketAddr,
     ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + 'static, DownloadError> {
+        self.connect_as(proxy, addr, "PiArc-Browser").await
+    }
+
+    /// Opens a tunnel on behalf of a trusted Core component; the user agent is a constant.
+    pub async fn connect_as(
+        &self,
+        proxy: &str,
+        addr: SocketAddr,
+        user_agent: &'static str,
+    ) -> Result<impl AsyncRead + AsyncWrite + Send + Unpin + 'static, DownloadError> {
         if proxy.starts_with("socks4://") || proxy.starts_with("socks5://") {
             return socks_tunnel(proxy, addr).await;
         }
-        open_tunnel(&self.tls, "PiArc-Browser", proxy, &addr.to_string()).await
+        open_tunnel(&self.tls, user_agent, proxy, &addr.to_string()).await
     }
 }
 
@@ -225,7 +268,9 @@ async fn socks_tunnel(proxy: &str, addr: SocketAddr) -> Result<Stream, DownloadE
         let mut reply = [0; 8];
         socket.read_exact(&mut reply).await.map_err(io)?;
         if reply[..2] != [0, 90] {
-            return Err(DownloadError::Network("SOCKS4 connection refused".into()));
+            return Err(DownloadError::Refused(
+                "SOCKS4 proxy refused the connection",
+            ));
         }
     } else {
         socket.write_all(&[5, 1, 0]).await.map_err(io)?;
@@ -252,10 +297,9 @@ async fn socks_tunnel(proxy: &str, addr: SocketAddr) -> Result<Stream, DownloadE
         let mut reply = [0; 4];
         socket.read_exact(&mut reply).await.map_err(io)?;
         if reply[..3] != [5, 0, 0] {
-            return Err(DownloadError::Network(format!(
-                "SOCKS5 connection refused (status {})",
-                reply[1]
-            )));
+            return Err(DownloadError::Refused(
+                "SOCKS5 proxy refused the connection",
+            ));
         }
         let length = match reply[3] {
             1 => 4,

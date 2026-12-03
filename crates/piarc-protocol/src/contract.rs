@@ -45,6 +45,7 @@ use crate::plugins::PluginsExtensionsMethod;
 use crate::policy::{
     PolicyCancel, PolicyEvaluate, PolicyInputChunk, PolicyPending, PolicyReview, PolicyTools,
 };
+use crate::preparation::WorkspacePrepare;
 use crate::queue::{QueueChanged, QueueDelete, QueueEdit, QueueReorder};
 use crate::secrets::{
     SecretsChanged, SecretsDelete, SecretsGet, SecretsGetAll, SecretsLock, SecretsRenew,
@@ -71,6 +72,7 @@ use crate::turn::{
     TurnCompleted, TurnRetrying, TurnStarted, TurnUsageReport,
 };
 use crate::web::{WebFetch, WebSearch, WebSearchBackend};
+use crate::workspace::WorkspaceCapabilities;
 
 /// What a contract describes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -206,6 +208,10 @@ pub static CONTRACTS: &[Contract] = &[
     request::<PolicyRecover>("policy/recover"),
     response::<PolicyRecover>("policy/recover/result"),
     request::<PolicyTools>(PolicyTools::NAME),
+    request::<WorkspacePrepare>(WorkspacePrepare::NAME),
+    response::<WorkspacePrepare>("workspace/prepare/result"),
+    request::<WorkspaceCapabilities>(WorkspaceCapabilities::NAME),
+    response::<WorkspaceCapabilities>("workspace/capabilities/result"),
     response::<PolicyTools>("policy/tools/result"),
     request::<ModelsList>(ModelsList::NAME),
     response::<ModelsList>("models/list/result"),

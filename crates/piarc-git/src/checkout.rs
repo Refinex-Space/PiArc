@@ -18,6 +18,7 @@
 
 use std::fs;
 use std::io;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 /// How the directory relates to git.
@@ -42,6 +43,8 @@ pub struct Checkout {
     pub root: PathBuf,
     /// How it was found.
     pub kind: CheckoutKind,
+    /// The checkout's metadata directory, when identified without running Git.
+    pub git_dir: Option<PathBuf>,
 }
 
 /// Why resolution failed.
@@ -109,16 +112,28 @@ pub fn resolve(dir: &Path) -> Result<Checkout> {
     let mut current = Some(start.as_path());
     while let Some(candidate) = current {
         let dot_git = candidate.join(".git");
-        match fs::metadata(&dot_git) {
+        let metadata = fs::symlink_metadata(&dot_git);
+        let metadata = match metadata {
+            Ok(meta) if meta.is_symlink() => {
+                Ok(fs::metadata(&dot_git).map_err(|source| Error::Io {
+                    op: "cannot inspect link target",
+                    path: dot_git.clone(),
+                    source,
+                })?)
+            }
+            other => other,
+        };
+        match metadata {
             Ok(meta) if meta.is_dir() => {
                 return Ok(Checkout {
                     main: candidate.to_owned(),
                     root: candidate.to_owned(),
                     kind: CheckoutKind::Repository,
+                    git_dir: Some(canonical(&dot_git)?),
                 });
             }
             Ok(meta) if meta.is_file() => return from_git_file(candidate, &dot_git),
-            Ok(_) => {}
+            Ok(_) => return Err(Error::MalformedGitFile { path: dot_git }),
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
             Err(source) => {
                 return Err(Error::Io {
@@ -134,11 +149,12 @@ pub fn resolve(dir: &Path) -> Result<Checkout> {
         main: start.clone(),
         root: start,
         kind: CheckoutKind::NotGit,
+        git_dir: None,
     })
 }
 
 fn from_git_file(root: &Path, file: &Path) -> Result<Checkout> {
-    let text = fs::read_to_string(file).map_err(|source| Error::Io {
+    let text = metadata_text(file).map_err(|source| Error::Io {
         op: "cannot read",
         path: file.to_owned(),
         source,
@@ -153,13 +169,14 @@ fn from_git_file(root: &Path, file: &Path) -> Result<Checkout> {
         })?;
     let gitdir = canonical(&root.join(gitdir))?;
     let commondir_file = gitdir.join("commondir");
-    let common = match fs::read_to_string(&commondir_file) {
+    let common = match metadata_text(&commondir_file) {
         Ok(common) => common,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             return Ok(Checkout {
                 main: root.to_owned(),
                 root: root.to_owned(),
                 kind: CheckoutKind::Independent,
+                git_dir: Some(gitdir),
             });
         }
         Err(source) => {
@@ -174,7 +191,7 @@ fn from_git_file(root: &Path, file: &Path) -> Result<Checkout> {
     // Git records the checkout on both sides. A moved checkout must be repaired
     // before it can share its main checkout's trust.
     let backlink = gitdir.join("gitdir");
-    let registered = fs::read_to_string(&backlink).map_err(|source| Error::Io {
+    let registered = metadata_text(&backlink).map_err(|source| Error::Io {
         op: "cannot read",
         path: backlink,
         source,
@@ -186,6 +203,7 @@ fn from_git_file(root: &Path, file: &Path) -> Result<Checkout> {
             main: root.to_owned(),
             root: root.to_owned(),
             kind: CheckoutKind::Independent,
+            git_dir: Some(gitdir),
         });
     }
     let main = match (common.file_name(), common.parent()) {
@@ -196,7 +214,30 @@ fn from_git_file(root: &Path, file: &Path) -> Result<Checkout> {
         main,
         root: root.to_owned(),
         kind: CheckoutKind::LinkedWorktree,
+        git_dir: Some(gitdir),
     })
+}
+
+fn metadata_text(path: &Path) -> io::Result<String> {
+    const MAX_PATH_RECORD: u64 = 64 * 1024;
+    let meta = fs::metadata(path)?;
+    if !meta.is_file() || meta.len() > MAX_PATH_RECORD {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "invalid Git path record",
+        ));
+    }
+    let mut text = String::new();
+    fs::File::open(path)?
+        .take(MAX_PATH_RECORD + 1)
+        .read_to_string(&mut text)?;
+    if text.len() as u64 > MAX_PATH_RECORD {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "Git path record exceeds limit",
+        ));
+    }
+    Ok(text)
 }
 
 #[cfg(test)]

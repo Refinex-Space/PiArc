@@ -58,10 +58,10 @@ import { generateCommitMessage } from '../harness/commit-message.js';
 import { generateSessionTitle } from '../harness/session-title.js';
 import { generateGitAssist } from '../harness/git-assist.js';
 import { judgeHook, type JudgeRequest } from '../harness/hook-judge.js';
-import { expiredApprovals } from '../harness/policy.js';
+import { recoveredCalls } from '../harness/policy.js';
 import { fetchCatalog } from '../harness/subagents/definitions.js';
 import type { SessionHarness } from '../harness/session-harness.js';
-import { missingToolCalls, repairInterruptedTurn } from '../harness/interruption.js';
+import { recoveryQueries, repairInterruptedTurn } from '../harness/interruption.js';
 import { parseSkillsCatalog } from '../harness/skills/catalog.js';
 import { expandInput, withPromptCommands } from '../mcp/prompts.js';
 import { changedExtensions, pluginExtensions } from './plugin-extensions.js';
@@ -1050,11 +1050,11 @@ export class SessionRegistry {
     try {
       // A turn the previous process left unfinished (it crashed or was killed) is closed like an
       // interrupted one; a conversation that ends with a response stays as it is.
-      const expired =
+      const recovered =
         recovering && tools.kind === 'core'
-          ? await expiredApprovals(tools.bridge, sessionId, missingToolCalls(session))
-          : new Map<string, string>();
-      const repair = repairInterruptedTurn(session, expired);
+          ? await recoveredCalls(tools.bridge, sessionId, recoveryQueries(session, toCanonical))
+          : undefined;
+      const repair = repairInterruptedTurn(session, recovered);
       // Background subagents the previous process ran are over (T31).
       if (recovering) this.subagents.recover(session.sessionId, session.sessionManager, harness);
       if (repair.toolResults > 0 || repair.marker) {

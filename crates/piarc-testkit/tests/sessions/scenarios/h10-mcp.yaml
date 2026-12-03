@@ -1,0 +1,5 @@
+id: h10-mcp
+steps:
+  - tool_calls:
+      - {id: mcp-node, name: mcp__probe__probe, input: {workspace: '.', inside: '', outside: '', native: ''}}
+  - text: The MCP server returned its runtime.

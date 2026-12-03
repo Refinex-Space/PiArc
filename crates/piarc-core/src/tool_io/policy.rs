@@ -97,7 +97,7 @@ pub(super) struct State {
     ledger: Ledger<Pending>,
     grants: HashMap<String, Grant>,
     expired: HashSet<String>,
-    generation: CancellationToken,
+    pub(super) generation: CancellationToken,
     memory_epoch: CancellationToken,
     memory_scan: Option<(Option<String>, CancellationToken)>,
     /// Auto mode (T46): the reviewer's refusals and availability (a main session's apply to
@@ -524,9 +524,23 @@ impl ToolIo {
     ) -> Result<Value, ErrorObject> {
         super::subagents::prepare_call(s, p)?;
         let generation = inputs::begin(s, p, peer).await?;
+        let target = super::recovery::target_key(s, p);
+        self.evaluate_prepared_input(s, services, p, peer, &generation, target)
+            .await
+    }
+
+    async fn evaluate_prepared_input(
+        &self,
+        s: &Arc<SessionIo>,
+        services: &Services,
+        p: &mut PolicyEvaluateParams,
+        peer: &Peer,
+        generation: &CancellationToken,
+        target: String,
+    ) -> Result<Value, ErrorObject> {
         let settings = session_settings(services, s).await?;
         self.check_auto_mode(s, services, &settings, p).await?;
-        let (hook_token, _hook_guard) = super::hooks::linked(peer, Some(&generation));
+        let (hook_token, _hook_guard) = super::hooks::linked(peer, Some(generation));
         let pre = self
             .pre_tool_use(s, p, &settings, peer, hook_token.clone())
             .await;
@@ -537,7 +551,10 @@ impl ToolIo {
         }
         let mut prepared = self.prepared(s, p, &settings, peer).await?;
         prepared.assessment.input.hook = pre.verdict;
-        let (mode, mut ruling) = prepared.decide(s, services, &settings, peer, &generation)?;
+        let (mode, mut ruling) = prepared.decide(s, services, &settings, peer, generation)?;
+        if let Some(stop) = self.stopped_preflight(s, p, &target, &ruling).await? {
+            return Ok(stop);
+        }
         let mut stop = pre.stop;
         if ruling.outcome == Outcome::Ask {
             let step = hooks::Ladder {
@@ -545,7 +562,7 @@ impl ToolIo {
                 services,
                 settings: &settings,
                 peer,
-                generation: &generation,
+                generation,
                 token: hook_token.clone(),
             };
             ruling = self
@@ -558,27 +575,25 @@ impl ToolIo {
             settings: &settings,
             p,
             peer,
-            generation: &generation,
+            generation,
         };
         let (choice, review) = self
             .question(&call, mode, &mut prepared, &mut ruling)
             .await?;
         let (answer, ack) = choice.unzip();
-        let reason = refusal_of(
-            answer.as_ref(),
-            &ruling,
-            &prepared,
-            s.scope.case_insensitive(),
-        );
+        let case_insensitive = s.scope.case_insensitive();
+        let reason = refusal_of(answer.as_ref(), &ruling, &prepared, case_insensitive);
         let allowed = reason.is_none();
+        let recovery = self
+            .refusal_observation(&call, target, answer.as_ref(), reason.as_deref())
+            .await?;
         // EnterPlanMode and an approved plan switch the session's mode (T26).
-        let switch = if allowed {
-            plan::mode_switch(&p.tool, mode, answer.as_ref())
-        } else {
-            None
-        };
+        let switch = allowed
+            .then(|| plan::mode_switch(&p.tool, mode, answer.as_ref()))
+            .flatten();
         let mut result = PolicyEvaluateResult {
             allowed,
+            recovery,
             reason,
             updated_input: (allowed && updated).then(|| call_input(p)),
             context: pre.context,
@@ -590,7 +605,7 @@ impl ToolIo {
         let mut detail = audit_detail(p, mode, &ruling, &prepared.card, result.allowed, source);
         super::subagents::annotate(&mut detail, s);
         let prepared = result.allowed.then_some(prepared);
-        let commit = commit(s, services, p, peer, &generation, &detail, answer, prepared).await;
+        let commit = commit(s, services, p, peer, generation, &detail, answer, prepared).await;
         if let Some(ack) = ack {
             // The answering window may have closed; the commit stands either way.
             let _ = ack.send(commit.clone());
@@ -601,6 +616,90 @@ impl ToolIo {
             result.mode = Some(switch.mode);
         }
         to_value(&result)
+    }
+
+    /// A fresh call at ADR-0056's mandatory user-only step may show its own card. The model,
+    /// an ordinary allow, a hook, a replay of the denied call, and Auto cannot answer it.
+    async fn stopped_preflight(
+        &self,
+        s: &SessionIo,
+        p: &PolicyEvaluateParams,
+        original: &str,
+        ruling: &Ruling,
+    ) -> Result<Option<Value>, ErrorObject> {
+        // A current policy refusal carries its own reason and audit step. The earlier
+        // user stop still applies if a later call would otherwise be allowed or ask again.
+        if ruling.outcome == Outcome::Deny {
+            return Ok(None);
+        }
+        let effective = super::recovery::target_key(s, p);
+        let mut targets = vec![original];
+        if effective != original {
+            targets.push(&effective);
+        }
+        for target in targets {
+            let Some(stop) = self.prior_stop(&p.session_id, target.to_owned()).await? else {
+                continue;
+            };
+            if ruling.outcome == Outcome::Ask
+                && ruling.step == "unsandboxed"
+                && self
+                    .prior_stop(
+                        &p.session_id,
+                        super::recovery::stopped_call(target, &p.tool_call_id),
+                    )
+                    .await?
+                    .is_none()
+            {
+                continue;
+            }
+            self.services()?.audit(&p.session_id,s.project(),&json!({"tool":p.tool,"toolCallId":p.tool_call_id,"step":"recoveryStop","source":"automatic","conclusion":"deny"})).await?;
+            return Ok(Some(
+                json!({"allowed":false,"reason":"This operation was stopped for the current user intent. Wait for new input.","recovery":stop}),
+            ));
+        }
+        Ok(None)
+    }
+
+    async fn refusal_observation(
+        &self,
+        call: &review::Call<'_>,
+        target: String,
+        answer: Option<&ApprovalAnswer>,
+        reason: Option<&str>,
+    ) -> Result<Option<piarc_protocol::recovery::RecoveryDecision>, ErrorObject> {
+        use piarc_protocol::recovery::{
+            Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+        };
+        let stop_reason = if answer.is_some_and(|a| a.decision == ApprovalDecision::Deny) {
+            Some(RecoveryReason::UserDenied)
+        } else if reason.is_some()
+            && (call.generation.is_cancelled() || call.peer.is_closed() || reason == Some(LOST))
+        {
+            Some(RecoveryReason::Cancelled)
+        } else {
+            None
+        };
+        Ok(if let Some(reason) = stop_reason {
+            let mut decision =
+                RecoveryDecision::new(Delivery::NotDispatched, reason, RecoveryAction::Stop);
+            decision.input_id = Some(target.clone());
+            let effective = super::recovery::target_key(call.s, call.p);
+            let exact = super::recovery::stopped_call(&target, &call.p.tool_call_id);
+            let mut keys = vec![exact, target.clone()];
+            if effective != target {
+                keys.push(super::recovery::stopped_call(
+                    &effective,
+                    &call.p.tool_call_id,
+                ));
+                keys.push(effective);
+            }
+            self.save_stops(call.s, &call.p.session_id, keys, decision.clone())
+                .await?;
+            Some(decision)
+        } else {
+            None
+        })
     }
 
     /// A call that asks (nothing otherwise): in Auto mode the reviewer answers the general
@@ -803,6 +902,9 @@ pub(crate) struct ReadDeny {
 }
 
 impl ReadDeny {
+    pub(super) fn restricted_evidence(&self, path: &Path) -> bool {
+        assess::restricted_evidence(&self.rules, &self.places, path)
+    }
     pub(crate) fn denies(&self, path: &Path) -> bool {
         assess::read_denied(&self.rules, &self.places, path)
     }
@@ -960,6 +1062,83 @@ async fn session_settings(
     let mut settings = services.settings(s.project()).await?;
     ToolIo::apply_pins(s, &mut settings);
     Ok(settings)
+}
+impl ToolIo {
+    pub(super) async fn wheel_writes_allowed(
+        &self,
+        session: &SessionIo,
+        paths: &[std::path::PathBuf],
+    ) -> Result<bool, ErrorObject> {
+        let settings = session_settings(self.services()?, session).await?;
+        let rules = rules_of(session, &settings);
+        let places = assess::Places::new(&session.scope);
+        Ok(paths
+            .iter()
+            .all(|p| !browser_files::edit_denied(&rules, &places, p)))
+    }
+
+    pub(super) async fn preparation_allowed(
+        &self,
+        session: &SessionIo,
+        input: &piarc_protocol::preparation::PreparationInput,
+        program: &Path,
+    ) -> Result<bool, ErrorObject> {
+        use piarc_policy::rules::{Behavior, Subject};
+        let settings = session_settings(self.services()?, session).await?;
+        let rules = rules_of(session, &settings);
+        let places = assess::Places::new(&session.scope);
+        let context = places.context();
+        let mut assessment =
+            assess::other_call(&rules, &places, "PrepareWorkspace", &serde_json::Map::new());
+        let params = to_value(input)?.as_object().cloned().unwrap_or_default();
+        assess::param_rules(&rules, "PrepareWorkspace", &params, &mut assessment.input);
+        if input.action == piarc_protocol::preparation::PreparationAction::ObtainGit {
+            return Ok(assessment.input.enterprise.is_none() && assessment.input.deny.is_none());
+        }
+        if matches!(
+            input.action,
+            piarc_protocol::preparation::PreparationAction::InstallNode
+                | piarc_protocol::preparation::PreparationAction::InstallWheel
+        ) {
+            return Ok(
+                super::subagents::current_mode(session) != PermissionMode::Plan
+                    && assessment.input.enterprise.is_none()
+                    && assessment.input.deny.is_none()
+                    && !browser_files::edit_denied(&rules, &places, program)
+                    && program
+                        .parent()
+                        .is_some_and(|dir| !browser_files::edit_denied(&rules, &places, dir)),
+            );
+        }
+        let target = session.scope.root().join(".git");
+        let paths = [
+            target.clone(),
+            target.join("config"),
+            target.join("HEAD"),
+            target.join("objects"),
+            target.join("refs"),
+            target.join("objects/info"),
+            target.join("objects/pack"),
+            target.join("refs/heads"),
+            target.join("refs/tags"),
+        ];
+        let git_denied = ["git init", "git init --template= --initial-branch=main"]
+            .iter()
+            .any(|s| {
+                rules
+                    .find(Behavior::Deny, "Bash", Subject::Command(s), Some(&context))
+                    .is_some()
+            });
+        Ok(
+            super::subagents::current_mode(session) != PermissionMode::Plan
+                && assessment.input.enterprise.is_none()
+                && assessment.input.deny.is_none()
+                && !git_denied
+                && !paths
+                    .iter()
+                    .any(|p| browser_files::edit_denied(&rules, &places, p)),
+        )
+    }
 }
 #[cfg(test)]
 mod tests;

@@ -8,7 +8,7 @@
 
 | 里程碑 | 能力数 | 已实现 | 计划中 | BLOCKED |
 |---|---|---|---|---|
-| M1 | 61 | 61 | 0 | 0 |
+| M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 47 | 47 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
@@ -25,13 +25,17 @@
 | CAP-EXEC-ABORT-001 | 中断回合时正在执行的命令连同子孙进程一起终止，条目为 interrupted | FR-TL-01、ARCH-6.11、ARCH-15.2 | T17 | `exec-abort-kills-tree` | 已实现 |
 | CAP-EXEC-CWD-001 | cd 在工作区内跨命令保留；越出工作区时下一条命令回到工作区根并说明原因 | FR-TL-01、ARCH-6.11 | T17 | `exec-cwd-carry-over` | 已实现 |
 | CAP-EXEC-ENV-001 | 命令环境不含 Electron、Node、Pi、PiArc 的内部变量与任何凭据 | ARCH-5.4、ARCH-6.11 | T17 | `exec-env-internal-vars` | 已实现 |
-| CAP-EXEC-EXITCODE-001 | grep 无匹配、diff 有差异等退出码 1 按语义判为成功，结果与条目说明含义 | FR-TL-02、ARCH-5.3 | T17 | `exec-exit-code-meaning` | 已实现 |
+| CAP-EXEC-EXITCODE-001 | grep 无匹配、diff 有差异等退出码 1 按语义判为成功，结果与条目说明含义 | FR-TL-02、ARCH-5.3 | T17 | `exec-exit-code-meaning`<br>`exec-verification-evidence` | 已实现 |
 | CAP-EXEC-GITBASH-001 | Windows 上 Bash 经 Git Bash 执行，中文输出不乱码，/c/ 形式路径转换后做边界判断 | ARCH-6.2.2、ARCH-15.2 | T17 | `exec-windows-shells`（仅 windows） | 已实现 |
 | CAP-EXEC-LOGINENV-001 | 命令环境以用户登录 shell 的环境为基础，profile 中配置的 PATH 生效 | ARCH-6.11 | T17 | `exec-env-login-path`（仅 macos） | 已实现 |
 | CAP-EXEC-OUTPUT-001 | 成功输出超过 30,000 字符时落盘并给约 2,000 字符预览与路径；失败输出给头部与尾部 | FR-TL-02、ARCH-6.11、ARCH-6.15 | T17 | `exec-output-budget` | 已实现 |
 | CAP-EXEC-STREAM-001 | 命令输出在结束前以条目增量到达客户端；完成的条目带 bash 卡的结构化字段 | FR-TL-02、ARCH-5.3、ARCH-6.1.3 | T17 | `exec-streaming-output` | 已实现 |
 | CAP-EXEC-TIMEOUT-001 | 命令超时（默认 2 分钟、上限 10 分钟）后转为后台任务继续运行（T32 替换 T17 的终止），结果说明转后台、任务 id 与输出文件 | FR-TL-01、ARCH-6.11 | T17 | `exec-timeout-kills-tree` | 已实现 |
 | CAP-EXT-PI-001 | 信任的项目 Pi 扩展被加载，其注册的工具可被模型调用 | ARCH-5.5、ARCH-10.2 | T13 | `trust-trusted-loads-project-extension` | 已实现 |
+| CAP-HARNESS-CHECKOUT-NODE-001 | 当前工程的固定 Node 经专门确认隔离获取，原任务收到独立结果或拒绝原因 | ARCH-6.11 | H10 | `harness-toolchain-resume`（仅 macos） | 已实现 |
+| CAP-HARNESS-PREPARATION-001 | 会话按需提议具体 Git 初始化，空闲时经用户确认执行并核验、交还原任务 | ARCH-6.11 | H09 | `harness-scoped-preparation`<br>`harness-scoped-preparation-child` | 已实现 |
+| CAP-HARNESS-PROJECT-TOOLS-001 | 会话复用项目工具链，对缺少的 Git 提供人工交接并保留拒绝 | ARCH-6.11 | H11 | `harness-project-git-handoff`（仅 macos）<br>`harness-project-wheel-source` | 已实现 |
+| CAP-HARNESS-WORKSPACE-001 | 按任务核实 Git、已有运行时和项目 Wrapper，经普通命令授权继续工程任务 | ARCH-6.11 | H07 | `harness-workspace-capabilities`（仅 macos）<br>`harness-workspace-capabilities-untrusted`（仅 macos）<br>`harness-workspace-capabilities-windows`（仅 windows） | 已实现 |
 | CAP-MODEL-SWITCH-001 | 会话内切换模型与 effort，提示切换代价 | FR-MD-03、ARCH-6.13 | T21 | `provider-settings-models`<br>`turn-model-effort` | 已实现 |
 | CAP-PERM-APPROVAL-001 | 结构化审批：仅本次、本会话、总是允许、拒绝并反馈 | FR-PM-02、ARCH-6.2.3 | T20 | `policy-extra-directory`<br>`policy-save-rule`<br>`policy-session-rule`<br>`subagent-approval` | 已实现 |
 | CAP-PERM-MODE-001 | 手动与自动接受编辑两种权限模式 | FR-PM-01、ARCH-6.2.1 | T20 | `policy-accept-edits`<br>`policy-accept-edits-powershell`<br>`policy-manual`<br>`policy-manual-powershell`<br>`policy-mode-restore`<br>`policy-shell-boundary`<br>`policy-untrusted` | 已实现 |
@@ -46,14 +50,14 @@
 | CAP-SESSION-TURN-001 | 输入开始一个回合，正文与工具调用以条目事件流式送达客户端 | FR-CH-01、ARCH-5.3 | T14 | `chat-basic` | 已实现 |
 | CAP-SYS-NOTIFY-001 | 会话完成或等待审批时发出通知事件 | FR-SY-01 | T20 | `policy-session-rule` | 已实现 |
 | CAP-TOOL-BASH-001 | Bash 经 Core 执行命令并返回输出 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
-| CAP-TOOL-BASH-002 | Bash 终止整个进程树（KillShell、中断；T32 起超时转后台），输出给出语义成败 | FR-TL-01、FR-TL-02、ARCH-6.11 | T17 | `exec-exit-code-meaning`<br>`exec-timeout-kills-tree` | 已实现 |
+| CAP-TOOL-BASH-002 | Bash 终止整个进程树（KillShell、中断；T32 起超时转后台），输出给出语义成败 | FR-TL-01、FR-TL-02、ARCH-6.11 | T17 | `exec-exit-code-meaning`<br>`exec-timeout-kills-tree`<br>`exec-verification-evidence` | 已实现 |
 | CAP-TOOL-CORE-001 | 工具的文件与命令 I/O 全部经 Core 的 AHP fs/exec 方法执行 | FR-TL-01、ARCH-6.1.3 | T07 | `tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-DIFF-001 | 每次文件变更的 fileChange 条目带 Core 生成的 unified diff 与 hunk | FR-TL-01、ARCH-6.1.2、ARCH-7.7 | T16 | `tools-file-change-diff` | 已实现 |
-| CAP-TOOL-EDIT-001 | Edit 按文本替换修改文件 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
+| CAP-TOOL-EDIT-001 | Edit 按文本替换修改文件 | FR-TL-01、ARCH-6.1.4 | T07 | `orchestration-direct`<br>`tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-EDIT-002 | 编辑不变量：先读后写、外部修改检测、多处匹配拒绝、编码与换行保持 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-preserves-encoding`<br>`tools-edit-requires-read`<br>`tools-edit-unique-match` | 已实现 |
-| CAP-TOOL-EDIT-EXTERNAL-001 | 读取后文件被外部修改，Edit 报错并要求重新读取，文件保持外部修改后的内容 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change` | 已实现 |
+| CAP-TOOL-EDIT-EXTERNAL-001 | 读取后文件被外部修改，Edit 报错并要求重新读取，文件保持外部修改后的内容 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-single-site-retry` | 已实现 |
 | CAP-TOOL-EDIT-READFIRST-001 | 对已存在的文件 Edit 或 Write 前，本会话必须读过它，否则报错并要求先 Read，文件不变 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-requires-read`<br>`tools-read-failed-retry` | 已实现 |
-| CAP-TOOL-EDIT-UNIQUE-001 | Edit 的旧文本必须唯一出现或显式 replaceAll；多处匹配报出次数、零匹配报错，都不改文件 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-unique-match` | 已实现 |
+| CAP-TOOL-EDIT-UNIQUE-001 | Edit 的旧文本必须唯一出现或显式 replaceAll；多处匹配报出次数、零匹配报错，都不改文件 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-single-site-retry`<br>`tools-edit-unique-match` | 已实现 |
 | CAP-TOOL-GLOB-001 | Glob 由 Core 按模式列出文件 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-GREP-001 | Grep 由 Core 搜索文件内容 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-OUTPUT-001 | 超长工具结果落盘，模型收到预览与路径；单条消息的工具结果有总上限 | FR-TL-02、ARCH-6.15 | T16 | `tools-output-spill` | 已实现 |
@@ -66,7 +70,7 @@
 | CAP-TOOL-REREAD-001 | 文件自上次读取后未变化时 Read 返回简短存根 | ARCH-6.15 | T16 | `tools-read-failed-retry`<br>`tools-read-repeat-stub` | 已实现 |
 | CAP-TOOL-SEARCH-LIMITS-001 | Grep 与 Glob 遵守 .gitignore，Grep 跳过二进制文件，结果超过上限时截断并说明 | FR-TL-01、ARCH-6.1.3 | T16 | `tools-search-ignore-and-limits` | 已实现 |
 | CAP-TOOL-WRITE-001 | Write 创建与覆盖文件 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
-| CAP-TOOL-WRITE-FIDELITY-001 | Edit 与 Write 保留文件的换行风格、BOM 与编码，只改目标文本，原子替换 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-preserves-encoding` | 已实现 |
+| CAP-TOOL-WRITE-FIDELITY-001 | Edit 与 Write 保留文件的换行风格、BOM 与编码，只改目标文本，原子替换 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-preserves-encoding`<br>`tools-edit-single-site-retry` | 已实现 |
 | CAP-TOOL-WRITE-SERIAL-001 | 写同一文件的工具调用串行执行，结果按调用顺序叠加 | ARCH-6.1.2、ARCH-6.15 | T16 | `tools-write-serial` | 已实现 |
 | CAP-TRUST-DIALOG-001 | 首次打开工作区时列出将启用的可执行配置并记录用户的信任决定 | FR-WS-01、ARCH-10.2 | T18 | `trust-trusted-loads-project-extension` | 已实现 |
 | CAP-TRUST-PROJECT-001 | 未信任的工作区不加载项目级可执行配置（Pi 扩展等）；信任后加载 | FR-WS-01、ARCH-10.2 | T13 | `trust-trusted-loads-project-extension`<br>`trust-untrusted-skips-project-extension` | 已实现 |
@@ -92,9 +96,9 @@
 | CAP-CONFIG-DIAG-001 | 配置诊断：每个配置文件的加载状态与生效、覆盖、忽略的键（基础） | FR-EX-05、ARCH-6.14 | T24 | `config-merge-order`<br>`config-untrusted-project` | 已实现 |
 | CAP-CTX-CACHE-001 | reminder 追加与压缩前后保持 Anthropic 缓存断点布局 | ARCH-6.6.1、ARCH-6.15 | T27 | `ctx-cache-breakpoints` | 已实现 |
 | CAP-CTX-CHANGED-001 | 读过的文件被外部修改后，下一次模型请求带修改提醒 | ARCH-6.6.3 | T27 | `ctx-file-modified`<br>`ctx-reminders` | 已实现 |
-| CAP-CTX-COMPACT-001 | 自动压缩与手动 `/compact`，熔断与压缩后恢复关键上下文 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-focus`<br>`ctx-compact-threshold`<br>`ctx-compact-window-cap`<br>`subagent-compaction` | 已实现 |
+| CAP-CTX-COMPACT-001 | 自动压缩与手动 `/compact`，熔断与压缩后恢复关键上下文 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-file-facts`<br>`ctx-compact-focus`<br>`ctx-compact-hook-file-facts`<br>`ctx-compact-threshold`<br>`ctx-compact-window-cap`<br>`subagent-compaction` | 已实现 |
 | CAP-CTX-COMPACT-002 | 连续 3 次自动压缩失败或无效后停止自动压缩并提示，手动 `/compact` 仍可用 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-breaker` | 已实现 |
-| CAP-CTX-COMPACT-003 | 压缩后按上限重注入 memory、计划、任务清单、skill 正文与最近文件 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-restore` | 已实现 |
+| CAP-CTX-COMPACT-003 | 压缩后按有效窗口余量与分类上限恢复 memory、计划、任务清单、skill 和最近文件 | FR-CX-03、ARCH-6.6.4、ARCH-6.15 | T27 | `ctx-compact-restore`<br>`ctx-compact-restore-budget` | 已实现 |
 | CAP-CTX-REMINDER-001 | 动态信息经 system reminder 送达，不破坏缓存 | ARCH-6.6.3 | T27 | `ctx-reminders`<br>`subagent-background` | 已实现 |
 | CAP-CTX-RULES-001 | `.claude/rules` 与 `paths:` 条件加载 | FR-CX-02、ARCH-6.14 | T24 | `config-rules-paths` | 已实现 |
 | CAP-CTX-USAGE-001 | 上下文用量与分类明细 | FR-CX-04、ARCH-6.6.5 | T27 | `ctx-usage` | 已实现 |
@@ -102,18 +106,18 @@
 | CAP-HOOK-NOTIFY-001 | Notification hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-archive-during-hook`<br>`hooks-notification` | 已实现 |
 | CAP-HOOK-PERM-001 | PermissionRequest hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-permission-request` | 已实现 |
 | CAP-HOOK-POST-001 | PostToolUse 与 PostToolUseFailure hooks（可改写输出、追加上下文） | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-post-tool-use` | 已实现 |
-| CAP-HOOK-PRE-001 | PreToolUse hook 参与权限裁决 | FR-HN-05、ARCH-6.3.2、ARCH-6.2.3 | T25 | `hooks-pre-tool-use` | 已实现 |
+| CAP-HOOK-PRE-001 | PreToolUse hook 参与权限裁决 | FR-HN-05、ARCH-6.3.2、ARCH-6.2.3 | T25 | `ctx-compact-hook-file-facts`<br>`hooks-pre-tool-use` | 已实现 |
 | CAP-HOOK-PROMPT-001 | UserPromptSubmit hook | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-session-start-order`<br>`hooks-user-prompt-submit` | 已实现 |
 | CAP-HOOK-SESSION-001 | SessionStart 与 SessionEnd hooks | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-session-end`<br>`hooks-session-start`<br>`hooks-session-start-order` | 已实现 |
 | CAP-HOOK-STOP-001 | Stop hook（block 时续跑一轮，带防循环计数） | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-stop`<br>`hooks-stop-limit` | 已实现 |
 | CAP-MODEL-AUXILIARY-001 | 辅助模型调用通道：设置中指定辅助模型（未设置时用会话模型），用量计入会话 | FR-TL-03、ARCH-6.13 | T29 | `webfetch-auxiliary-model` | 已实现 |
-| CAP-MODEL-PROFILE-001 | 工具调用可靠性低的模型使用保守 Tool Profile，可在每模型设置中改回默认 | FR-MD-04、ARCH-6.13、ARCH-6.1.1 | T29 | `model-profile-conservative`<br>`model-profile-default` | 已实现 |
+| CAP-MODEL-PROFILE-001 | 工具调用可靠性低的模型使用保守 Tool Profile，可在每模型设置中改回默认 | FR-MD-04、ARCH-6.13、ARCH-6.1.1 | T29 | `model-profile-conservative`<br>`model-profile-default`<br>`orchestration-readonly-scope`<br>`orchestration-unavailable-todo` | 已实现 |
 | CAP-MODEL-SETTINGS-001 | 每个模型的显示名、上下文窗口、图片输入与默认 effort | FR-MD-04 | T29 | `model-profile-default`<br>`model-settings-window-vision` | 已实现 |
 | CAP-NEXT-001 | 回合结束时的"下一步"建议 | FR-HN-06、ARCH-6.5 | T26 | `next-steps` | 已实现 |
 | CAP-PERM-AUDIT-001 | 规则管理与审计记录 | FR-PM-04 | T23 | `perm-bash-compound` | 已实现 |
 | CAP-PERM-BASH-001 | Bash 复合命令逐个子命令判定 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-bash-compound` | 已实现 |
 | CAP-PERM-CRITICAL-001 | 关键路径删除在任何模式下都询问，包括跳过权限与存在匹配的 allow 规则 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-critical-delete` | 已实现 |
-| CAP-PERM-MODE-002 | 计划与跳过权限模式（跳过权限需显式开启并二次确认） | FR-PM-01、ARCH-6.2.1 | T23 | `perm-bypass`<br>`perm-critical-delete`<br>`perm-plan` | 已实现 |
+| CAP-PERM-MODE-002 | 计划与跳过权限模式（跳过权限需显式开启并二次确认） | FR-PM-01、ARCH-6.2.1 | T23 | `orchestration-readonly-scope`<br>`perm-bypass`<br>`perm-critical-delete`<br>`perm-plan` | 已实现 |
 | CAP-PERM-READONLY-001 | 内置只读命令白名单在手动模式下免审批，路径越界或夹带其他命令时询问 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-read-only` | 已实现 |
 | CAP-PERM-RULE-001 | 兼容 Claude Code 的规则语法，按 deny → ask → allow 裁决 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-powershell-whole`（仅 windows）<br>`perm-rule-match`<br>`sec-read-deny-search`<br>`subagent-denied-type`<br>`webfetch-domain-rules`<br>`worktree-session-rules` | 已实现 |
 | CAP-PERM-TOOLS-001 | 不带 specifier 的 deny 规则把工具从模型请求的工具列表中移除 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-rule-match` | 已实现 |
@@ -122,11 +126,11 @@
 | CAP-PROVIDER-OAUTH-001 | 服务商的 OAuth 与设备码登录（不含 Anthropic 订阅登录） | FR-MD-02、ARCH-5.4 | T29 | `login-authorization-code`<br>`login-device-code` | 已实现 |
 | CAP-REWIND-BASH-001 | 只被命令改动的文件不进快照，回退预览与 Changes 视图不列出，回退时保留 | FR-RV-03、ARCH-6.9 | T28 | `rewind-bash-only` | 已实现 |
 | CAP-REWIND-CODE-001 | 只恢复代码：文件回到所选回合开始前（新建的删除），对话不动，agent 改文件前重新读取，可撤销 | FR-RV-03、ARCH-6.9 | T28 | `rewind-code-only` | 已实现 |
-| CAP-REWIND-SUMMARIZE-001 | 从此处摘要：所选回合及之后的对话写成分支摘要（自写的分节摘要提示），文件不动 | FR-RV-03、ARCH-6.9、ARCH-6.6.4 | T28 | `rewind-summarize` | 已实现 |
+| CAP-REWIND-SUMMARIZE-001 | 从此处摘要：所选回合及之后的对话写成分支摘要（自写的分节摘要提示），文件不动 | FR-RV-03、ARCH-6.9、ARCH-6.6.4 | T28 | `rewind-summarize`<br>`rewind-summarize-file-facts` | 已实现 |
 | CAP-RV-CHANGES-001 | 会话改动按文件给出统一 diff，大 diff 降级 | FR-RV-01、ARCH-7.7 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-RV-DISCARD-001 | 按文件或按 hunk 丢弃改动 | FR-RV-02 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-SESSION-FORK-001 | 从某条消息分出会话分支并在分支间切换 | FR-WS-07、ARCH-6.9 | T28 | `rewind-branch-from-message`<br>`rewind-code-and-conversation` | 已实现 |
-| CAP-TODO-001 | 任务清单由模型维护，结构化送达客户端，压缩后保留 | FR-HN-02、ARCH-6.5 | T26 | `todo-list` | 已实现 |
+| CAP-TODO-001 | 任务清单由模型维护，结构化送达客户端，压缩后保留 | FR-HN-02、ARCH-6.5 | T26 | `orchestration-direct`<br>`orchestration-unavailable-todo`<br>`todo-list` | 已实现 |
 | CAP-TODO-BRANCH-001 | 任务清单随分支回溯：在较早 entry 处 fork 后，清单等于该处的状态 | FR-HN-02、ARCH-6.5 | T26 | `todo-branch-fork` | 已实现 |
 | CAP-TODO-REMIND-001 | 存在未完成项且连续若干轮工具调用未更新清单时，以追加消息提醒模型 | FR-HN-02、ARCH-6.6.3 | T26 | `todo-stale-reminder` | 已实现 |
 | CAP-TOOL-WEBFETCH-001 | WebFetch 本地抓取转 Markdown，辅助模型按提示提取，受域名规则约束 | FR-TL-03、ARCH-6.1.4 | T29 | `webfetch-auxiliary-model`<br>`webfetch-domain-rules`<br>`webfetch-extract`<br>`webfetch-redirects-limits` | 已实现 |
@@ -138,7 +142,7 @@
 | CAP-AGENT-APPROVAL-001 | 子 agent 的审批卡出现在主会话并标明来源，模式不比主会话宽松 | FR-HN-04、ARCH-6.4、ARCH-6.2.3 | T31 | `subagent-approval` | 已实现 |
 | CAP-AGENT-CHECKPOINT-001 | 子 agent 改动的文件进入主会话当前回合的检查点，回退时恢复 | FR-HN-04、ARCH-6.9 | T31 | `subagent-checkpoint` | 已实现 |
 | CAP-AGENT-DEF-001 | 读取 `.claude/agents` 与 `.piarc/agents` 的子 agent 定义，内置 general-purpose、Explore、Plan | FR-HN-04、ARCH-6.4 | T31 | `subagent-denied-type`<br>`subagent-general-purpose`<br>`subagent-tool-filter` | 已实现 |
-| CAP-AGENT-FILTER-001 | 子 agent 的工具按 tools、disallowedTools 过滤并移除提问与计划工具，调用被移除的工具在闸门处拒绝 | FR-HN-04、ARCH-6.4 | T31 | `subagent-explore-fast`<br>`subagent-tool-filter` | 已实现 |
+| CAP-AGENT-FILTER-001 | 子 agent 的工具按 tools、disallowedTools 过滤并移除提问与计划工具，调用被移除的工具在闸门处拒绝 | FR-HN-04、ARCH-6.4 | T31 | `orchestration-readonly-scope`<br>`subagent-explore-fast`<br>`subagent-tool-filter` | 已实现 |
 | CAP-AGENT-HOOKS-001 | 子 agent 定义中的 hooks 只在其运行期间生效，项目级定义的 hooks 信任前不执行 | FR-HN-04、ARCH-6.3.1 | T31 | `subagent-hooks`<br>`subagent-hooks-untrusted` | 已实现 |
 | CAP-AGENT-INTERRUPT-001 | 中断主会话时进行中的子 agent 一并中止，未完成的工具调用补齐已中断结果 | FR-HN-04、ARCH-6.15 | T31 | `subagent-interrupt`<br>`subagent-interrupt-starting` | 已实现 |
 | CAP-AGENT-LIMIT-001 | 子 agent 深度上限移除 Agent 工具，并发上限立即返回说明上限的错误 | FR-HN-04、ARCH-6.4 | T31 | `subagent-concurrency`<br>`subagent-depth` | 已实现 |

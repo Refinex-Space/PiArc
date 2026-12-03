@@ -112,6 +112,18 @@ impl Ledger {
             .collect()
     }
 
+    /// Unique acknowledged prompt on this session and connection. Capture it at the inbound
+    /// request before a later turn or a closed connection can change its identity.
+    pub(crate) fn owning_prompt(&self, session: &str, epoch: u64) -> Option<CallRecord> {
+        let mut recent = self.calls.values().filter(|r| {
+            r.epoch == epoch
+                && r.session_id.as_deref() == Some(session)
+                && r.state == CallState::Acknowledged
+        });
+        let first = recent.next()?;
+        recent.next().is_none().then(|| first.clone())
+    }
+
     /// The calls in flight.
     #[must_use]
     pub fn snapshot(&self) -> Vec<CallRecord> {

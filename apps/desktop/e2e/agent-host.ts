@@ -11,29 +11,31 @@ export interface MockProcess {
   stop: () => void;
 }
 
-/** Starts piarc-mock-provider (built by cargo on first use) with one scenario file. */
+/** Starts the exact provider built for this run. Standalone benchmarks build it on demand. */
 export async function startMock(scenario: string): Promise<MockProcess> {
+  const binary = process.env.PIARC_L4_MOCK_EXECUTABLE;
+  const args = ['--port', '0', '--scenarios', scenario];
   const child = spawn(
-    'cargo',
-    [
-      'run',
-      '-q',
-      '--locked',
-      '-p',
-      'piarc-testkit',
-      '--bin',
-      'piarc-mock-provider',
-      '--',
-      '--port',
-      '0',
-      '--scenarios',
-      scenario,
-    ],
+    binary ?? 'cargo',
+    binary
+      ? args
+      : [
+          'run',
+          '-q',
+          '--locked',
+          '-p',
+          'piarc-testkit',
+          '--bin',
+          'piarc-mock-provider',
+          '--',
+          ...args,
+        ],
     { cwd: repoRoot, stdio: ['pipe', 'pipe', 'inherit'] },
   );
   const lines = createInterface({ input: child.stdout });
   const first = await new Promise<string>((resolve, reject) => {
     lines.once('line', resolve);
+    child.once('error', reject);
     child.once('exit', (code) => {
       reject(new Error(`piarc-mock-provider exited with ${String(code)}`));
     });

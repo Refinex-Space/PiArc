@@ -128,6 +128,8 @@ pub struct CoreConfig {
     /// The `gh` program for GitHub (G5) instead of the one on the command `PATH`: tests only,
     /// so they never reach the machine's `gh` and the user's account.
     pub gh_program: Option<PathBuf>,
+    /// Test override for fixed system Git locations. Candidates still undergo identity checks.
+    pub git_discovery_paths: Option<Vec<PathBuf>>,
     /// Chrome's folder and key source for the sign-in import (ADR-0090); the platform's
     /// places by default, development builds' L4 a fixture folder and a fixed key.
     pub chrome: crate::browser::import::ChromeConfig,
@@ -179,6 +181,7 @@ impl Default for CoreConfig {
             review_timeout: piarc_policy::review::REVIEW_TIMEOUT,
             managed: crate::managed::ManagedConfig::default(),
             gh_program: None,
+            git_discovery_paths: None,
             chrome: crate::browser::import::ChromeConfig::default(),
             speech: crate::dictation::SpeechConfig::default(),
             market: crate::market::MarketConfig::default(),
@@ -735,7 +738,10 @@ fn open_state(
     }
     let worktrees = state_worktrees(config, handle, cancel, &storage, &tool_io, &snapshots);
     let ports_io = tool_io.clone();
-    let proxies = Arc::new(BrowserProxies::new(config.sandbox.network.clone()));
+    let proxies = Arc::new(BrowserProxies::with_command_ports(
+        config.sandbox.network.clone(),
+        proxy.ports.clone(),
+    ));
     let sessions = Hub::new(crate::sessions::Ctx {
         handle: handle.clone(),
         events: events.clone(),
@@ -848,6 +854,12 @@ fn state_tool_io(
             sandbox: config.sandbox.clone(),
             managed: storage.dirs().managed().clone(),
             gh_program: config.gh_program.clone(),
+            git_discovery_paths: config.git_discovery_paths.clone(),
+            verification_node: config
+                .sessions
+                .launch
+                .as_ref()
+                .and_then(crate::agent_host::AgentHostLaunch::node),
             ..ToolIoConfig::new(data)
         },
         Some(events.clone()),

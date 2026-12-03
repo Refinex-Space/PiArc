@@ -307,6 +307,17 @@ pub enum GitResetMode {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum GitRequest {
+    /// Read the session's latest scoped environment plan, including a durable receipt.
+    Preparation,
+    /// The trusted desktop answers the plan it displayed.
+    DecidePreparation {
+        /// Opaque Core proposal identity.
+        id: String,
+        /// Revision displayed in the trusted dialog.
+        fingerprint: String,
+        /// One user decision.
+        decision: crate::preparation::PreparationDecision,
+    },
     /// The repository's fingerprint: cheap, polled while the panel is visible.
     Probe,
     /// Branch, upstream, state and the changed files ([`GitStatus`]).

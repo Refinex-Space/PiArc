@@ -61,6 +61,32 @@ impl Hub {
         let call: GitCall =
             serde_json::from_str(call_json).map_err(|_| invalid("invalid Git request"))?;
         let place = self.git_place(id).await?;
+        match &call.request {
+            GitRequest::Preparation => {
+                let busy = !self.busy_sessions(&place.root).is_empty();
+                let plan = self
+                    .ctx
+                    .tool_io
+                    .preparation_card(self, id, busy)
+                    .await
+                    .map_err(|e| Error::feature(&e))?;
+                return reply(&plan);
+            }
+            GitRequest::DecidePreparation {
+                id: plan_id,
+                fingerprint,
+                decision,
+            } => {
+                let plan = self
+                    .ctx
+                    .tool_io
+                    .decide_preparation(self, id, plan_id, fingerprint, *decision)
+                    .await
+                    .map_err(|e| Error::feature(&e))?;
+                return reply(&plan);
+            }
+            _ => {}
+        }
         let (read, user) = match self.ctx.tool_io.git_panel_runners(&place.root).await {
             Ok(runners) => runners,
             Err(_) => return reply_failure(GitFailure::of(GitFailureKind::GitMissing)),
@@ -280,6 +306,29 @@ impl Hub {
         if let Ok(event) = crate::events::Event::from_json(crate::route::RouteKey::git(), event) {
             let _ = self.ctx.events.try_send(event);
         }
+    }
+
+    /// Bind the final filesystem publication to the same critical section in which actors
+    /// announce accepting work. The eventually consistent snapshot is only for presentation.
+    pub(crate) fn publish_preparation<T>(
+        &self,
+        root: &Path,
+        publish: impl FnOnce() -> std::result::Result<T, piarc_protocol::ErrorObject>,
+    ) -> std::result::Result<T, piarc_protocol::ErrorObject> {
+        let active = self
+            .ctx
+            .git
+            .active
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if active.values().any(|cwd| works_in(cwd, root)) {
+            return Err(piarc_protocol::ErrorObject::new(
+                piarc_protocol::ErrorKind::SessionBusy,
+                "A session is using the checkout.",
+                true,
+            ));
+        }
+        publish()
     }
 
     /// Tells clients that the repository at `root` changed.

@@ -1,0 +1,97 @@
+id: ctx-compact-restore-budget
+description: A 200K window restores three complete 60,000-byte files. After switching to 32K, the next manual compaction keeps their authorized paths and the failed call reference, and reopening delivers that same bounded restore once.
+capabilities: [CAP-CTX-COMPACT-003]
+workspace:
+  trusted: true
+  files:
+    .pi/settings.json: '{"compaction":{"keepRecentTokens":1}}'
+    .piarc/settings.json: '{"autoCompactEnabled":false}'
+providers:
+  wide:
+    wire: anthropic
+    model: wide
+    context_window: 200000
+    max_tokens: 4096
+    steps:
+      - tool_calls:
+          - id: fixture
+            name: Bash
+            input:
+              command: >-
+                node -e "for(const n of [1,2,3]) require('fs').writeFileSync('file-'+n+'.txt', String(n).repeat(60000))"
+      - tool_calls:
+          - { id: read1, name: Read, input: { path: file-1.txt, limit: 1 } }
+          - { id: read2, name: Read, input: { path: file-2.txt, limit: 1 } }
+          - { id: read3, name: Read, input: { path: file-3.txt, limit: 1 } }
+          - { id: missing, name: Read, input: { path: absent.txt } }
+      - text: File checks finished.
+      - text: Wide handover.
+      - text: Ready to switch.
+  narrow:
+    wire: anthropic
+    model: narrow
+    context_window: 32000
+    max_tokens: 4096
+    steps:
+      - text: Narrow handover.
+      - { text: Continued., usage: { input_tokens: 4032, cache_read_tokens: 600 } }
+      - text: Finished.
+sessions:
+  main: { provider: wide }
+actions:
+  - prompt: { text: Prepare the files., turn: start }
+  - wait: { method: turn/completed, turn: start }
+  - compact: {}
+  - wait: { method: turn/completed, count: 2 }
+  - prompt: { text: Check the wide handover., turn: wide }
+  - wait: { method: turn/completed, turn: wide }
+  - set_model: { provider: narrow, preview: { cacheInvalidated: true } }
+  - compact: {}
+  - wait: { method: turn/completed, count: 4 }
+  - check_usage: { fields: { source: estimate, contextWindow: 32000, autoCompactThreshold: 14904 } }
+  - restart_core: {}
+  - resume: {}
+  - prompt: { text: 继续核查。, turn: resumed }
+  - wait: { method: turn/completed, turn: resumed }
+  - check_usage: { fields: { tokens: 4632, source: provider, contextWindow: 32000 } }
+  - prompt: { text: Confirm the restored context., turn: confirm }
+approvals:
+  - { tool: Bash, decision: allow }
+expect:
+  request_counts: { wide: 5, narrow: 3 }
+  requests:
+    - provider: wide
+      index: 4
+      same_system_as: 0
+      same_tools_as: 0
+      user_message_contains:
+        [
+          '111111111111111111111111',
+          '222222222222222222222222',
+          '333333333333333333333333',
+          'Earlier tool error receipt: Read (missing).',
+        ]
+    - provider: narrow
+      index: 1
+      contains: ['Narrow handover.', 'Files read in the summarized part:', '继续核查。']
+      user_message_contains:
+        [
+          '- file-1.txt',
+          '- file-2.txt',
+          '- file-3.txt',
+          'Earlier tool error receipt: Read (missing).',
+        ]
+      not_contains:
+        [
+          '111111111111111111111111',
+          '222222222222222222222222',
+          '333333333333333333333333',
+          '- absent.txt',
+        ]
+      occurrences: { 'The conversation above was compacted into a summary.': 1 }
+    - provider: narrow
+      index: 2
+      same_system_as: 1
+      same_tools_as: 1
+      message_prefix_as: 1
+      occurrences: { 'The conversation above was compacted into a summary.': 1 }

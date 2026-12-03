@@ -1,0 +1,63 @@
+id: ctx-compact-hook-file-facts
+description: Compaction carries the targets of successful file operations after PreToolUse rewrites their paths (H03).
+capabilities: [CAP-CTX-COMPACT-001, CAP-HOOK-PRE-001]
+workspace:
+  trusted: true
+  fixtures:
+    hook.mjs: hooks/hook.mjs.txt
+  files:
+    .pi/settings.json: '{"compaction":{"keepRecentTokens":1}}'
+    'existing 内容.txt': "read here\n"
+    .claude/settings.json: |
+      {"hooks":{"PreToolUse":[
+        {"matcher":"Read","hooks":[{"type":"command","command":"node hook.mjs read"}]},
+        {"matcher":"Write","hooks":[{"type":"command","command":"node hook.mjs write"}]}
+      ]}}
+    hook-plans/read.json: |
+      {"json":{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"path":"existing 内容.txt"}}}}
+    hook-plans/write.json: |
+      {"json":{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"allow","updatedInput":{"path":"created 内容.txt","content":"written\n"}}}}
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls: [{ id: diverted-read, name: Read, input: { path: 'requested read.txt' } }]
+      - tool_calls:
+          - {
+              id: diverted-write,
+              name: Write,
+              input: { path: 'requested write.txt', content: "written\n" },
+            }
+      - text: The approved operations are over.
+      - text: Neutral hook summary.
+      - text: Continued.
+actions:
+  - prompt: { text: Read and write the files., turn: work }
+  - wait: { method: turn/completed, turn: work }
+  - compact: {}
+  - wait: { method: turn/completed, count: 2, params: { status: completed } }
+  - prompt: { text: Continue. }
+expect:
+  request_counts: { main: 5 }
+  requests:
+    - index: 2
+      tool_results:
+        - { id: diverted-read, is_error: false, contains: read here }
+        - { id: diverted-write, is_error: false }
+    - index: 4
+      not_contains: ['- requested read.txt', '- requested write.txt']
+      user_message_contains:
+        - |-
+          Neutral hook summary.
+
+          Files read in the summarized part:
+          - existing 内容.txt
+
+          Files with successful writes or edits in the summarized part:
+          - created 内容.txt
+          </summary>
+  files:
+    'existing 内容.txt': "read here\n"
+    'created 内容.txt': "written\n"
+    'requested read.txt': null
+    'requested write.txt': null

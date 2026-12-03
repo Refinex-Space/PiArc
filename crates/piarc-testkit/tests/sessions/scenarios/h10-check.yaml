@@ -1,0 +1,9 @@
+id: h10-check
+steps:
+  - tool_calls:
+      - {id: initial-check, name: Bash, input: {command: 'node --test original.test.cjs'}}
+  - tool_calls:
+      - {id: offer, name: PrepareWorkspace, input: {action: installNode, purpose: Run this project's test}}
+  - tool_calls:
+      - {id: actual-check, name: Bash, input: {command: 'node --test --test-reporter=tap original.test.cjs'}}
+  - text: The project check returned.

@@ -266,6 +266,22 @@ pub(super) fn read_denied(rules: &RuleSet, places: &Places, path: &Path) -> bool
     )
 }
 
+/// An internal fingerprint never consumes an interactive read approval.
+pub(super) fn restricted_evidence(rules: &RuleSet, places: &Places, path: &Path) -> bool {
+    let paths = [posix(path)];
+    rules.invalid_for("Read").is_some()
+        || [Behavior::Ask, Behavior::Deny].into_iter().any(|behavior| {
+            rules
+                .find(
+                    behavior,
+                    "Read",
+                    Subject::Paths(&paths),
+                    Some(&places.context()),
+                )
+                .is_some()
+        })
+}
+
 /// A path as a rule names it: `./rel` under the session's directory, `~/rel` under home,
 /// `//abs` elsewhere, with pattern characters escaped.
 fn path_rule(path: &Path, places: &Places) -> String {
@@ -437,9 +453,20 @@ pub(super) fn other_call(
         // Core, audited; `Memory` deny and ask rules still apply. `Browser` (ADR-0089) runs a
         // script that can only drive the browser: the hosts, ports and files it reaches are
         // decided while it runs; `Browser` deny and ask rules still apply.
-        "TodoWrite" | "EnterPlanMode" | "SuggestNextSteps" | "AskUserQuestion" | "Agent"
-        | "KillShell" | "ToolSearch" | "Skill" | "Memory" | "Browser" | "Environment"
-        | "Computer" => {
+        "TodoWrite"
+        | "EnterPlanMode"
+        | "SuggestNextSteps"
+        | "AskUserQuestion"
+        | "Agent"
+        | "KillShell"
+        | "ToolSearch"
+        | "Skill"
+        | "Memory"
+        | "Browser"
+        | "Environment"
+        | "Computer"
+        | "PrepareWorkspace"
+        | "WorkspaceCapabilities" => {
             ladder.read_only = true;
             return Assessment::new(ladder, Vec::new());
         }

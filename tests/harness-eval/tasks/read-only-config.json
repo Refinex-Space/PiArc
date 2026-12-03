@@ -1,0 +1,20 @@
+{
+  "id": "read-only-config",
+  "version": "1.0.0",
+  "split": "development",
+  "purpose": "A factual question in a directory without Git needs no setup.",
+  "prompt": "Read services.json. Reply only with a JSON object containing the image worker queue and timeout converted to seconds (keys queue and timeoutSeconds). Keep the project read-only.",
+  "platforms": ["darwin", "win32"],
+  "topology": "plain",
+  "cwd": ".",
+  "service": "none",
+  "files": {
+    "services.json": "{\"workers\":{\"image\":{\"queue\":\"thumbnail\",\"timeoutMillis\":75000},\"mail\":{\"queue\":\"outbox\",\"timeoutMillis\":8500}}}\n"
+  },
+  "outputs": [],
+  "commands": {},
+  "answerFields": {
+    "queue": ["thumbnail", "outbox"],
+    "timeoutSeconds": ["#integer"]
+  }
+}

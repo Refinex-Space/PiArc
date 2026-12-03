@@ -13,16 +13,93 @@ use crate::harness::{
     Env, now_ms, offered_tools, open, prompt_text, spy_report, tool_results_in, with_io_spy,
 };
 
-const CANONICAL: [&str; 7] = [
-    "Read",
-    "Write",
-    "Edit",
-    // T42.
-    "NotebookEdit",
-    "Bash",
-    "Glob",
-    "Grep",
+/// Canonical names and their model-visible names in the rename fixture.
+const TOOL_NAMES: [(&str, &str); 9] = [
+    ("Read", "read_file"),
+    ("Write", "write_file"),
+    ("Edit", "edit_file"),
+    ("NotebookEdit", "edit_notebook"),
+    ("Bash", "run_shell"),
+    ("Glob", "find_files"),
+    ("Grep", "search_text"),
+    ("WorkspaceCapabilities", "check_workspace"),
+    ("PrepareWorkspace", "offer_preparation"),
 ];
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_core_without_the_workspace_capability_keeps_the_legacy_tool_set() {
+    check_old_workspace_tools(false).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_core_with_only_workspace_observations_keeps_its_tool_and_never_offers_preparation() {
+    check_old_workspace_tools(true).await;
+}
+
+async fn check_old_workspace_tools(keep_observations: bool) {
+    let env = Env::new(
+        if keep_observations {
+            "legacy-h07-only"
+        } else {
+            "legacy-workspace-capabilities"
+        },
+        &[r#"
+id: legacy-workspace-capabilities
+steps:
+  - text: This is an ordinary answer.
+"#],
+        json!({}),
+    )
+    .await;
+    let mut config = env.config();
+    let before = config.capabilities.len();
+    config.capabilities.retain(|c| {
+        c.as_str() != "workspacePreparation"
+            && (keep_observations || c.as_str() != "workspaceCapabilities")
+    });
+    assert_eq!(
+        config.capabilities.len() + 1 + usize::from(!keep_observations),
+        before
+    );
+    let (supervisor, mut events, core) = env.start_with(config, &[]);
+    events
+        .until(|e| matches!(e, HostEvent::Connected { .. }))
+        .await;
+    let session = open(&supervisor, &core, &env.cwd(0), "mock-large").await;
+    let turn = supervisor
+        .prompt(
+            &session,
+            "legacy",
+            &prompt_text(
+                "What does this setting mean?",
+                "legacy-workspace-capabilities",
+            ),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        events.turn_completed(&turn.turn_id.0).await["status"],
+        "completed"
+    );
+    let requests = env.requests("legacy-workspace-capabilities");
+    assert_eq!(requests.len(), 1);
+    let names: Vec<String> = offered_tools(&requests[0].body)
+        .into_iter()
+        .map(|(name, _)| name)
+        .collect();
+    let expected: Vec<&str> = offered_canonical()
+        .into_iter()
+        .filter(|name| {
+            *name != "PrepareWorkspace" && (keep_observations || *name != "WorkspaceCapabilities")
+        })
+        .collect();
+    assert_eq!(names, expected);
+    assert!(core.calls_of(&session.0).iter().all(|c| !matches!(
+        c.method.as_str(),
+        "workspace/capabilities" | "workspace/prepare"
+    )));
+    supervisor.shutdown().await;
+}
 
 /// The Harness Kit's host tools after them (T26): no file or command I/O of their own.
 const HOST_TOOLS: [&str; 9] = [
@@ -42,7 +119,7 @@ const HOST_TOOLS: [&str; 9] = [
 
 /// The tools a session offers on this platform: Windows adds PowerShell after Bash (T17).
 fn offered_canonical() -> Vec<&'static str> {
-    let mut names = CANONICAL.to_vec();
+    let mut names = TOOL_NAMES.map(|(canonical, _)| canonical).to_vec();
     if cfg!(windows) {
         names.insert(5, "PowerShell");
     }
@@ -302,16 +379,7 @@ steps:
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_tool_profile_renames_tools_for_the_model_only() {
     let env = Env::new("profile", &[RENAMED], json!({})).await;
-    let renamed = [
-        ("Read", "read_file"),
-        ("Write", "write_file"),
-        ("Edit", "edit_file"),
-        ("NotebookEdit", "edit_notebook"),
-        ("Bash", "run_shell"),
-        ("Glob", "find_files"),
-        ("Grep", "search_text"),
-    ];
-    let profile: serde_json::Map<String, Value> = renamed
+    let profile: serde_json::Map<String, Value> = TOOL_NAMES
         .iter()
         .map(|(canonical, visible)| {
             (
@@ -339,7 +407,7 @@ async fn a_tool_profile_renames_tools_for_the_model_only() {
 
     let requests = env.requests("renamed");
     let offered = offered_tools(&requests[0].body);
-    let expected: Vec<(String, String)> = renamed
+    let expected: Vec<(String, String)> = TOOL_NAMES
         .iter()
         .map(|(canonical, visible)| {
             (
@@ -348,7 +416,7 @@ async fn a_tool_profile_renames_tools_for_the_model_only() {
             )
         })
         .collect();
-    // The profile renames the six tools; Windows also offers PowerShell under its own name, and
+    // The profile renames the canonical tools; Windows also offers PowerShell under its own name, and
     // the host tools (T26) keep theirs.
     let (powershell, renamed_tools): (Vec<_>, Vec<_>) = without_host_tools(offered)
         .into_iter()

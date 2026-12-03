@@ -23,8 +23,6 @@
 //   successful manual one also re-enables it.
 import { randomUUID } from 'node:crypto';
 
-import type { AgentMessage } from '@earendil-works/pi-agent-core';
-
 import {
   convertToLlm,
   prepareBranchEntries,
@@ -45,10 +43,20 @@ import {
 import type { AutoCompactStop, ContextSettings, ServerContextEdit } from '@piarc/protocol';
 
 import { describeError } from '../protocol/errors.js';
+import { restoreDeliveries } from './compaction-recovery.js';
 import { ServerCompaction } from './server-compaction.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject } from '../runtime/items.js';
+import { modeRecord } from '../runtime/permission-mode.js';
 import type { CoreIo } from '../tools/core-io.js';
+import {
+  branchFileFacts,
+  compactedFileFacts,
+  legacySummaryMessages,
+  priorFileFacts,
+  recordedFileFacts,
+  type FileFacts,
+} from './compaction-file-facts.js';
 import {
   autoCompactThreshold,
   effectiveWindow,
@@ -58,8 +66,10 @@ import {
 import type { ContextUsageTracker, UsageLimits } from './context-usage.js';
 import type { SessionHooks } from './hooks.js';
 import { currentPlan } from './plan-mode.js';
+import { restoredStatus } from './prompts/notices.js';
 import {
   fileLists,
+  LEGACY_FILE_HISTORY,
   SUMMARY_SYSTEM,
   summaryPrompt,
   type SummaryRequest,
@@ -68,17 +78,21 @@ import {
   invokedSkills,
   recentFiles,
   recentNotes,
+  readRestoreSources,
   restoreSections,
   type RestoredRead,
 } from './reinjection.js';
 import {
   REMINDER_ENTRY,
+  REMINDER_MARKER,
+  reminderKeys,
   reminderMessage,
   type ReminderMessage,
   type Reminders,
 } from './reminders.js';
 import type { SessionMemory } from './session-memory.js';
 import { currentTodos } from './todos.js';
+import { estimateTokens } from './tokens.js';
 
 /** Automatic compactions in a row that fail or leave the context above the threshold before
  * automatic compaction stops. */
@@ -130,28 +144,23 @@ function parseSettings(value: unknown): ContextSettings | undefined {
   };
 }
 
-/** Read and modified files of the summarized messages, with those of the previous compaction. */
-function fileOperations(
-  event: SessionBeforeCompactEvent,
-  canonical: (tool: string) => string,
-): { readFiles: string[]; modifiedFiles: string[] } {
-  const read = new Set<string>();
-  const modified = new Set<string>();
-  const previous = event.branchEntries.findLast((entry) => entry.type === 'compaction');
-  if (previous?.type === 'compaction' && isObject(previous.details)) {
-    const { readFiles, modifiedFiles } = previous.details;
-    if (Array.isArray(readFiles)) for (const f of readFiles) if (typeof f === 'string') read.add(f);
-    if (Array.isArray(modifiedFiles))
-      for (const f of modifiedFiles) if (typeof f === 'string') modified.add(f);
-  }
-  const { messagesToSummarize, turnPrefixMessages } = event.preparation;
-  const now = messageFiles([...messagesToSummarize, ...turnPrefixMessages], canonical);
-  for (const f of now.readFiles) read.add(f);
-  for (const f of now.modifiedFiles) modified.add(f);
-  return {
-    readFiles: [...read].filter((f) => !modified.has(f)).sort(),
-    modifiedFiles: [...modified].sort(),
-  };
+function fileFactsText(facts: FileFacts): string {
+  return fileLists(facts.readFiles, facts.modifiedFiles, facts.incompleteFileHistory);
+}
+
+/** Old session files can have incomplete receipts. Only cite a recorded error with an ID. */
+function errorReceipt(message: unknown) {
+  if (
+    !isObject(message) ||
+    message.role !== 'toolResult' ||
+    message.isError !== true ||
+    typeof message.toolName !== 'string' ||
+    !message.toolName ||
+    typeof message.toolCallId !== 'string' ||
+    !message.toolCallId
+  )
+    return undefined;
+  return { name: message.toolName, id: message.toolCallId };
 }
 
 /** PiArc's summary request (prompts/compaction.ts) on `session`'s model: the summary text and
@@ -195,56 +204,44 @@ async function requestSummary(session: AgentSession, request: SummaryRequest, si
   return { text: contentText(response.content).trim(), usage: response.usage };
 }
 
-/** Files read and modified by the canonical file tools in `messages`. */
-function messageFiles(
-  messages: readonly AgentMessage[],
-  canonical: (tool: string) => string,
-): { readFiles: string[]; modifiedFiles: string[] } {
-  const read = new Set<string>();
-  const modified = new Set<string>();
-  for (const message of messages) {
-    if (message.role !== 'assistant') continue;
-    for (const part of message.content) {
-      if (part.type !== 'toolCall' || typeof part.arguments.path !== 'string') continue;
-      const tool = canonical(part.name);
-      if (tool === 'Read') read.add(part.arguments.path);
-      else if (tool === 'Write' || tool === 'Edit') modified.add(part.arguments.path);
-    }
-  }
-  return {
-    readFiles: [...read].filter((f) => !modified.has(f)).sort(),
-    modifiedFiles: [...modified].sort(),
-  };
-}
-
 /** PiArc's summary of `event.preparation` on `session`'s model. */
 async function summarize(
   session: AgentSession,
   event: SessionBeforeCompactEvent,
   instructions: { focus?: string; hookInstructions?: string },
   canonical: (tool: string) => string,
+  cwd: string,
 ) {
-  const { preparation } = event;
-  const transcript = serializeConversation(convertToLlm(preparation.messagesToSummarize));
+  const { preparation, branchEntries } = event;
+  const qualify = (entry: Parameters<typeof priorFileFacts>[0]) =>
+    `${LEGACY_FILE_HISTORY}\n\n${entry.summary}`;
+  const visible = (messages: typeof preparation.messagesToSummarize) =>
+    legacySummaryMessages(messages, branchEntries, qualify) ?? messages;
+  const transcript = serializeConversation(convertToLlm(visible(preparation.messagesToSummarize)));
   const prefix =
     preparation.isSplitTurn && preparation.turnPrefixMessages.length > 0
-      ? serializeConversation(convertToLlm(preparation.turnPrefixMessages))
+      ? serializeConversation(convertToLlm(visible(preparation.turnPrefixMessages)))
       : undefined;
+  const previous = branchEntries.findLast((entry) => entry.type === 'compaction');
+  const previousSummary =
+    previous !== undefined && recordedFileFacts(previous) === undefined
+      ? qualify(previous)
+      : preparation.previousSummary;
+  const files = compactedFileFacts(branchEntries, preparation.firstKeptEntryId, canonical, cwd);
+  const confirmed = fileFactsText(files);
   const { text, usage } = await requestSummary(
     session,
     {
       transcript,
+      fileFacts: confirmed,
       ...(prefix === undefined ? {} : { turnStart: prefix }),
-      ...(preparation.previousSummary === undefined
-        ? {}
-        : { previousSummary: preparation.previousSummary }),
+      ...(previousSummary === undefined ? {} : { previousSummary }),
       ...instructions,
     },
     event.signal,
   );
-  const files = fileOperations(event, canonical);
   return {
-    summary: text + fileLists(files.readFiles, files.modifiedFiles),
+    summary: text + confirmed,
     firstKeptEntryId: preparation.firstKeptEntryId,
     tokensBefore: preparation.tokensBefore,
     usage,
@@ -266,9 +263,14 @@ export class SessionCompaction {
   #lastFailure: string | undefined;
   #after: number | undefined;
   #note: CompactionNote | undefined;
+  #noLegacyFileHistory = false;
 
   constructor(options: SessionCompactionOptions) {
     this.#o = options;
+  }
+
+  serverBlockChars(message: unknown): number {
+    return this.#server.blockChars(message, this.#o.session()?.model);
   }
 
   #input(): ThresholdInput | undefined {
@@ -407,47 +409,105 @@ export class SessionCompaction {
     if (this.#stopped !== wasStopped) this.#o.usage().compacted();
   }
 
-  async #restore() {
+  async #readRestore(available: number) {
     const entries: readonly SessionEntry[] = this.#o.manager.getBranch();
     const io = this.#o.io;
     const memory = await this.#o.memory.restore().catch((error: unknown) => {
       this.#o.log(`memory restore failed: ${describeError(error)}`);
       return [];
     });
-    const sections = await restoreSections({
-      memory,
-      plan: currentPlan(entries),
-      todos: currentTodos(entries, this.#o.canonical),
-      skills: invokedSkills(entries),
-      files: io === undefined ? [] : recentFiles(entries, this.#o.canonical, this.#o.cwd),
-      notes: io === undefined ? [] : recentNotes(entries, this.#o.canonical),
-      readNote: async (name) => {
-        if (io === undefined) return undefined;
-        try {
-          const read = await io.memoryApply({
-            toolCallId: `restore-${randomUUID()}`,
-            action: 'read',
-            name,
-            restore: true,
-          });
-          return read.text;
-        } catch {
-          // Gone since, or auto memory is off now.
-          return undefined;
-        }
+    const modeEntry = entries.findLast((e) => modeRecord(e) !== undefined);
+    const failed = entries.findLast(
+      (e) => e.type === 'message' && errorReceipt(e.message) !== undefined,
+    );
+    return readRestoreSources(
+      {
+        status: restoredStatus(
+          modeEntry && modeRecord(modeEntry)?.mode,
+          failed?.type === 'message' ? errorReceipt(failed.message) : undefined,
+        ),
+        deliveries: this.#o.bridge
+          ? await restoreDeliveries(
+              entries,
+              this.#o.bridge,
+              this.#o.sessionId,
+              this.#o.canonical,
+              this.#o.log,
+            )
+          : [],
+        memory,
+        plan: currentPlan(entries),
+        todos: currentTodos(entries, this.#o.canonical),
+        skills: invokedSkills(entries),
+        files: io === undefined ? [] : recentFiles(entries, this.#o.canonical, this.#o.cwd),
+        notes: io === undefined ? [] : recentNotes(entries, this.#o.canonical),
+        readNote: async (name) => {
+          if (io === undefined) return undefined;
+          try {
+            const read = await io.memoryApply({
+              toolCallId: `restore-${randomUUID()}`,
+              action: 'read',
+              name,
+              restore: true,
+            });
+            return read.text;
+          } catch {
+            // Gone since, or auto memory is off now.
+            return undefined;
+          }
+        },
+        readFile: async (file, maxChars): Promise<RestoredRead> => {
+          if (io === undefined) return { kind: 'unreadable' };
+          try {
+            const text = await io.restoreText(file, maxChars);
+            return text === undefined ? { kind: 'tooLong' } : { kind: 'text', text };
+          } catch {
+            return { kind: 'unreadable' };
+          }
+        },
       },
-      readFile: async (file, maxChars): Promise<RestoredRead> => {
-        if (io === undefined) return { kind: 'unreadable' };
-        try {
-          const text = await io.restoreText(file, maxChars);
-          return text === undefined ? { kind: 'tooLong' } : { kind: 'text', text };
-        } catch {
-          return { kind: 'unreadable' };
-        }
-      },
-    });
-    this.#o.memory.restored(sections.filter((section) => section.category === 'memory'));
-    return sections;
+      available,
+    );
+  }
+
+  async #restore(): Promise<void> {
+    const usage = this.#o.usage();
+    const initial = usage.estimate(this.#o.reminders.pendingMessage());
+    // Leave the result strictly below Pi's inclusive trigger. A fixed context that already
+    // fills the window gains nothing from repeatedly fetching the same large bodies.
+    const preliminary = initial.autoCompactThreshold - 1 - initial.tokens;
+    const content = preliminary > 0 ? await this.#readRestore(preliminary) : undefined;
+    // A background task or hook can complete during the Core reads. Snapshot the queue and
+    // the current branch after that last await, then commit exactly this delivery.
+    const pending = this.#o.reminders.takeAll();
+    const queued = pending.length ? reminderMessage(pending) : undefined;
+    const fixed = usage.estimate(queued);
+    const available =
+      fixed.autoCompactThreshold -
+      1 -
+      fixed.tokens -
+      (queued === undefined ? estimateTokens(REMINDER_MARKER) : 0);
+    const sections =
+      content && available > 0
+        ? restoreSections(content, available, new Set(pending.map((r) => r.key)))
+        : [];
+    if (available <= 0) {
+      this.#o.log(
+        `compaction restore omitted: fixed input ${String(fixed.tokens)}, threshold ${String(fixed.autoCompactThreshold)}; continue from the retained summary or select a larger window`,
+      );
+    }
+    const message = sections.length ? reminderMessage([...sections, ...pending]) : queued;
+    if (message !== undefined) {
+      this.#o.manager.appendCustomMessageEntry(
+        REMINDER_ENTRY,
+        message.content,
+        message.display,
+        message.details,
+      );
+      this.#o.memory.restored(sections.filter((s) => s.category === 'memory'));
+      this.#o.appended(message);
+    }
+    this.#after = usage.compacted().tokens;
   }
 
   /**
@@ -461,17 +521,64 @@ export class SessionCompaction {
     const budget = this.limits().autoCompactThreshold;
     const { messages } = prepareBranchEntries(entries, budget > 0 ? budget : undefined);
     if (messages.length === 0) throw new Error('There is nothing to summarize from there');
-    const transcript = serializeConversation(convertToLlm(messages));
-    const { text, usage } = await requestSummary(session, { transcript }, signal);
-    const files = messageFiles(messages, this.#o.canonical);
+    const branch = this.#o.manager.getBranch();
+    const visible =
+      legacySummaryMessages(
+        messages,
+        branch,
+        (entry) => `${LEGACY_FILE_HISTORY}\n\n${entry.summary}`,
+      ) ?? messages;
+    const transcript = serializeConversation(convertToLlm(visible));
+    const files = branchFileFacts(branch, entries, messages, this.#o.canonical, this.#o.cwd);
+    const confirmed = fileFactsText(files);
+    const { text, usage } = await requestSummary(
+      session,
+      { transcript, fileFacts: confirmed },
+      signal,
+    );
     return {
-      summary: text + fileLists(files.readFiles, files.modifiedFiles),
+      summary: text + confirmed,
       details: files,
       usage,
     };
   }
 
   extension: ExtensionFactory = (pi) => {
+    pi.on('before_agent_start', () => {
+      if (this.#noLegacyFileHistory) return;
+      const { manager, canonical, cwd, reminders } = this.#o;
+      const projection = manager.buildSessionProjection();
+      const legacy = projection.entries.flatMap(({ sourceEntry, messages }) =>
+        messages.length > 0 &&
+        (sourceEntry.type === 'compaction' || sourceEntry.type === 'branch_summary') &&
+        recordedFileFacts(sourceEntry) === undefined
+          ? [sourceEntry]
+          : [],
+      );
+      // The registry reopens the runtime on branch changes. New summaries always carry facts.
+      if (legacy.length === 0) {
+        this.#noLegacyFileHistory = true;
+        return;
+      }
+      const sent = new Set(
+        projection.messages.flatMap((message) =>
+          message.role === 'custom' && message.customType === REMINDER_ENTRY
+            ? reminderKeys(message.details)
+            : [],
+        ),
+      );
+      const branch = manager.getBranch();
+      for (const sourceEntry of legacy) {
+        const key = `restore:file-history:${sourceEntry.id}`;
+        if (sent.has(key)) continue;
+        const facts = priorFileFacts(sourceEntry, branch, canonical, cwd);
+        reminders.enqueue(key, {
+          type: 'contextRestore',
+          source: 'compaction',
+          text: LEGACY_FILE_HISTORY + fileFactsText(facts),
+        });
+      }
+    });
     this.#server.install(
       pi,
       () => {
@@ -508,6 +615,7 @@ export class SessionCompaction {
               : { hookInstructions }),
           },
           this.#o.canonical,
+          this.#o.cwd,
         );
         return { compaction };
       } catch (error) {
@@ -532,18 +640,7 @@ export class SessionCompaction {
             this.#o.log(`fs/forgetReads failed: ${describeError(error)}`);
           });
       }
-      const sections = await this.#restore();
-      // Reminders queued meanwhile (a SessionStart hook's context) go with it.
-      const message = reminderMessage([...sections, ...this.#o.reminders.takeAll()]);
-      // Pi builds every request from the session's entries: the next one carries it.
-      this.#o.manager.appendCustomMessageEntry(
-        REMINDER_ENTRY,
-        message.content,
-        message.display,
-        message.details,
-      );
-      this.#o.appended(message);
-      this.#after = this.#o.usage().compacted().tokens;
+      await this.#restore();
     });
   };
 }

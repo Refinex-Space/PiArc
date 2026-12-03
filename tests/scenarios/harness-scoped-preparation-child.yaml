@@ -1,0 +1,28 @@
+id: harness-scoped-preparation-child
+description: A child in the same checkout can only propose local Git metadata. The owner decides after both sessions finish.
+capabilities: [CAP-HARNESS-PREPARATION-001]
+workspace:
+  trusted: true
+  files: {draft.txt: 'draft'}
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - id: helper
+            name: Agent
+            input: {description: Check project tracking, prompt: Propose Git for the shared draft.}
+      - tool_calls:
+          - id: child-offer
+            name: PrepareWorkspace
+            input: {action: gitInit, purpose: Track the shared draft}
+      - text: The proposal is ready.
+      - text: I resumed the parent task.
+actions:
+  - prompt: {text: Use a helper to prepare tracking., turn: inspect}
+  - wait: {turn: inspect, method: turn/completed}
+  - check_files: {files: {'.git/HEAD': null, draft.txt: 'draft'}}
+  - decide_preparation: {decision: approve}
+expect:
+  files: {'.git/HEAD': "ref: refs/heads/main\n", draft.txt: 'draft'}
+  core_io: [{call: child-offer, method: workspace/prepare}]

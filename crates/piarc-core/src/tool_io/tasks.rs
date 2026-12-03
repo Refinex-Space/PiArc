@@ -29,6 +29,7 @@ impl ToolIo {
             .as_ref()
             .map_or_else(|| session_id.to_owned(), |link| link.root_id.clone());
         Place {
+            attempt: None,
             tasks: self.tasks.clone(),
             session_id: session_id.to_owned(),
             output_dir: self.session_dir(&owner).join("tasks"),
@@ -57,7 +58,7 @@ impl ToolIo {
         let wrap = if sandboxed {
             self.sandbox_launch(&session, &p.session_id.0).await?.0
         } else {
-            exec::Wrap::default()
+            self.command_route().await?
         };
         let limits = *self.tasks.limits();
         let (timeout, capped) = limits.monitor_timeout(p.timeout_ms.map(Duration::from_millis));
@@ -74,6 +75,7 @@ impl ToolIo {
             background: true,
             terminal: false,
         };
+        let route = wrap.route.clone();
         let spec = self
             .exec
             .background_spec(&session, &run, &launch, wrap)
@@ -92,6 +94,9 @@ impl ToolIo {
             timeout: Some(timeout),
         };
         let judge = Judge {
+            _route: route,
+            attempt: None,
+            report: None,
             shell: ExecShell::Bash,
             command: p.command.clone(),
         };

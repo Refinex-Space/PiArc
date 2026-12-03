@@ -1,0 +1,13 @@
+id: h09-refusal
+steps:
+  - tool_calls:
+      - {id: initial, name: PrepareWorkspace, input: {action: gitInit, purpose: Track the draft}}
+      - {id: duplicate, name: PrepareWorkspace, input: {action: gitInit, purpose: Record change history}}
+  - tool_calls:
+      - {id: after-decline, name: PrepareWorkspace, input: {action: gitInit, purpose: Keep track of revisions}}
+  - tool_calls:
+      - {id: independent, name: Write, input: {path: files/out.txt, content: 'continued'}}
+  - text: Finished the independent file change.
+  - tool_calls:
+      - {id: changed-mind, name: PrepareWorkspace, input: {action: gitInit, purpose: Reconsider tracking this task}}
+  - text: I have the verified repository now.

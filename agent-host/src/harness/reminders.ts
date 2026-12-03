@@ -127,6 +127,7 @@ const TYPES: readonly ReminderType[] = [
   'inputReferences',
   'outputStyle',
   'browserVerify',
+  'preparationResult',
   'browserState',
 ];
 const CATEGORIES: readonly ReminderCategory[] = ['memory', 'skills', 'conversation'];
@@ -214,6 +215,12 @@ export class Reminders {
 
   async #collect(signal?: AbortSignal): Promise<void> {
     for (const collect of this.#collectors) await collect(signal);
+  }
+
+  /** Budget a future delivery without acknowledging or removing anything from the queue. */
+  pendingMessage(): ReminderMessage | undefined {
+    if (!this.#queue.size) return undefined;
+    return reminderMessage([...this.#queue].map(([key, item]) => ({ key, ...item.reminder })));
   }
 
   /** Takes every queued reminder, in queue order. */

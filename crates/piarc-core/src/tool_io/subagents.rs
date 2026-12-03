@@ -51,6 +51,7 @@ pub const DEFAULT_MAX_CONCURRENT: u64 = 8;
 pub(super) struct Link {
     /// The main session: the root of the tree.
     pub root_id: String,
+    pub root_turn: Option<String>,
     pub root: Arc<SessionIo>,
     /// The session whose `Agent` call started it.
     pub parent_id: String,
@@ -264,6 +265,7 @@ impl ToolIo {
         }
         let (worktree, files, cwd) = self.child_place(&p, &parent).await?;
         let link = Link {
+            root_turn: parent.root_turn(),
             root_id: root_id.clone(),
             root,
             parent_id: p.parent_session_id.clone(),
@@ -585,6 +587,13 @@ impl ToolIo {
                 .send(SnapshotMsg::Subagent(id.to_owned(), None));
         }
         true
+    }
+
+    /// Live registration distinguishes an open root, a worker and an unregistered session.
+    pub(crate) fn registered_parent(&self, id: &str) -> Option<Option<String>> {
+        lock(&self.sessions)
+            .get(id)
+            .map(|s| s.subagent.as_ref().map(|link| link.parent_id.clone()))
     }
 
     /// The subagents a main session's interrupt reaches: registered under `root`, not running

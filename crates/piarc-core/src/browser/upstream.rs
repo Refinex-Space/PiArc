@@ -68,8 +68,15 @@ impl Network for BrowserNetwork {
                     )
                 })??;
             let mut last = io::Error::other("no supported proxy route");
+            let mut gateway_refused = false;
             for route in routes {
+                if route == "UNSUPPORTED" {
+                    continue;
+                }
                 if route == "DIRECT" {
+                    if gateway_refused {
+                        return Err(last);
+                    }
                     match self.direct.open(url, addrs, timeout).await {
                         Ok(stream) => return Ok(stream),
                         Err(error) => last = error,
@@ -85,10 +92,13 @@ impl Network for BrowserNetwork {
                     match tokio::time::timeout(timeout, connector.connect(&route, addr)).await {
                         Ok(Ok(stream)) => return Ok(Box::new(stream) as Box<dyn ProxyStream>),
                         Ok(Err(error @ piarc_web::download::DownloadError::Proxy(502..=504))) => {
+                            gateway_refused = true;
                             last = io::Error::other(error)
                         }
                         Ok(Err(
-                            error @ piarc_web::download::DownloadError::Proxy(401 | 403 | 407),
+                            error @ (piarc_web::download::DownloadError::Proxy(_)
+                            | piarc_web::download::DownloadError::Tls(_)
+                            | piarc_web::download::DownloadError::Refused(_)),
                         )) => return Err(io::Error::other(error)),
                         Ok(Err(error)) => {
                             last = io::Error::other(error);

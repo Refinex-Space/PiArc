@@ -534,7 +534,13 @@ impl Reader {
         };
         let inbound = Arc::clone(&self.shared.inbound);
         let writer = self.link.writer.clone();
-        let peer = Peer::new(writer.clone(), self.link.epoch);
+        let prompt = request
+            .params
+            .as_ref()
+            .and_then(|p| p.get("sessionId"))
+            .and_then(serde_json::Value::as_str)
+            .and_then(|s| lock(&self.shared.ledger).owning_prompt(s, self.link.epoch));
+        let peer = Peer::new(writer.clone(), self.link.epoch).with_prompt(prompt);
         tokio::spawn(async move {
             let _permit = permit;
             let id = request.id;

@@ -20,7 +20,10 @@ type WriteDefinition = ReturnType<typeof createWriteToolDefinition>;
 
 export function createWriteTool({ io, presentation }: ToolSetup): ToolDefinition {
   const template = createWriteToolDefinition('.');
-  return defineTool<WriteDefinition['parameters'], { fileDiff: FileDiff } | undefined>({
+  return defineTool<
+    WriteDefinition['parameters'],
+    { fileDiff?: FileDiff; fileOperationPath: string } | undefined
+  >({
     ...presentationOf(presentation),
     parameters: template.parameters,
     ...(template.constrainedSampling === undefined
@@ -44,7 +47,10 @@ export function createWriteTool({ io, presentation }: ToolSetup): ToolDefinition
           const restored = standIn.restore(result, params.path);
           return {
             ...restored,
-            details: change.diff === undefined ? undefined : { fileDiff: change.diff },
+            details: {
+              ...(change.diff === undefined ? {} : { fileDiff: change.diff }),
+              fileOperationPath: params.path,
+            },
           };
         } catch (error) {
           throw standIn.restoreError(error, params.path);

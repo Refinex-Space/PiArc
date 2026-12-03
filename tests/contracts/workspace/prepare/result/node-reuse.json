@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": "p",
+  "result": {
+    "status": "unavailable",
+    "topology": "unknown",
+    "availability": "available",
+    "program": {
+      "availability": "available",
+      "source": "checkoutInstallation",
+      "version": "24.22.3"
+    }
+  }
+}

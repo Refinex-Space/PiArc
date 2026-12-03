@@ -175,6 +175,7 @@ export function todoWatch(
   return (pi) => {
     pi.on('turn_end', (event) => {
       if (event.toolResults.length === 0 || reminders.has(TODO_REMINDER)) return;
+      if (!pi.getActiveTools().some((name) => canonical(name) === 'TodoWrite')) return;
       const branch = manager.getBranch();
       const todos = currentTodos(branch, canonical);
       const threshold = conservative() ? CONSERVATIVE_TODO_ROUNDS : TODO_REMINDER_ROUNDS;

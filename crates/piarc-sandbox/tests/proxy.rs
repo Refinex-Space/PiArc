@@ -604,3 +604,65 @@ async fn a_browser_proxy_marks_a_refused_connection() {
     assert_eq!(reply.status, 200);
     assert_eq!(reply.header(UPSTREAM_HEADER), None);
 }
+
+#[tokio::test]
+async fn an_admitted_name_that_stalls_in_dns_expires_before_connecting() {
+    struct PendingDns;
+    impl Network for PendingDns {
+        fn resolve<'a>(&'a self, _: &'a str, _: u16) -> BoxFuture<'a, io::Result<Vec<SocketAddr>>> {
+            Box::pin(std::future::pending())
+        }
+        fn connect(&self, _: SocketAddr) -> BoxFuture<'_, io::Result<TcpStream>> {
+            panic!("unresolved address cannot be connected")
+        }
+    }
+    let proxy = NetworkProxy::start_with(
+        Allowlist::new(["slow.test"]).unwrap(),
+        Arc::new(PendingDns),
+        Arc::new(Recorder::default()),
+        ProxyLimits {
+            connect_timeout: std::time::Duration::from_millis(30),
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    let response = tokio::time::timeout(
+        std::time::Duration::from_secs(1),
+        http_get(&proxy, "http://slow.test/x", "slow.test"),
+    )
+    .await
+    .expect("DNS honors the connect deadline");
+    assert_eq!(response.status, 502);
+    assert!(response.body.contains("name resolution timed out"));
+}
+
+#[tokio::test]
+async fn dropping_the_command_adapter_closes_a_forwarded_request_waiting_for_headers() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let network = TestNetwork {
+        names: HashMap::from([("hold.test", IpAddr::from(HTTP_IP))]),
+        routes: HashMap::from([(IpAddr::from(HTTP_IP), port)]),
+    };
+    let proxy = NetworkProxy::start(Allowlist::new(["hold.test"]).unwrap(), Arc::new(network))
+        .await
+        .unwrap();
+    let mut client = TcpStream::connect(("127.0.0.1", proxy.port()))
+        .await
+        .unwrap();
+    client
+        .write_all(b"GET http://hold.test/wait HTTP/1.1\r\nHost: hold.test\r\n\r\n")
+        .await
+        .unwrap();
+    let (mut origin, _) = listener.accept().await.unwrap();
+    let mut header = Vec::new();
+    while !header.ends_with(b"\r\n\r\n") {
+        header.push(origin.read_u8().await.unwrap());
+    }
+    drop(proxy);
+    let read = tokio::time::timeout(std::time::Duration::from_secs(1), origin.read_u8())
+        .await
+        .expect("the upstream socket closes with the adapter");
+    assert!(read.is_err());
+}
