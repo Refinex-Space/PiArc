@@ -24,7 +24,10 @@ function main() {
     !input.prompt.trim() ||
     !('description' in input) ||
     typeof input.description !== 'string' ||
-    Object.keys(input).some((k) => !['subagent_type', 'description', 'prompt'].includes(k))
+    ('run_in_background' in input && input.run_in_background !== false) ||
+    Object.keys(input).some(
+      (k) => !['subagent_type', 'description', 'prompt', 'run_in_background'].includes(k),
+    )
   )
     return false;
   writeFileSync(path.join(import.meta.dirname, 'checker-used'), '1\n', { flag: 'wx', mode: 0o600 });

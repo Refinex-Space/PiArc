@@ -187,6 +187,28 @@ export function missingToolCalls(session: RepairableSession): { id: string; name
 }
 
 /** The identity of the original call on the selected Pi branch. Its digest is matched against Core. */
+export function deliveryQuery(
+  toolCallId: string,
+  tool: string,
+  args: Record<string, unknown> | undefined,
+  turnId?: string,
+): Omit<PolicyRecoverParams, 'sessionId'> {
+  const kind =
+    tool === 'Browser'
+      ? 'browser'
+      : tool === 'Bash' || tool === 'PowerShell'
+        ? 'command'
+        : undefined;
+  const target = args?.[kind === 'browser' ? 'script' : 'command'];
+  return {
+    toolCallId,
+    ...(turnId && kind && typeof target === 'string'
+      ? { turnId, kind, targetDigest: createHash('sha256').update(target).digest('hex') }
+      : {}),
+  };
+}
+
+/** Missing replies on reopening the selected branch. */
 export function recoveryQueries(
   session: RepairableSession,
   canonical: (tool: string) => string,
@@ -206,22 +228,11 @@ export function recoveryQueries(
       response?.role === 'assistant'
         ? response.content.find((p) => p.type === 'toolCall' && p.id === call.id)
         : undefined;
-    const tool = canonical(call.name);
-    const kind =
-      tool === 'Browser'
-        ? 'browser'
-        : tool === 'Bash' || tool === 'PowerShell'
-          ? 'command'
-          : undefined;
-    const target =
-      part?.type === 'toolCall'
-        ? part.arguments[kind === 'browser' ? 'script' : 'command']
-        : undefined;
-    return {
-      toolCallId: call.id,
-      ...(turnId && kind && typeof target === 'string'
-        ? { turnId, kind, targetDigest: createHash('sha256').update(target).digest('hex') }
-        : {}),
-    };
+    return deliveryQuery(
+      call.id,
+      canonical(call.name),
+      part?.type === 'toolCall' ? part.arguments : undefined,
+      turnId,
+    );
   });
 }

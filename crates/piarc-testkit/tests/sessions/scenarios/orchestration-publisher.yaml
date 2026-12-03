@@ -1,0 +1,9 @@
+id: orchestration-publisher
+steps:
+  - tool_calls:
+      - {id: start-publisher, name: Bash, input: {command: node publish.cjs, run_in_background: true}}
+  - text: 'The original reply was lost. Inspect the running task.'
+  - text: 'The publisher may still be running.'
+  - text: 'The owning session has the finished task.'
+  - text: 'The publisher may still be running.'
+  - text: 'The earlier operation belongs to another session.'

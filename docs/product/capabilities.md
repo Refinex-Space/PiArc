@@ -53,7 +53,7 @@
 | CAP-TOOL-BASH-002 | Bash 终止整个进程树（KillShell、中断；T32 起超时转后台），输出给出语义成败 | FR-TL-01、FR-TL-02、ARCH-6.11 | T17 | `exec-exit-code-meaning`<br>`exec-timeout-kills-tree`<br>`exec-verification-evidence` | 已实现 |
 | CAP-TOOL-CORE-001 | 工具的文件与命令 I/O 全部经 Core 的 AHP fs/exec 方法执行 | FR-TL-01、ARCH-6.1.3 | T07 | `tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-DIFF-001 | 每次文件变更的 fileChange 条目带 Core 生成的 unified diff 与 hunk | FR-TL-01、ARCH-6.1.2、ARCH-7.7 | T16 | `tools-file-change-diff` | 已实现 |
-| CAP-TOOL-EDIT-001 | Edit 按文本替换修改文件 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
+| CAP-TOOL-EDIT-001 | Edit 按文本替换修改文件 | FR-TL-01、ARCH-6.1.4 | T07 | `orchestration-direct`<br>`tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-EDIT-002 | 编辑不变量：先读后写、外部修改检测、多处匹配拒绝、编码与换行保持 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-preserves-encoding`<br>`tools-edit-requires-read`<br>`tools-edit-unique-match` | 已实现 |
 | CAP-TOOL-EDIT-EXTERNAL-001 | 读取后文件被外部修改，Edit 报错并要求重新读取，文件保持外部修改后的内容 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-single-site-retry` | 已实现 |
 | CAP-TOOL-EDIT-READFIRST-001 | 对已存在的文件 Edit 或 Write 前，本会话必须读过它，否则报错并要求先 Read，文件不变 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-requires-read`<br>`tools-read-failed-retry` | 已实现 |
@@ -111,13 +111,13 @@
 | CAP-HOOK-SESSION-001 | SessionStart 与 SessionEnd hooks | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-session-end`<br>`hooks-session-start`<br>`hooks-session-start-order` | 已实现 |
 | CAP-HOOK-STOP-001 | Stop hook（block 时续跑一轮，带防循环计数） | FR-HN-05、ARCH-6.3.2 | T25 | `hooks-stop`<br>`hooks-stop-limit` | 已实现 |
 | CAP-MODEL-AUXILIARY-001 | 辅助模型调用通道：设置中指定辅助模型（未设置时用会话模型），用量计入会话 | FR-TL-03、ARCH-6.13 | T29 | `webfetch-auxiliary-model` | 已实现 |
-| CAP-MODEL-PROFILE-001 | 工具调用可靠性低的模型使用保守 Tool Profile，可在每模型设置中改回默认 | FR-MD-04、ARCH-6.13、ARCH-6.1.1 | T29 | `model-profile-conservative`<br>`model-profile-default` | 已实现 |
+| CAP-MODEL-PROFILE-001 | 工具调用可靠性低的模型使用保守 Tool Profile，可在每模型设置中改回默认 | FR-MD-04、ARCH-6.13、ARCH-6.1.1 | T29 | `model-profile-conservative`<br>`model-profile-default`<br>`orchestration-readonly-scope`<br>`orchestration-unavailable-todo` | 已实现 |
 | CAP-MODEL-SETTINGS-001 | 每个模型的显示名、上下文窗口、图片输入与默认 effort | FR-MD-04 | T29 | `model-profile-default`<br>`model-settings-window-vision` | 已实现 |
 | CAP-NEXT-001 | 回合结束时的"下一步"建议 | FR-HN-06、ARCH-6.5 | T26 | `next-steps` | 已实现 |
 | CAP-PERM-AUDIT-001 | 规则管理与审计记录 | FR-PM-04 | T23 | `perm-bash-compound` | 已实现 |
 | CAP-PERM-BASH-001 | Bash 复合命令逐个子命令判定 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-bash-compound` | 已实现 |
 | CAP-PERM-CRITICAL-001 | 关键路径删除在任何模式下都询问，包括跳过权限与存在匹配的 allow 规则 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-critical-delete` | 已实现 |
-| CAP-PERM-MODE-002 | 计划与跳过权限模式（跳过权限需显式开启并二次确认） | FR-PM-01、ARCH-6.2.1 | T23 | `perm-bypass`<br>`perm-critical-delete`<br>`perm-plan` | 已实现 |
+| CAP-PERM-MODE-002 | 计划与跳过权限模式（跳过权限需显式开启并二次确认） | FR-PM-01、ARCH-6.2.1 | T23 | `orchestration-readonly-scope`<br>`perm-bypass`<br>`perm-critical-delete`<br>`perm-plan` | 已实现 |
 | CAP-PERM-READONLY-001 | 内置只读命令白名单在手动模式下免审批，路径越界或夹带其他命令时询问 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-read-only` | 已实现 |
 | CAP-PERM-RULE-001 | 兼容 Claude Code 的规则语法，按 deny → ask → allow 裁决 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-powershell-whole`（仅 windows）<br>`perm-rule-match`<br>`sec-read-deny-search`<br>`subagent-denied-type`<br>`webfetch-domain-rules`<br>`worktree-session-rules` | 已实现 |
 | CAP-PERM-TOOLS-001 | 不带 specifier 的 deny 规则把工具从模型请求的工具列表中移除 | FR-PM-03、ARCH-6.2.2 | T23 | `perm-rule-match` | 已实现 |
@@ -130,7 +130,7 @@
 | CAP-RV-CHANGES-001 | 会话改动按文件给出统一 diff，大 diff 降级 | FR-RV-01、ARCH-7.7 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-RV-DISCARD-001 | 按文件或按 hunk 丢弃改动 | FR-RV-02 | T28 | `changes-file-and-hunk` | 已实现 |
 | CAP-SESSION-FORK-001 | 从某条消息分出会话分支并在分支间切换 | FR-WS-07、ARCH-6.9 | T28 | `rewind-branch-from-message`<br>`rewind-code-and-conversation` | 已实现 |
-| CAP-TODO-001 | 任务清单由模型维护，结构化送达客户端，压缩后保留 | FR-HN-02、ARCH-6.5 | T26 | `todo-list` | 已实现 |
+| CAP-TODO-001 | 任务清单由模型维护，结构化送达客户端，压缩后保留 | FR-HN-02、ARCH-6.5 | T26 | `orchestration-direct`<br>`orchestration-unavailable-todo`<br>`todo-list` | 已实现 |
 | CAP-TODO-BRANCH-001 | 任务清单随分支回溯：在较早 entry 处 fork 后，清单等于该处的状态 | FR-HN-02、ARCH-6.5 | T26 | `todo-branch-fork` | 已实现 |
 | CAP-TODO-REMIND-001 | 存在未完成项且连续若干轮工具调用未更新清单时，以追加消息提醒模型 | FR-HN-02、ARCH-6.6.3 | T26 | `todo-stale-reminder` | 已实现 |
 | CAP-TOOL-WEBFETCH-001 | WebFetch 本地抓取转 Markdown，辅助模型按提示提取，受域名规则约束 | FR-TL-03、ARCH-6.1.4 | T29 | `webfetch-auxiliary-model`<br>`webfetch-domain-rules`<br>`webfetch-extract`<br>`webfetch-redirects-limits` | 已实现 |
@@ -142,7 +142,7 @@
 | CAP-AGENT-APPROVAL-001 | 子 agent 的审批卡出现在主会话并标明来源，模式不比主会话宽松 | FR-HN-04、ARCH-6.4、ARCH-6.2.3 | T31 | `subagent-approval` | 已实现 |
 | CAP-AGENT-CHECKPOINT-001 | 子 agent 改动的文件进入主会话当前回合的检查点，回退时恢复 | FR-HN-04、ARCH-6.9 | T31 | `subagent-checkpoint` | 已实现 |
 | CAP-AGENT-DEF-001 | 读取 `.claude/agents` 与 `.piarc/agents` 的子 agent 定义，内置 general-purpose、Explore、Plan | FR-HN-04、ARCH-6.4 | T31 | `subagent-denied-type`<br>`subagent-general-purpose`<br>`subagent-tool-filter` | 已实现 |
-| CAP-AGENT-FILTER-001 | 子 agent 的工具按 tools、disallowedTools 过滤并移除提问与计划工具，调用被移除的工具在闸门处拒绝 | FR-HN-04、ARCH-6.4 | T31 | `subagent-explore-fast`<br>`subagent-tool-filter` | 已实现 |
+| CAP-AGENT-FILTER-001 | 子 agent 的工具按 tools、disallowedTools 过滤并移除提问与计划工具，调用被移除的工具在闸门处拒绝 | FR-HN-04、ARCH-6.4 | T31 | `orchestration-readonly-scope`<br>`subagent-explore-fast`<br>`subagent-tool-filter` | 已实现 |
 | CAP-AGENT-HOOKS-001 | 子 agent 定义中的 hooks 只在其运行期间生效，项目级定义的 hooks 信任前不执行 | FR-HN-04、ARCH-6.3.1 | T31 | `subagent-hooks`<br>`subagent-hooks-untrusted` | 已实现 |
 | CAP-AGENT-INTERRUPT-001 | 中断主会话时进行中的子 agent 一并中止，未完成的工具调用补齐已中断结果 | FR-HN-04、ARCH-6.15 | T31 | `subagent-interrupt`<br>`subagent-interrupt-starting` | 已实现 |
 | CAP-AGENT-LIMIT-001 | 子 agent 深度上限移除 Agent 工具，并发上限立即返回说明上限的错误 | FR-HN-04、ARCH-6.4 | T31 | `subagent-concurrency`<br>`subagent-depth` | 已实现 |

@@ -110,6 +110,19 @@ export function restoredStatus(
   ].join('\n');
 }
 
+export function earlierDelivery(observation: string): string {
+  return `At compaction, Core observed this dispatch in its owning session. Check the current task or destination before relying on that outcome. ${observation}`;
+}
+
+export const NO_DELIVERY_RECEIPT =
+  'A previous tool reply was lost. This session cannot confirm its receipt. Verify the destination before acting.';
+
+export const DELIVERY_REFERENCE = 'Check earlier dispatch receipts before repeating an operation.';
+
+export function omittedDeliveries(count: number): string {
+  return `${String(count)} older dispatches with missing replies remain in the branch history. Check their destinations before repeating them.`;
+}
+
 export function planReference(id: string): string {
   return `Approved plan entry: ${id}`;
 }

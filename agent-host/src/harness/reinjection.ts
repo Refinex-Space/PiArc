@@ -11,6 +11,7 @@ import { isObject } from '../runtime/items.js';
 import { resolveToolPath } from '../tools/paths.js';
 import {
   cutNote,
+  DELIVERY_REFERENCE,
   omittedFiles,
   planReference,
   RESTORE_INTRO,
@@ -29,6 +30,8 @@ export const RESTORE_LIMITS = {
   memoryTotal: 20_000,
   plan: 10_000,
   todos: 2_000,
+  /** Recent lost dispatches to recheck against Core at compaction, newest first. */
+  deliveries: 5,
   skill: 5_000,
   skillsTotal: 25_000,
   /** The most recently used files considered. */
@@ -119,6 +122,7 @@ export interface RestoreSources {
   readonly plan: PlanRecord | undefined;
   /** Recorded permission mode and latest failed call on this branch, when known. */
   readonly status?: string;
+  readonly deliveries?: readonly string[];
   readonly todos: readonly TodoItem[];
   readonly skills: readonly InvokedSkill[];
   /** Recently used files, most recent first. */
@@ -289,8 +293,19 @@ export function restoreSections(
     slot(note, 'notes', RESTORE_LIMITS.notesTotal, `Auto memory note: ${note.source}`),
   );
   const omitted = slot(section('restore:omitted', 'files', '', 'conversation'), 'files');
+  const deliveries = (sources.deliveries ?? []).map((text, i) =>
+    slot(
+      section(`restore:delivery:${String(i)}`, 'policy/recover', text, 'conversation'),
+      'status',
+    ),
+  );
+  const deliveryReference = slot(
+    section('restore:deliveries', 'policy/recover', DELIVERY_REFERENCE, 'conversation'),
+    'status',
+  );
 
   budget.set(intro, status);
+  if (deliveries.length) budget.set(deliveryReference, DELIVERY_REFERENCE);
   // A short excerpt per critical source prevents a single long plan or rule from taking
   // the other sources' room. Full material below still uses the ADR's original ceilings.
   const excerpt = 96;
@@ -309,6 +324,8 @@ export function restoreSections(
   }
   if (plan && sources.plan) budget.expand(plan, `${plan.reference}\n${sources.plan.plan}`, excerpt);
   if (todos) budget.expand(todos, openTodos, excerpt);
+  for (const delivery of deliveries) budget.set(delivery, delivery.item.text);
+  if (deliveries.every((delivery) => delivery.text)) budget.set(deliveryReference, '');
   for (const entry of memory) {
     if (estimateTokens(entry.item.text) <= excerpt) budget.set(entry, entry.item.text);
     else if (entry.text)
@@ -358,7 +375,16 @@ export function restoreSections(
       paths = remaining;
     } else budget.set(omitted, previous);
   }
-  return [intro, ...memory, plan, todos, ...skills, ...notes, ...files, omitted].flatMap((s) =>
-    s?.text ? [{ ...s.item, text: s.text }] : [],
-  );
+  return [
+    intro,
+    deliveryReference,
+    ...deliveries,
+    ...memory,
+    plan,
+    todos,
+    ...skills,
+    ...notes,
+    ...files,
+    omitted,
+  ].flatMap((s) => (s?.text ? [{ ...s.item, text: s.text }] : []));
 }

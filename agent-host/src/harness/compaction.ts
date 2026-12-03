@@ -43,6 +43,7 @@ import {
 import type { AutoCompactStop, ContextSettings, ServerContextEdit } from '@piarc/protocol';
 
 import { describeError } from '../protocol/errors.js';
+import { restoreDeliveries } from './compaction-recovery.js';
 import { ServerCompaction } from './server-compaction.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject } from '../runtime/items.js';
@@ -425,6 +426,15 @@ export class SessionCompaction {
           modeEntry && modeRecord(modeEntry)?.mode,
           failed?.type === 'message' ? errorReceipt(failed.message) : undefined,
         ),
+        deliveries: this.#o.bridge
+          ? await restoreDeliveries(
+              entries,
+              this.#o.bridge,
+              this.#o.sessionId,
+              this.#o.canonical,
+              this.#o.log,
+            )
+          : [],
         memory,
         plan: currentPlan(entries),
         todos: currentTodos(entries, this.#o.canonical),

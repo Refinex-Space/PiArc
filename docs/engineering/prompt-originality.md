@@ -126,3 +126,7 @@ Bash 的 `verification_inputs` 说明和模型可见的用例计数依据 PiArc 
 ## 精确编辑单处重试实验（H13）
 
 2026-12-03 将 `agent-host/src/tools/edit.ts` 的错误反馈纳入原有检查，使用同一批 3,533 份参考文本。原策略的受检词数为 12,198；单处重试候选为 12,223。两次连续 10 词匹配均为 0。候选的文案与请求断言保存在[实验补丁](../../tests/harness-eval/experiments/single-site-feedback.patch)。
+
+## 压缩后复核未决派发（H14）
+
+2026-12-03 将 Core 复核既有尝试、缺少所属收据、保留短引用及更早记录计数的恢复文案纳入检查。3,533 份参考文件、12,256 个受检词，连续 10 词匹配 0。[恢复指引](../../agent-host/src/harness/prompts/notices.ts)

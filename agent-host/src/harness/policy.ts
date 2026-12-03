@@ -236,7 +236,24 @@ export function nextActiveTools(
   return changed ? [...next] : undefined;
 }
 
-/** Ask only about the current branch's missing results. This never starts a tool. */
+/** Read a delivery observation from its owner. This never starts a tool. */
+export async function recoverCall(
+  bridge: CoreBridge,
+  sessionId: string,
+  query: Omit<PolicyRecoverParams, 'sessionId'>,
+): Promise<PolicyRecoverResult> {
+  return bridge.requestTyped('policy/recover', { sessionId, ...query }, (value) => {
+    if (!isObject(value) || (value.reason != null && typeof value.reason !== 'string'))
+      return undefined;
+    const recovery = recoveryDecision(value.recovery);
+    return {
+      ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
+      ...(recovery ? { recovery } : {}),
+    };
+  });
+}
+
+/** Ask only about the current branch's missing results. */
 export async function recoveredCalls(
   bridge: CoreBridge,
   sessionId: string,
@@ -244,15 +261,7 @@ export async function recoveredCalls(
 ): Promise<Map<string, PolicyRecoverResult>> {
   const observations = new Map<string, PolicyRecoverResult>();
   for (const query of queries) {
-    const result = await bridge.requestTyped('policy/recover', { sessionId, ...query }, (value) => {
-      if (!isObject(value) || (value.reason != null && typeof value.reason !== 'string'))
-        return undefined;
-      const recovery = recoveryDecision(value.recovery);
-      return {
-        ...(typeof value.reason === 'string' ? { reason: value.reason } : {}),
-        ...(recovery ? { recovery } : {}),
-      };
-    });
+    const result = await recoverCall(bridge, sessionId, query);
     if (result.reason || result.recovery) observations.set(query.toolCallId, result);
   }
   return observations;

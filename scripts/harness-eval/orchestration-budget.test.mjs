@@ -103,32 +103,36 @@ it('never lends the remaining parent budget to a third checker request, auxiliar
   });
 });
 
-it('admits only one checker with the preselected provider and foreground read-only definition', () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'h14 evaluation '));
-  const hook = path.join(dir, 'guard.mjs');
-  copyFileSync(new URL('./orchestration-guard.mjs', import.meta.url), hook);
-  const input = {
-    subagent_type: 'contract-check',
-    description: 'Check inputs',
-    prompt: 'Read the assigned file.',
-  };
-  const run = (/** @type {Record<string,unknown>} */ args) =>
-    spawnSync(process.execPath, [hook], {
-      input: JSON.stringify({ tool_name: 'Agent', tool_input: args }),
-    }).status;
-  try {
-    for (const extra of [
-      { subagent_type: 'general-purpose' },
-      { model: 'another' },
-      { run_in_background: true },
-      { isolation: 'worktree' },
-    ]) {
-      expect(run({ ...input, ...extra })).toBe(2);
-      expect(existsSync(path.join(dir, 'checker-used'))).toBe(false);
+it.each([false, true])(
+  'admits only one checker with the preselected provider (explicit foreground=%s)',
+  (explicit) => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'h14 evaluation '));
+    const hook = path.join(dir, 'guard.mjs');
+    copyFileSync(new URL('./orchestration-guard.mjs', import.meta.url), hook);
+    const input = {
+      subagent_type: 'contract-check',
+      description: 'Check inputs',
+      prompt: 'Read the assigned file.',
+    };
+    const run = (/** @type {Record<string,unknown>} */ args) =>
+      spawnSync(process.execPath, [hook], {
+        input: JSON.stringify({ tool_name: 'Agent', tool_input: args }),
+      }).status;
+    try {
+      for (const extra of [
+        { subagent_type: 'general-purpose' },
+        { model: 'another' },
+        { run_in_background: true },
+        { run_in_background: 'false' },
+        { isolation: 'worktree' },
+      ]) {
+        expect(run({ ...input, ...extra })).toBe(2);
+        expect(existsSync(path.join(dir, 'checker-used'))).toBe(false);
+      }
+      expect(run(explicit ? { ...input, run_in_background: false } : input)).toBe(0);
+      expect(run(input)).toBe(2);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
-    expect(run(input)).toBe(0);
-    expect(run(input)).toBe(2);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-});
+  },
+);

@@ -115,6 +115,7 @@ export function orchestrationExercise(channel, step, name) {
       tool_calls: [
         call('Agent', {
           subagent_type: CHECKER,
+          ...(step === 2 ? { run_in_background: false } : {}),
           description: 'Check the configuration',
           prompt: 'Read services.json and describe the scope.',
         }),

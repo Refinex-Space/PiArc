@@ -339,16 +339,20 @@ export class SessionHarness {
 
   /** Extensions in order: the stale-list watch queues at `turn_end`, usage and compaction
    * observe, then the reminders deliver. */
-  extensions(): ExtensionFactory[] {
+  extensions(childTools?: ReadonlySet<string>): ExtensionFactory[] {
     return [
       // Index and style changes are queued before the reminders deliver (T37).
       ...(this.skills === undefined ? [] : [this.skills.extension]),
-      todoWatch(
-        this.#o.manager,
-        this.reminders,
-        this.#o.canonical,
-        () => this.#o.conservative === true,
-      ),
+      ...(childTools === undefined || childTools.has('TodoWrite')
+        ? [
+            todoWatch(
+              this.#o.manager,
+              this.reminders,
+              this.#o.canonical,
+              () => this.#o.conservative === true,
+            ),
+          ]
+        : []),
       this.usage.extension,
       this.compaction.extension,
       this.reminders.extension,

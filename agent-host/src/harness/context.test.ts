@@ -228,6 +228,18 @@ describe('restore after compaction', () => {
     expect(estimateTokens(text)).toBeLessThanOrEqual(10);
   });
 
+  it('keeps a warning when a narrow restore cannot fit a whole dispatch receipt', async () => {
+    const deliveries = ['Core observed the dispatch. ' + 'a'.repeat(240)];
+    const sections = await restore(sources({ deliveries }), 24);
+    expect(sections.map((part) => part.text).join('\n')).toContain(
+      'Check earlier dispatch receipts before repeating an operation.',
+    );
+    expect(sections.find((part) => part.text.includes('aaaa'))).toBeUndefined();
+    const full = await restore(sources({ deliveries }), 240);
+    expect(full.some((part) => part.text === deliveries[0])).toBe(true);
+    expect(full.some((part) => part.text.startsWith('Check earlier dispatch'))).toBe(false);
+  });
+
   it('reserves critical snippets and authorized references before large bodies, reproducibly', async () => {
     const content = await readRestoreSources(
       sources({

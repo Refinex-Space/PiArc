@@ -25,7 +25,7 @@
 | [H11 Git 安装、JDK 与项目 Wrapper](tasks/H11-project-toolchains.md) | H10 | 第二类安装路径、现有 JDK／Python 环境复用、人工交接 | GPT-6.2 Astra · XHigh | 已交付（部分待验） |
 | [H12 在真实会话呈现交付和未验项](tasks/H12-delivery-experience.md) | H05、H09、H10、H11 | 当前与过期证据、后台更新、拒绝/手动准备后的恢复入口 | GPT-6.2 Sol · High | 已验收（macOS） |
 | [H13 打磨工具反馈和按需上下文](tasks/H13-tool-and-prompt-quality.md) | H02、H03、H04 | 精确编辑失败后的下一步、工具/技能暴露与提示词消融 | GPT-6.2 Astra · XHigh | 已交付（部分待验） |
-| [H14 按任务与模型能力选择编排](tasks/H14-adaptive-orchestration.md) | H02、H06、H13 | 直接作答、计划、委派、长期接续的可比较策略 | GPT-6.2 Astra · Max | 待执行 |
+| [H14 按任务与模型能力选择编排](tasks/H14-adaptive-orchestration.md) | H02、H06、H13 | 直接作答、计划、委派、长期接续的可比较策略 | GPT-6.2 Astra · Max | 已交付（部分待验） |
 | [H15 分平台验收和同行对照](tasks/H15-qualification.md) | H12、H14 | 独立验收、质量/成本区间、可比边界、推广或撤回结论 | GPT-6.2 Astra · Max | 待执行 |
 
 **配置选择。** 表中完整模型 ID 是 `gpt-6.2-astra` 与 `gpt-6.2-sol`，本机 Codex 模型目录对两者均列出 `high`、`xhigh`、`max`、`ultra`。Sol High 适合契约已确定的界面呈现，Sol XHigh 适合边界明确但反例多的实现。Astra XHigh 用于比较设计或跨语言集成，Max 用于把实验证据与因果、授权、状态恢复等多个约束放到一起判断。若 H06 有相互矛盾的重放轨迹，或 H15 在增加样本后仍因分层方式而得出相反结论，可将**争议的复核步骤**升至 Astra Ultra。表中是开发本卡的建议值。评测 PiArc 时另行锁定每一侧可核实的模型版本、实际档位和预算。切换到其他客户端时只用该客户端实际提供的等效能力。[OpenAI 模型选择说明](https://developers.openai.com/api/docs/guides/latest-model)
@@ -69,3 +69,4 @@
 - **H11** 同一会话可在系统外准备 Git 后主动重检并继续原任务。官方 Maven Wrapper 3.3.4 / Maven 3.9.12 离线编译与测试在 JDK 25 失败、在项目要求的 JDK 17 通过，随后新进程仍读到原 25。固定 wheel 通过专门同意安装在真实 `.venv`，标准卸载可用；项目指定 npm 10.9.4 实际运行且无需另装 Node。监督者在 macOS ARM64 两种桌面形态各跑 5 项，10/10，通过与待核实的边界可复查。机器级 Git 安装、Windows 11 与 Intel Mac 原生待验。[按场景的工程收据和复现入口](tasks/H11-project-toolchains.md)。
 - **H12** 原调用与历史页按 Core 收据展示执行、用例和适用范围；旧收据失去可复核性时撤回当前结论。真实后台失败、输入过期、跨独立项目、父子同名调用、千条翻页、分支/回退和旧历史均已覆盖。早到的 Browser `running` 被下一条完成事件收口，另起 3 个进程 3/3。macOS ARM64 开发/打包形态共 38 次回归、12 次 Browser/无障碍、2 次旧历史，亮暗 10 份 axe 零违规；定向 Vitest 64/64。Windows 和 Intel 原生待 H15。[状态、截图及复现映射](tasks/H12-delivery-experience.md)。
 - **H13** 匹配两份产品构建与两种显式工具配置，5 组共 20 个本机真实模型会话、10 对，20 份产物两次独立重评相同。18 次收到完整模型答复，2 次触发累计 SSE 字节上限。通过 0/20，工具动作 0；F 缺实际重复编辑机会，保持试验。C 的工具 schema 中位数由 6,753 降至 4,351 UTF-8 字节，同时移除正例所需 Skill，保留现有默认。修复用户自定义工具文案被覆盖的问题。额外费用 0 元。[研究与 H14 决定](../research/harness-tool-prompt-study.md) · [任务卡](tasks/H13-tool-and-prompt-quality.md)。
+- **H14** 直接、轻量 Todo 和一次只读委派三臂各 4 个真实本地模型会话，各 0/4；全部 12 次请求正常结束，费用 0 元。严格工程会话三臂各通过 6 项契约验收，主子合计分别用 3、4、6 次请求。保留原默认，修复压缩/冷启后的未决副作用收据及不可用 Todo 提醒。完整 L2 284 通过、4 个 Windows 项按平台跳过。原冻结评测器在 `e6ceabe8`，随后补测显式前台参数。 [配对研究](../research/harness-orchestration-study.md) · [H15 交接](tasks/H14-adaptive-orchestration.md)。

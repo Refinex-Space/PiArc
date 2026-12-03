@@ -1,0 +1,36 @@
+id: orchestration-direct
+description: A self-contained answer uses a single model request and a one-site correction uses just a read and a precise edit. Other documents and the existing task list stay untouched.
+capabilities: [CAP-TOOL-EDIT-001, CAP-TODO-001]
+workspace:
+  files:
+    receipt.txt: "ttl=30\nexample=30\n"
+sessions:
+  main: { provider: main, mode: acceptEdits }
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - text: '30 seconds.'
+      - tool_calls: [{ id: source, name: Read, input: { path: receipt.txt } }]
+      - tool_calls:
+          - id: only-edit
+            name: Edit
+            input: { path: receipt.txt, edits: [{ oldText: 'ttl=30', newText: 'ttl=45' }] }
+      - text: 'Set the receipt TTL to 45 seconds and preserved the example.'
+actions:
+  - prompt: { text: 'How many seconds are 30,000 milliseconds? Answer briefly.', turn: question }
+  - wait: { method: turn/completed, turn: question }
+  - check_files: { files: { receipt.txt: "ttl=30\nexample=30\n" } }
+  - prompt: { text: 'Set only the TTL in receipt.txt to 45. Preserve the example.', turn: edit }
+  - wait: { method: turn/completed, turn: edit }
+expect:
+  request_counts: { main: 4 }
+  requests:
+    - { index: 0, tools_include: [Read, Edit, TodoWrite, Agent], tool_results: [] }
+    - { index: 1, contains: ['30 seconds.'], tool_results: [] }
+    - index: 3
+      tool_results:
+        - { id: source, is_error: false, contains: 'example=30' }
+        - { id: only-edit, is_error: false }
+  files:
+    receipt.txt: "ttl=45\nexample=30\n"

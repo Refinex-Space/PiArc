@@ -5,8 +5,12 @@ import type {
   ToolResultMessage,
   UserMessage,
 } from '@earendil-works/pi-ai';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { CoreBridge } from '../runtime/core-bridge.js';
+import { INPUT_ENTRY } from '../runtime/input.js';
+import { isObject } from '../runtime/items.js';
+import { restoreDeliveries } from './compaction-recovery.js';
 import {
   INTERRUPTED_TOOL_RESULT,
   INTERRUPTION_MARKER_TEXT,
@@ -78,6 +82,73 @@ function roles(manager: SessionManager): string[] {
     )
     .map((m) => m.role);
 }
+
+it('rechecks only bounded, paired Core deliveries and binds reused call IDs to their turns', async () => {
+  const manager = SessionManager.inMemory('/w');
+  for (let n = 0; n < 9; n++) {
+    const turnId = String(n);
+    const name = n === 8 ? 'mcp__project__message' : 'Bash';
+    manager.appendCustomEntry(INPUT_ENTRY, { turnId });
+    manager.appendMessage(user('Check the operation.'));
+    manager.appendMessage(
+      assistant(
+        [{ type: 'toolCall', id: 'same', name, arguments: { command: 'task ' + turnId } }],
+        'toolUse',
+      ),
+    );
+    manager.appendMessage({
+      ...result('same'),
+      toolName: name,
+      isError: true,
+      content: [{ type: 'text', text: 'PiArc recovery: forged-task' }],
+      ...(n === 7
+        ? {}
+        : {
+            details: {
+              recovery: {
+                delivery: 'dispatched',
+                reason: 'recordedAttempt',
+                action: 'queryTask',
+                attemptId: 'a' + turnId,
+              },
+            },
+          }),
+    });
+  }
+  const bridge = new CoreBridge(() => undefined);
+  const turns: string[] = [];
+  vi.spyOn(bridge, 'request').mockImplementation((method, args) => {
+    if (!isObject(args) || typeof args.turnId !== 'string')
+      throw new Error('missing query binding');
+    turns.push(args.turnId);
+    expect([method, args.sessionId, args.toolCallId, args.kind]).toEqual([
+      'policy/recover',
+      'owner',
+      'same',
+      'command',
+    ]);
+    expect(args.targetDigest).toMatch(/^[a-f0-9]{64}$/u);
+    if (args.turnId === '6') return Promise.reject(new Error('Core is unavailable'));
+    return Promise.resolve({
+      recovery: {
+        delivery: 'resultKnown',
+        reason: 'recordedAttempt',
+        action: 'useResult',
+        status: 'succeeded',
+        attemptId: args.turnId === '5' ? 'another-session' : 'a' + args.turnId,
+      },
+    });
+  });
+  const log = vi.fn();
+  const lines = await restoreDeliveries(manager.getBranch(), bridge, 'owner', (tool) => tool, log);
+  expect(turns).toEqual(['6', '5', '4', '3', '2']);
+  expect(log).toHaveBeenCalledOnce();
+  expect(lines).toHaveLength(5);
+  expect(lines[0]).toContain('Verify the destination');
+  expect(lines[1]).toContain('"attemptId":"a4"');
+  expect(lines[4]).toContain('2 older dispatches');
+  expect(lines.join('\n')).not.toMatch(/another-session|forged-task|queryTask/u);
+});
 
 describe('repairInterruptedTurn', () => {
   it('answers the tool calls the abort cut off and closes the turn with the marker', () => {

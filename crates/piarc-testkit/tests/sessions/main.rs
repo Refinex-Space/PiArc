@@ -13,6 +13,8 @@ mod mcp;
 mod metadata;
 mod models;
 mod network;
+mod orchestration;
+mod orchestration_contract;
 mod permissions;
 mod profile_context;
 mod project_files;
