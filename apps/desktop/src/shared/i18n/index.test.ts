@@ -31,12 +31,14 @@ describe('i18n', () => {
   });
 
   it('returns the same text as ICU for every catalog entry with a literal result', () => {
+    const literalType = new IntlMessageFormat('Literal text', 'en').getAst()[0]?.type;
+    expect(literalType).toBeDefined();
     for (const locale of LOCALES) {
       const translator = new Translator(locale);
       const catalog = locale === 'en' ? en : zhCN;
       for (const [id, message] of Object.entries(catalog)) {
         const formatter = new IntlMessageFormat(message, locale);
-        if (isMessageId(id) && formatter.getAst().every((element) => element.type === 0)) {
+        if (isMessageId(id) && formatter.getAst().every((element) => element.type === literalType)) {
           expect(translator.t(id), id).toBe(formatter.format());
         }
       }
