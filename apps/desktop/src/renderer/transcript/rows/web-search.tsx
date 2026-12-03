@@ -36,7 +36,7 @@ function Results({
   const entries = sources.map((source) => {
     const href = safeHref(source.url),
       url = href ? new URL(href) : undefined;
-    return { source, href, url, kind: referenceKind(url?.pathname ?? '') };
+    return { source, href, url, kind: referenceKind(url ?? '') };
   });
   const kinds = (['web', 'image', 'document', 'audio', 'video'] as const).filter((k) =>
     entries.some((e) => e.kind === k),

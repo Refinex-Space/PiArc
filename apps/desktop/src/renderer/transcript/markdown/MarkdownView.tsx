@@ -166,9 +166,7 @@ function SpanView({ span }: { span: Span }): ReactNode {
       return <br />;
     case 'link':
       if (mediaReady && !document && !span.children.some((child) => child.kind === 'image')) {
-        const kind = referenceKind(
-          span.href ? new URL(span.href).pathname : (span.projectTarget ?? ''),
-        );
+        const kind = referenceKind(span.href ? new URL(span.href) : (span.projectTarget ?? ''));
         if (kind === 'image' || kind === 'audio' || kind === 'video')
           return <StandaloneReference span={span} />;
       }
@@ -221,7 +219,7 @@ function StandaloneReference({ span }: { span: LinkSpan }) {
         <Spans spans={span.children} />
       </Link>
     );
-  const inferred = referenceKind(path);
+  const inferred = referenceKind(url ?? path);
   const kind = location && inferred === 'web' ? 'document' : inferred;
   const plain =
     span.children.length === 1 && span.children[0]?.kind === 'text'
@@ -328,9 +326,9 @@ function ParagraphContent({ spans, reply }: { spans: readonly Span[]; reply: boo
           s.children.every((child) => child.kind === 'text')) ||
         s.kind === 'break' ||
         (s.kind === 'text' &&
-          (/^[\s·•,，、;；|]+$/u.test(s.text) ||
+          (/^[\s·•,，、;；|()（）.。]+$/u.test(s.text) ||
             (index === 0 &&
-              /^(?:来源|参考(?:资料|来源|链接)?|sources?|references?)\s*[:：]\s*$/iu.test(
+              /^(?:来源|参考(?:资料|来源|链接)?|sources?|references?)\s*[:：]/iu.test(
                 s.text.trim(),
               )))),
     );

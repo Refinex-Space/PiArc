@@ -537,6 +537,44 @@ describe('P0 row types', () => {
     }
   });
 
+  it('keeps Commons file descriptions as source links alongside the two actual pictures', async () => {
+    const source = 'https://commons.wikimedia.org/wiki/File:Example_(cropped).jpg';
+    const second = 'https://commons.wikimedia.org/wiki/File%3ASecond.jpg';
+    const item: Item = {
+      type: 'agentMessage',
+      itemId: 'wiki',
+      status: 'completed',
+      text:
+        '![A](https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg)\n\n![B](https://upload.wikimedia.org/wikipedia/commons/0/01/Second.jpg)\n\n来源：维基共享资源（[照片一](' +
+        source +
+        ') · [照片二](' +
+        second +
+        ')）。',
+    };
+    const search: Item = {
+      type: 'webSearch',
+      itemId: 'search',
+      status: 'completed',
+      tool: 'WebSearch',
+      arguments: {},
+      query: 'source',
+      sources: [{ url: source, title: 'Photo credit' }],
+    };
+    const root = await render(
+      transcriptOf([{ item }, { item: search }]),
+      ['wiki', 'search'],
+      services(),
+      actions,
+      { sessionId: 'scope', root: '/work', directory: '' },
+    );
+    expect(root.querySelectorAll('.reply-gallery [data-testid="remote-image"]')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-testid="remote-image"]')).toHaveLength(2);
+    expect(
+      [...root.querySelectorAll<HTMLAnchorElement>('.reply-citations a')].map((a) => a.href),
+    ).toEqual([source, second]);
+    expect(root.querySelector('.web-search-sources')?.getAttribute('data-kind')).toBe('web');
+  });
+
   it('shows a standalone reference and search excerpt without fetching a cover or favicon', async () => {
     const reply: Item = {
       type: 'agentMessage',

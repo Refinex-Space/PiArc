@@ -51,6 +51,39 @@ pub struct MediaPart {
     pub bytes: Vec<u8>,
 }
 
+/// Commons advertises standard-size thumbnails on a separate media host. Only its public,
+/// unmodified original photo URLs have this layout. Leave signed URLs and animations alone.
+fn commons_thumbnail(original: &Url) -> Option<Url> {
+    if original.scheme() != "https"
+        || original.host_str() != Some("upload.wikimedia.org")
+        || original.port().is_some()
+        || original.query().is_some()
+        || !original.username().is_empty()
+        || original.password().is_some()
+    {
+        return None;
+    }
+    let file_path = original.path().strip_prefix("/wikipedia/commons/")?;
+    let mut parts = file_path.split('/');
+    let (first, second, filename) = (parts.next()?, parts.next()?, parts.next()?);
+    let lower = filename.to_ascii_lowercase();
+    if parts.next().is_some()
+        || first.len() != 1
+        || second.len() != 2
+        || !second.starts_with(first)
+        || !second.bytes().all(|c| c.is_ascii_hexdigit())
+        || lower.contains("%2f")
+        || lower.contains("%5c")
+        || !matches!(lower.rsplit_once('.')?.1, "jpg" | "jpeg" | "png")
+    {
+        return None;
+    }
+    Url::parse(&format!(
+        "https://thumb.wikimedia.org/wikipedia/commons/thumb/{file_path}/960px-{filename}"
+    ))
+    .ok()
+}
+
 impl Fetcher {
     /// Read one image or player byte range, following public HTTPS redirects. Servers that
     /// ignore Range can still serve a complete short clip within the same memory budget.
@@ -63,7 +96,16 @@ impl Fetcher {
         cancel: &CancellationToken,
     ) -> Result<MediaPart, FetchError> {
         let run = async {
-            let mut current = parse_target(text)?;
+            let original = parse_target(text)?;
+            let thumbnail = if matches!(kind, MediaKind::Image) && range.is_none() {
+                commons_thumbnail(&original)
+            } else {
+                None
+            };
+            let (mut current, mut fallback) = match thumbnail {
+                Some(thumbnail) => (thumbnail, Some(original)),
+                None => (original, None),
+            };
             let accept = match kind {
                 MediaKind::Image => "image/*",
                 MediaKind::Audio => "audio/*",
@@ -89,6 +131,16 @@ impl Fetcher {
                 let response = self
                     .request(&current, Reach::Public, proxy, &outgoing)
                     .await?;
+                // Some small originals have no thumbnail at this size. Only retry a missing
+                // rendition, never a rate limit, a refused address, or a transport error.
+                if matches!(
+                    response.status,
+                    StatusCode::BAD_REQUEST | StatusCode::NOT_FOUND
+                ) && let Some(original) = fallback.take()
+                {
+                    current = original;
+                    continue;
+                }
                 if response.status.is_redirection()
                     && let Some(location) = response.location
                 {
@@ -165,4 +217,36 @@ fn valid_range(value: &str, requested: Option<(u64, u64)>, size: usize) -> bool 
         && end <= to
         && end < total
         && end.checked_sub(start).and_then(|n| n.checked_add(1)) == Some(size as u64)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn commons_original_photos_use_the_published_display_size() {
+        let original = Url::parse(
+            "https://upload.wikimedia.org/wikipedia/commons/6/6d/Gala_%28cropped%29.jpg",
+        )
+        .unwrap();
+        let thumb = commons_thumbnail(&original).unwrap();
+        assert_eq!(
+            thumb.as_str(),
+            "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6d/Gala_%28cropped%29.jpg/960px-Gala_%28cropped%29.jpg"
+        );
+        for source in [
+            thumb.as_str(),
+            "https://media.example.org/wikipedia/commons/c/ce/Photo.jpg",
+            "https://upload.wikimedia.org/wikipedia/commons/c/ce/Photo.jpg?signature=123",
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/c/ce/Photo.jpg/320px-Photo.jpg",
+            "https://upload.wikimedia.org/wikipedia/commons/c/ce/Animation.gif",
+            "https://upload.wikimedia.org/wikipedia/commons/c/ce/sub%2FPhoto.jpg",
+            "http://upload.wikimedia.org/wikipedia/commons/c/ce/Photo.jpg",
+        ] {
+            assert!(
+                commons_thumbnail(&Url::parse(source).unwrap()).is_none(),
+                "{source}"
+            );
+        }
+    }
 }
