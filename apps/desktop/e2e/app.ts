@@ -26,10 +26,17 @@ function productName(): string {
   throw new Error('apps/desktop/package.json has no productName');
 }
 
-/** Executable of the development-flavor package for the current platform and architecture. */
+function packagedArchitecture(): string {
+  const target = process.env.PIARC_L4_PACKAGED_ARCH;
+  if (target === undefined) return process.arch;
+  if (target === 'arm64' || target === 'x64') return target;
+  throw new Error('PIARC_L4_PACKAGED_ARCH must be arm64 or x64');
+}
+
+/** A native test driver can also launch the other packaged architecture under translation. */
 export function packagedExecutable(
   platform: NodeJS.Platform = process.platform,
-  arch: string = process.arch,
+  arch: string = packagedArchitecture(),
 ): string {
   const name = productName();
   const appDir = path.join(desktopDir, 'out', 'development', `${name}-${platform}-${arch}`);
