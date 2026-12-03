@@ -57,6 +57,19 @@ test('two configured endpoints complete tool turns; a text-only model refuses an
   await page.screenshot({ path: testInfo.outputPath('model-menu-search.png') });
   await page.getByTestId('model-option-relay-b/second').click();
   await expect(page.getByTestId('model-switch-confirm')).toBeVisible();
+  const effortChoice = page.getByTestId('model-switch-effort');
+  const details = page.locator('.model-preview');
+  await expect
+    .poll(async () => {
+      const [choice, preview] = await Promise.all([
+        effortChoice.boundingBox(),
+        details.boundingBox(),
+      ]);
+      if (!choice || !preview) return Infinity;
+      return Math.abs(choice.x + choice.width - preview.x - preview.width);
+    })
+    .toBeLessThan(2);
+  await expect(effortChoice).toHaveCSS('border-inline-start-width', '0px');
   await page.screenshot({ path: testInfo.outputPath('switch-preview.png') });
   await page.getByTestId('model-switch-confirm').click();
   await expect(page.getByTestId('session-model')).toContainText('second');

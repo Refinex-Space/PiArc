@@ -1,13 +1,12 @@
-// Saving an image the window drew (a Mermaid diagram from the transcript, ADR-0080): the page
-// hands over the bytes; the main process checks they are an SVG or a PNG of bounded size and
-// writes them only where the user chose in the native save dialog, so the page can neither write
-// without the user nor choose where.
+// Transcript image and table exports use a native save dialog and atomic replacement. The
+// renderer supplies the content; only the user's choice supplies the destination.
 import { randomUUID } from 'node:crypto';
 import { open, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { app, BrowserWindow, dialog, type WebContents } from 'electron';
 
+import { tableText } from '../../shared/table-text.js';
 import { IPC_CHANNELS } from '../../shared/ipc.js';
 import type { Translator } from '../../shared/i18n/index.js';
 import type { RegisterHandler } from '../ipc/register.js';
@@ -25,18 +24,18 @@ export interface ImageExport {
 }
 
 /** Where the save dialog asks the user for a path; replaced in tests. */
-export interface ImageSavePort {
+interface ExportSavePort {
   /** The path the user chose for the window of `sender`, or null when cancelled. */
   choosePath(
     sender: WebContents,
     title: string,
     name: string,
-    kind: ImageKind,
+    kind: ImageKind | 'csv',
   ): Promise<string | null>;
 }
 
 /** The Electron save dialog, starting in the Downloads folder. */
-export const electronImageSavePort: ImageSavePort = {
+const electronExportSavePort: ExportSavePort = {
   async choosePath(sender, title, name, kind) {
     const window = BrowserWindow.fromWebContents(sender);
     const options = {
@@ -95,11 +94,11 @@ async function writeAtomically(destination: string, bytes: Uint8Array): Promise<
   const staging = path.join(path.dirname(destination), `.piarc-export-${randomUUID()}`);
   const handle = await open(staging, 'wx', 0o644);
   try {
-    await handle.writeFile(bytes);
-  } finally {
-    await handle.close();
-  }
-  try {
+    try {
+      await handle.writeFile(bytes);
+    } finally {
+      await handle.close();
+    }
     await rename(staging, destination);
   } catch (error) {
     await rm(staging, { force: true });
@@ -107,11 +106,35 @@ async function writeAtomically(destination: string, bytes: Uint8Array): Promise<
   }
 }
 
-/** Registers `saveImage`: true once written, false when the user cancelled. */
-export function registerImageExportHandlers(
+/** Accept a rectangular table, keeping both work and the encoded file within the export budget. */
+export function csvExport(raw: unknown): Uint8Array {
+  const limit = 16 * 1024 * 1024;
+  if (!Array.isArray(raw) || !Array.isArray(raw[0]) || !raw[0].length)
+    throw new TypeError('Expected a non-empty table');
+  const width = raw[0].length;
+  let size = width * raw.length;
+  const rows: string[][] = [];
+  for (const row of raw as unknown[]) {
+    if (!Array.isArray(row) || row.length !== width)
+      throw new TypeError('Expected a rectangular table');
+    if (size > limit) throw new TypeError('Table exceeds 16 MiB');
+    for (const cell of row as unknown[]) {
+      if (typeof cell !== 'string') throw new TypeError('Expected a text cell');
+      size += cell.length;
+      if (size > limit) throw new TypeError('Table exceeds 16 MiB');
+    }
+    rows.push(row as string[]);
+  }
+  const csv = '\uFEFF' + tableText(rows, ',') + '\r\n';
+  if (Buffer.byteLength(csv) > limit) throw new TypeError('Table exceeds 16 MiB');
+  return Buffer.from(csv, 'utf8');
+}
+
+/** Both exports write only to the destination the user approved in the native save dialog. */
+export function registerTranscriptExportHandlers(
   registerHandler: RegisterHandler,
   translator: () => Translator,
-  port: ImageSavePort = electronImageSavePort,
+  port: ExportSavePort = electronExportSavePort,
 ): void {
   registerHandler(IPC_CHANNELS.imageSave, async ({ sender }, [raw]) => {
     const request = imageExport(raw);
@@ -123,6 +146,18 @@ export function registerImageExportHandlers(
     );
     if (target === null) return false;
     await writeAtomically(target, request.bytes);
+    return true;
+  });
+  registerHandler(IPC_CHANNELS.tableSaveCsv, async ({ sender }, [raw]) => {
+    const csv = csvExport(raw);
+    const target = await port.choosePath(
+      sender,
+      translator().t('markdown.exportTable'),
+      'table.csv',
+      'csv',
+    );
+    if (target === null) return false;
+    await writeAtomically(target, csv);
     return true;
   });
 }

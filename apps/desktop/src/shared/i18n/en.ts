@@ -1635,6 +1635,11 @@ export const en = {
   'link.open': 'Open',
   'markdown.linkBlocked': 'This link target is not allowed',
   'markdown.image': 'Image: {name}',
+  'markdown.copyTable': 'Copy table',
+  'markdown.exportTable': 'Export as CSV…',
+  'markdown.tableSaved': 'Table exported',
+  'markdown.tableDimensions':
+    '{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}',
   'markdown.task': 'Task, not done',
   'markdown.taskDone': 'Task, done',
   'dialog.cancel': 'Cancel',

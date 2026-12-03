@@ -195,6 +195,7 @@ export const IPC_CHANNELS = {
   dataExport: 'piarc:data.export',
   dataExportReveal: 'piarc:data.exportReveal',
   imageSave: 'piarc:image.save',
+  tableSaveCsv: 'piarc:table.saveCsv',
   proxyDetect: 'piarc:proxy.detect',
   worktreeBranches: 'piarc:worktree.branches',
   worktreeIgnore: 'piarc:worktree.ignore',
@@ -1036,15 +1037,17 @@ export interface PiarcApi {
    * with `{path, bytes}` (JSON), or null when the user cancelled.
    */
   exportDiagnostics(id: string): Promise<string | null>;
-  /**
-   * Saves an image the window drew (a transcript diagram, ADR-0080) where the user picks in the
-   * main process's save dialog. Resolves true once written, false when the user cancelled.
-   */
+  /** Saves displayed table cells as CSV at a path chosen in the native dialog. */
+  saveTableCsv(rows: readonly (readonly string[])[]): Promise<boolean>;
   /**
    * Resolves the system's proxy again (ADR-0082) and answers it, `null` for direct: what the
    * Agent Hosts use while the proxy choice is `auto`.
    */
   detectProxy(): Promise<string | null>;
+  /**
+   * Saves an image the window drew (a transcript diagram, ADR-0080) where the user picks in the
+   * main process's save dialog. Resolves true once written, false when the user cancelled.
+   */
   saveImage(request: {
     readonly kind: 'svg' | 'png';
     readonly name: string;

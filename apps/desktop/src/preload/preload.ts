@@ -585,6 +585,8 @@ const api: PiarcApi = {
   detectProxy: () =>
     ipcRenderer.invoke(IPC_CHANNELS.proxyDetect).then((v: unknown) => expectStringOrNull(v)),
   // Passed as given: the main process checks the request (a malformed one is its TypeError).
+  saveTableCsv: (rows) =>
+    ipcRenderer.invoke(IPC_CHANNELS.tableSaveCsv, rows).then((v: unknown) => expectBoolean(v)),
   saveImage: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.imageSave, request).then((v: unknown) => expectBoolean(v)),
   providerSettings: () =>

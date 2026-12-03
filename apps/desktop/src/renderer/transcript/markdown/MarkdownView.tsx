@@ -9,6 +9,7 @@ import { fileLocation, openProjectFile } from '../../files/navigation.js';
 import { TranscriptContext } from '../services.js';
 import { revealBidi } from '../reveal.js';
 import { useT } from '../../app/app-context.js';
+import { ReplyTable } from './ReplyTable.js';
 import { CodeBlock } from '../highlight/CodeBlock.js';
 import { MarkdownMath } from '../../files/markdown/RichBlock.js';
 import { ChatDiagram } from './ChatDiagram.js';
@@ -207,20 +208,28 @@ function ImageSpan({ span }: { readonly span: Extract<Span, { kind: 'image' }> }
 function Blocks({
   blocks,
   tight = false,
+  replyTables,
 }: {
   blocks: readonly Block[];
   tight?: boolean;
+  replyTables: boolean;
 }): ReactNode {
   return blocks.map((block, index) =>
     tight && block.kind === 'paragraph' ? (
       <Spans key={index} spans={block.spans} />
     ) : (
-      <BlockView key={index} block={block} />
+      <BlockView key={index} block={block} replyTables={replyTables} />
     ),
   );
 }
 
-const BlockView = memo(function BlockView({ block }: { block: Block }): ReactNode {
+const BlockView = memo(function BlockView({
+  block,
+  replyTables,
+}: {
+  block: Block;
+  replyTables: boolean;
+}): ReactNode {
   const t = useT(),
     document = useContext(DocumentElements);
   switch (block.kind) {
@@ -280,7 +289,7 @@ const BlockView = memo(function BlockView({ block }: { block: Block }): ReactNod
               )}
             />
           )}
-          <Blocks blocks={item.blocks} tight={!block.loose} />
+          <Blocks blocks={item.blocks} tight={!block.loose} replyTables={replyTables} />
         </li>
       ));
       const className = block.loose ? 'md-list md-loose' : 'md-list';
@@ -295,10 +304,35 @@ const BlockView = memo(function BlockView({ block }: { block: Block }): ReactNod
     case 'blockquote':
       return (
         <blockquote>
-          <Blocks blocks={block.blocks} />
+          <Blocks blocks={block.blocks} replyTables={replyTables} />
         </blockquote>
       );
-    case 'table':
+    case 'table': {
+      const table = (
+        <table>
+          <thead>
+            <tr>
+              {block.header.map((cell, index) => (
+                <th scope="col" key={index} className={alignClass(block.align[index])}>
+                  <Spans spans={cell} />
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {block.rows.map((row, rowIndex) => (
+              <tr key={rowIndex}>
+                {row.map((cell, index) => (
+                  <td key={index} className={alignClass(block.align[index])}>
+                    <Spans spans={cell} />
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      );
+      if (replyTables) return <ReplyTable block={block}>{table}</ReplyTable>;
       return (
         <div
           className="md-table-wrap"
@@ -311,30 +345,10 @@ const BlockView = memo(function BlockView({ block }: { block: Block }): ReactNod
               : undefined
           }
         >
-          <table>
-            <thead>
-              <tr>
-                {block.header.map((cell, index) => (
-                  <th key={index} className={alignClass(block.align[index])}>
-                    <Spans spans={cell} />
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {block.rows.map((row, rowIndex) => (
-                <tr key={rowIndex}>
-                  {row.map((cell, index) => (
-                    <td key={index} className={alignClass(block.align[index])}>
-                      <Spans spans={cell} />
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          {table}
         </div>
       );
+    }
     case 'rule':
       return <hr />;
     case 'html':
@@ -347,10 +361,16 @@ function alignClass(align: Align | undefined): string | undefined {
 }
 
 /** A message's blocks. */
-export const MarkdownView = memo(function MarkdownView({ blocks }: { blocks: readonly Block[] }) {
+export const MarkdownView = memo(function MarkdownView({
+  blocks,
+  replyTables = false,
+}: {
+  blocks: readonly Block[];
+  replyTables?: boolean;
+}) {
   return (
     <div className="md">
-      <Blocks blocks={blocks} />
+      <Blocks blocks={blocks} replyTables={replyTables} />
     </div>
   );
 });

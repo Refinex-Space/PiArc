@@ -135,3 +135,39 @@ test('a streaming delta re-renders only the streaming row', async ({ page }) => 
   expect(Object.keys(counts)).toEqual([id]);
   expect(counts[String(id)]).toBeGreaterThan(20);
 });
+
+test('long reply tables scroll inside the card and keep aligned headers visible', async ({
+  page,
+}) => {
+  const markdown = [
+    '| Package | Notes | Count |',
+    '| :--- | :---: | ---: |',
+    ...Array.from({ length: 40 }, (_, i) => `| Module ${String(i + 1)} | Stable | ${String(i)} |`),
+  ].join('\n');
+  const id = await addMessage(page, markdown);
+  const card = page.locator(`[data-row-id="${id}"] figure`);
+  await expect(card.locator('figcaption')).toHaveText('40 rows · 3 columns');
+  const edges = await card.evaluate((el) => {
+    const mark = el.querySelector('.md-table-mark');
+    const action = el.querySelector('.md-table-actions button:last-child');
+    const frame = el.querySelector('.md-table-wrap');
+    if (!mark || !action || !frame) throw new Error('Missing table header or frame');
+    const bounds = frame.getBoundingClientRect();
+    return [
+      Math.abs(mark.getBoundingClientRect().left - bounds.left),
+      Math.abs(action.getBoundingClientRect().right - bounds.right),
+    ];
+  });
+  expect(edges).toEqual([0, 0]);
+  const last = card.getByRole('columnheader', { name: 'Count' });
+  await expect(last).toHaveCSS('text-align', 'end');
+  const viewport = card.locator('.md-table-wrap');
+  const top = await last.evaluate((el) => el.getBoundingClientRect().top);
+  await viewport.press('End');
+  await expect(viewport).toBeFocused();
+  await expect.poll(() => viewport.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  expect(
+    Math.abs((await last.evaluate((el) => el.getBoundingClientRect().top)) - top),
+  ).toBeLessThan(2);
+  await expect(card.getByRole('cell', { name: 'Module 40' })).toBeInViewport();
+});

@@ -830,7 +830,7 @@
   transform: translateY(-0.06em) rotate(-45deg);
 }
 
-.row-agent .md :is(.md-list, .md-table-wrap, .md-code, blockquote, hr) + * {
+.row-agent .md :is(.md-list, .md-table-card, .md-code, blockquote, hr) + * {
   margin-top: calc(var(--md-flow) * 2);
 }
 
@@ -891,46 +891,111 @@
   color: inherit;
 }
 
-.row-agent .md .md-table-wrap {
-  margin-top: var(--md-flow);
-  border-radius: var(--piarc-session-radius);
-  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+/* The summary stays outside the scroller. Only long or wide replies need to scroll. */
+.row-agent .md .md-table-card {
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  margin: var(--md-flow) 0 0;
+  padding: 0 var(--piarc-space-1) var(--piarc-space-1);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: calc(var(--piarc-session-radius-card) + var(--piarc-space-1));
+  background: var(--piarc-workbench-card);
 }
 
-.row-agent .md table {
+.md-table-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  padding-block: var(--piarc-space-2);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-body-line);
+  font-variant-numeric: tabular-nums;
+  user-select: none;
+}
+
+.md-table-mark {
+  display: grid;
+  place-items: center;
+  inline-size: var(--piarc-session-row);
+  block-size: var(--piarc-session-row);
+  border-radius: var(--piarc-session-radius);
+  background: var(--piarc-session-fill);
+  color: var(--piarc-text-primary);
+}
+
+.md-table-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+  min-block-size: var(--piarc-session-row);
+  margin-inline-start: auto;
+  border-radius: var(--piarc-session-radius);
+  background: var(--piarc-session-fill);
+}
+
+@media (hover: hover) {
+  .md-table-card:not(:hover, :focus-within) .md-table-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.md-table-error {
+  padding: var(--piarc-space-2) var(--piarc-session-pad-lg);
+  font-size: var(--piarc-session-footnote);
+}
+
+.md-table-card > .md-table-wrap {
+  max-block-size: min(55vh, 28rem);
+  overflow: auto;
+  margin: 0;
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius-card);
+  background: var(--piarc-workbench-canvas);
+}
+
+.md-table-card table {
   width: 100%;
   border-collapse: separate;
   border-spacing: 0;
+  font-size: var(--piarc-session-body);
+  line-height: var(--piarc-session-body-line);
+  font-variant-numeric: tabular-nums;
 }
 
-.row-agent .md :is(th, td) {
-  min-width: 96px;
-  padding: 0.4375em 0.75em;
+.md .md-table-card :is(th, td) {
+  box-sizing: border-box;
+  min-inline-size: 6rem;
+  height: calc(var(--piarc-session-body-line) + 2 * var(--piarc-session-pad-md));
+  padding: var(--piarc-space-2) var(--piarc-session-pad-lg);
   border: 0;
-  vertical-align: top;
+  overflow-wrap: anywhere;
+  vertical-align: middle;
+}
+
+.md-table-card :is(th, td):not([class]) {
   text-align: start;
 }
 
-.row-agent .md th {
-  border-bottom: 1px solid var(--piarc-session-line);
-  background: var(--piarc-session-fill);
+.md .md-table-card th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  border-block-end: 1px solid var(--piarc-session-line);
+  background: var(--piarc-workbench-canvas);
+  color: var(--piarc-text-secondary);
   font-weight: var(--piarc-font-weight-medium);
 }
 
-.row-agent .md tr:first-child > th:first-child {
-  border-start-start-radius: calc(var(--piarc-session-radius) - 1px);
+.md .md-table-card tbody tr + tr > td {
+  border-block-start: 1px solid var(--piarc-session-line);
 }
 
-.row-agent .md tr:first-child > th:last-child {
-  border-start-end-radius: calc(var(--piarc-session-radius) - 1px);
-}
-
-.row-agent .md tbody tr + tr > td {
-  border-top: 1px solid var(--piarc-session-line);
-}
-
-.row-agent .md :is(.md-align-center, .md-align-right) {
-  text-align: revert;
+@media (hover: hover) {
+  .md-table-card tbody tr:hover {
+    background: var(--piarc-session-ghost-hover);
+  }
 }
 
 .row-agent .md .md-align-center {
@@ -1176,7 +1241,8 @@
 
 /* Scrollbars inside tables and code: thin pills that do not crowd the text. */
 .row-agent .md :is(.md-table-wrap, .md-code pre)::-webkit-scrollbar {
-  height: 8px;
+  height: var(--piarc-space-2);
+  width: var(--piarc-space-2);
 }
 
 .row-agent .md :is(.md-table-wrap, .md-code pre)::-webkit-scrollbar-thumb {

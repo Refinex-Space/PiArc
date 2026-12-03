@@ -135,6 +135,8 @@ describe('i18n', () => {
             error: 'ERR_CERT_DATE_INVALID',
             fingerprint: 'sha256/AAAA',
             row: 2,
+            rows: 5,
+            columns: 2,
             col: 3,
             effective: 1,
             overridden: 0,

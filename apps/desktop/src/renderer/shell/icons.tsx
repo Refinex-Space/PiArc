@@ -64,6 +64,7 @@ import {
   Split,
   SquareSlash,
   SquareTerminal,
+  Table2,
   Terminal,
   TextSelect,
   Type,
@@ -145,6 +146,7 @@ export const PlusIcon = glyph(Plus);
 export const GearIcon = glyph(Settings);
 export const FolderIcon = glyph(Folder);
 export const DatabaseIcon = glyph(Database);
+export const TableIcon = glyph(Table2);
 export const LayersIcon = glyph(Layers);
 export const PinIcon = glyph(Pin);
 export const ArrowUpIcon = glyph(ArrowUp);

@@ -2009,14 +2009,75 @@ textarea.input {
   border-radius: var(--piarc-radius-sm);
   background-color: transparent;
 }
+.dialog.model-switch-dialog {
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 2 * var(--piarc-space-4)));
+  padding: var(--piarc-session-pad-lg);
+  border-color: var(--piarc-border-subtle);
+  border-radius: var(--piarc-workbench-composer-radius);
+  color: var(--piarc-text-primary);
+}
+.model-switch-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-3);
+  overflow-wrap: anywhere;
+}
+.model-switch-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--piarc-session-row) + var(--piarc-space-2));
+  aspect-ratio: 1;
+  border-radius: var(--piarc-session-radius-card);
+  background: var(--piarc-session-fill);
+}
+.model-switch-heading .dialog-title {
+  margin: 0;
+  line-height: var(--piarc-session-prose-line);
+}
+.model-switch-heading small {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+}
 .model-preview {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--piarc-space-2) var(--piarc-space-4);
-  margin-block: var(--piarc-space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--piarc-space-2) var(--piarc-space-3);
+  margin-block: var(--piarc-session-pad-lg) var(--piarc-space-3);
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-body-line);
+  overflow-wrap: anywhere;
+}
+.model-preview dt,
+.model-switch-level {
+  color: var(--piarc-text-secondary);
 }
 .model-preview dd {
   margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.model-switch-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--piarc-space-2);
+  border-block-start: 1px solid var(--piarc-session-line);
+  padding-block-start: var(--piarc-space-3);
+  font-size: var(--piarc-session-footnote);
+}
+.model-switch-level select {
+  height: var(--piarc-c-button-height);
+  field-sizing: content;
+  padding-inline: var(--piarc-session-pad-md) var(--piarc-space-2);
+}
+:root[data-app] .model-switch-level select {
+  color: var(--piarc-text-primary);
+}
+.model-switch-level select:is(:hover, :open) {
+  background: var(--piarc-session-fill-hover);
 }
 /* Permissions settings page (T23). */
 .permission-rules {

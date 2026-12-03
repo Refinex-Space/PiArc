@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type Ref } from 'react';
 import { useApp } from '../app/app-context.js';
+import { ProviderMark } from './icons.js';
 import { Dialog } from './Dialog.js';
 import { ComposerModelPicker } from './ComposerModelPicker.js';
 import {
@@ -116,9 +117,26 @@ export function ModelMenus({
           onCancel={() => {
             if (!busy) close();
           }}
+          className="model-switch-dialog"
           testId="model-switch-dialog"
         >
-          <h2 id={title}>{t('models.switchTo', { model: keyOf(chosen.model) })}</h2>
+          <div className="model-switch-heading">
+            <span className="model-switch-mark">
+              <ProviderMark
+                size={20}
+                provider={{
+                  id: chosen.model.provider,
+                  name: catalog?.providerNames?.[chosen.model.provider],
+                }}
+              />
+            </span>
+            <div>
+              <h2 id={title} className="dialog-title">
+                {t('models.switchTo', { model: chosen.model.name })}
+              </h2>
+              <small>{keyOf(chosen.model)}</small>
+            </div>
+          </div>
           <dl className="model-preview">
             <dt>{t('models.context')}</dt>
             <dd data-testid="model-context">
@@ -141,10 +159,9 @@ export function ModelMenus({
             <dt>{t('models.thinking')}</dt>
             <dd>{t(chosen.preview.dropsThinking ? 'models.dropped' : 'models.retained')}</dd>
           </dl>
-          <label className="setting">
+          <label className="model-switch-level">
             {t('models.effort')}
             <select
-              className="input"
               value={level}
               data-testid="model-switch-effort"
               onChange={(e) => {
@@ -161,7 +178,7 @@ export function ModelMenus({
             </select>
           </label>
           <div className="dialog-actions">
-            <button type="button" className="button" disabled={busy} onClick={close}>
+            <button type="button" className="button button-ghost" disabled={busy} onClick={close}>
               {t('dialog.cancel')}
             </button>
             <button

@@ -3,7 +3,7 @@
 import type { SessionTranscript } from '../store/transcript.js';
 import type { Block, Span } from './markdown/ir.js';
 
-function spanText(spans: readonly Span[]): string {
+export function spanText(spans: readonly Span[]): string {
   return spans
     .map((span) => {
       switch (span.kind) {
