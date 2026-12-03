@@ -53,9 +53,12 @@ export class Translator {
 
   /** The message `id` with `values` filled in. */
   t(id: MessageId, values?: MessageValues): string {
+    const message = CATALOGS[this.locale][id];
+    // ICU quoting, tags and argument syntax still go through the catalog formatter.
+    if (typeof message === 'string' && !/['{}<>#]/u.test(message)) return message;
     let format = this.compiled.get(id);
     if (format === undefined) {
-      format = new IntlMessageFormat(CATALOGS[this.locale][id], this.locale);
+      format = new IntlMessageFormat(message, this.locale);
       this.compiled.set(id, format);
     }
     const result = format.format(values);

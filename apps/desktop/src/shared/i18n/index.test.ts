@@ -1,10 +1,25 @@
-import { describe, expect, it } from 'vitest';
+import { IntlMessageFormat } from 'intl-messageformat';
+import { describe, expect, it, vi } from 'vitest';
 
 import { en } from './en.js';
 import { LOCALES, Translator, isMessageId, resolveLocale } from './index.js';
 import { zhCN } from './zh-CN.js';
 
 describe('i18n', () => {
+  it('reads literal menu labels without compiling ICU patterns during window startup', () => {
+    const original = IntlMessageFormat.__parse;
+    if (original === undefined) throw new Error('ICU parser unavailable');
+    const parse = vi.fn(original);
+    IntlMessageFormat.__parse = parse;
+    try {
+      expect(new Translator('en').t('menu.file')).toBe(en['menu.file']);
+      expect(new Translator('zh-CN').t('menu.file')).toBe(zhCN['menu.file']);
+      expect(parse).not.toHaveBeenCalled();
+    } finally {
+      IntlMessageFormat.__parse = original;
+    }
+  });
+
   it('formats placeholders and plurals in both locales', () => {
     const english = new Translator('en');
     expect(english.t('workspace.count', { count: 1 })).toBe('1 session');
@@ -13,6 +28,19 @@ describe('i18n', () => {
     const chinese = new Translator('zh-CN');
     expect(chinese.t('workspace.count', { count: 3 })).toBe('3 个会话');
     expect(chinese.t('command.session.new')).toBe('新建会话');
+  });
+
+  it('returns the same text as ICU for every catalog entry with a literal result', () => {
+    for (const locale of LOCALES) {
+      const translator = new Translator(locale);
+      const catalog = locale === 'en' ? en : zhCN;
+      for (const [id, message] of Object.entries(catalog)) {
+        const formatter = new IntlMessageFormat(message, locale);
+        if (isMessageId(id) && formatter.getAst().every((element) => element.type === 0)) {
+          expect(translator.t(id), id).toBe(formatter.format());
+        }
+      }
+    }
   });
 
   it('every catalog has every message and every message parses', () => {
@@ -202,6 +230,9 @@ describe('i18n', () => {
             description: 'Read-only reporting',
             family: 'Purple',
             hex: '#5f3dc4',
+            outcome: 'Failed',
+            skipped: 0,
+            cancelled: 0,
           }),
         ).not.toThrow();
       }
