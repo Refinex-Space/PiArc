@@ -1478,20 +1478,21 @@
   }
 }
 
-/* Shared outer surface for navigation, conversation view and composer popups. */
-:is(.workbench-navigation, .composer, .home-greeting) .interactive-list.menu,
+/* Shared outer surface for workbench and settings popups. */
+:is(.workbench-navigation, .composer, .home-greeting, .settings-surface) .interactive-list.menu,
 .view-popover,
+.accent-palette,
 .composer-panel,
 .effort-popover,
 .terminal-snippet-preview,
-:root[data-app] .composer select::picker(select) {
+:root[data-app] :is(.composer, .settings-surface) select::picker(select) {
   box-sizing: border-box;
   border: 1px solid var(--piarc-border-subtle);
   border-radius: var(--piarc-workbench-composer-radius);
   background: var(--piarc-surface-raised);
   box-shadow: none;
 }
-:is(.workbench-navigation, .composer, .home-greeting) .interactive-list.menu {
+:is(.workbench-navigation, .composer, .home-greeting, .settings-surface) .interactive-list.menu {
   padding: var(--piarc-session-pad-xs);
 }
 .effort-popover {

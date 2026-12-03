@@ -1071,15 +1071,10 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
     --accent-palette-center;
   position-try-order: most-block-size;
   justify-self: end;
-  box-sizing: border-box;
   width: min(25rem, calc(100vw - 2 * var(--piarc-space-2)));
   max-height: min(28rem, calc(100% - 2 * var(--piarc-space-2)));
   margin: var(--piarc-space-2) 0;
   padding: var(--piarc-session-pad-md);
-  border: 1px solid var(--piarc-session-line);
-  border-radius: var(--piarc-session-radius-card);
-  box-shadow: var(--piarc-session-popover-shadow);
-  background: var(--piarc-surface-raised);
   color: var(--piarc-text-primary);
   font: var(--piarc-font-size-small) var(--piarc-font-ui);
   text-align: start;
