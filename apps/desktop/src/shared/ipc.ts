@@ -98,6 +98,7 @@ export const IPC_CHANNELS = {
   attachmentStore: 'piarc:session.attachmentStore',
   markdownImage: 'piarc:files.markdownImage',
   sessionImage: 'piarc:files.sessionImage',
+  sessionAttachmentAction: 'piarc:files.sessionAttachmentAction',
   markdownImageSettings: 'piarc:files.markdownImageSettings',
   projectFileWatch: 'piarc:files.watch',
   projectFilePreview: 'piarc:files.preview',
@@ -1150,6 +1151,13 @@ export interface PiarcApi {
    * SHA-256 in the session's blobs); with `release`, gives that URL up and resolves `''`.
    */
   sessionImage(sessionId: string, blob: string, release?: string): Promise<string>;
+  /** Acts on the window's live grant for a sent image. Only read returns a data URL. */
+  sessionAttachmentAction(
+    sessionId: string,
+    grant: string,
+    action: 'read' | 'save' | 'reveal',
+    name: string,
+  ): Promise<string>;
   markdownImageSettings(request: ImageSettingsRequest): Promise<string>;
   watchProjectFiles(sessionId: string, paths: readonly string[]): Promise<void>;
   projectFilePreview(

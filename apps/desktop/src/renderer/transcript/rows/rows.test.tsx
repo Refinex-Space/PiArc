@@ -236,7 +236,7 @@ describe('P0 row types', () => {
       c.querySelector('.visually-hidden')?.textContent,
     ]);
     expect(chips).toEqual([
-      ['shot.png2.0 KB', 'Image shot.png, 2.0 KB'],
+      [undefined, 'Image shot.png, 2.0 KB'],
       ['spec.pdf3 pages', 'PDF spec.pdf, 3 pages'],
     ]);
   });

@@ -69,3 +69,43 @@ export function languageId(lang: string | null): string | null {
 
 /** Code longer than this stays plain text: highlighting it would cost more than it helps. */
 export const HIGHLIGHT_MAX_CHARS = 100_000;
+
+// The label and a representative local file type for a fence without a filename.
+const PRESENTATIONS: Readonly<Record<string, readonly [string, string]>> = {
+  shellscript: ['Shell', 'sh'],
+  c: ['C', 'c'],
+  cpp: ['C++', 'cpp'],
+  csharp: ['C#', 'cs'],
+  css: ['CSS', 'css'],
+  diff: ['Diff', 'diff'],
+  dockerfile: ['Dockerfile', 'Dockerfile'],
+  go: ['Go', 'go'],
+  graphql: ['GraphQL', 'graphql'],
+  html: ['HTML', 'html'],
+  ini: ['INI', 'ini'],
+  java: ['Java', 'java'],
+  javascript: ['JavaScript', 'js'],
+  json: ['JSON', 'json'],
+  jsonc: ['JSONC', 'jsonc'],
+  jsx: ['JSX', 'jsx'],
+  kotlin: ['Kotlin', 'kt'],
+  lua: ['Lua', 'lua'],
+  makefile: ['Makefile', 'Makefile'],
+  powershell: ['PowerShell', 'ps1'],
+  python: ['Python', 'py'],
+  ruby: ['Ruby', 'rb'],
+  rust: ['Rust', 'rs'],
+  scss: ['SCSS', 'scss'],
+  sql: ['SQL', 'sql'],
+  swift: ['Swift', 'swift'],
+  toml: ['TOML', 'toml'],
+  tsx: ['TSX', 'tsx'],
+  typescript: ['TypeScript', 'ts'],
+  xml: ['XML', 'xml'],
+  yaml: ['YAML', 'yaml'],
+};
+
+export function fencePresentation(lang: string | null) {
+  const id = languageId(lang);
+  return id ? PRESENTATIONS[id] : undefined;
+}

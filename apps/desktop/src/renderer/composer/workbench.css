@@ -430,6 +430,12 @@
   opacity: 0;
   transition: opacity var(--piarc-motion-fast) var(--piarc-motion-curve-snap);
 }
+.composer-attachments .is-image > .attachment-remove {
+  top: var(--piarc-space-1);
+  right: var(--piarc-space-1);
+  border: 1px solid var(--piarc-border-subtle);
+  box-shadow: none;
+}
 .attachment-chip:hover > .attachment-remove,
 .attachment-remove:focus-visible {
   opacity: 1;

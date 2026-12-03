@@ -44,6 +44,8 @@ test('local image fits the owning window, zooms at the pointer, pans and rotates
     canvas = dialog.getByTestId('media-canvas'),
     stage = dialog.getByTestId('media-stage');
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.md-media-toolbar')).toHaveCSS('box-shadow', 'none');
+  await expect(dialog.locator('.md-media-toolbar')).toHaveCSS('border-top-width', '1px');
   await expect(canvas).toBeFocused();
   await expect
     .poll(() => stage.evaluate((el) => Number((el as HTMLElement).dataset.zoom)))

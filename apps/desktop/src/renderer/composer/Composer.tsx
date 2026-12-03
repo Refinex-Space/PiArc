@@ -796,9 +796,14 @@ export function Composer({
   useEffect(
     () =>
       sessionId
-        ? onFileAttachment(sessionId, (paths) => {
-            if (viewRef.current)
-              insertFileMentions(viewRef.current, paths, latest.current.fileScope);
+        ? onFileAttachment(sessionId, (value) => {
+            const view = viewRef.current;
+            if (!view) return;
+            if (value instanceof File) {
+              predictionRef.current.invalidate();
+              addFilesRef.current([value]);
+              view.focus();
+            } else insertFileMentions(view, value, latest.current.fileScope);
           })
         : undefined,
     [sessionId],
@@ -1299,15 +1304,15 @@ export function Composer({
                 data-testid="pending-attachment"
                 data-kind={attachment.kind}
               >
-                {attachment.kind === 'image' ? <AttachmentImage attachment={attachment} /> : null}
-                <span className="attachment-chip-text">
-                  <span className="attachment-chip-name" title={attachment.name}>
-                    {attachment.name}
+                {attachment.kind === 'image' ? (
+                  <AttachmentImage attachment={attachment} />
+                ) : (
+                  <span className="attachment-chip-text">
+                    <span className="attachment-chip-name" title={attachment.name}>
+                      {attachment.name}
+                    </span>
                   </span>
-                  {attachment.kind === 'image' ? (
-                    <span className="attachment-chip-size">{formatSize(attachment.size)}</span>
-                  ) : null}
-                </span>
+                )}
                 <button
                   type="button"
                   className="attachment-remove"

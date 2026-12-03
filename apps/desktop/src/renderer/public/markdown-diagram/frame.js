@@ -30,6 +30,8 @@ async function draw(event) {
       maxEdges: 500,
       theme: message.dark ? 'dark' : 'neutral',
       htmlLabels: false,
+      // Mermaid centers a circle's label group at x=0. SVG text needs the same anchor.
+      themeCSS: '.mindmap-node > circle.label-container + .label text { text-anchor: middle; }',
       fontFamily: 'system-ui, sans-serif',
     });
     const { svg } = await engine.render('figure' + String(message.id), message.source);

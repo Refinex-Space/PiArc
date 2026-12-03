@@ -3,7 +3,7 @@
 // placeholder; once complete the head offers the source, copying, downloading as SVG or PNG, and
 // the image opens in the media viewer. A diagram that cannot be drawn shows its source with the
 // reason and a button that asks the model to fix it.
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
 import { useT } from '../../app/app-context.js';
@@ -20,7 +20,7 @@ import {
   PreviewGlyph,
   WarningGlyph,
 } from '../../shell/icons.js';
-import { CodeBlock } from '../highlight/CodeBlock.js';
+import { ReplyCodeBody, ReplyCodeTitle } from '../highlight/ReplyCodeFrame.js';
 import { useRowCommitted } from '../rows/list-actions.js';
 import { COPIED_MS, CopyIconButton } from '../rows/parts.js';
 import { useTranscriptView } from '../services.js';
@@ -145,15 +145,13 @@ export const ChatDiagram = memo(function ChatDiagram({
       aria-label={t('transcript.diagram.label')}
       aria-busy={state === 'drawing'}
     >
-      <div className="md-diagram-head">
-        <span className="md-diagram-lang" aria-hidden="true">
-          {lang}
-        </span>
+      <div className="reply-code-head">
+        <ReplyCodeTitle label={t('transcript.diagram.label')} iconFile="diagram.mmd" />
         {complete ? (
           <span className="md-diagram-tools">
             {image === undefined ? null : (
               <IconButton
-                size="xs"
+                size="sm"
                 label={t(
                   shown === 'preview' ? 'transcript.diagram.source' : 'transcript.diagram.preview',
                 )}
@@ -167,20 +165,20 @@ export const ChatDiagram = memo(function ChatDiagram({
               </IconButton>
             )}
             <CopyIconButton
+              size="sm"
               label={t('transcript.diagram.copy')}
               text={() => source}
               testId="diagram-copy"
             />
             {image === undefined ? null : (
               <IconButton
-                size="xs"
+                size="sm"
                 label={saved ? t('transcript.diagram.saved') : t('transcript.diagram.download')}
                 aria-haspopup="menu"
                 aria-expanded={menu.open !== null}
                 data-testid="diagram-download"
                 onClick={(event) => {
-                  const box = event.currentTarget.getBoundingClientRect();
-                  menu.openAt(box.left, box.bottom + 4, event.currentTarget);
+                  menu.openBelowEnd(event.currentTarget);
                 }}
               >
                 {saved ? <CheckGlyph /> : <DownloadGlyph />}
@@ -188,7 +186,7 @@ export const ChatDiagram = memo(function ChatDiagram({
             )}
             {failed === undefined || actions.prompt === undefined ? null : (
               <IconButton
-                size="xs"
+                size="sm"
                 className="md-diagram-fix"
                 label={t('transcript.diagram.fix')}
                 data-testid="diagram-fix"
@@ -215,7 +213,17 @@ export const ChatDiagram = memo(function ChatDiagram({
         </p>
       )}
       {image !== undefined && shown === 'preview' ? (
-        <div className="md-diagram-body">
+        <div
+          className="md-diagram-body"
+          style={
+            image.size
+              ? ({
+                  '--diagram-width': String(image.size.width) + 'px',
+                  '--diagram-ratio': image.size.width / image.size.height,
+                } as CSSProperties)
+              : undefined
+          }
+        >
           <MediaTrigger
             src={image.url}
             natural={image.size}
@@ -224,7 +232,17 @@ export const ChatDiagram = memo(function ChatDiagram({
           />
         </div>
       ) : image !== undefined || failed !== undefined ? (
-        <CodeBlock lang={lang} code={source} complete />
+        <div
+          className="md-diagram-source"
+          data-testid="code-block"
+          data-language={lang}
+          data-highlight="plain"
+          data-complete="true"
+        >
+          <ReplyCodeBody label={t('transcript.diagram.source')} code={source} numbered>
+            {source}
+          </ReplyCodeBody>
+        </div>
       ) : (
         <div className="md-diagram-placeholder">
           <span className="visually-hidden">{t('transcript.diagram.drawing')}</span>
@@ -233,29 +251,31 @@ export const ChatDiagram = memo(function ChatDiagram({
       {/* Outside the row: the transcript scrolls and moves its rows, the menu stays put. */}
       {menu.open &&
         createPortal(
-          <MenuPopup
-            at={menu.open}
-            label={t('transcript.diagram.download')}
-            onClose={menu.close}
-            items={[
-              {
-                id: 'svg',
-                label: t('transcript.diagram.downloadSvg'),
-                testId: 'diagram-download-svg',
-                run: () => {
-                  void save('svg');
+          <div className="md-diagram-download-menu">
+            <MenuPopup
+              at={menu.open}
+              label={t('transcript.diagram.download')}
+              onClose={menu.close}
+              items={[
+                {
+                  id: 'svg',
+                  label: t('transcript.diagram.downloadSvg'),
+                  testId: 'diagram-download-svg',
+                  run: () => {
+                    void save('svg');
+                  },
                 },
-              },
-              {
-                id: 'png',
-                label: t('transcript.diagram.downloadPng'),
-                testId: 'diagram-download-png',
-                run: () => {
-                  void save('png');
+                {
+                  id: 'png',
+                  label: t('transcript.diagram.downloadPng'),
+                  testId: 'diagram-download-png',
+                  run: () => {
+                    void save('png');
+                  },
                 },
-              },
-            ]}
-          />,
+              ]}
+            />
+          </div>,
           doc.body,
         )}
     </figure>

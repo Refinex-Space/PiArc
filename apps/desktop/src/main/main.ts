@@ -586,7 +586,7 @@ function start(dirs: DataDirs): void {
     registerMarkdownImageHandlers(registerHandler, core.runtime, terminalOwners, () =>
       appShell.t(),
     );
-    registerSessionImageHandlers(registerHandler, dirs.data);
+    registerSessionImageHandlers(registerHandler, dirs.data, () => appShell.t());
     registerProjectFileHandlers(registerHandler, core.runtime, terminalOwners, (child) =>
       toolWindows?.fileOwner(child),
     );

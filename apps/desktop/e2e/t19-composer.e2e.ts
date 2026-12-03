@@ -2,11 +2,13 @@
 // (ignore files honored, chips kept apart from the text the model reads), the `/` palette with
 // fuzzy filtering, the input method guard, image and PDF attachments by drop and paste (and the
 // limits), and steering, queueing, editing and deleting queued inputs, and stopping a turn.
+import { createHash } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { CDPSession, Page } from '@playwright/test';
 
+import { withSavedClipboard } from './transcript.js';
 import { expect, makeWorkspace, openFolder, test } from './sessions.js';
 import {
   idle,
@@ -124,7 +126,18 @@ test('the first prompt preserves mentions and attachments through trust and uses
   );
   await page.keyboard.press('Enter');
   await page.getByTestId('composer-file-input').setInputFiles(path.join(FIXTURES, 'pixel.png'));
-  await expect(page.getByTestId('pending-attachment')).toContainText('pixel.png');
+  const pending = page.getByTestId('pending-attachment');
+  await expect(pending.getByRole('img', { name: 'pixel.png' })).toBeVisible();
+  await expect(pending.locator('.attachment-chip-text')).toHaveCount(0);
+  const thumbnail = await pending.boundingBox();
+  if (!thumbnail) throw new Error('Missing image thumbnail');
+  expect(Math.abs(thumbnail.width - thumbnail.height)).toBeLessThan(1);
+  await pending
+    .getByRole('button', { name: /pixel.png/u })
+    .first()
+    .click();
+  await expect(page.getByTestId('markdown-image-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: info.outputPath('first-prompt.png') });
   await page.getByTestId('home-start').click();
   await expect(page.getByTestId('trust-dialog')).toBeVisible();
@@ -136,9 +149,9 @@ test('the first prompt preserves mentions and attachments through trust and uses
     'src/main.ts',
     { timeout: 30_000 },
   );
-  await expect(page.getByTestId('user-row').getByTestId('attachment-chip')).toContainText(
-    'pixel.png',
-  );
+  const sent = page.getByTestId('user-row').getByTestId('attachment-chip');
+  await expect(sent.getByRole('img', { name: 'pixel.png' })).toBeVisible();
+  await expect(sent.locator('.attachment-chip-text')).toHaveCount(0);
   await expect(page.getByTestId('permission-mode')).toHaveText(/Plan|计划/u);
   await expect
     .poll(async () =>
@@ -405,4 +418,111 @@ test('Esc stops the running turn', async ({ app, page, workspaces }) => {
   await page.keyboard.press('Escape');
   await idle(page);
   await expect(page.getByTestId('agent-message').first()).toHaveClass(/is-interrupted/u);
+});
+
+test('sent image actions open a read-only tab, attach to the draft, copy pixels, reveal and save the original', async ({
+  app,
+  page,
+  workspaces,
+  userDataDir,
+}, info) => {
+  const { id } = await openSession(app, page, workspaces, 'sent media', 't19-input', 'First');
+  await idle(page);
+  const original = await readFile(path.join(FIXTURES, 'pixel.png'));
+  await page.getByTestId('composer-file-input').setInputFiles(path.join(FIXTURES, 'pixel.png'));
+  await send(page, 'Here is the image');
+  await idle(page);
+  const chip = page.getByTestId('user-row').getByTestId('attachment-chip').last();
+  const open = async () => {
+    await chip.locator('img').click({ button: 'right' });
+    await expect(page.getByTestId('menu-image-tab')).toBeVisible();
+  };
+  await expect(chip.locator('img')).toHaveAttribute('src', /^piarc-document:\/\/session-images\//u);
+  await chip.locator('button').focus();
+  await expect(chip.locator('button')).toBeFocused();
+  await chip.locator('button').press('Shift+F10');
+  const menu = page.getByRole('menu', { name: 'pixel.png' });
+  await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  await expect(menu).toHaveCSS('box-shadow', 'none');
+  await expect(menu).toHaveCSS('border-top-width', '1px');
+  await page.screenshot({ path: info.outputPath('sent-image-menu.png') });
+  await page.keyboard.press('Escape');
+  await expect(chip.locator('button')).toBeFocused();
+  await page.getByTestId('composer-input').fill('Keep this draft');
+  await open();
+  await page.getByTestId('menu-image-attach').click();
+  await expect(page.getByTestId('pending-attachment').locator('img')).toHaveAttribute(
+    'alt',
+    'pixel.png',
+  );
+  await expect(page.getByTestId('composer-input')).toHaveText('Keep this draft');
+  await expect(page.getByTestId('user-message')).toHaveCount(2);
+  await withSavedClipboard(app, async () => {
+    await app.evaluate(({ clipboard }) => {
+      clipboard.clear();
+    });
+    await open();
+    await page.getByTestId('menu-image-copy').click();
+    await expect
+      .poll(() =>
+        app.evaluate(async ({ clipboard }) => {
+          const image = (await clipboard.read()).find((item) => item.types.includes('image/png'));
+          if (!image) return null;
+          const view = new DataView(await (await image.getType('image/png')).arrayBuffer());
+          return { width: view.getUint32(16), height: view.getUint32(20) };
+        }),
+      )
+      .toEqual({ width: 1, height: 1 });
+  });
+  const target = path.join(userDataDir, 'saved copy.png');
+  await app.evaluate(({ dialog, shell }, dest) => {
+    dialog.showSaveDialog = () => Promise.resolve({ canceled: false, filePath: dest });
+    shell.showItemInFolder = (file: string) => {
+      (globalThis as { __revealedAttachment?: string }).__revealedAttachment = file;
+    };
+  }, target);
+  await open();
+  await page.getByTestId('menu-image-reveal').click();
+  const blob = createHash('sha256').update(original).digest('hex') + '.png';
+  await expect
+    .poll(() =>
+      app.evaluate(() => (globalThis as { __revealedAttachment?: string }).__revealedAttachment),
+    )
+    .toBe(path.join(userDataDir, 'sessions', id, 'attachments', blob));
+  await open();
+  await page.getByTestId('menu-image-save').click();
+  await expect
+    .poll(() =>
+      readFile(target).then(
+        (bytes) => bytes.equals(original),
+        () => false,
+      ),
+    )
+    .toBe(true);
+  const url = await chip.locator('img').getAttribute('src');
+  expect(
+    await page.evaluate(async (grant) => {
+      try {
+        await window.piarc.sessionAttachmentAction(
+          'another-session',
+          grant ?? '',
+          'read',
+          'pixel.png',
+        );
+        return true;
+      } catch {
+        return false;
+      }
+    }, url),
+  ).toBe(false);
+  await open();
+  await page.getByTestId('menu-image-tab').click();
+  const tab = page.getByRole('tab', { name: 'pixel.png', exact: true });
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('file-attachment-view').locator('img')).toHaveJSProperty(
+    'naturalWidth',
+    1,
+  );
+  await tab.press('Delete');
+  await expect(tab).toHaveCount(0);
 });

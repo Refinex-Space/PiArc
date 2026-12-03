@@ -156,3 +156,39 @@ test('a table copies and exports its entire grid independently of other reply co
     `\uFEFFProject,Detail\r\nSpring,"中文, ""CSV"""\r\nOther,'=1+2\r\n`,
   );
 });
+
+test('a reply code card keeps line numbers and emphasis out of copied code and plain text art', async ({
+  app,
+  page,
+}) => {
+  const source = [
+    'export function greeting(name: string) {',
+    '',
+    '  return "Hello, " + name;',
+    '}',
+  ].join('\n');
+  const art = ['  /\\_/\\', ' ( o.o )', '  > ^ <'].join('\n');
+  const id = await addMessage(
+    page,
+    ['~~~ts title="greeting.ts" {2-3}', source, '~~~', '', '~~~text', art, '~~~'].join('\n'),
+  );
+  await settled(page, id);
+  const cards = page.locator(`[data-row-id="${id}"] .reply-code`);
+  const code = cards.first();
+  await expect(code).toHaveAttribute('data-highlight', 'highlighted');
+  await expect(code.locator('.reply-code-title')).toHaveText('greeting.ts');
+  await expect(code.locator('.reply-code-gutter')).toHaveAttribute('data-lines', '1\n2\n3\n4');
+  await expect(code.locator('.reply-code-emphasis')).toHaveCount(1);
+  expect(await code.locator('pre').textContent()).toBe(source);
+  const text = cards.last();
+  await expect(text.locator('.reply-code-title')).toHaveText('Plain text');
+  await expect(text.locator('.reply-code-gutter')).toHaveCount(0);
+  expect(await text.locator('code').textContent()).toBe(art);
+  await withSavedClipboard(app, async () => {
+    await code.getByRole('button', { name: 'Copy code' }).click();
+    await expect.poll(() => readClipboard(app)).toBe(source);
+    await expect(code.getByTestId('code-copy')).toHaveAttribute('data-copied', 'true');
+    await text.getByRole('button', { name: 'Copy code' }).click();
+    await expect.poll(() => readClipboard(app)).toBe(art);
+  });
+});

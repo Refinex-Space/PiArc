@@ -1123,42 +1123,51 @@
    drawn image centred below; while the fence streams or the image draws, a quiet placeholder. */
 .row-agent .md .md-diagram {
   margin: var(--md-flow) 0 0;
-  border-radius: var(--piarc-session-radius);
-  box-shadow: inset 0 0 0 1px var(--piarc-session-line);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: calc(var(--piarc-session-radius-card) + var(--piarc-space-1));
+  background: var(--piarc-workbench-canvas);
   overflow: hidden;
-}
-
-.md-diagram-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--piarc-space-2);
-  min-height: var(--piarc-session-row);
-  padding: var(--piarc-space-1) var(--piarc-space-1) 0 calc(10px + 1ch);
-}
-
-.md-diagram-lang {
-  color: var(--piarc-text-secondary);
-  font-size: var(--piarc-session-caption);
-  line-height: var(--piarc-session-caption-line);
-  user-select: none;
 }
 
 .md-diagram-tools {
   display: inline-flex;
+  flex: none;
   align-items: center;
-  gap: 2px;
+  gap: var(--piarc-space-1);
+  margin-inline-start: auto;
+}
+.reply-code-head .md-diagram-tools .icon-button {
+  margin: 0;
+}
+:is(.md-diagram-download-menu, .sent-image-menu) .interactive-list.menu {
+  border: 1px solid var(--piarc-border-subtle);
+  border-radius: var(--piarc-session-radius-card);
+  box-shadow: none;
 }
 
+.sent-image-menu .interactive-list.menu {
+  padding: var(--piarc-session-pad-xs);
+  min-width: min(12rem, calc(100vw - 2 * var(--menu-edge)));
+}
 .md-diagram-tools > .md-diagram-fix {
   color: var(--piarc-text-accent);
 }
 
 .md-diagram-body {
-  display: flex;
-  justify-content: center;
-  padding: var(--piarc-session-pad-sm) var(--piarc-session-pad-lg) var(--piarc-session-pad-lg);
-  overflow-x: auto;
+  padding: var(--piarc-space-2) var(--piarc-session-pad-lg) var(--piarc-session-pad-lg);
+}
+/* Size the box to the drawn SVG, so a wide mind map does not keep its native height
+   after the conversation column has reduced its width. */
+.md-diagram-body .md-chart-thumb {
+  width: min(100%, var(--diagram-width, 100%), calc(min(54vh, 28rem) * var(--diagram-ratio, 1)));
+}
+.md-diagram-body .md-media-photo-button,
+.md-diagram-body .md-media-photo-button > img {
+  width: 100%;
+  height: auto;
+}
+.md-diagram-body .md-media-photo-button > img {
+  aspect-ratio: var(--diagram-ratio, auto);
 }
 
 .md-diagram-placeholder {
@@ -1188,16 +1197,8 @@
   color: var(--piarc-text-warning);
 }
 
-/* The source inside the box: the box is its frame, the head its language and copy. */
-.row-agent .md .md-diagram .md-code {
-  margin-top: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.md-diagram .md-code-lang,
-.md-diagram .md-code-rail {
-  display: none;
+.md-diagram-source {
+  margin: 0;
 }
 
 @media (forced-colors: active) {
@@ -1226,6 +1227,97 @@
   padding-top: var(--piarc-space-1);
 }
 
+/* Reply code shares one quiet surface with its caption. Scrolling belongs to the body so
+   a long line or a tall snippet never moves the language label or copy action. */
+.row-agent .md .reply-code {
+  border: 1px solid var(--piarc-session-line);
+  border-radius: calc(var(--piarc-session-radius-card) + var(--piarc-space-1));
+  background: var(--piarc-workbench-canvas);
+  box-shadow: none;
+}
+
+.reply-code-head {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  min-height: var(--piarc-session-composer-row);
+  padding: var(--piarc-space-2) var(--piarc-session-pad-lg) var(--piarc-space-1);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-footnote-line);
+  user-select: none;
+}
+
+.reply-code-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reply-code-type {
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.reply-code-type :is(svg, img) {
+  display: block;
+  width: var(--piarc-session-icon);
+  height: var(--piarc-session-icon);
+}
+.reply-code-head .icon-button {
+  margin-inline-start: auto;
+}
+
+.row-agent .md pre.reply-code-pre {
+  margin: 0;
+  max-block-size: min(60vh, 32rem);
+  overflow: auto;
+  padding: 0 0 var(--piarc-session-pad-md);
+  font: var(--piarc-session-code) / calc(var(--piarc-session-code-line) + var(--piarc-space-1))
+    var(--piarc-font-mono);
+  tab-size: 4;
+}
+.reply-code-sheet {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  min-height: 1lh;
+  padding-inline: var(--piarc-session-pad-lg);
+}
+.reply-code-sheet code {
+  font: inherit;
+  white-space: pre;
+}
+.reply-code-gutter {
+  flex: none;
+  min-width: 2ch;
+  margin-inline-end: var(--piarc-session-pad-md);
+  color: var(--piarc-text-secondary);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+  user-select: none;
+  pointer-events: none;
+}
+.reply-code-gutter::before {
+  content: attr(data-lines) / '';
+}
+.reply-code-emphasis {
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0;
+  background: var(--piarc-workbench-card);
+  pointer-events: none;
+}
+@media (forced-colors: active) {
+  .reply-code-emphasis {
+    border-inline-start: 2px solid Highlight;
+  }
+}
+
 .row-agent .md :is(.markdown-display-math) {
   display: block;
   margin-top: var(--md-flow);
@@ -1240,12 +1332,12 @@
 }
 
 /* Scrollbars inside tables and code: thin pills that do not crowd the text. */
-.row-agent .md :is(.md-table-wrap, .md-code pre)::-webkit-scrollbar {
+.row-agent .md :is(.md-table-wrap, .md-code pre, .reply-code-pre)::-webkit-scrollbar {
   height: var(--piarc-space-2);
   width: var(--piarc-space-2);
 }
 
-.row-agent .md :is(.md-table-wrap, .md-code pre)::-webkit-scrollbar-thumb {
+.row-agent .md :is(.md-table-wrap, .md-code pre, .reply-code-pre)::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
   border-radius: var(--piarc-radius-pill);
   background: var(--piarc-border-strong) padding-box;
@@ -3186,11 +3278,38 @@
   margin-inline-start: var(--piarc-space-1);
 }
 
-.attachment-preview img {
-  width: calc(2 * var(--piarc-workbench-composer-height));
-  height: var(--piarc-workbench-composer-height);
-  object-fit: contain;
-  border-radius: var(--piarc-session-radius);
+/* The image is the attachment; the remove control can extend beyond the thumbnail. */
+:is(.attachment-chips, .composer-attachments) > .attachment-chip.is-image {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: min(5rem, 100%);
+  height: auto;
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius-card);
+  background: var(--piarc-workbench-card);
+  box-shadow: none;
+}
+.attachment-preview,
+.attachment-preview :is(.md-media-thumb, .md-media-photo-button) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  border-radius: inherit;
+}
+.attachment-preview {
+  border-radius: calc(var(--piarc-session-radius-card) - 1px);
+  overflow: hidden;
+}
+.attachment-preview .md-media-photo-button > img {
+  width: 100%;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
 }
 .attachment-preview .md-media-expand {
   display: none;
@@ -3361,4 +3480,17 @@
 .preparation-distribution dl,
 .preparation-distribution p {
   margin: var(--piarc-space-2) 0 0;
+}
+
+.files-attachment-view {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-height: 0;
+  padding: var(--piarc-session-pad-md);
+  box-sizing: border-box;
+}
+.files-attachment-view img {
+  max-height: 70vh;
+  object-fit: contain;
 }

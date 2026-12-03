@@ -36,6 +36,40 @@ export function isMarkedToken(token: Token): token is MarkedToken {
   return MARKED_TYPES.has(token.type);
 }
 
+/** Fence annotations are display data. Ranges stay intervals, even when an endpoint is huge. */
+function codeInfo(
+  raw = '',
+): Pick<Extract<Block, { kind: 'code' }>, 'lang' | 'filename' | 'emphasis'> {
+  const info = raw.trim();
+  const language = /^[^\s{]+/u.exec(info)?.[0] ?? '';
+  const meta = info.slice(language.length, language.length + 1024);
+  let filename: string | undefined;
+  const emphasis: [number, number][] = [];
+  const fields =
+    /(?:^|\s)(?:(?:title|filename)=(?:"([^"]+)"|'([^']+)'|([^\s"']+))|\{(\d+(?:-\d+)?(?:\s*,\s*\d+(?:-\d+)?)*)\})(?=\s|$)/gu;
+  for (const match of meta.matchAll(fields)) {
+    const name = match[1] ?? match[2] ?? match[3];
+    if (name !== undefined) filename ??= decodeCharacterReferences(name);
+    for (const part of match[4]?.split(',') ?? []) {
+      const [from, to = from] = part.split('-').map(Number);
+      if (
+        from !== undefined &&
+        to !== undefined &&
+        from >= 1 &&
+        to >= from &&
+        Number.isSafeInteger(to)
+      ) {
+        emphasis.push([from, to]);
+      }
+    }
+  }
+  return {
+    lang: language ? decodeCharacterReferences(language) : null,
+    ...(filename ? { filename } : {}),
+    ...(emphasis.length ? { emphasis } : {}),
+  };
+}
+
 /** Converts tokens to blocks; `isIncomplete` names the code token whose fence is still open. */
 export interface ConvertOptions {
   readonly documentSpan?: (token: Token) => Span | undefined;
@@ -161,10 +195,9 @@ function toBlock(token: Token, options: ConvertOptions): Block | null {
     case 'heading':
       return { kind: 'heading', level: token.depth, spans: spans(token.tokens, options) };
     case 'code': {
-      const info = token.lang?.trim().split(/\s+/u)[0] ?? '';
       return {
         kind: 'code',
-        lang: info === '' ? null : decodeCharacterReferences(info),
+        ...codeInfo(token.lang),
         text: token.text,
         complete: !(options.isIncomplete?.(token) ?? false),
       };

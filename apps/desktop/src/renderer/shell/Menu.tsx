@@ -330,7 +330,10 @@ export function MenuPopup({
         break;
       case 'Escape':
         if (child) closeChild();
-        else onClose();
+        else {
+          onClose();
+          if (!branch && at.anchor?.isConnected) at.anchor.focus({ preventScroll: true });
+        }
         break;
       case 'Tab':
         dismiss();

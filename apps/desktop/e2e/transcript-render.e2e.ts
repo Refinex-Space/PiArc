@@ -171,3 +171,75 @@ test('long reply tables scroll inside the card and keep aligned headers visible'
   ).toBeLessThan(2);
   await expect(card.getByRole('cell', { name: 'Module 40' })).toBeInViewport();
 });
+
+test('a wide Mermaid diagram fits its image ratio and shares one header with its source', async ({
+  page,
+}) => {
+  const source =
+    'flowchart LR\n' +
+    Array.from({ length: 16 }, (_, i) => `n${String(i)}[Module ${String(i)}]`).join(' --> ');
+  const id = await addMessage(page, '~~~mermaid\n' + source + '\n~~~');
+  const diagram = page.locator(`[data-row-id="${id}"] .md-diagram`);
+  await expect(diagram).toHaveAttribute('data-state', 'drawn', { timeout: 20_000 });
+  const image = diagram.locator('.md-diagram-body img');
+  const error = await image.evaluate((el) => {
+    const r = el.getBoundingClientRect(),
+      w = Number(el.getAttribute('width')),
+      h = Number(el.getAttribute('height'));
+    return Math.abs(r.height - (r.width * h) / w);
+  });
+  expect(error).toBeLessThan(1.5);
+  await diagram.getByTestId('diagram-toggle').click();
+  const pre = diagram.locator('pre');
+  await expect(pre).toBeVisible();
+  expect(await pre.textContent()).toBe(source);
+  await expect(diagram.getByRole('button', { name: /Copy/u })).toHaveCount(1);
+});
+
+test('the label of a round mind map root is centered in the exported image', async ({ page }) => {
+  const id = await addMessage(page, '~~~mermaid\nmindmap\n  root((Spring Core))\n~~~');
+  const img = page.locator(`[data-row-id="${id}"] .md-diagram-body img`);
+  await expect(img).toBeVisible();
+  // Sample the actual rendered pixels on the middle band of the circle. Its text is
+  // darker than the solid neutral fill; the outside of the circle is transparent.
+  const centerError = await img.evaluate(async (el: HTMLImageElement) => {
+    await el.decode();
+    const svg = new DOMParser().parseFromString(
+      decodeURIComponent(el.src.slice(el.src.indexOf(',') + 1)),
+      'image/svg+xml',
+    );
+    const node = svg.querySelector('.section-root');
+    const circle = node?.querySelector('circle');
+    const move = /translate\(([^, ]+)[, ]+([^)]+)\)/u.exec(node?.getAttribute('transform') ?? '');
+    const view = svg.documentElement.getAttribute('viewBox')?.split(/\s+/u).map(Number);
+    if (!move || !circle || !view) throw new Error('Missing diagram geometry');
+    const radius = Number(circle.getAttribute('r'));
+    const cx = Number(move[1]) - Number(view[0]),
+      cy = Number(move[2]) - Number(view[1]);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(Number(view[2]));
+    canvas.height = Math.ceil(Number(view[3]));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('No drawing context');
+    ctx.drawImage(el, 0, 0, Number(view[2]), Number(view[3]));
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    let min = Infinity,
+      max = -Infinity;
+    for (
+      let y = Math.max(0, Math.floor(cy - radius / 2));
+      y < Math.min(canvas.height, cy + radius / 2);
+      y++
+    ) {
+      for (let x = 0; x < canvas.width; x++) {
+        const i = (y * canvas.width + x) * 4;
+        if ((pixels[i + 3] ?? 0) > 200 && (pixels[i] ?? 255) < 90) {
+          min = Math.min(min, x);
+          max = Math.max(max, x);
+        }
+      }
+    }
+    if (!Number.isFinite(min)) throw new Error('No label pixels');
+    return Math.abs((min + max) / 2 - cx);
+  });
+  expect(centerError).toBeLessThan(3);
+});

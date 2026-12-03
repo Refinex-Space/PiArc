@@ -30,12 +30,12 @@ interface ExportSavePort {
     sender: WebContents,
     title: string,
     name: string,
-    kind: ImageKind | 'csv',
+    kind: ImageKind | 'jpg' | 'gif' | 'webp' | 'csv',
   ): Promise<string | null>;
 }
 
 /** The Electron save dialog, starting in the Downloads folder. */
-const electronExportSavePort: ExportSavePort = {
+export const electronExportSavePort: ExportSavePort = {
   async choosePath(sender, title, name, kind) {
     const window = BrowserWindow.fromWebContents(sender);
     const options = {
@@ -90,7 +90,7 @@ export function imageExport(value: unknown): ImageExport {
 }
 
 /** Writes `bytes` to `destination` through a temporary file next to it. */
-async function writeAtomically(destination: string, bytes: Uint8Array): Promise<void> {
+export async function writeAtomically(destination: string, bytes: Uint8Array): Promise<void> {
   const staging = path.join(path.dirname(destination), `.piarc-export-${randomUUID()}`);
   const handle = await open(staging, 'wx', 0o644);
   try {

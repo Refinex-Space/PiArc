@@ -208,27 +208,27 @@ function ImageSpan({ span }: { readonly span: Extract<Span, { kind: 'image' }> }
 function Blocks({
   blocks,
   tight = false,
-  replyTables,
+  reply,
 }: {
   blocks: readonly Block[];
   tight?: boolean;
-  replyTables: boolean;
+  reply: boolean;
 }): ReactNode {
   return blocks.map((block, index) =>
     tight && block.kind === 'paragraph' ? (
       <Spans key={index} spans={block.spans} />
     ) : (
-      <BlockView key={index} block={block} replyTables={replyTables} />
+      <BlockView key={index} block={block} reply={reply} />
     ),
   );
 }
 
 const BlockView = memo(function BlockView({
   block,
-  replyTables,
+  reply,
 }: {
   block: Block;
-  replyTables: boolean;
+  reply: boolean;
 }): ReactNode {
   const t = useT(),
     document = useContext(DocumentElements);
@@ -270,9 +270,18 @@ const BlockView = memo(function BlockView({
         ) : block.complete ? (
           <MarkdownMath source={block.text} inline={false} />
         ) : (
-          <CodeBlock lang={block.lang} code={block.text} complete={false} />
+          <CodeBlock lang={block.lang} code={block.text} complete={false} reply={reply} />
         );
-      return <CodeBlock lang={block.lang} code={block.text} complete={block.complete} />;
+      return (
+        <CodeBlock
+          lang={block.lang}
+          code={block.text}
+          complete={block.complete}
+          reply={reply}
+          filename={block.filename}
+          emphasis={block.emphasis}
+        />
+      );
     case 'list': {
       const items = block.items.map((item, index) => (
         <li key={index} className={item.checked === null ? undefined : 'md-task'}>
@@ -289,7 +298,7 @@ const BlockView = memo(function BlockView({
               )}
             />
           )}
-          <Blocks blocks={item.blocks} tight={!block.loose} replyTables={replyTables} />
+          <Blocks blocks={item.blocks} tight={!block.loose} reply={reply} />
         </li>
       ));
       const className = block.loose ? 'md-list md-loose' : 'md-list';
@@ -304,7 +313,7 @@ const BlockView = memo(function BlockView({
     case 'blockquote':
       return (
         <blockquote>
-          <Blocks blocks={block.blocks} replyTables={replyTables} />
+          <Blocks blocks={block.blocks} reply={reply} />
         </blockquote>
       );
     case 'table': {
@@ -332,7 +341,7 @@ const BlockView = memo(function BlockView({
           </tbody>
         </table>
       );
-      if (replyTables) return <ReplyTable block={block}>{table}</ReplyTable>;
+      if (reply) return <ReplyTable block={block}>{table}</ReplyTable>;
       return (
         <div
           className="md-table-wrap"
@@ -363,14 +372,14 @@ function alignClass(align: Align | undefined): string | undefined {
 /** A message's blocks. */
 export const MarkdownView = memo(function MarkdownView({
   blocks,
-  replyTables = false,
+  reply = false,
 }: {
   blocks: readonly Block[];
-  replyTables?: boolean;
+  reply?: boolean;
 }) {
   return (
     <div className="md">
-      <Blocks blocks={blocks} replyTables={replyTables} />
+      <Blocks blocks={blocks} reply={reply} />
     </div>
   );
 });

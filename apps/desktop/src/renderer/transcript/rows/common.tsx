@@ -186,14 +186,16 @@ export function AttachmentChips({
                 <FileGlyph size={20} />
               </span>
             )}
-            <span className="attachment-chip-text" aria-hidden="true">
-              <span className="attachment-chip-name">{attachment.name}</span>
-              <span className="attachment-chip-size">
-                {attachment.kind === 'pdf'
-                  ? t('transcript.attachment.pages', { pages: attachment.pageCount ?? 0 })
-                  : formatSize(attachment.size)}
+            {attachment.kind !== 'image' && (
+              <span className="attachment-chip-text" aria-hidden="true">
+                <span className="attachment-chip-name">{attachment.name}</span>
+                <span className="attachment-chip-size">
+                  {attachment.kind === 'pdf'
+                    ? t('transcript.attachment.pages', { pages: attachment.pageCount ?? 0 })
+                    : formatSize(attachment.size)}
+                </span>
               </span>
-            </span>
+            )}
             <span className="visually-hidden">
               {attachment.kind === 'pdf'
                 ? t('transcript.attachment.pdf', {

@@ -136,6 +136,7 @@ const PIARC_API_SNAPSHOT = [
   'searchFiles',
   'searchSessions',
   'selectEnvironment',
+  'sessionAttachmentAction',
   'sessionChanges',
   'sessionImage',
   'sessionModels',

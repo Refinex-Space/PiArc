@@ -6,6 +6,7 @@ import { memo, useEffect, useState } from 'react';
 import { useRowCommitted } from '../rows/list-actions.js';
 import { useTranscriptServices } from '../services.js';
 import { useDarkScheme } from '../use-color-scheme.js';
+import { ReplyCodeFrame } from './ReplyCodeFrame.js';
 import { HighlightClient } from './highlight-client.js';
 import type { HighlightLines, HighlightToken } from './protocol.js';
 import { revealBidi } from '../reveal.js';
@@ -89,7 +90,13 @@ export const CodeBlock = memo(function CodeBlock({
   lang,
   code,
   complete,
+  reply = false,
+  filename,
+  emphasis,
 }: {
+  reply?: boolean;
+  filename?: string | undefined;
+  emphasis?: readonly (readonly [number, number])[] | undefined;
   lang: string | null;
   code: string;
   complete: boolean;
@@ -99,6 +106,20 @@ export const CodeBlock = memo(function CodeBlock({
   // Highlighting can change the block's height on its own: keep the bottom in view.
   useRowCommitted();
   const state = lines === undefined ? 'pending' : lines === null ? 'plain' : 'highlighted';
+  const content = lines == null ? code : <HighlightedCode lines={lines} />;
+  if (reply)
+    return (
+      <ReplyCodeFrame
+        lang={lang}
+        filename={filename}
+        emphasis={emphasis}
+        code={code}
+        complete={complete}
+        highlight={state}
+      >
+        {content}
+      </ReplyCodeFrame>
+    );
   return (
     <div
       className="md-code"
@@ -119,9 +140,7 @@ export const CodeBlock = memo(function CodeBlock({
         </div>
       ) : null}
       <pre>
-        <code>
-          {lines === undefined || lines === null ? code : <HighlightedCode lines={lines} />}
-        </code>
+        <code>{content}</code>
       </pre>
     </div>
   );
