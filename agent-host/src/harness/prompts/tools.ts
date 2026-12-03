@@ -42,7 +42,8 @@ export const TOOL_GUIDANCE = {
     ],
   },
   PrepareWorkspace: {
-    snippet: 'PrepareWorkspace: propose Git initialization in this checkout',
+    snippet:
+      'PrepareWorkspace: propose Git initialization or a checkout-specific Node installation',
     guidelines: [],
   },
   WorkspaceCapabilities: {

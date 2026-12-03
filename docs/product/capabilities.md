@@ -8,7 +8,7 @@
 
 | 里程碑 | 能力数 | 已实现 | 计划中 | BLOCKED |
 |---|---|---|---|---|
-| M1 | 63 | 63 | 0 | 0 |
+| M1 | 64 | 64 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 47 | 47 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
@@ -32,6 +32,7 @@
 | CAP-EXEC-STREAM-001 | 命令输出在结束前以条目增量到达客户端；完成的条目带 bash 卡的结构化字段 | FR-TL-02、ARCH-5.3、ARCH-6.1.3 | T17 | `exec-streaming-output` | 已实现 |
 | CAP-EXEC-TIMEOUT-001 | 命令超时（默认 2 分钟、上限 10 分钟）后转为后台任务继续运行（T32 替换 T17 的终止），结果说明转后台、任务 id 与输出文件 | FR-TL-01、ARCH-6.11 | T17 | `exec-timeout-kills-tree` | 已实现 |
 | CAP-EXT-PI-001 | 信任的项目 Pi 扩展被加载，其注册的工具可被模型调用 | ARCH-5.5、ARCH-10.2 | T13 | `trust-trusted-loads-project-extension` | 已实现 |
+| CAP-HARNESS-CHECKOUT-NODE-001 | 当前工程的固定 Node 经专门确认隔离获取，原任务收到独立结果或拒绝原因 | ARCH-6.11 | H10 | `harness-toolchain-resume`（仅 macos） | 已实现 |
 | CAP-HARNESS-PREPARATION-001 | 会话按需提议具体 Git 初始化，空闲时经用户确认执行并核验、交还原任务 | ARCH-6.11 | H09 | `harness-scoped-preparation`<br>`harness-scoped-preparation-child` | 已实现 |
 | CAP-HARNESS-WORKSPACE-001 | 按任务核实 Git、已有运行时和项目 Wrapper，经普通命令授权继续工程任务 | ARCH-6.11 | H07 | `harness-workspace-capabilities`（仅 macos）<br>`harness-workspace-capabilities-untrusted`（仅 macos）<br>`harness-workspace-capabilities-windows`（仅 windows） | 已实现 |
 | CAP-MODEL-SWITCH-001 | 会话内切换模型与 effort，提示切换代价 | FR-MD-03、ARCH-6.13 | T21 | `provider-settings-models`<br>`turn-model-effort` | 已实现 |

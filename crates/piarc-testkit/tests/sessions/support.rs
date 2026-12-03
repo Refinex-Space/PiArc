@@ -177,6 +177,11 @@ impl Env {
     pub async fn with_scenario(name: &str, extra: Option<piarc_testkit::Scenario>) -> Self {
         let root =
             std::env::temp_dir().join(format!("piarc sessions {name} 中文 {}", std::process::id()));
+        Self::at(root, extra).await
+    }
+
+    /// Isolated location shared with a subprocess in crash/reopen tests.
+    pub async fn at(root: PathBuf, extra: Option<piarc_testkit::Scenario>) -> Self {
         if root.exists() {
             std::fs::remove_dir_all(&root).expect("old root removed");
         }

@@ -8,6 +8,7 @@ import { BrowserWindow } from 'electron';
 
 import { IPC_CHANNELS } from '../../shared/ipc.js';
 import type { Locale, MessageId, Translator } from '../../shared/i18n/index.js';
+import { archiveSummary, preparationOf, type Preparation } from '../../shared/preparation.js';
 import type { RegisterHandler } from '../ipc/register.js';
 import type { CoreRuntime } from './native/piarc-core.js';
 import type { NativeConfirm, ShownConfirmation } from './plugins-ipc.js';
@@ -658,6 +659,48 @@ export function confirmationText(
 
 const CANCELLED = JSON.stringify({ failure: { kind: 'cancelled' } });
 
+function preparationConfirmation(
+  plan: Preparation,
+  t: Translator,
+): {
+  shown: ShownConfirmation;
+  button: string;
+} {
+  if (plan.action === 'installNode') {
+    const { distribution } = plan;
+    return {
+      shown: {
+        message: t.t('preparation.node.native', { version: reveal(plan.version) }),
+        detail: [
+          reveal(plan.directory),
+          t.t('preparation.node.scope'),
+          archiveSummary(plan, t.t.bind(t)) +
+            ' · ' +
+            t.t(`preparation.node.route.${distribution.route}`),
+          t.t('preparation.node.source') + '\n' + reveal(distribution.source),
+          t.t('preparation.node.digest') + '\n' + distribution.sha256,
+          t.t('preparation.node.destination') + '\n' + reveal(distribution.destination),
+          t.t('preparation.node.verify'),
+          t.t('preparation.node.cleanup'),
+        ].join('\n\n'),
+      },
+      button: t.t('preparation.node.confirm'),
+    };
+  }
+  return {
+    shown: {
+      message: t.t('preparation.native'),
+      detail: [
+        reveal(plan.directory),
+        reveal(plan.program) + ' · ' + reveal(plan.version),
+        t.t('preparation.effect'),
+        t.t('preparation.verify'),
+      ].join('\n\n'),
+    },
+    button: t.t('preparation.confirm'),
+  };
+}
+
 function parse(json: string): Json {
   const value: unknown = JSON.parse(json);
   if (!isRecord(value)) throw new TypeError('Core answered something that is not an object');
@@ -689,31 +732,20 @@ export function registerGitHandlers(
       const current = parse(
         await core.gitRequest(session, JSON.stringify({ request: { op: 'preparation' } })),
       );
-      const p = current.result;
+      const p = preparationOf(current.result, URL);
       if (
-        !isRecord(p) ||
+        !p ||
         p.id !== request.id ||
         p.fingerprint !== request.fingerprint ||
         p.status !== 'pending' ||
-        p.ready !== true ||
-        typeof p.directory !== 'string' ||
-        typeof p.program !== 'string' ||
-        typeof p.version !== 'string'
+        !p.ready
       )
         return CANCELLED;
       const t = translator();
-      const shown = {
-        message: t.t('preparation.native'),
-        detail: [
-          reveal(p.directory),
-          reveal(p.program) + ' · ' + reveal(p.version),
-          t.t('preparation.effect'),
-          t.t('preparation.verify'),
-        ].join('\n\n'),
-      };
+      const { shown, button } = preparationConfirmation(p, t);
       if (
         !(await confirm.ask(BrowserWindow.fromWebContents(event.sender), shown, [
-          t.t('preparation.confirm'),
+          button,
           t.t('dialog.cancel'),
         ]))
       )

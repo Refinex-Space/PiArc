@@ -105,6 +105,11 @@ pub trait ToolIoObserver: Send + Sync {
         Box::pin(std::future::ready(()))
     }
 
+    /// Test crash boundary between a verified filesystem publication and its durable receipt.
+    fn after_preparation_publish(&self) -> piarc_ports::BoxFuture<'_, ()> {
+        Box::pin(std::future::ready(()))
+    }
+
     /// Simulates an operating-system error at one file probe in integration tests.
     fn stat_error(&self, _call: &str) -> Option<std::io::ErrorKind> {
         None
@@ -364,6 +369,7 @@ impl ToolIo {
             data: self.config.data_dir.clone(),
             managed: self.config.managed.clone(),
             proxy: self.proxy.clone(),
+            locked_choice: None,
         }
     }
 
@@ -1044,6 +1050,70 @@ impl ToolIo {
         }
     }
 
+    async fn select_checkout_command(
+        &self,
+        session: &SessionIo,
+        p: &ExecRunParams,
+        launch: &mut exec::Launch,
+    ) -> Result<(), ErrorObject> {
+        if !p.terminal
+            && let Some(args) = verification::node::checkout_args(&p.command)
+            && let Some(program) = self
+                .scope_node(&session.scope, &launch.dir, false)
+                .await
+                .map_err(|_| policy::denied("The checked Node installation changed."))?
+        {
+            if launch
+                .pinned
+                .iter()
+                .any(|(name, path)| name == "node" && path != &program)
+            {
+                return Err(policy::denied(
+                    "The Node runtime differs from the approved program.",
+                ));
+            }
+            let version = preparation::locked_node_version()
+                .ok_or_else(|| policy::denied("The private runtime is unavailable."))?;
+            if !self
+                .private_node_compatible(session, &launch.dir, version)
+                .await?
+            {
+                return Err(policy::denied(
+                    "The private Node no longer matches this project's declarations.",
+                ));
+            }
+            launch.checkout_node = Some((program, args));
+        }
+        Ok(())
+    }
+
+    async fn verify_checkout_command(
+        &self,
+        session: &SessionIo,
+        launch: &exec::Launch,
+    ) -> Result<(), ErrorObject> {
+        if let Some((selected, _)) = &launch.checkout_node
+            && !self
+                .scope_node(&session.scope, &launch.dir, true)
+                .await
+                .is_ok_and(|found| found.as_ref() == Some(selected))
+        {
+            use piarc_protocol::recovery::{
+                Delivery, RecoveryAction, RecoveryDecision, RecoveryReason,
+            };
+            return Err(recovery::failure(
+                piarc_protocol::ErrorKind::PermissionDenied,
+                "The checked Node installation changed before launch.",
+                &RecoveryDecision::new(
+                    Delivery::NotDispatched,
+                    RecoveryReason::ProgramUnavailable,
+                    RecoveryAction::Stop,
+                ),
+            ));
+        }
+        Ok(())
+    }
+
     async fn exec_run(&self, p: ExecRunParams, peer: Peer) -> Result<Value, ErrorObject> {
         let session = self.session(&p.session_id.0)?;
         let mut launch = exec::launch_dir(&session, p.cwd.as_deref())?;
@@ -1055,6 +1125,8 @@ impl ToolIo {
             launch.pinned = claimed.pinned;
             sandboxed |= claimed.sandboxed;
         }
+        self.select_checkout_command(&session, &p, &mut launch)
+            .await?;
         let (wrap, run) = if sandboxed {
             let (wrap, run) = self.sandbox_launch(&session, &p.session_id.0).await?;
             (wrap, Some(run))
@@ -1081,10 +1153,16 @@ impl ToolIo {
                 .command_observation(&session, &p, &launch.dir, sandboxed, declared.as_ref())
                 .await?;
             place.attempt = attempt.clone();
-            let mut result = self
-                .exec
-                .run(&session, p, launch, wrap, peer, token, place)
-                .await;
+            // Check the actual executable bytes after evidence collection, just before
+            // constructing the process. Ordinary commands never perform this large read.
+            let mut result = match self.verify_checkout_command(&session, &launch).await {
+                Ok(()) => {
+                    self.exec
+                        .run(&session, p, launch, wrap, peer, token, place)
+                        .await
+                }
+                Err(e) => Err(e),
+            };
             if let Some(a) = attempt {
                 a.returned(&mut result)
                     .await

@@ -581,31 +581,31 @@ impl DirectoryBinding {
             let checked = location.dir.open_dir_nofollow(staging_name)?;
             stage.check_contents(&checked)?;
             drop(checked);
-            self.publish_new(location, staging_name)
+            self.publish_new(location, staging_name, ".git")
         };
         publish().map_err(|e| Error::io(&target, e))?;
         self.verify()
     }
 
     #[cfg(unix)]
-    fn publish_new(&self, source: &Self, name: &str) -> io::Result<()> {
+    fn publish_new(&self, source: &Self, name: &str, target: &str) -> io::Result<()> {
         self.verify_io()?;
         source.verify_io()?;
         rustix::fs::renameat_with(
             &*source.dir,
             name,
             &*self.dir,
-            ".git",
+            target,
             rustix::fs::RenameFlags::NOREPLACE,
         )?;
         Ok(())
     }
 
     #[cfg(windows)]
-    fn publish_new(&self, source: &Self, name: &str) -> io::Result<()> {
+    fn publish_new(&self, source: &Self, name: &str, target: &str) -> io::Result<()> {
         with_pinned_windows_path(&self.dir, &self.path, |to| {
             with_pinned_windows_path(&source.dir, &source.path, |from| {
-                renamore::rename_exclusive(from.join(name), to.join(".git"))
+                renamore::rename_exclusive(from.join(name), to.join(target))
             })
         })
     }
@@ -631,5 +631,123 @@ impl DirectoryBinding {
             metadata.open_with(name, &options)?.write_all(bytes)?;
         }
         Ok(())
+    }
+}
+
+/// Directory-relative operations on a single, product-selected staging member.
+impl DirectoryBinding {
+    fn component(&self, name: &str) -> Result<()> {
+        if !matches!(Path::new(name).components().next(), Some(Component::Normal(n)) if n == name) {
+            return Err(Error::coded(&self.path, "EINVAL", "invalid staging member"));
+        }
+        self.verify()
+    }
+
+    /// Create a directory exclusively or open an existing non-link container when allowed.
+    ///
+    /// # Errors
+    /// A component changed, was occupied or could not be created.
+    pub fn private_child(&self, name: &str, existing: bool) -> Result<Self> {
+        self.component(name)?;
+        let path = self.path.join(name);
+        let opts = cap_std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        let opts = {
+            use cap_std::fs::DirBuilderExt as _;
+            let mut opts = opts;
+            opts.mode(0o700);
+            opts
+        };
+        let result = self.dir.create_dir_with(name, &opts);
+        if let Err(error) = result
+            && !(existing && error.kind() == io::ErrorKind::AlreadyExists)
+        {
+            return Err(Error::io(&path, error));
+        }
+        let dir = self
+            .dir
+            .open_dir_nofollow(name)
+            .map_err(|e| Error::io(&path, e))?;
+        Self::new(path.clone(), dir).map_err(|e| Error::io(&path, e))
+    }
+
+    /// Reserve an empty regular file and retain its handle through the transfer.
+    ///
+    /// # Errors
+    /// The name exists or the bound location changed.
+    pub fn new_private_file(&self, name: &str) -> Result<File> {
+        self.component(name)?;
+        let mut options = OpenOptions::new();
+        options
+            .read(true)
+            .write(true)
+            .create_new(true)
+            .follow(FollowSymlinks::No);
+        #[cfg(unix)]
+        {
+            use cap_std::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
+        self.dir
+            .open_with(name, &options)
+            .map(cap_std::fs::File::into_std)
+            .map_err(|e| Error::io(&self.path.join(name), e))
+    }
+
+    /// Read the device and file index from an open handle, including on Windows.
+    ///
+    /// # Errors
+    /// The handle is not an identifiable regular file.
+    pub fn file_id(file: &File) -> io::Result<(u64, u64)> {
+        let meta = cap_std::fs::Metadata::from_file(file)?;
+        if !meta.is_file() || meta.ino() == 0 {
+            return Err(changed());
+        }
+        Ok((meta.dev(), meta.ino()))
+    }
+
+    /// Remove only the regular file with the recorded identity. Missing files are already clean.
+    ///
+    /// # Errors
+    /// The location or file changed.
+    pub fn remove_owned_file(&self, name: &str, id: (u64, u64)) -> Result<()> {
+        self.component(name)?;
+        let path = self.path.join(name);
+        match self.dir.symlink_metadata(name) {
+            Ok(m) if !is_redirect(&m) && m.is_file() && (m.dev(), m.ino()) == id => {
+                self.dir.remove_file(name).map_err(|e| Error::io(&path, e))
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+            _ => Err(Error::io(&path, changed())),
+        }
+    }
+
+    /// Remove this directory only while it is still the bound object and empty.
+    ///
+    /// # Errors
+    /// The directory moved, changed or still contains a file.
+    pub fn remove_empty(self) -> Result<()> {
+        self.verify()?;
+        self.dir
+            .try_clone()
+            .and_then(Dir::remove_open_dir)
+            .map_err(|e| Error::io(&self.path, e))
+    }
+
+    /// Publish one identified member by exclusive rename into an already-bound same-volume directory.
+    ///
+    /// # Errors
+    /// The source changed, destination exists or rename cannot be exclusive.
+    pub fn publish_member(&self, source: &Self, name: &str, id: (u64, u64)) -> Result<()> {
+        self.component(name)?;
+        source.component(name)?;
+        let path = source.path.join(name);
+        let observed = source.open_file(&path)?;
+        if Self::file_id(&observed).map_err(|e| Error::io(&path, e))? != id {
+            return Err(Error::io(&path, changed()));
+        }
+        drop(observed);
+        self.publish_new(source, name, name)
+            .map_err(|e| Error::io(&self.path.join(name), e))
     }
 }

@@ -406,17 +406,30 @@ impl Exec {
         tracked: bool,
     ) -> Result<(CommandSpec, Option<CwdProbe>), ErrorObject> {
         let kind = p.shell.unwrap_or(ExecShell::Bash);
-        let program = self.program(kind)?;
+        let direct = launch.checkout_node.as_ref();
         let (mut env, probe) = self
-            .command_env(session, p, kind, launch, wrap.env, tracked)
+            .command_env(
+                session,
+                p,
+                kind,
+                launch,
+                wrap.env,
+                tracked && direct.is_none(),
+            )
             .await?;
-        let args = match kind {
-            ExecShell::Bash => {
-                let (args, carried) = bash_invocation(&p.command);
-                env.extend(carried);
-                args
-            }
-            ExecShell::Powershell => powershell_args(&program, &p.command),
+        let (program, args) = if let Some(selected) = direct {
+            selected.clone()
+        } else {
+            let program = self.program(kind)?;
+            let args = match kind {
+                ExecShell::Bash => {
+                    let (args, carried) = bash_invocation(&p.command);
+                    env.extend(carried);
+                    args
+                }
+                ExecShell::Powershell => powershell_args(&program, &p.command),
+            };
+            (program, args)
         };
         let spec = CommandSpec {
             program,

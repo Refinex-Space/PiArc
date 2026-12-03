@@ -53,6 +53,7 @@ pub enum Availability {
 #[serde(rename_all = "camelCase")]
 pub enum ProgramSource {
     CommandPath,
+    CheckoutInstallation,
     DeveloperTools,
     JavaHome,
 }

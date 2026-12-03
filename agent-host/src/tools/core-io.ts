@@ -250,7 +250,7 @@ export class CoreIo {
   }
 
   async prepareWorkspace(
-    input: { action: 'gitInit'; purpose: string },
+    input: { action: 'gitInit' | 'installNode'; purpose: string },
     toolCallId: string,
     signal?: AbortSignal,
   ) {

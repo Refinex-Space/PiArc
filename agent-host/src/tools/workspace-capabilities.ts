@@ -36,11 +36,22 @@ export function createWorkspaceCapabilitiesTool({ io, presentation }: ToolSetup)
   });
 }
 
-export function createPreparationTool({ io, presentation }: ToolSetup): ToolDefinition {
+export function createPreparationTool({
+  io,
+  presentation,
+  checkoutNodePreparation,
+}: ToolSetup): ToolDefinition {
   return defineTool({
     ...presentationOf(presentation),
+    ...(!checkoutNodePreparation && {
+      description:
+        'Propose Git initialization for a task in this checkout. Wait for the developer to decide the displayed plan.',
+      promptSnippet: 'PrepareWorkspace: propose Git initialization',
+    }),
     parameters: Type.Object({
-      action: Type.Literal('gitInit'),
+      action: checkoutNodePreparation
+        ? Type.Union([Type.Literal('gitInit'), Type.Literal('installNode')])
+        : Type.Literal('gitInit'),
       purpose: Type.String({ minLength: 1, maxLength: 160 }),
     }),
     async execute(toolCallId, input, signal) {

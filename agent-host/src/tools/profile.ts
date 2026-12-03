@@ -221,7 +221,7 @@ export const DEFAULT_PROFILE: ToolProfile = {
   PrepareWorkspace: {
     name: 'PrepareWorkspace',
     description:
-      'Offer to initialize Git in this session’s checkout when the current task needs version control. Core checks the existing Git program and repository first. A pending proposal ends this tool batch and waits for a desktop decision. If unavailable or declined, continue independent file work.',
+      'Propose a checkout operation required by the task. Choose gitInit to initialize a new repository or installNode to acquire the product-locked Node runtime for a compatible project. A pending proposal ends this tool batch and waits for a desktop decision. If unavailable or declined, continue independent file work.',
     ...TOOL_GUIDANCE.PrepareWorkspace,
   },
   WebFetch: {

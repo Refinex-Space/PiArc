@@ -21,7 +21,7 @@
 | [H07 按需识别项目和工具链](tasks/H07-workspace-capabilities.md) | H01 | 真实执行上下文中的 Git、版本、Wrapper 和工具可用性 | GPT-6.2 Sol · XHigh | 已验收（macOS） |
 | [H08 核实并接通各执行入口的代理](tasks/H08-network-routes.md) | H07 | 路由矩阵、真实环回观察、受支持命令和下载路径 | GPT-6.2 Astra · Max | 已交付（部分待验） |
 | [H09 把环境准备意图绑定到一次具体操作](tasks/H09-scoped-preparation.md) | H05、H06、H07 | 会话内建议、一次授权、拒绝、重检和真实 Git 初始化 | GPT-6.2 Astra · Max | 已验收（macOS） |
-| [H10 隔离安装第一条项目工具链](tasks/H10-isolated-toolchain.md) | H08、H09 | 下载已固定的 Node、私有激活、核验后继续原任务 | GPT-6.2 Astra · XHigh | 待执行 |
+| [H10 隔离安装第一条项目工具链](tasks/H10-isolated-toolchain.md) | H08、H09 | 下载已固定的 Node、私有激活、核验后继续原任务 | GPT-6.2 Astra · XHigh | 已交付（部分待验） |
 | [H11 Git 安装、JDK 与项目 Wrapper](tasks/H11-project-toolchains.md) | H10 | 第二类安装路径、现有 JDK／Python 环境复用、人工交接 | GPT-6.2 Astra · XHigh | 待执行 |
 | [H12 在真实会话呈现交付和未验项](tasks/H12-delivery-experience.md) | H05、H09、H10、H11 | 当前与过期证据、后台更新、拒绝/手动准备后的恢复入口 | GPT-6.2 Sol · High | 待执行 |
 | [H13 打磨工具反馈和按需上下文](tasks/H13-tool-and-prompt-quality.md) | H02、H03、H04 | 精确编辑失败后的下一步、工具/技能暴露与提示词消融 | GPT-6.2 Astra · XHigh | 待执行 |
@@ -65,3 +65,4 @@
 - **H07** 协商后的 `WorkspaceCapabilities` 按需返回 Git 拓扑/可执行性和 Node、JDK、Wrapper 事实，未协商的旧 Core 保留原工具集。实际获准的 Wrapper 经沙箱完成构建，父仓库开场快照限定授权根。独立复跑新 Core 6/6、Git 6/6、旧端握手 1/1、固定 Node 的 Agent Host 415/415。H08 扩大检查发现的 H07 长测试已提取夹具，原有 46 条断言保留，Core 全目标 Clippy 通过。全 L2 275 通过、4 个 Windows 专项跳过，能力 216/216。Windows x64 交叉检查通过。[能力范围与下游接口](tasks/H07-workspace-capabilities.md)。
 - **H08** 普通 Node 与真实 Seatbelt 命令由 0 次上游 CONNECT 改为各 1 次。npm 11.19.1、IPv6 回环、明确 DIRECT、拒绝/证书错误、后台生命周期与浏览器自有端口均有实际连接计数。H10 获得逐跳校验的锁定下载接口。Core 14/14、沙箱代理 20/20、Web 24/24，完整 L2 275 通过、4 个 Windows 项跳过。最终开发包 Chromium 与 WebFetch 均通过；一次 mock 启动超时已保留，隔离复跑通过。[消费者矩阵、私有暂存约定与待验平台](tasks/H08-network-routes.md)。
 - **H09** 真实 Git 在等待本机原生确认后才发布，同回合仍有工具运行时可先拒绝。外部暂存成员、迟到 UI 读取、重复决定和断线均有反例与回执。Core/Host 会话 12/12、完整 L2 277 通过且 4 个 Windows 项按平台跳过，FS/Store/Protocol 194/194。监督者在同一 macOS ARM64 开发包的 dev 和 packaged 形态复跑批准、拒绝、忙态和无障碍，共 8/8；Ego 核对事件到达、键盘和布局。H06 拒绝规则回归与完整 125 项检查记于 `febf41d2`，依赖审计修正记于 `4f744927`。[契约、真实收据与平台范围](tasks/H09-scoped-preparation.md)。
+- **H10** 真实缺 Node 的项目最初退出 127。单次批准后，原会话用 checkout 私有的 Node.js 24.22.3 运行项目测试，分别得到实际的 1 项通过和 1 项失败；两组的安装回执均成功。中断、两目录的不同版本、同用户改换文件和拒绝均有复核。完整 L2 278 通过、4 个 Windows 项按平台跳过。macOS ARM64 的 dev/packaged 桌面 10/10，四份官方归档和成员均核对，Intel 另做 Rosetta 运行，Windows 只做归档及 x64 交叉检查。L4 启动已构建的 mock 的修正独立提交 `43990cda`。[恢复收据、命令范围与复现](tasks/H10-isolated-toolchain.md)。

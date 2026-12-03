@@ -31,6 +31,11 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'approval:node-preparation',
+    area: 'approval',
+    note: 'Scoped Node installation, including distribution identity and verification details',
+  },
+  {
     id: 'approval:preparation',
     area: 'approval',
     note: 'Idle session with a scoped Git initialization proposal',

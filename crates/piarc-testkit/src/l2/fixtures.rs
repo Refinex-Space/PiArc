@@ -31,9 +31,16 @@ pub const INTERNAL_PROBES: [(&str, &str); 4] = [
 pub(super) fn command_env(
     home: &Path,
     fixture_node: Option<&Path>,
+    missing_node: bool,
 ) -> Result<piarc_core::tool_io::CommandEnv, String> {
     let bin = home.join("bin");
     std::fs::create_dir_all(&bin).map_err(|e| format!("{}: {e}", bin.display()))?;
+    if missing_node {
+        return Ok(piarc_core::tool_io::CommandEnv::Fixed(vec![
+            ("PATH".into(), "/usr/bin:/bin".into()),
+            ("HOME".into(), home.as_os_str().to_owned()),
+        ]));
+    }
     let mut base: Vec<(std::ffi::OsString, std::ffi::OsString)> = std::env::vars_os()
         .filter(|(key, _)| {
             [

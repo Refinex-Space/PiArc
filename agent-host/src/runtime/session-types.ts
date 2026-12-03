@@ -46,6 +46,7 @@ export interface RegistryOptions {
   /** Core and the Agent Host negotiated demand-driven workspace observations. */
   readonly workspaceCapabilities?: boolean;
   readonly workspacePreparation?: boolean;
+  readonly checkoutNodePreparation?: boolean;
   readonly sinkFor: SessionSinkFactory;
   /**
    * Asks Core whether `cwd` is a trusted project (`askCoreTrust`); must resolve `false` on any

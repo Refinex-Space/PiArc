@@ -95,6 +95,7 @@ impl Env {
         let command_env = command_env(
             &home,
             spec.workspace.fixture_node.then_some(config.node.as_path()),
+            spec.workspace.missing_node,
         )?;
         Ok(Self {
             workspace,

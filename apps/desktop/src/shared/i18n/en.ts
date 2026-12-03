@@ -2,6 +2,56 @@
 // same keys (the type checker enforces it). Values are ICU MessageFormat.
 
 export const en = {
+  'preparation.node.title': 'Install Node.js {version} for this project',
+  'preparation.node.native': 'Install Node.js {version} for this checkout?',
+  'preparation.node.scope':
+    'PiArc will use this executable for approved commands in this checkout.',
+  'preparation.node.archive': '{platform} · {archive} · {bytes, number} bytes from {host}',
+  'preparation.node.route.direct': 'Direct connection',
+  'preparation.node.route.system': 'System proxy settings',
+  'preparation.node.route.manual': 'Configured proxy',
+  'preparation.node.route.unavailable': 'Download route unavailable',
+  'preparation.node.destination': 'Private installation directory',
+  'preparation.node.distribution': 'Distribution and verification',
+  'preparation.node.source': 'Source',
+  'preparation.node.digest': 'SHA-256',
+  'preparation.node.verify':
+    'PiArc checks the archive size and SHA-256, then verifies the installed executable before running project commands.',
+  'preparation.node.cleanup':
+    'Cleanup covers temporary files created by this download. Changed files may need inspection.',
+  'preparation.node.review': 'Review installation…',
+  'preparation.node.confirm': 'Install for this project',
+  'preparation.node.decline': 'Continue without installing',
+  'preparation.node.reconsider': 'Request a new installation plan',
+  'preparation.node.declined': 'Installation declined. The session can continue with other work.',
+  'preparation.node.succeeded':
+    'Node.js {version} is ready in this checkout. Results of project checks are recorded separately.',
+  'preparation.node.failed':
+    'Installation failed. Review the preparation result before trying again.',
+  'preparation.node.changed': 'The checkout or installation plan changed. Request a fresh plan.',
+  'preparation.node.blocked': 'The current settings prevent installation.',
+  'preparation.node.unknown':
+    'Installation needs verification. Check the executable before resuming.',
+  'preparation.node.observed':
+    'A matching executable is present in this checkout. The earlier installation still needs reconciliation.',
+  'preparation.node.unverified':
+    'PiArc could not verify a matching executable in this checkout. Check the installation before resuming.',
+  'preparation.node.dispatching': 'PiArc is preparing the project executable.',
+  'preparation.node.unavailable': 'A compatible local installation is unavailable.',
+  'preparation.node.stage.proxy': 'The configured proxy could not complete the connection.',
+  'preparation.node.stage.tls': 'The TLS connection could not be verified.',
+  'preparation.node.stage.download': 'The distribution could not be downloaded.',
+  'preparation.node.stage.integrity': 'The archive failed its size or SHA-256 check.',
+  'preparation.node.stage.archive': 'The archive could not be safely unpacked for this platform.',
+  'preparation.node.stage.publish':
+    'The verified executable could not be placed in its private directory.',
+  'preparation.node.stage.activation':
+    'The private executable could not be verified for this checkout.',
+  'preparation.node.stage.cancelled': 'Preparation was cancelled.',
+  'preparation.node.stage.disk': 'PiArc could not write to the private installation directory.',
+  'preparation.node.stage.diskFull': 'The installation volume has insufficient space.',
+  'preparation.node.stage.conflict': 'The installation directory changed or is already occupied.',
+  'preparation.failed': 'Preparation failed.',
   'transcript.reminder.preparationResult': 'Environment preparation result',
   'preparation.reconsider': 'Request a new plan',
   'preparation.reconsidered': 'A fresh plan has been requested.',
@@ -2437,7 +2487,8 @@ export const en = {
   'env.resource.search': 'Search resources',
   'env.resource.name': 'Resource name',
   'env.resource.alias': 'Stable alias',
-  'env.resource.purposeHint': 'When you allow agent access, the model can read this description. Keep passwords and tokens out of this field.',
+  'env.resource.purposeHint':
+    'When you allow agent access, the model can read this description. Keep passwords and tokens out of this field.',
   'env.resource.description': 'Purpose',
   'env.resource.host': 'Host',
   'env.resource.port': 'Port',

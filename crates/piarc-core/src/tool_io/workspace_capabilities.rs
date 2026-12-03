@@ -1,6 +1,6 @@
 //! Observations requested by a running task. Command execution remains in exec/run.
 mod declarations;
-mod versions;
+pub(super) mod versions;
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, File};
@@ -115,6 +115,58 @@ impl ToolIo {
 }
 
 impl ToolIo {
+    async fn project_declarations(
+        &self,
+        s: &SessionIo,
+        cwd: &Path,
+        kind: Capability,
+    ) -> Result<declarations::Project, ErrorObject> {
+        let read_deny = self.read_deny(s).await?;
+        let trusted = kind == Capability::Java && self.project_trusted(s).await;
+        let start = cwd.to_owned();
+        let scope = s.scope.project_root();
+        tokio::task::spawn_blocking(move || {
+            declarations::inspect(&scope, &start, kind, read_deny.as_ref(), trusted)
+        })
+        .await
+        .map_err(|_| {
+            ErrorObject::new(
+                ErrorKind::InternalError,
+                "Could not inspect project declarations.",
+                true,
+            )
+        })
+    }
+    pub(super) async fn private_node_compatible(
+        &self,
+        s: &SessionIo,
+        cwd: &Path,
+        version: &str,
+    ) -> Result<bool, ErrorObject> {
+        let project = self.project_declarations(s, cwd, Capability::Node).await?;
+        let mut fact = ProgramFact {
+            availability: Availability::Available,
+            version: Some(version.to_owned()),
+            source: None,
+            path: None,
+            checked_at_ms: None,
+            declared_version: None,
+            limit: None,
+        };
+        versions::apply_constraints(&mut fact, &project.declarations, Capability::Node);
+        Ok(project.complete
+            && !project.declarations.is_empty()
+            && fact.availability == Availability::Available)
+    }
+    pub(super) async fn preparation_node_facts(
+        &self,
+        s: &SessionIo,
+    ) -> Result<(String, ToolchainFact), ErrorObject> {
+        let context = Observation::new(self, s, Some(&piarc_fs::display(s.scope.root()))).await?;
+        let fact = context.toolchain(self, Capability::Node).await?;
+        Ok((context.checkout_id, fact))
+    }
+
     pub(super) async fn preparation_facts(
         &self,
         s: &SessionIo,
@@ -187,21 +239,9 @@ impl<'a> Observation<'a> {
     }
 
     async fn toolchain(&self, io: &ToolIo, kind: Capability) -> Result<ToolchainFact, ErrorObject> {
-        let read_deny = io.read_deny(self.session).await?;
-        let trusted = kind == Capability::Java && io.project_trusted(self.session).await;
-        let start = self.cwd.clone();
-        let scope = self.session.scope.project_root();
-        let project = tokio::task::spawn_blocking(move || {
-            declarations::inspect(&scope, &start, kind, read_deny.as_ref(), trusted)
-        })
-        .await
-        .map_err(|_| {
-            ErrorObject::new(
-                ErrorKind::InternalError,
-                "Could not inspect project declarations.",
-                true,
-            )
-        })?;
+        let project = io
+            .project_declarations(self.session, &self.cwd, kind)
+            .await?;
         let found = path_candidate(
             &self.env,
             if kind == Capability::Node {
@@ -212,13 +252,25 @@ impl<'a> Observation<'a> {
             &self.roots(),
         );
         let candidate = if kind == Capability::Node {
-            match found {
-                Ok(found) if !io.is_verification_node(&found.path).await => Err((
+            match io.checkout_node(&self.checkout_id, true).await {
+                Ok(Some(path)) => Ok(Candidate {
+                    path,
+                    source: ProgramSource::CheckoutInstallation,
+                    declared_version: None,
+                }),
+                Err(_) => Err((
                     Availability::Unknown,
                     Some(ProbeLimit::UnverifiedProgram),
-                    Some(found),
+                    None,
                 )),
-                other => other,
+                Ok(None) => match found {
+                    Ok(found) if !io.is_verification_node(&found.path).await => Err((
+                        Availability::Unknown,
+                        Some(ProbeLimit::UnverifiedProgram),
+                        Some(found),
+                    )),
+                    other => other,
+                },
             }
         } else {
             java_candidate(&self.env, &self.roots(), found)
@@ -244,7 +296,10 @@ impl<'a> Observation<'a> {
     }
 }
 
-fn checkout_identity(scope: &Scope, checkout: Option<&Checkout>) -> Result<String, ErrorObject> {
+pub(super) fn checkout_identity(
+    scope: &Scope,
+    checkout: Option<&Checkout>,
+) -> Result<String, ErrorObject> {
     let bound_id =
         |p: &Path| piarc_fs::DirectoryBinding::existing_directory(p).map(|b| b.identity());
     let root = scope.root();

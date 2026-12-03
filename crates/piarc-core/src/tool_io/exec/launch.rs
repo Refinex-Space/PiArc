@@ -24,6 +24,8 @@ pub(in crate::tool_io) struct Launch {
     pub tracked: bool,
     /// Programs an automatic preflight relied on, pinned in the bash startup file.
     pub pinned: Vec<(String, PathBuf)>,
+    /// Checked executable for this literal Node invocation only.
+    pub checkout_node: Option<(PathBuf, Vec<OsString>)>,
     /// The remembered directory was gone and the command starts at the root instead.
     pub reset: Option<CwdReset>,
 }
@@ -47,6 +49,7 @@ pub(in crate::tool_io) fn launch_dir(
         return Ok(Launch {
             dir,
             tracked: false,
+            checkout_node: None,
             pinned: Vec::new(),
             reset: None,
         });
@@ -65,6 +68,7 @@ pub(in crate::tool_io) fn launch_dir(
     Ok(Launch {
         dir: remembered.clone(),
         tracked: true,
+        checkout_node: None,
         pinned: Vec::new(),
         reset,
     })

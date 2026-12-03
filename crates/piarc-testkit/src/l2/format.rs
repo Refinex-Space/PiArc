@@ -214,6 +214,9 @@ pub struct WorkspaceSpec {
     /// Put the known runtime in the synthetic user toolchain (a distinct installation path).
     #[serde(default)]
     pub fixture_node: bool,
+    /// Restrict project commands to the macOS system path, leaving the Host runtime alone.
+    #[serde(default)]
+    pub missing_node: bool,
     /// Relative path (forward slashes) to content.
     #[serde(default)]
     pub files: BTreeMap<String, String>,

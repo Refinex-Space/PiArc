@@ -540,8 +540,17 @@ export type RecoveryReason =
  */
 export type VerificationStatus =
   'notRun' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'unknown' | 'waitingForUser';
-export type PreparationAction = 'gitInit';
+export type PreparationAction = 'gitInit' | 'installNode';
 export type Availability = 'available' | 'incompatible' | 'missing' | 'unknown';
+export type ProbeLimit =
+  | 'customResolution'
+  | 'unverifiedProgram'
+  | 'launchFailed'
+  | 'invalidVersion'
+  | 'unreadableDeclaration'
+  | 'unsupportedConstraint'
+  | 'conflictingConstraints';
+export type ProgramSource = 'commandPath' | 'checkoutInstallation' | 'developerTools' | 'javaHome';
 export type PreparationStatus =
   | 'pending'
   | 'unavailable'
@@ -552,6 +561,7 @@ export type PreparationStatus =
   | 'blocked'
   | 'dispatching'
   | 'succeeded'
+  | 'failed'
   | 'unknown';
 export type GitTopology =
   | 'repository'
@@ -582,15 +592,6 @@ export type WorkspaceCapabilitiesResult1 =
   | {
       java: ToolchainFact;
     };
-export type ProbeLimit =
-  | 'customResolution'
-  | 'unverifiedProgram'
-  | 'launchFailed'
-  | 'invalidVersion'
-  | 'unreadableDeclaration'
-  | 'unsupportedConstraint'
-  | 'conflictingConstraints';
-export type ProgramSource = 'commandPath' | 'developerTools' | 'javaHome';
 export type WrapperKind = 'maven' | 'gradle';
 /**
  * Acknowledges a successful provider operation.
@@ -3918,8 +3919,21 @@ export interface WorkspacePrepareResult {
   dirty?: boolean | null;
   existingRoot?: string | null;
   id?: string | null;
+  program?: ProgramFact | null;
   status: PreparationStatus;
   topology: GitTopology;
+}
+export interface ProgramFact {
+  availability: Availability;
+  checkedAtMs?: number | null;
+  /**
+   * Version declared in installation metadata. The program has not verified this value.
+   */
+  declaredVersion?: string | null;
+  limit?: ProbeLimit | null;
+  path?: string | null;
+  source?: ProgramSource | null;
+  version?: string | null;
 }
 /**
  * Request for `workspace/capabilities`.
@@ -3965,18 +3979,6 @@ export interface GitFact {
   root?: string | null;
   topology: GitTopology;
   unborn?: boolean | null;
-}
-export interface ProgramFact {
-  availability: Availability;
-  checkedAtMs?: number | null;
-  /**
-   * Version declared in installation metadata. The program has not verified this value.
-   */
-  declaredVersion?: string | null;
-  limit?: ProbeLimit | null;
-  path?: string | null;
-  source?: ProgramSource | null;
-  version?: string | null;
 }
 export interface ToolchainFact {
   declarations: VersionDeclaration[];
@@ -13001,9 +13003,11 @@ export interface PreparationPlan {
   checkoutId: string;
   directory: string;
   dirty?: boolean | null;
+  distribution?: Distribution | null;
   expiresAt: number;
   fingerprint: string;
   id: string;
+  observedInstalled?: boolean | null;
   platform: string;
   program: string;
   purpose: string;
@@ -13016,6 +13020,17 @@ export interface PreparationPlan {
   topLevel?: string | null;
   turnId: string;
   version: string;
+}
+/**
+ * Product-locked artifact and the destination/route shown by the trusted desktop.
+ */
+export interface Distribution {
+  archive: string;
+  destination: string;
+  route: string;
+  sha256: string;
+  size: number;
+  source: string;
 }
 /**
  * `status`: the repository and its uncommitted files.

@@ -76,7 +76,7 @@ pub(super) fn reported_java(raw: &str) -> Option<String> {
     .then(|| raw.to_owned())
 }
 
-pub(super) fn apply_constraints(
+pub(in crate::tool_io) fn apply_constraints(
     program: &mut ProgramFact,
     declarations: &[VersionDeclaration],
     kind: Capability,

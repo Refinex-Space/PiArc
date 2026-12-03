@@ -3210,3 +3210,40 @@
 .preparation-card .approval-details > p {
   margin: 0;
 }
+
+/* The plan stays above the composer. Leave room for the transcript and keep the
+   decision buttons reachable when someone opens a long distribution record. */
+.preparation-card[data-action='installNode'] .approval-details {
+  max-block-size: 38dvh;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-inline-end: var(--piarc-space-1);
+}
+
+.preparation-destination,
+.preparation-distribution dl {
+  display: grid;
+  gap: var(--piarc-space-1);
+}
+
+.preparation-destination code,
+.preparation-distribution dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.preparation-destination span,
+.preparation-distribution dt {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+}
+
+.preparation-distribution summary {
+  cursor: pointer;
+}
+
+.preparation-distribution dl,
+.preparation-distribution p {
+  margin: var(--piarc-space-2) 0 0;
+}

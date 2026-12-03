@@ -71,11 +71,18 @@ impl ToolIo {
     pub(in crate::tool_io) async fn node_environment(
         &self,
         scope: &Scope,
+        cwd: &Path,
     ) -> Option<NodeEnvironment> {
-        let program = self.exec.verification_node(scope).await?;
-        if !self.is_verification_node(&program).await {
-            return None;
-        }
+        let program = match self.scope_node(scope, cwd, false).await.ok()? {
+            Some(program) => program,
+            None => {
+                let selected = self.exec.verification_node(scope).await?;
+                if !self.is_verification_node(&selected).await {
+                    return None;
+                }
+                selected
+            }
+        };
         let mut env = self.exec.hook_launch().await.env;
         env.sort();
         let mut hash = Sha256::new();
@@ -102,7 +109,7 @@ impl ToolIo {
         if !cwd.starts_with(scope.root()) {
             return None;
         }
-        let env = self.node_environment(scope).await?;
+        let env = self.node_environment(scope, cwd).await?;
         Some(Selected {
             env,
             file: file.to_owned(),
@@ -152,6 +159,32 @@ fn selected_file(command: &str) -> Option<(Option<&str>, &str)> {
     }
     Some((reporter, file))
 }
+/// Convert only the supported literal project invocation to arguments for the selected
+/// executable. Shell pipelines, expansions and user-provided startup options are left alone.
+pub(in crate::tool_io) fn checkout_args(command: &str) -> Option<Vec<OsString>> {
+    let args = match command {
+        "node --test" => vec!["--test"],
+        "node --version" => vec!["--version"],
+        "node -p process.execPath" => vec!["-p", "process.execPath"],
+        "node -p process.versions.node" => vec!["-p", "process.versions.node"],
+        _ => {
+            let (reporter, file) = selected_file(command)?;
+            let mut args = Vec::new();
+            if command.starts_with("node --test ") {
+                args.push("--test");
+            }
+            match reporter {
+                Some("tap") => args.push("--test-reporter=tap"),
+                Some("spec") => args.push("--test-reporter=spec"),
+                _ => {}
+            }
+            args.push(file);
+            args
+        }
+    };
+    Some(args.into_iter().map(OsString::from).collect())
+}
+
 impl Selected {
     pub(in crate::tool_io) fn identity(&self) -> Option<String> {
         self.env.identity()

@@ -44,6 +44,7 @@
       "type": "object",
       "additionalProperties": false,
       "properties": {
+        "missing_node": { "type": "boolean", "description": "Use the macOS system-only project command path." },
         "fixture_node": { "type": "boolean", "description": "Expose the pinned Node build in the isolated project command environment." },
         "files": {
           "description": "Initial files: relative path (forward slashes) to UTF-8 content.",

@@ -415,6 +415,12 @@ capabilities:
     refs: [ARCH-6.11]
     task: H09
     status: active
+  - id: CAP-HARNESS-CHECKOUT-NODE-001
+    title: '当前工程的固定 Node 经专门确认隔离获取，原任务收到独立结果或拒绝原因'
+    milestone: M1
+    refs: [ARCH-6.11]
+    task: H10
+    status: active
   - id: CAP-EXEC-STREAM-001
     title: '命令输出在结束前以条目增量到达客户端；完成的条目带 bash 卡的结构化字段'
     milestone: M1

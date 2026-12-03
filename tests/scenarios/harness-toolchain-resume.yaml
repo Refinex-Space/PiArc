@@ -1,0 +1,48 @@
+id: harness-toolchain-resume
+description: A project check really fails when Node is missing. A declined checkout-specific Node plan resumes the same conversation without another installation.
+capabilities: [CAP-HARNESS-CHECKOUT-NODE-001]
+platforms: [macos]
+platform_reason: The project command fixture uses the macOS system-only executable path.
+workspace:
+  trusted: true
+  missing_node: true
+  files:
+    package.json: '{"engines":{"node":">=24 <25"}}'
+    project.test.cjs: |
+      require('node:assert/strict').equal(6 * 7, 42);
+      require('node:fs').writeFileSync('passed.txt', process.execPath);
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - {id: check, name: Bash, input: {command: 'node --test project.test.cjs'}}
+      - tool_calls:
+          - {id: gap, name: WorkspaceCapabilities, input: {capability: node, relevance: required, purpose: Check the project test runtime}}
+      - tool_calls:
+          - {id: offer, name: PrepareWorkspace, input: {action: installNode, purpose: Run the requested project test}}
+      - tool_calls:
+          - {id: second, name: PrepareWorkspace, input: {action: installNode, purpose: Check the decision on the same project runtime}}
+      - tool_calls:
+          - {id: record, name: Write, input: {path: result.txt, content: 'Project check blocked. Node installation declined.'}}
+      - text: The original check is blocked and the decision is recorded.
+approvals:
+  - {tool: Bash, call: check, decision: allow}
+  - {tool: Write, call: record, decision: allow}
+actions:
+  - prompt: {text: 'Run the project test and install a private runtime if it is missing.', turn: first}
+  - wait: {turn: first, method: turn/completed}
+  - check_files: {files: {passed.txt: null}}
+  - decide_preparation: {decision: decline}
+  - wait: {method: item/completed, params: {item: {itemId: record}}}
+expect:
+  files: {passed.txt: null, result.txt: 'Project check blocked. Node installation declined.'}
+  core_io:
+    - {call: check, method: exec/run}
+    - {call: gap, method: workspace/capabilities}
+    - {call: offer, method: workspace/prepare}
+  requests:
+    - index: 1
+      tool_results: [{id: check, contains: 'command not found'}]
+    - index: 2
+      tool_results: [{id: check, contains: 'command not found'}, {id: gap, contains: '"missing"'}]

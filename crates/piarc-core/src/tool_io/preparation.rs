@@ -1,11 +1,17 @@
 //! ADR-0132. The tool records intent. Only a fresh desktop decision can consume it under
 //! the repository lock. The database stores outcomes; live peers and deadlines stay in memory.
+mod artifact;
+mod node;
+pub(super) fn locked_node_version() -> Option<&'static str> {
+    artifact::host().map(|(_, version, _)| version)
+}
 use super::workspace_capabilities::{git_env, identity};
 use super::{Peer, SessionIo, ToolIo, lock, to_value};
 use crate::tasks::Notice;
 use piarc_protocol::preparation::{
-    PreparationDecision, PreparationInput, PreparationPlan as Plan, PreparationStatus as Status,
-    WorkspacePrepareParams, WorkspacePrepareResult,
+    Distribution, PreparationAction, PreparationDecision, PreparationInput,
+    PreparationPlan as Plan, PreparationStatus as Status, WorkspacePrepareParams,
+    WorkspacePrepareResult,
 };
 use piarc_protocol::workspace::{GitFact, GitTopology};
 use piarc_protocol::{ErrorKind, ErrorObject};
@@ -61,11 +67,22 @@ fn check_purpose(purpose: &str) -> Result<(), ErrorObject> {
     Ok(())
 }
 
+struct ProposalFacts {
+    checkout: String,
+    reply: WorkspacePrepareResult,
+    candidate: bool,
+    program: String,
+    version: String,
+    platform: String,
+    fingerprint: String,
+    distribution: Option<Distribution>,
+    download_choice: Option<crate::network::routes::Choice>,
+}
+
 fn pending_plan(
     p: WorkspacePrepareParams,
     session: &SessionIo,
-    checkout: &str,
-    git: &GitFact,
+    facts: &ProposalFacts,
     turn: String,
 ) -> Result<Plan, ErrorObject> {
     let id = crate::sessions::new_session_id().map_err(|e| e.to_error_object())?;
@@ -80,20 +97,14 @@ fn pending_plan(
         session_id: p.session_id,
         turn_id: turn,
         tool_call_id: p.tool_call_id,
-        checkout_id: checkout.to_owned(),
+        checkout_id: facts.checkout.clone(),
         directory: piarc_fs::display(session.scope.root()),
-        program: git
-            .program
-            .path
-            .clone()
-            .ok_or_else(|| invalid("The Git executable is unavailable."))?,
-        version: git
-            .program
-            .version
-            .clone()
-            .ok_or_else(|| invalid("The Git version is unavailable."))?,
-        platform: format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
-        fingerprint: fingerprint(checkout, session.scope.root(), git),
+        program: facts.program.clone(),
+        version: facts.version.clone(),
+        platform: facts.platform.clone(),
+        fingerprint: facts.fingerprint.clone(),
+        distribution: facts.distribution.clone(),
+        observed_installed: None,
         expires_at: crate::storage::now_ms() + 600_000,
         status: Status::Pending,
         ready: false,
@@ -105,6 +116,36 @@ fn pending_plan(
 }
 
 impl ToolIo {
+    async fn proposal_facts(
+        &self,
+        s: &SessionIo,
+        action: PreparationAction,
+    ) -> Result<ProposalFacts, ErrorObject> {
+        if action == PreparationAction::InstallNode {
+            return self.node_proposal(s).await;
+        }
+        let (checkout, git) = self.preparation_facts(s).await?;
+        Ok(ProposalFacts {
+            fingerprint: fingerprint(&checkout, s.scope.root(), &git),
+            checkout,
+            candidate: git.initialization_candidate,
+            program: git.program.path.unwrap_or_default(),
+            version: git.program.version.unwrap_or_default(),
+            distribution: None,
+            download_choice: None,
+            platform: format!("{}/{}", std::env::consts::OS, std::env::consts::ARCH),
+            reply: WorkspacePrepareResult {
+                status: Status::Unavailable,
+                topology: git.topology,
+                availability: git.program.availability,
+                program: None,
+                existing_root: git.root,
+                dirty: git.dirty,
+                id: None,
+            },
+        })
+    }
+
     async fn read_plan(
         &self,
         owner: &str,
@@ -186,25 +227,20 @@ impl ToolIo {
             .ok_or_else(|| invalid("A preparation must belong to the current turn."))?;
         let owner = self.session(&root)?;
         let _proposal = owner.proposal_lock.lock().await;
-        let (checkout, git) = self.preparation_facts(&session).await?;
-        let mut result = WorkspacePrepareResult {
-            status: Status::Unavailable,
-            topology: git.topology,
-            availability: git.program.availability,
-            existing_root: git.root.clone(),
-            dirty: git.dirty,
-            id: None,
-        };
+        let facts = self.proposal_facts(&session, p.input.action).await?;
+        let mut result = facts.reply.clone();
         // Only a child in the same physical checkout may offer a plan on its parent’s card.
         if session.scope.root_identity() != owner.scope.root_identity()
             || session.scope.root() != owner.scope.root()
-            || !git.initialization_candidate
+            || !facts.candidate
             || !self.project_trusted(&session).await
-            || !self.preparation_allowed(&session, &p.input).await?
+            || !self
+                .preparation_allowed(&session, &p.input, Path::new(&facts.program))
+                .await?
         {
             return to_value(&result);
         }
-        let digest = fingerprint(&checkout, session.scope.root(), &git);
+        let digest = &facts.fingerprint;
         let prior = self
             .read_plan(
                 &root,
@@ -214,7 +250,7 @@ impl ToolIo {
         if let Some(prior) = prior {
             result.status = self.effective_status(&prior);
             result.id = Some(prior.id);
-        } else if let Some(prior) = self.plan_for_target(&root, &digest).await?.filter(|item| {
+        } else if let Some(prior) = self.plan_for_target(&root, digest).await?.filter(|item| {
             matches!(
                 self.effective_status(item),
                 Status::Pending
@@ -222,12 +258,13 @@ impl ToolIo {
                     | Status::Unknown
                     | Status::Dispatching
                     | Status::Expired
+                    | Status::Failed
             )
         }) {
             result.status = self.effective_status(&prior);
             result.id = Some(prior.id);
         } else {
-            let plan = pending_plan(p, &session, &checkout, &git, turn)?;
+            let plan = pending_plan(p, &session, &facts, turn)?;
             let id = plan.id.clone();
             let live = Live {
                 id: id.clone(),
@@ -268,6 +305,7 @@ impl ToolIo {
 
     pub(crate) async fn preparation_card(
         &self,
+        hub: &crate::sessions::Hub,
         owner: &str,
         busy: bool,
     ) -> Result<Option<Plan>, ErrorObject> {
@@ -277,7 +315,20 @@ impl ToolIo {
         plan.status = self.effective_status(&plan);
         plan.ready = plan.status == Status::Pending && !busy;
         // A real repository on recovery proves its present topology, not who created it.
+        if plan.status == Status::Unknown && plan.action == PreparationAction::InstallNode {
+            let target = hub.git_state().lock_for(Path::new(&plan.program));
+            let _held = target.lock().await;
+            plan = self
+                .read_plan(owner, None)
+                .await?
+                .ok_or_else(|| invalid("Missing preparation."))?;
+            plan.status = self.effective_status(&plan);
+            if plan.action == PreparationAction::InstallNode && plan.status == Status::Unknown {
+                self.reconcile_node(&mut plan).await?;
+            }
+        }
         if plan.status == Status::Unknown
+            && plan.action == PreparationAction::GitInit
             && let Ok(s) = self.session(owner)
             && piarc_fs::display(s.scope.root()) == plan.directory
             && let Ok((_, facts)) = self.preparation_facts(&s).await
@@ -304,7 +355,12 @@ impl ToolIo {
                 invalid("This preparation does not belong to this conversation or revision.")
             })?;
         let target = Path::new(&plan.directory);
-        let lock_target = hub.git_state().lock_for(&target.join(".git"));
+        let key = if plan.action == PreparationAction::InstallNode {
+            Path::new(&plan.program).to_owned()
+        } else {
+            target.join(".git")
+        };
+        let lock_target = hub.git_state().lock_for(&key);
         let _held = lock_target.lock().await;
         plan = self
             .read_plan(owner, None)
@@ -339,14 +395,17 @@ impl ToolIo {
             action: plan.action,
             purpose: plan.purpose.clone(),
         };
-        let (checkout, git) = self.preparation_facts(&s).await?;
-        if !git.initialization_candidate || fingerprint(&checkout, s.scope.root(), &git) != expected
-        {
+        let facts = self.proposal_facts(&s, plan.action).await?;
+        if !facts.candidate || facts.fingerprint != expected {
             return self.finish_pending(plan, Status::Changed, true).await;
         }
         if !self.project_trusted(&s).await
-            || !self.preparation_allowed(&s, &input).await?
-            || !self.preparation_allowed(&live.origin, &input).await?
+            || !self
+                .preparation_allowed(&s, &input, Path::new(&plan.program))
+                .await?
+            || !self
+                .preparation_allowed(&live.origin, &input, Path::new(&plan.program))
+                .await?
         {
             return self.finish_pending(plan, Status::Blocked, true).await;
         }
@@ -363,12 +422,13 @@ impl ToolIo {
     async fn reconsider(&self, mut plan: Plan, status: Status) -> Result<Plan, ErrorObject> {
         if !matches!(
             status,
-            Status::Declined | Status::Changed | Status::Expired | Status::Blocked
+            Status::Declined | Status::Changed | Status::Expired | Status::Blocked | Status::Failed
         ) {
             plan.status = status;
             return Ok(plan);
         }
         let previous = match plan.status {
+            Status::Failed => "failed",
             Status::Declined => "declined",
             Status::Changed => "changed",
             Status::Blocked => "blocked",
@@ -404,23 +464,38 @@ impl ToolIo {
         plan.attempt_id = Some(attempt.id());
         plan.status = Status::Dispatching;
         self.save_plan(&plan, Some("pending")).await?;
-        let actual = self.initialize_git(s, &plan, live, hub).await;
-        let verified = matches!(actual, Ok((_, Some(_))));
-        plan.reason = actual.as_ref().err().map(|e| crate::git::clean(&e.message));
-        if let Ok((top, dirty)) = actual {
-            plan.top_level = Some(top);
-            plan.dirty = dirty;
-        }
-        let (status, evidence) = if verified {
-            (
-                Status::Succeeded,
-                piarc_protocol::verification::VerificationStatus::Succeeded,
-            )
+        let (status, evidence) = if plan.action == PreparationAction::InstallNode {
+            use piarc_protocol::verification::VerificationStatus as V;
+            match self.install_node(hub, s, &plan, live).await {
+                Ok(()) => (Status::Succeeded, V::Succeeded),
+                Err(reason) => {
+                    plan.reason = Some(reason.to_owned());
+                    if matches!(reason, "activation" | "cancelled") {
+                        (Status::Unknown, V::Unknown)
+                    } else {
+                        (Status::Failed, V::Failed)
+                    }
+                }
+            }
         } else {
-            (
-                Status::Unknown,
-                piarc_protocol::verification::VerificationStatus::Unknown,
-            )
+            let actual = self.initialize_git(s, &plan, live, hub).await;
+            let verified = matches!(actual, Ok((_, Some(_))));
+            plan.reason = actual.as_ref().err().map(|e| crate::git::clean(&e.message));
+            if let Ok((top, dirty)) = actual {
+                plan.top_level = Some(top);
+                plan.dirty = dirty;
+            }
+            if verified {
+                (
+                    Status::Succeeded,
+                    piarc_protocol::verification::VerificationStatus::Succeeded,
+                )
+            } else {
+                (
+                    Status::Unknown,
+                    piarc_protocol::verification::VerificationStatus::Unknown,
+                )
+            }
         };
         attempt
             .command_end(evidence, None, None, None)
@@ -430,7 +505,9 @@ impl ToolIo {
         self.save_plan(&plan, Some("dispatching")).await?;
         self.audit_preparation(&plan).await?;
         self.invalidate_preparation(&plan.root_session_id);
-        hub.git_changed(s.scope.root());
+        if plan.action == PreparationAction::GitInit {
+            hub.git_changed(s.scope.root());
+        }
         self.resume_preparation(&plan);
         Ok(plan)
     }
@@ -457,7 +534,7 @@ impl ToolIo {
     }
 
     fn resume_preparation(&self, p: &Plan) {
-        let facts = json!({"preparationResult":p.status,"action":p.action,"originalCall":p.tool_call_id,"attemptId":p.attempt_id,"directory":p.directory,"topLevel":p.top_level,"dirty":p.dirty,"reason":p.reason});
+        let facts = json!({"preparationResult":p.status,"action":p.action,"originalCall":p.tool_call_id,"attemptId":p.attempt_id,"directory":p.directory,"topLevel":p.top_level,"dirty":p.dirty,"reason":p.reason,"program":p.program,"version":p.version});
         let source = if p.status == Status::Reconsidered {
             format!("{}:reconsider", p.id)
         } else {
@@ -535,8 +612,12 @@ impl ToolIo {
                 || !self.current_delivery(p, live)
                 || !hub.busy_sessions(s.scope.root()).is_empty()
                 || !self.project_trusted(s).await
-                || !self.preparation_allowed(s, &input).await?
-                || !self.preparation_allowed(&live.origin, &input).await?
+                || !self
+                    .preparation_allowed(s, &input, Path::new(&p.program))
+                    .await?
+                || !self
+                    .preparation_allowed(&live.origin, &input, Path::new(&p.program))
+                    .await?
             {
                 return Err(invalid("The preparation changed before publication."));
             }

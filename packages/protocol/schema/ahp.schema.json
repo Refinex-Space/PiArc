@@ -4126,6 +4126,34 @@
       "required": ["path", "version"],
       "type": "object"
     },
+    "Distribution": {
+      "additionalProperties": false,
+      "description": "Product-locked artifact and the destination/route shown by the trusted desktop.",
+      "properties": {
+        "archive": {
+          "type": "string"
+        },
+        "destination": {
+          "type": "string"
+        },
+        "route": {
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        },
+        "size": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": ["source", "archive", "size", "sha256", "destination", "route"],
+      "type": "object"
+    },
     "EffortLevel": {
       "description": "Selectable Pi thinking level (PiArc omits minimal).",
       "oneOf": [
@@ -16489,7 +16517,7 @@
       "type": "object"
     },
     "PreparationAction": {
-      "enum": ["gitInit"],
+      "enum": ["gitInit", "installNode"],
       "type": "string"
     },
     "PreparationDecision": {
@@ -16529,6 +16557,16 @@
         "dirty": {
           "type": ["boolean", "null"]
         },
+        "distribution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Distribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "expiresAt": {
           "format": "int64",
           "type": "integer"
@@ -16538,6 +16576,9 @@
         },
         "id": {
           "type": "string"
+        },
+        "observedInstalled": {
+          "type": ["boolean", "null"]
         },
         "platform": {
           "type": "string"
@@ -16607,6 +16648,7 @@
         "blocked",
         "dispatching",
         "succeeded",
+        "failed",
         "unknown"
       ],
       "type": "string"
@@ -16720,7 +16762,7 @@
       "type": "object"
     },
     "ProgramSource": {
-      "enum": ["commandPath", "developerTools", "javaHome"],
+      "enum": ["commandPath", "checkoutInstallation", "developerTools", "javaHome"],
       "type": "string"
     },
     "PromptAccepted": {
@@ -24693,6 +24735,16 @@
         },
         "id": {
           "type": ["string", "null"]
+        },
+        "program": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProgramFact"
+            },
+            {
+              "type": "null"
+            }
+          ]
         },
         "status": {
           "$ref": "#/$defs/PreparationStatus"

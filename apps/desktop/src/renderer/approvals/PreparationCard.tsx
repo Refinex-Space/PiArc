@@ -2,68 +2,67 @@
 // target and revision. The decision channel independently displays the native confirmation.
 import { useEffect, useRef, useState } from 'react';
 
+import type { Translator } from '../../shared/i18n/index.js';
+import {
+  archiveSummary,
+  preparationOf,
+  preparationTitle,
+  type NodePlan,
+  type Preparation,
+} from '../../shared/preparation.js';
 import { useT } from '../app/app-context.js';
 import { gitCall } from '../changes/git/protocol.js';
 import type { SessionTranscript } from '../store/transcript.js';
 import { revealBidi } from '../transcript/reveal.js';
 
-const states = [
-  'pending',
-  'reconsidered',
-  'declined',
-  'succeeded',
-  'changed',
-  'expired',
-  'blocked',
-  'unknown',
-  'dispatching',
-  'unavailable',
-] as const;
-type Status = (typeof states)[number];
-interface Plan {
-  id: string;
-  fingerprint: string;
-  directory: string;
-  purpose: string;
-  program: string;
-  version: string;
-  platform: string;
-  status: Status;
-  ready: boolean;
-  expiresAt: number;
+const readPlan = (value: unknown) => preparationOf(value, URL);
+
+function NodeDetails({ plan }: { readonly plan: NodePlan }) {
+  const t = useT();
+  const distribution = plan.distribution;
+  return (
+    <>
+      <p>{t('preparation.node.scope')}</p>
+      <p>
+        {archiveSummary(plan, t)} · {t(`preparation.node.route.${distribution.route}`)}
+      </p>
+      <div className="preparation-destination">
+        <span>{t('preparation.node.destination')}</span>
+        <code>{revealBidi(distribution.destination)}</code>
+      </div>
+      <details className="preparation-distribution">
+        <summary>{t('preparation.node.distribution')}</summary>
+        <dl>
+          <dt>{t('preparation.node.source')}</dt>
+          <dd>{revealBidi(distribution.source)}</dd>
+          <dt>{t('preparation.node.digest')}</dt>
+          <dd>
+            <code>{distribution.sha256}</code>
+          </dd>
+        </dl>
+        <p>{t('preparation.node.verify')}</p>
+        <p>{t('preparation.node.cleanup')}</p>
+      </details>
+    </>
+  );
 }
 
-function planOf(value: unknown): Plan | null | undefined {
-  if (value === null) return null;
-  if (typeof value !== 'object' || Array.isArray(value)) return undefined;
-  const row: Record<string, unknown> = Object.fromEntries(Object.entries(value));
-  const status = states.find((state) => state === row.status);
+function resultText(plan: Preparation, t: Translator['t']): string {
   if (
-    row.action !== 'gitInit' ||
-    !status ||
-    typeof row.id !== 'string' ||
-    typeof row.fingerprint !== 'string' ||
-    typeof row.directory !== 'string' ||
-    typeof row.purpose !== 'string' ||
-    typeof row.program !== 'string' ||
-    typeof row.version !== 'string' ||
-    typeof row.platform !== 'string' ||
-    typeof row.expiresAt !== 'number' ||
-    typeof row.ready !== 'boolean'
+    plan.action === 'gitInit' ||
+    plan.status === 'expired' ||
+    plan.status === 'reconsidered' ||
+    plan.status === 'pending'
   )
-    return undefined;
-  return {
-    id: row.id,
-    fingerprint: row.fingerprint,
-    directory: row.directory,
-    purpose: row.purpose,
-    program: row.program,
-    version: row.version,
-    platform: row.platform,
-    status,
-    ready: row.ready,
-    expiresAt: row.expiresAt,
-  };
+    return t(`preparation.${plan.status}`);
+  if (plan.status === 'succeeded')
+    return t('preparation.node.succeeded', { version: plan.version });
+  if (plan.status === 'unknown' && plan.observedInstalled !== undefined) {
+    return t(plan.observedInstalled ? 'preparation.node.observed' : 'preparation.node.unverified');
+  }
+  if (plan.status === 'failed' && plan.failureStage)
+    return t(`preparation.node.stage.${plan.failureStage}`);
+  return t(`preparation.node.${plan.status}`);
 }
 
 export function PreparationCard({
@@ -76,7 +75,7 @@ export function PreparationCard({
   readonly transcript?: SessionTranscript;
 }) {
   const t = useT();
-  const [plan, setPlan] = useState<Plan | null>(null);
+  const [plan, setPlan] = useState<Preparation | null>(null);
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -89,7 +88,7 @@ export function PreparationCard({
     async function read() {
       if (inFlight.current) return;
       const revision = ++generation.current;
-      const result = await gitCall(sessionId, { op: 'preparation' }, planOf);
+      const result = await gitCall(sessionId, { op: 'preparation' }, readPlan);
       if (!active || revision !== generation.current || !result.ok) return;
       const current = result.value;
       setPlan(current);
@@ -126,6 +125,8 @@ export function PreparationCard({
   }, [sessionId, running, refresh, transcript]);
   if (!plan) return null;
   const pending = plan.status === 'pending';
+  const node = plan.action === 'installNode';
+  const title = preparationTitle(plan, t);
   async function decide(decision: 'approve' | 'decline' | 'reconsider') {
     if (!plan || (decision === 'approve' && (!plan.ready || running)) || inFlight.current) return;
     inFlight.current = true;
@@ -136,7 +137,7 @@ export function PreparationCard({
       const reply = await gitCall(
         sessionId,
         { op: 'decidePreparation', id: plan.id, fingerprint: plan.fingerprint, decision },
-        planOf,
+        readPlan,
       );
       generation.current++;
       if (reply.ok) {
@@ -156,14 +157,15 @@ export function PreparationCard({
       className="row approval-card preparation-card"
       ref={card}
       tabIndex={-1}
-      aria-label={t('preparation.title')}
+      aria-label={title}
       data-testid="preparation-card"
       data-status={plan.status}
+      data-action={plan.action}
     >
       <div className="approval-box">
         <div className="approval-body">
           <header className="approval-title">
-            <strong>{t('preparation.title')}</strong>
+            <strong>{title}</strong>
           </header>
           <div className="approval-details">
             <div className="approval-path">
@@ -172,21 +174,23 @@ export function PreparationCard({
             {pending && (
               <>
                 <p>{revealBidi(plan.purpose)}</p>
-                <p>{t('preparation.effect')}</p>
-                <p>{t('preparation.verify')}</p>
-                <code>
-                  {revealBidi(plan.program)} · {revealBidi(plan.version)} ·{' '}
-                  {revealBidi(plan.platform)}
-                </code>
+                {node ? (
+                  <NodeDetails plan={plan} />
+                ) : (
+                  <>
+                    <p>{t('preparation.effect')}</p>
+                    <p>{t('preparation.verify')}</p>
+                    <code>
+                      {revealBidi(plan.program)} · {revealBidi(plan.version)} ·{' '}
+                      {revealBidi(plan.platform)}
+                    </code>
+                  </>
+                )}
               </>
             )}
             {(!pending || !plan.ready || running) && (
               <p role="status">
-                {t(
-                  pending && (!plan.ready || running)
-                    ? 'preparation.busy'
-                    : `preparation.${plan.status}`,
-                )}
+                {pending && (!plan.ready || running) ? t('preparation.busy') : resultText(plan, t)}
               </p>
             )}
             {failed && <p role="alert">{t('preparation.error')}</p>}
@@ -202,7 +206,7 @@ export function PreparationCard({
                 void decide('reconsider');
               }}
             >
-              {t('preparation.reconsider')}
+              {t(node ? 'preparation.node.reconsider' : 'preparation.reconsider')}
             </button>
           </div>
         )}
@@ -216,7 +220,7 @@ export function PreparationCard({
                 void decide('decline');
               }}
             >
-              {t('preparation.decline')}
+              {t(node ? 'preparation.node.decline' : 'preparation.decline')}
             </button>
             <button
               type="button"
@@ -226,7 +230,7 @@ export function PreparationCard({
                 void decide('approve');
               }}
             >
-              {t('preparation.approve')}
+              {t(node ? 'preparation.node.review' : 'preparation.approve')}
             </button>
           </div>
         )}

@@ -66,3 +66,36 @@ fn decode(data: Option<String>) -> Result<Option<PreparationPlan>> {
     })
     .transpose()
 }
+
+impl Store {
+    /// Record the filesystem identities this dispatch created. Only a live, already
+    /// dispatched preparation may add or revise its own checkpoint.
+    ///
+    /// # Errors
+    /// The dispatch has ended or the database cannot persist its checkpoint.
+    pub fn record_node_files(&self, p: &PreparationPlan, files: &str) -> Result<bool> {
+        self.conn
+            .execute(
+                "INSERT INTO checkout_nodes(plan_id,checkout_id,files) SELECT id,?2,?3
+             FROM workspace_preparations WHERE id=?1 AND json_extract(plan,'$.status')='dispatching'
+             ON CONFLICT(plan_id) DO UPDATE SET files=excluded.files",
+                params![p.id, p.checkout_id, files],
+            )
+            .map(|n| n == 1)
+            .map_err(Error::sqlite("cannot record private Node files"))
+    }
+
+    /// Successful installations can serve their checkout. Reconciliation can inspect an
+    /// exact dispatch irrespective of its terminal state, without minting execution rights.
+    ///
+    /// # Errors
+    /// The database could not read the receipt.
+    pub fn node_files(&self, checkout: &str, id: Option<&str>) -> Result<Option<String>> {
+        self.conn.query_row(
+            "SELECT n.files FROM checkout_nodes n JOIN workspace_preparations p ON p.id=n.plan_id
+             WHERE n.checkout_id=?1 AND ((?2 IS NOT NULL AND p.id=?2) OR
+             (?2 IS NULL AND json_extract(p.plan,'$.status')='succeeded'))
+             ORDER BY n.rowid DESC LIMIT 1", params![checkout,id], |r| r.get(0),
+        ).optional().map_err(Error::sqlite("cannot read private Node files"))
+    }
+}

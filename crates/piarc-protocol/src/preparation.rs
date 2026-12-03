@@ -1,6 +1,6 @@
 //! A model may propose one typed operation. Only the desktop can decide a Core-owned plan.
 use crate::method::request;
-use crate::workspace::{Availability, GitTopology};
+use crate::workspace::{Availability, GitTopology, ProgramFact};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "camelCase")]
 pub enum PreparationAction {
     GitInit,
+    InstallNode,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -38,6 +39,7 @@ pub enum PreparationStatus {
     Blocked,
     Dispatching,
     Succeeded,
+    Failed,
     Unknown,
 }
 
@@ -48,6 +50,8 @@ pub struct WorkspacePrepareResult {
     pub status: PreparationStatus,
     pub topology: GitTopology,
     pub availability: Availability,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub program: Option<ProgramFact>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub existing_root: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -62,6 +66,18 @@ pub enum PreparationDecision {
     Approve,
     Decline,
     Reconsider,
+}
+
+/// Product-locked artifact and the destination/route shown by the trusted desktop.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct Distribution {
+    pub source: String,
+    pub archive: String,
+    pub size: u64,
+    pub sha256: String,
+    pub destination: String,
+    pub route: String,
 }
 
 /// Immutable display and binding fields with bounded facts filled in after the decision.
@@ -80,6 +96,10 @@ pub struct PreparationPlan {
     pub program: String,
     pub version: String,
     pub platform: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub distribution: Option<Distribution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_installed: Option<bool>,
     pub fingerprint: String,
     pub expires_at: i64,
     pub status: PreparationStatus,

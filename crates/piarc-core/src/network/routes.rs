@@ -55,6 +55,7 @@ pub struct TargetRoutes {
     pub(crate) data: PathBuf,
     pub(crate) managed: ManagedSettings,
     pub(crate) proxy: Arc<Proxy>,
+    pub(crate) locked_choice: Option<Choice>,
 }
 
 #[derive(Clone)]
@@ -116,7 +117,10 @@ impl TargetRoutes {
         cancel: &CancellationToken,
         progress: &(dyn Fn(u64) + Send + Sync),
     ) -> Result<(), DownloadError> {
-        let choice = self.choice().await;
+        let choice = match &self.locked_choice {
+            Some(approved) => approved.clone(),
+            None => self.choice().await,
+        };
         downloader
             .download_locked(artifact, dest, &choice, cancel, progress)
             .await

@@ -96,6 +96,7 @@ export async function createSessionRuntime(
                 harness.tools(),
                 options.workspaceCapabilities,
                 options.workspacePreparation,
+                options.checkoutNodePreparation,
               ),
               spec.conservative,
               canonical,

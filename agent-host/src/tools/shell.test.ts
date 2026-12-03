@@ -314,6 +314,26 @@ describe('the Bash tool', () => {
 });
 
 describe('createToolSet', () => {
+  it('only advertises the Node installation on a negotiated checkout-capable Core', () => {
+    const { io } = fakeCore(base);
+    const schema = (enabled: boolean) => {
+      const tool = createToolSet(
+        io,
+        DEFAULT_PROFILE,
+        { bash: true, powershell: false },
+        true,
+        undefined,
+        true,
+        true,
+        enabled,
+      ).find((item) => item.name === 'PrepareWorkspace');
+      return JSON.stringify([tool?.description, tool?.parameters]);
+    };
+    expect(schema(false)).toContain('gitInit');
+    expect(schema(false)).not.toContain('installNode');
+    expect(schema(true)).toContain('installNode');
+  });
+
   it('offers Bash and PowerShell by the shells Core found', () => {
     const { io } = fakeCore(base);
     const names = (bash: boolean, powershell: boolean): string[] =>

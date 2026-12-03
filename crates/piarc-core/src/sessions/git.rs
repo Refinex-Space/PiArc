@@ -67,7 +67,7 @@ impl Hub {
                 let plan = self
                     .ctx
                     .tool_io
-                    .preparation_card(id, busy)
+                    .preparation_card(self, id, busy)
                     .await
                     .map_err(|e| Error::feature(&e))?;
                 return reply(&plan);

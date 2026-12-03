@@ -18,7 +18,7 @@ use http_body_util::{BodyExt, Empty};
 use hyper::body::Bytes;
 use hyper_util::rt::TokioIo;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 
 use crate::connect::{Connector, STALL, host_header, platform_tls, target, trusting_tls};
@@ -176,6 +176,7 @@ impl LockedRoute<'_> {
 
 /// Downloads files.
 pub struct Downloader {
+    staging: Option<std::fs::File>,
     connector: Connector,
 }
 
@@ -202,6 +203,7 @@ impl Downloader {
         allow: Allowlist,
     ) -> Self {
         Self {
+            staging: None,
             connector: Connector {
                 resolver,
                 tls,
@@ -224,6 +226,14 @@ impl Downloader {
     ) -> Result<Self, DownloadError> {
         let tls = trusting_tls(ca_pem).map_err(DownloadError::Tls)?;
         Ok(Self::with_parts(resolver, tls, allow))
+    }
+
+    /// Pin fresh staging to its already-open file. Only locked downloads use this handle.
+    /// Path-based resume and deletion are disabled; the owner cleans its identified files.
+    #[must_use]
+    pub fn with_staging_file(mut self, file: std::fs::File) -> Self {
+        self.staging = Some(file);
+        self
     }
 
     /// The `User-Agent` this downloader sends instead of the model downloads' one.
@@ -296,13 +306,18 @@ impl Downloader {
         cancel: &CancellationToken,
         progress: &(dyn Fn(u64) + Send + Sync),
     ) -> Result<(), DownloadError> {
-        let have = match tokio::fs::metadata(job.dest).await {
-            Ok(meta) if meta.len() <= job.size => meta.len(),
-            Ok(_) => {
-                remove(job.dest).await;
-                0
+        let pinned = route.is_some() && self.staging.is_some();
+        let have = if pinned {
+            0
+        } else {
+            match tokio::fs::metadata(job.dest).await {
+                Ok(meta) if meta.len() <= job.size => meta.len(),
+                Ok(_) => {
+                    remove(job.dest).await;
+                    0
+                }
+                Err(_) => 0,
             }
-            Err(_) => 0,
         };
         progress(have);
         if have < job.size {
@@ -311,11 +326,27 @@ impl Downloader {
                 result = self.fetch(job, have, route, progress) => result?,
             }
         }
-        let digest = hash_file(job.dest)
-            .await
-            .map_err(|e| DownloadError::Disk(e.to_string()))?;
+        let digest = async {
+            let mut file = if pinned {
+                let handle = self
+                    .staging
+                    .as_ref()
+                    .ok_or_else(|| io::Error::other("missing staging file"))?
+                    .try_clone()?;
+                let mut file = tokio::fs::File::from_std(handle);
+                file.rewind().await?;
+                file
+            } else {
+                tokio::fs::File::open(job.dest).await?
+            };
+            hash_reader(&mut file).await
+        }
+        .await
+        .map_err(|e| DownloadError::Disk(e.to_string()))?;
         if digest != job.sha256 {
-            remove(job.dest).await;
+            if !pinned {
+                remove(job.dest).await;
+            }
             return Err(DownloadError::Checksum);
         }
         Ok(())
@@ -341,12 +372,8 @@ impl Downloader {
             // Dropping the request (including cancellation while waiting for headers) closes the driver and TCP tunnel.
             let mut driver = tokio::task::JoinSet::new();
             driver.spawn(conn);
-            let path = match url.query() {
-                Some(q) => format!("{}?{q}", url.path()),
-                None => url.path().to_owned(),
-            };
             let mut request = Request::builder()
-                .uri(path)
+                .uri(request_path(&url))
                 .header(HOST, host_header(&url))
                 .header(USER_AGENT, &self.connector.user_agent)
                 .header(CONNECTION, "close");
@@ -400,31 +427,52 @@ impl Downloader {
             {
                 return Err(DownloadError::TooLarge);
             }
-            let result = write_body(response.into_body(), job, start, progress).await;
-            return result;
+            return write_body(
+                response.into_body(),
+                job,
+                start,
+                route.and(self.staging.as_ref()),
+                progress,
+            )
+            .await;
         }
         Err(DownloadError::Redirects)
     }
+}
+
+fn request_path(url: &Url) -> String {
+    url.query().map_or_else(
+        || url.path().to_owned(),
+        |query| format!("{}?{query}", url.path()),
+    )
 }
 
 async fn write_body(
     mut body: hyper::body::Incoming,
     job: &DownloadJob<'_>,
     start: u64,
+    pinned: Option<&std::fs::File>,
     progress: &(dyn Fn(u64) + Send + Sync),
 ) -> Result<(), DownloadError> {
     let disk = |e: io::Error| DownloadError::Disk(e.to_string());
-    if let Some(parent) = job.dest.parent() {
-        tokio::fs::create_dir_all(parent).await.map_err(disk)?;
-    }
-    let mut file = tokio::fs::OpenOptions::new()
-        .create(true)
-        .write(true)
-        .append(start > 0)
-        .truncate(start == 0)
-        .open(job.dest)
-        .await
-        .map_err(disk)?;
+    let mut file = if let Some(handle) = pinned {
+        let mut file = tokio::fs::File::from_std(handle.try_clone().map_err(disk)?);
+        file.set_len(0).await.map_err(disk)?;
+        file.rewind().await.map_err(disk)?;
+        file
+    } else {
+        if let Some(parent) = job.dest.parent() {
+            tokio::fs::create_dir_all(parent).await.map_err(disk)?;
+        }
+        tokio::fs::OpenOptions::new()
+            .create(true)
+            .write(true)
+            .append(start > 0)
+            .truncate(start == 0)
+            .open(job.dest)
+            .await
+            .map_err(disk)?
+    };
     let mut written = start;
     let mut reported = start;
     loop {
@@ -438,7 +486,9 @@ async fn write_body(
         };
         if data.len() as u64 > job.size.saturating_sub(written) {
             drop(file);
-            remove(job.dest).await;
+            if pinned.is_none() {
+                remove(job.dest).await;
+            }
             return Err(DownloadError::TooLarge);
         }
         file.write_all(&data).await.map_err(disk)?;
@@ -456,8 +506,7 @@ async fn write_body(
     Ok(())
 }
 
-async fn hash_file(path: &Path) -> io::Result<String> {
-    let mut file = tokio::fs::File::open(path).await?;
+async fn hash_reader(file: &mut tokio::fs::File) -> io::Result<String> {
     let mut hasher = Sha256::new();
     let mut buffer = vec![0_u8; 1 << 20];
     loop {

@@ -52,6 +52,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'memory',
   'workspaceCapabilities',
   'workspacePreparation',
+  'checkoutNodePreparation',
   'hooks',
   'planMode',
   'todo',
@@ -806,6 +807,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         ...(welcome.enabled.includes('memory') ? { memoryBridge: connection.bridge } : {}),
         workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
+        checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,

@@ -3,6 +3,7 @@
     "Third-party binaries that packaging downloads (architecture section 5.6, ADR-0015): the Node.js runtime, ripgrep and fd that ship in Resources/agent-host/, and Velopack's vpk tool that builds the Windows installers.",
     "scripts/dev/fetch-binaries.mjs downloads each artefact into .tools/cache/binaries/, checks size and SHA-256 against this file and fails on any mismatch; nothing is downloaded without an entry here.",
     "Node: the SHA-256 values are copied from https://nodejs.org/dist/v<version>/SHASUMS256.txt. ripgrep and fd: from the release assets' digests on GitHub (and ripgrep's .sha256 files). vpk: computed from the nuget.org package.",
+    "Node memberSha256: SHA-256 of bin/node or node.exe inside each independently verified official archive; update when reviewing a Node release.",
     "Bumping a version: update version, url, size and sha256 together, run `node scripts/dev/fetch-binaries.mjs --all` and record the licence in third-party/sources.json."
   ],
   "binaries": {
@@ -13,25 +14,29 @@
           "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-arm64.tar.gz",
           "size": 53084299,
           "sha256": "ff6e17d4874b76d272212b908cc020d6e815fba5a6c7eaaa06add725840307fd",
-          "root": "node-v24.22.3-darwin-arm64"
+          "root": "node-v24.22.3-darwin-arm64",
+          "memberSha256": "ba7073582822078d8c90bca3facacc46690bc5366fab4b815aeef9148cd6e854"
         },
         "darwin-x64": {
           "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-x64.tar.gz",
           "size": 54395976,
           "sha256": "977614af0504c81045e7fd85596dbca0e5f951b96681516dadafedcca8c447f7",
-          "root": "node-v24.22.3-darwin-x64"
+          "root": "node-v24.22.3-darwin-x64",
+          "memberSha256": "796184b9a19ed300b1ba7cd0f7e49558fee9fc0f05080bb036025490a5a2edf3"
         },
         "win32-x64": {
           "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip",
           "size": 37762649,
           "sha256": "e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f",
-          "root": "node-v24.22.3-win-x64"
+          "root": "node-v24.22.3-win-x64",
+          "memberSha256": "86fc4785327db5f5c7558dc6156c543b433c313e813a222e088086222ab4afa6"
         },
         "win32-arm64": {
           "url": "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-arm64.zip",
           "size": 33802073,
           "sha256": "b3cc74a295b39d4f273271e96f58c06dd2b35757ca12abec64c7d0598b434f14",
-          "root": "node-v24.22.3-win-arm64"
+          "root": "node-v24.22.3-win-arm64",
+          "memberSha256": "172e320db179ce416fc012b96b9917dacfb442beb081de57c4deaed7b5a24644"
         }
       }
     },

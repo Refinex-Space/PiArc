@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 
 import { exerciseElicitation } from './elicitation.js';
 import { AXE_DIR, checkState } from './a11y.js';
+import { projectPathWithoutNode } from './toolchain.js';
 import { A11Y_STATES, type A11yState } from './a11y/states.js';
 import { L4_USER_SETTINGS } from './fixtures.js';
 import { expect, focusMain, makeWorkspace, openFolder, test } from './sessions.js';
@@ -62,6 +63,28 @@ test('scoped Git preparation in the conversation', async ({ page, app, workspace
   );
   await expect(page.getByTestId('preparation-card')).toHaveAttribute('data-status', 'pending');
   await checkState(page, 'approval:preparation');
+});
+
+test.describe('scoped project Node preparation', () => {
+  test.use({ appEnv: { PIARC_TEST_TOOLCHAIN_PATH: projectPathWithoutNode() } });
+  test('shows installation scope and distribution details', async ({ page, app, workspaces }) => {
+    await openSession(
+      app,
+      page,
+      workspaces,
+      'a11y project Node',
+      'h10-node-offer',
+      'Offer the project runtime.',
+      { '.nvmrc': '24.22.3' },
+    );
+    const card = page.getByTestId('preparation-card');
+    await expect(card).toHaveAttribute('data-action', 'installNode');
+    await card.locator('summary').focus();
+    await page.keyboard.press('Enter');
+    await expect(card.locator('details')).toHaveAttribute('open', '');
+    await expect(page.getByRole('feed').getByRole('article').first()).toBeVisible();
+    await checkState(page, 'approval:node-preparation');
+  });
 });
 
 test('custom accent palette in both themes', async ({ page }) => {

@@ -409,7 +409,9 @@ impl ToolIo {
         if rows.1.iter().any(|r| r.applicability == A::InputsMatch) {
             let scope = self.scope(id);
             let current_env = if let Some(s) = &scope {
-                self.node_environment(s).await.and_then(|n| n.identity())
+                self.node_environment(s, s.root())
+                    .await
+                    .and_then(|n| n.identity())
             } else {
                 None
             };

@@ -1068,6 +1068,7 @@ impl ToolIo {
         &self,
         session: &SessionIo,
         input: &piarc_protocol::preparation::PreparationInput,
+        program: &Path,
     ) -> Result<bool, ErrorObject> {
         use piarc_policy::rules::{Behavior, Subject};
         let settings = session_settings(self.services()?, session).await?;
@@ -1078,6 +1079,17 @@ impl ToolIo {
             assess::other_call(&rules, &places, "PrepareWorkspace", &serde_json::Map::new());
         let params = to_value(input)?.as_object().cloned().unwrap_or_default();
         assess::param_rules(&rules, "PrepareWorkspace", &params, &mut assessment.input);
+        if input.action == piarc_protocol::preparation::PreparationAction::InstallNode {
+            return Ok(
+                super::subagents::current_mode(session) != PermissionMode::Plan
+                    && assessment.input.enterprise.is_none()
+                    && assessment.input.deny.is_none()
+                    && !browser_files::edit_denied(&rules, &places, program)
+                    && program
+                        .parent()
+                        .is_some_and(|dir| !browser_files::edit_denied(&rules, &places, dir)),
+            );
+        }
         let target = session.scope.root().join(".git");
         let paths = [
             target.clone(),
