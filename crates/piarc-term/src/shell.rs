@@ -13,7 +13,7 @@
 //!   (or, with `PIARC_SHELL_LOGIN`, a login) bash would, then adds `PROMPT_COMMAND` and a
 //!   `DEBUG` trap (bash 3.2 has no `PS0`).
 //! - **PowerShell**: `-NoExit -Command . piarc.ps1` after the profile; it wraps `prompt` and
-//!   the PSReadLine Enter key.
+//!   the console host's accepted-line reader.
 //!
 //! Other shells (fish, nu, cmd, …) start unchanged and report no command boundaries.
 

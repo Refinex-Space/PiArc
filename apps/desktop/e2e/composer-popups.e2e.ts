@@ -141,14 +141,14 @@ test('the + panel is a single grouped list anchored to the composer, with inline
   await trigger.click();
   const panel = page.getByTestId('composer-add-panel');
   await expect(panel).toBeVisible();
-  const row = panel.getByRole('menuitem', { name: 'skill-03', exact: true });
+  const row = panel.getByRole('menuitem', { name: /^skill-03 .+项目（.claude）$/u });
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS('cursor', 'pointer');
   await expect(row).toHaveAccessibleDescription(/Does task number 3/u);
   await expect(row.locator('.composer-add-source')).toHaveText('项目（.claude）');
   await expect(
     panel
-      .getByRole('menuitem', { name: 'piarc-word', exact: true })
+      .getByRole('menuitem', { name: /^piarc-word .+PiArc 内置技能$/u })
       .locator('.composer-add-source'),
   ).toHaveText('PiArc 内置技能');
   await expect(row).toHaveAccessibleDescription(/skill-03[/\\]SKILL\.md/u);
@@ -226,7 +226,9 @@ test('the add panel covers the location tray and gives names priority over descr
       ),
     )
     .toBe(true);
-  const row = panel.getByRole('menuitem', { name, exact: true });
+  const row = panel.getByTestId('menu-skill-' + name);
+  const source = await row.locator('.composer-add-source').innerText();
+  await expect(row).toHaveAccessibleName([name, description, source].join(' '));
   await row.hover();
   const label = row.locator('.composer-add-name'),
     hint = row.locator('.composer-add-hint');

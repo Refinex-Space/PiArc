@@ -50,6 +50,9 @@ pub struct FrameEncoder {
     /// Rows that carried a selection in the last frame (a selection that went away is a
     /// change even when no row is dirty).
     sent_selection: bool,
+    commands: Vec<term_frame::CommandSpan>,
+    commands_changed: bool,
+    projection: Option<(u64, vt::Scrollbar, bool)>,
     scratch: Vec<CellData>,
 }
 
@@ -75,8 +78,34 @@ impl FrameEncoder {
             sent_size: (0, 0),
             sent_scrollbar: None,
             sent_selection: false,
+            commands: Vec::new(),
+            commands_changed: false,
+            projection: None,
             scratch: Vec::new(),
         })
+    }
+
+    /// Reuse the projection for idle pulls, theme and focus events. The caller holds
+    /// the terminal lock, so the revision and the cursor/anchors describe one VT state.
+    pub fn project_commands(
+        &mut self,
+        terminal: &mut vt::Terminal,
+        bar: vt::Scrollbar,
+        held: bool,
+        log: &crate::commands::CommandLog,
+    ) {
+        let projection = (terminal.revision(), bar, held);
+        if self.projection == Some(projection) {
+            return;
+        }
+        let spans = if held {
+            Vec::new()
+        } else {
+            log.visible(terminal, bar)
+        };
+        self.commands_changed = self.commands != spans;
+        self.commands = spans;
+        self.projection = Some(projection);
     }
 
     /// The render state to update before [`encode`](Self::encode).
@@ -139,6 +168,7 @@ impl FrameEncoder {
         if !reset
             && !self.compare_all
             && !size_changed
+            && !self.commands_changed
             && !colors_changed
             && dirty == Dirty::Clean
             && self.sent_cursor == Some(cursor)
@@ -175,6 +205,11 @@ impl FrameEncoder {
             cols,
             rows,
             body: Some(Body {
+                commands: if cursor.password_input {
+                    Vec::new()
+                } else {
+                    self.commands.clone()
+                },
                 cursor,
                 colors: (reset || colors_changed).then(|| colors.clone()),
                 scrollbar,
@@ -191,6 +226,7 @@ impl FrameEncoder {
         self.sent_size = (cols, rows);
         self.sent_scrollbar = Some(scrollbar);
         self.sent_selection = selection;
+        self.commands_changed = false;
         Ok((bytes, stats))
     }
 

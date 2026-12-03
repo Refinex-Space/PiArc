@@ -48,6 +48,7 @@ fn full_frame() -> Frame {
         cols: 6,
         rows: 2,
         body: Some(Body {
+            commands: Vec::new(),
             cursor: Cursor {
                 visible: true,
                 blinking: true,
@@ -173,6 +174,7 @@ fn the_screen_reuses_rows_by_id_when_scrolling() {
         cols: 6,
         rows: 2,
         body: Some(Body {
+            commands: Vec::new(),
             cursor: Cursor::default(),
             colors: None,
             scrollbar: Scrollbar::default(),

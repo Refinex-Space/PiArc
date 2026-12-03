@@ -13,8 +13,6 @@ import type { PaletteCommand } from '../composer/command-plugin.js';
 import { builtin, typedBuiltin, type BuiltinAction } from '../composer/builtins.js';
 import { EMPTY_COMMANDS, parseCommandsList, type CommandsList } from '../composer/commands-list.js';
 import { Composer, type ComposerHandlers } from '../composer/Composer.js';
-import type { SnippetData } from '../composer/schema.js';
-import { onSnippet, takeSnippets } from '../composer/snippets.js';
 import { coreMentions, draftOf } from '../composer/session-draft.js';
 import {
   useBranches,
@@ -288,16 +286,6 @@ export function Conversation({
   useEffect(() => {
     void refreshCommands();
   }, [refreshCommands]);
-  // T34: terminal selections attached from the dock become chips in the input.
-  const [insert, setInsert] = useState<{ snippets: readonly SnippetData[]; nonce: number }>();
-  useEffect(() => {
-    const take = () => {
-      const snippets = takeSnippets(id);
-      if (snippets.length > 0) setInsert({ snippets, nonce: Date.now() + Math.random() });
-    };
-    take();
-    return onSnippet(id, take);
-  }, [id]);
   // The rewound message goes into the input when the dialog closes: the dialog gives focus back
   // to what had it (the message's button, gone with the message), the input then takes it.
   const rewoundText = useRef<string | undefined>(undefined);
@@ -677,7 +665,6 @@ export function Conversation({
             error ?? (catalogFailure ? t('models.failed', { reason: catalogFailure }) : undefined)
           }
           fill={fill}
-          insert={insert}
           tray={
             session?.worktreeName === undefined ? undefined : (
               <span

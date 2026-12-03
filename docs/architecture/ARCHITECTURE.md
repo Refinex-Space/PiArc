@@ -962,6 +962,7 @@ T36 落地（ADR-0053）：
   - 会话终端归会话：面板只经 `openSessionTerminal` 打开终端，任何窗口都可查看与输入，重载后从 `core/tasks` 找回并以一次 RESET 帧恢复，shell 不受影响；关闭标签经任务停止结束 shell 及其全部进程。agent 的终端任务也列为标签（标 Agent），后台任务卡可"在终端面板中打开"。
   - 选区、滚动、链接在 Core：piarc-term 暴露 libghostty-vt 的选区手势（拖选、双击选词、三击选行、Shift 扩展；点击次数取渲染进程的 `MouseEvent.detail`）、选区文本（formatter 合并折行、去行尾空格）、视口滚动与 OSC 8 链接；指针事件与按键走同一个写线程，程序跟踪鼠标时交给鼠标编码器，否则（或按住 Shift 的左键）作为选区；滚轮在主屏滚动 scrollback、在备用屏且开启 1007 时发方向键；键入回到底部并清除选区。普通 URL 由渲染进程在帧的行文本中识别。
   - 面板：停靠区的"终端"面板，多标签（标题跟随程序的标题、可重命名、Delete 关闭、F2 重命名），工具条有"共享给 agent"（用户终端默认关）、"把选中内容附加到消息"（composer 中的片段胶囊，发送时为带来源的围栏代码块）、查找（Core 搜索，高亮全部匹配、上下跳转、显示匹配数）与"以文本查看屏幕"（Core 读屏）。可能直接执行的粘贴先在面板中确认；Mod+点击链接经主进程确认框打开。
+  - 语义命令块由相同的 OSC 133 记录派生。帧第 3 版可携带可见块的编号及裁剪行范围，第 2 版仍可解码。命令结束时 Core 为有界内容计摘要。仅在显式附加时按终端与所属会话校验并返回文本，投递到相应草稿。终端作用域快捷键只在可引用的上下文生效。[终端命令块设计](addenda/semantic-terminal.md)、[ADR-0135](../adr/0135-terminal-context-shortcut.md)。
 
 ### 6.12 Worktree 与并行会话
 
@@ -1416,14 +1417,14 @@ Core 事件批次 ──► 主进程（只转发）──MessagePort──► �
 | 拖拽 | 移动 4 px 后才开始拖拽 |
 | 动效 | 弹簧参数集中定义；遵循 `prefers-reduced-motion` 并提供应用内开关 |
 | 重试 | 自动重试显示次数（n / max），用尽后转为手动重试按钮 |
-| 快捷键 | Mod+N 新会话、Mod+W 关闭、Ctrl+Tab 切换、Mod+K 命令面板、Mod+/ 快捷键列表、Mod+Shift+D Changes、Ctrl+\` 终端、Mod+Shift+M 权限模式、Mod+Shift+I 模型、Mod+Shift+E effort；全部可在设置中修改。终端获得焦点时，除少数全局快捷键外按键都交给终端 |
+| 快捷键 | Mod+N 新会话、Mod+W 关闭、Ctrl+Tab 切换、Mod+K 命令面板、Mod+/ 快捷键列表、Mod+Shift+D Changes、Ctrl+\` 终端、Mod+Shift+M 权限模式、Mod+Shift+I 模型、Mod+Shift+E effort；全部可在设置中修改。终端获得焦点时，除少数全局快捷键和 ADR-0135 的有效上下文引用键外，按键交给终端 |
 | 外部链接 | 模型输出与仓库内容中的链接点击后先显示目标地址，确认后用系统浏览器打开；应用窗口内不导航到外部页面（内置浏览器的 guest 在独立分区，见 ADR-0088 与[设计增补](addenda/browser.md)） |
 
 T18 落地（ADR-0029）：快捷键注册表在 `src/shared/keybindings.ts`（命令 id、`Mod` 记法的默认键、标签消息 id）。渲染进程按 `KeyboardEvent.code` 匹配用户覆盖后的有效绑定，执行命令并阻止默认行为；输入法合成中不匹配。主进程菜单显示同一份绑定作为加速键，菜单点击经应用事件送到窗口。冲突按平台换算后的物理按键判断，只允许 Mod、Ctrl、Alt 组合或功能键。T18 注册了 Mod+N、Mod+W、Ctrl+Tab、Mod+/，以及设置窗口的 Mod+,；其余快捷键由所属任务在 `COMMANDS` 中追加。
 
 T37 落地（ADR-0054）：Mod+K（`app.commandPalette`，可在设置中修改，菜单的"视图"里也有）打开应用命令面板：注册表中的全部命令（带当前快捷键）、切换到其他会话、当前会话的斜杠命令，与 `/` 面板用同一个模糊匹配；面板的输入框经输入法守卫。选中会话的斜杠命令时经 `shell/command-requests.ts` 交给该会话的对话区（内置命令直接执行，其余填入输入框）。
 
-T34 落地（ADR-0051）：Ctrl+\` 切换终端面板（`terminal.toggle`）。注册表的命令可标 `global`：终端获得焦点时只有全局命令（Ctrl+\`、Ctrl+Tab、Mod+,）留给应用，其余按键都交给终端；macOS 的 ⌘ 组合键不进终端。复制在 macOS 为 ⌘C，在 Windows 为 Ctrl+Shift+C 或有选区时的 Ctrl+C（无选区时 Ctrl+C 发给程序）；粘贴由浏览器的 paste 事件交给 Core 按 bracketed paste 包装。终端中的链接 Mod+点击打开，先经主进程确认框显示地址。
+T34 落地（ADR-0051）：Ctrl+\` 切换终端面板（`terminal.toggle`）。注册表的命令可标 `global`：终端获得焦点时，除 ADR-0135 的有效上下文引用键外，只有全局命令（Ctrl+\`、Ctrl+Tab、Mod+,）留给应用，其余按键都交给终端；macOS 的 ⌘ 组合键不进终端。复制在 macOS 为 ⌘C，在 Windows 为 Ctrl+Shift+C 或有选区时的 Ctrl+C（无选区时 Ctrl+C 发给程序）；粘贴由浏览器的 paste 事件交给 Core 按 bracketed paste 包装。终端中的链接 Mod+点击打开，先经主进程确认框显示地址。
 
 ### 8.6 设计语言
 

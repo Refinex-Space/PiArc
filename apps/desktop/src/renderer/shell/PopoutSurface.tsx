@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { trackFocusOrigin } from '../app/focus-origin.js';
 import { adoptCustomAccent } from '../app/accent.js';
 import { IconButton } from '../app/IconButton.js';
 import { useT } from '../app/app-context.js';
@@ -88,18 +89,10 @@ function mirrorAppearance(doc: Document): () => void {
   doc.body.dataset.toolWindow = '';
   const observer = new MutationObserver(sync);
   observer.observe(source, { attributes: true });
-  const markPointer = () => {
-    target.setAttribute('data-pointer-focus', '');
-  };
-  const markKeyboard = () => {
-    target.removeAttribute('data-pointer-focus');
-  };
-  doc.addEventListener('pointerdown', markPointer, true);
-  doc.addEventListener('keydown', markKeyboard, true);
+  const stopFocus = trackFocusOrigin(doc);
   return () => {
     observer.disconnect();
-    doc.removeEventListener('pointerdown', markPointer, true);
-    doc.removeEventListener('keydown', markKeyboard, true);
+    stopFocus();
   };
 }
 

@@ -8,8 +8,8 @@
 use std::path::{Path, PathBuf};
 
 use piarc_protocol::term_frame::{
-    self, Body, Cell, Colors, Cursor, CursorStyle, Dirty, Frame, Rgb, Row, Scrollbar, Selection,
-    Style, StyleEntry, Wide,
+    self, Body, Cell, Colors, CommandSpan, Cursor, CursorStyle, Dirty, Frame, Rgb, Row, Scrollbar,
+    Selection, Style, StyleEntry, Wide,
 };
 use serde_json::{Value, json};
 
@@ -102,6 +102,7 @@ fn reset_frame() -> Frame {
         cols: 8,
         rows: 3,
         body: Some(Body {
+            commands: Vec::new(),
             cursor: cursor(2, 2),
             colors: Some(Colors {
                 background: Rgb {
@@ -167,6 +168,11 @@ fn scrolled_frame() -> Frame {
         cols: 8,
         rows: 3,
         body: Some(Body {
+            commands: vec![CommandSpan {
+                seq: 7,
+                first: 0,
+                last: 1,
+            }],
             cursor: cursor(0, 2),
             colors: None,
             scrollbar: Scrollbar {
@@ -202,6 +208,7 @@ fn held_frame() -> Frame {
         cols: 4,
         rows: 1,
         body: Some(Body {
+            commands: Vec::new(),
             cursor: Cursor {
                 visible: false,
                 blinking: true,

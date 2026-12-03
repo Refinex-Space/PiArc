@@ -1,4 +1,4 @@
-// Decoder of the terminal frame format, version 2 (ADR-0017, ADR-0023, T33). The format and its
+// Decoder of the terminal frame format, versions 2 and 3 (ADR-0017, ADR-0023, ADR-0135). The format and its
 // rules are documented once, in crates/piarc-protocol/src/term_frame.rs; this is the TypeScript
 // twin of its `decode`. Both run the L1 golden samples in tests/contracts/term-frame/ and the
 // screens recorded from real libghostty-vt frames in frame-samples.json.
@@ -68,7 +68,14 @@ export interface FrameScrollbar {
   readonly len: number;
 }
 
+export interface CommandSpan {
+  readonly seq: number;
+  readonly first: number;
+  readonly last: number;
+}
+
 export interface FrameBody {
+  readonly commands: readonly CommandSpan[];
   readonly cursor: FrameCursor;
   readonly colors: FrameColors | null;
   readonly scrollbar: FrameScrollbar;
@@ -102,7 +109,7 @@ export const STYLE_FLAGS = {
   underlineMask: 0x7 << 8,
 } as const;
 
-export const FRAME_VERSION = 2;
+export const FRAME_VERSION = 3;
 export const FRAME_HEADER_BYTES = 14;
 
 const FLAG_RESET = 1;
@@ -205,11 +212,14 @@ export function decodeFrame(bytes: Uint8Array): Frame {
     throw new FrameError('bad magic');
   }
   const version = r.u8();
-  if (version !== FRAME_VERSION) {
+  if (version !== FRAME_VERSION && version !== 2) {
     throw new FrameError(`unsupported version ${String(version)}`);
   }
   const flags = r.u8();
-  if ((flags & ~(FLAG_RESET | FLAG_COLORS | FLAG_EMPTY | FLAG_HELD)) !== 0) {
+  if (
+    (flags & ~(FLAG_RESET | FLAG_COLORS | FLAG_EMPTY | FLAG_HELD | 16)) !== 0 ||
+    ((flags & 16) !== 0 && (version === 2 || (flags & FLAG_EMPTY) !== 0))
+  ) {
     throw new FrameError(`unknown flags ${String(flags)}`);
   }
   const dirty = DIRTY[r.u8()];
@@ -221,7 +231,7 @@ export function decodeFrame(bytes: Uint8Array): Frame {
   const rows = r.u16();
   let body: FrameBody | null = null;
   if ((flags & FLAG_EMPTY) === 0) {
-    body = decodeBody(r, (flags & FLAG_COLORS) !== 0, cols, rows);
+    body = decodeBody(r, flags, cols, rows);
   } else if ((flags & FLAG_COLORS) !== 0) {
     throw new FrameError('an empty frame cannot carry colors');
   }
@@ -239,7 +249,7 @@ export function decodeFrame(bytes: Uint8Array): Frame {
   };
 }
 
-function decodeBody(r: Reader, hasColors: boolean, cols: number, rows: number): FrameBody {
+function decodeBody(r: Reader, flags: number, cols: number, rows: number): FrameBody {
   const cursorFlags = r.u8();
   const style = CURSOR_STYLES[r.u8()];
   if (style === undefined) {
@@ -256,7 +266,7 @@ function decodeBody(r: Reader, hasColors: boolean, cols: number, rows: number): 
     y: r.u16(),
   };
   let colors: FrameColors | null = null;
-  if (hasColors) {
+  if ((flags & FLAG_COLORS) !== 0) {
     const background = r.rgb();
     const foreground = r.rgb();
     const hasCursor = r.u8() !== 0;
@@ -305,7 +315,19 @@ function decodeBody(r: Reader, hasColors: boolean, cols: number, rows: number): 
     const cells = (rowFlags & ROW_HAS_CELLS) !== 0 ? decodeCells(r, cols) : null;
     list.push({ id, selection, cells });
   }
-  return { cursor, colors, scrollbar, styles, rows: list };
+  const commands: CommandSpan[] = [];
+  if ((flags & 16) !== 0) {
+    const count = r.u8();
+    if (count > 64) throw new FrameError('too many command spans');
+    for (let i = 0; i < count; i++) {
+      const seq = r.u32(),
+        first = r.u16(),
+        last = r.u16();
+      if (seq === 0 || first > last || last >= rows) throw new FrameError('invalid command span');
+      commands.push({ seq, first, last });
+    }
+  }
+  return { commands, cursor, colors, scrollbar, styles, rows: list };
 }
 
 function decodeCells(r: Reader, cols: number): FrameCell[] {

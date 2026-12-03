@@ -3,6 +3,7 @@
 // term_frame/screen.rs); the shared samples check that both build the same screen.
 import {
   FrameError,
+  type CommandSpan,
   type Frame,
   type FrameCell,
   type FrameColors,
@@ -34,6 +35,7 @@ export interface AppliedChange {
 }
 
 export class Screen {
+  commands: readonly CommandSpan[] = [];
   #seq = 0;
   #cols = 0;
   #rows = 0;
@@ -113,6 +115,7 @@ export class Screen {
     } else if (frame.reset) {
       this.#colors = null;
     }
+    this.commands = body.commands;
     this.#styles = styles;
     this.#held = held;
     this.#viewport = viewport;

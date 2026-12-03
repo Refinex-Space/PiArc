@@ -21,6 +21,7 @@ import type { Preferences } from '../shared/preferences.js';
 import {
   isPasteOutcome,
   terminalInfoOf,
+  terminalCommandOf,
   terminalLinkOf,
   terminalMatchesOf,
   terminalOpenedOf,
@@ -312,6 +313,12 @@ const api: PiarcApi = {
   terminalClearSelection: async (id) => {
     await ipcRenderer.invoke(IPC_CHANNELS.terminalClearSelection, id);
   },
+  terminalCommandSnapshot: (id, session, seq) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.terminalCommandSnapshot, id, session, seq)
+      .then((value: unknown) =>
+        expectShape(value, terminalCommandOf, 'a terminal command snapshot'),
+      ),
   terminalSelectionText: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.terminalSelectionText, id).then(expectString),
   terminalLinkAt: (id, col, row) =>

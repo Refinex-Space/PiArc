@@ -598,6 +598,12 @@ export const A11Y_STATES = [
     source: 'terminal/TerminalPanel.tsx',
     note: 'the screen as text',
   },
+  {
+    id: 'dialog:snippet-preview',
+    area: 'dialog',
+    source: 'composer/Composer.tsx',
+    note: 'the explicitly attached text snapshot',
+  },
   // Empty and error states.
   {
     id: 'state:changes-empty',

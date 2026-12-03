@@ -2443,6 +2443,33 @@
         }
       ]
     },
+    "CommandSpan": {
+      "description": "Visible portion of one command, in physical rows of this frame, inclusive.",
+      "properties": {
+        "first": {
+          "description": "First visible row.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last": {
+          "description": "Last visible row.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seq": {
+          "description": "Terminal-local command identity. Never reused on screen resets.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["seq", "first", "last"],
+      "type": "object"
+    },
     "CommandsList": {
       "description": "Result of `resources/listCommands`.",
       "properties": {
@@ -22441,6 +22468,13 @@
             }
           ],
           "description": "Colors, when they changed or on RESET."
+        },
+        "commands": {
+          "description": "Command boundaries clipped to this frame's viewport.",
+          "items": {
+            "$ref": "#/$defs/CommandSpan"
+          },
+          "type": "array"
         },
         "cursor": {
           "$ref": "#/$defs/TermCursor",

@@ -237,21 +237,66 @@ export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
     [t],
   );
 
-  const attachSelection = async () => {
+  const attachSelection = async (reportEmpty = true) => {
     const controller = view.current;
     if (controller === null || active === undefined) return;
     const text = await controller.selectionText();
+    if (view.current !== controller) return false;
     if (text === '') {
-      setStatus(t('terminal.nothingSelected'));
+      if (reportEmpty) setStatus(t('terminal.nothingSelected'));
       return;
     }
     const name = nameOf(active, tabs.indexOf(active));
     attachSnippet(sessionId, {
       label: t('terminal.snippetLabel', { name, lines: text.split('\n').length }),
       source: `Terminal ${name}`,
+      terminal: { directoryTo: 0, commandFrom: 0, outputFrom: 0 },
       text,
     });
     setStatus(t('terminal.attached'));
+    return true;
+  };
+
+  const attachCommand = async (seq: number, selected: boolean) => {
+    const controller = view.current;
+    if (controller === null || active === undefined) return;
+    try {
+      // An explicit selection can be entirely in scrollback and absent from this frame.
+      if ((await attachSelection(selected)) || selected || view.current !== controller) return;
+      const snapshot = await window.piarc.terminalCommandSnapshot(
+        active.terminalId,
+        sessionId,
+        seq,
+      );
+      if (controller !== view.current) return;
+      if (snapshot === null) {
+        setStatus(t('terminal.commandExpired'));
+        return;
+      }
+      const directoryLine = snapshot.directory
+        ? t('terminal.commandDirectory', { cwd: snapshot.directory })
+        : '';
+      const metadata = [
+        directoryLine,
+        snapshot.running && t('terminal.runningOutput'),
+        snapshot.exitCode !== null && t('terminal.exitCode', { code: snapshot.exitCode }),
+        snapshot.truncated && t('terminal.outputTruncated'),
+      ].filter(Boolean);
+      const prefix = metadata.length ? metadata.join('\n') + '\n' : '';
+      attachSnippet(sessionId, {
+        label: snapshot.command.trim().split('\n')[0]?.slice(0, 80) ?? t('terminal.commandSnippet'),
+        source: t('terminal.commandSnippet'),
+        text: prefix + snapshot.command + '\n' + snapshot.output,
+        terminal: {
+          directoryTo: directoryLine.length,
+          commandFrom: prefix.length,
+          outputFrom: prefix.length + snapshot.command.length + 1,
+        },
+      });
+      setStatus(t('terminal.commandAttached'));
+    } catch (failure) {
+      setError(message(failure));
+    }
   };
 
   const share = (tab: Tab) => {
@@ -462,6 +507,7 @@ export function TerminalPanel({ sessionId }: { readonly sessionId: string }) {
             terminalId={active.terminalId}
             label={t('terminal.inputLabel', { name: nameOf(active, tabs.indexOf(active)) })}
             handlers={handlers}
+            attachCommand={attachCommand}
             onController={onController}
             focusNonce={focusNonce}
           />

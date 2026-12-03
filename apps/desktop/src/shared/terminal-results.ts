@@ -3,6 +3,7 @@
 // checks, so a malformed value never reaches the page.
 import { isTerminalProfileId } from './preferences.js';
 import type {
+  TerminalCommandSnapshot,
   TerminalProfile,
   TerminalInfoView,
   TerminalLinkInfo,
@@ -45,6 +46,31 @@ export function terminalOpenedOf(value: unknown): TerminalOpened | undefined {
   }
   const restored = typeof value.restored === 'string' ? value.restored : null;
   return { terminalId: value.terminalId, taskId: value.taskId, restored };
+}
+
+export function terminalCommandOf(value: unknown): TerminalCommandSnapshot | null | undefined {
+  if (value === null) return null;
+  if (
+    !isRecord(value) ||
+    typeof value.command !== 'string' ||
+    typeof value.output !== 'string' ||
+    !(value.directory === null || typeof value.directory === 'string') ||
+    !(
+      value.exitCode === null ||
+      (typeof value.exitCode === 'number' && Number.isInteger(value.exitCode))
+    ) ||
+    typeof value.running !== 'boolean' ||
+    typeof value.truncated !== 'boolean'
+  )
+    return undefined;
+  return {
+    command: value.command,
+    output: value.output,
+    directory: value.directory,
+    exitCode: value.exitCode,
+    running: value.running,
+    truncated: value.truncated,
+  };
 }
 
 export function terminalLinkOf(value: unknown): TerminalLinkInfo | null | undefined {

@@ -79,6 +79,7 @@ export interface ViewColors {
 
 /** Interface for objects that can be rendered. */
 export interface IRenderable {
+  commandBackground?(row: number): RenderRgb | undefined;
   getLine(y: number): readonly RenderCell[] | null;
   getCursor(): { x: number; y: number; visible: boolean; shape: CursorShape };
   getDimensions(): { cols: number; rows: number };
@@ -333,6 +334,7 @@ export class CanvasRenderer {
           highlights: buffer.getHighlights?.(y) ?? [],
           link: link !== null && link.row === y ? link : null,
           colors: view,
+          background: buffer.commandBackground?.(y) ?? this.background,
         });
       }
     }
@@ -370,6 +372,7 @@ export class CanvasRenderer {
     y: number,
     cols: number,
     marks: {
+      readonly background: RenderRgb;
       readonly selection: CellSpan | null;
       readonly highlights: readonly Highlight[];
       readonly link: CellSpan | null;
@@ -383,7 +386,7 @@ export class CanvasRenderer {
     // clearRect is needed because fillRect composites rather than replaces,
     // so transparent/translucent backgrounds wouldn't clear previous content.
     this.ctx.clearRect(0, lineY, lineWidth, this.metrics.height);
-    this.ctx.fillStyle = rgbToCSS(this.background);
+    this.ctx.fillStyle = rgbToCSS(marks.background);
     this.ctx.fillRect(0, lineY, lineWidth, this.metrics.height);
 
     // PASS 1: Draw all cell backgrounds first

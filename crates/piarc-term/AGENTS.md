@@ -1,6 +1,6 @@
 # piarc-term
 
-终端会话（ADR-0017）：portable-pty 管 PTY，libghostty-vt 持有终端状态，按 viewer 编码增量帧（格式第 2 版，定义在 `piarc_protocol::term_frame`）。T34 起还有：选区手势、选区文本、视口滚动与 OSC 8 链接（`vt/selection.rs`）、写线程上的指针事件（`session/pointer.rs`）、默认颜色、停拉后的 `Event::Output`。T33 起还有：副作用回调（`vt/effects.rs`）、读屏与搜索（`vt/formatter.rs`、`vt/search.rs`）、OSC 133 命令记录（`commands.rs`）、终端的保存与恢复（`snapshot.rs`）、shell integration（`shell.rs` 与 `shell-integration/`）、鼠标与粘贴编码。libghostty-vt 的原始绑定、预编译产物的下载与校验在 `piarc-ghostty-sys`（本文件一并说明）。不负责渲染（`apps/desktop/src/renderer/terminal/`）、Core 的终端注册表与会话终端任务（`piarc-core::terminal`），也不负责进程树（`piarc-exec::TerminalTree`）。
+终端会话（ADR-0017）：portable-pty 管 PTY，libghostty-vt 持有终端状态，按 viewer 编码增量帧（格式第 3 版，带可见命令块行范围，定义在 `piarc_protocol::term_frame`）。T34 起还有：选区手势、选区文本、视口滚动与 OSC 8 链接（`vt/selection.rs`）、写线程上的指针事件（`session/pointer.rs`）、默认颜色、停拉后的 `Event::Output`。T33 起还有：副作用回调（`vt/effects.rs`）、读屏与搜索（`vt/formatter.rs`、`vt/search.rs`）、OSC 133 命令记录（`commands.rs`）、终端的保存与恢复（`snapshot.rs`）、shell integration（`shell.rs` 与 `shell-integration/`）、鼠标与粘贴编码。libghostty-vt 的原始绑定、预编译产物的下载与校验在 `piarc-ghostty-sys`（本文件一并说明）。不负责渲染（`apps/desktop/src/renderer/terminal/`）、Core 的终端注册表与会话终端任务（`piarc-core::terminal`），也不负责进程树（`piarc-exec::TerminalTree`）。
 
 ## 命令
 
@@ -50,7 +50,7 @@
 ## shell integration（`shell.rs`、`shell-integration/`）
 
 - 脚本为 PiArc 自写（OSC 序列与 ZDOTDIR、包装 prompt 的思路与 Ghostty、VS Code 相同，没有复制它们的代码），`include_str!` 编进 crate，由 `shell::install` 写到 Core 数据目录的 `shell-integration/`，经 `PIARC_SHELL_INTEGRATION` 告诉脚本自己的位置。不改用户的任何启动文件。
-- zsh：`ZDOTDIR` 指向 `zsh/`，其 `.zshenv` 还原用户的 `ZDOTDIR` 并读用户的 `.zshenv`，再装 precmd/preexec。bash（含 Git Bash）：`--rcfile piarc.bash -i`，脚本先按交互式（`PIARC_SHELL_LOGIN` 时按登录 shell）读用户文件，再加 `PROMPT_COMMAND` 与 `DEBUG` trap（bash 3.2 没有 `PS0`）。PowerShell：`-NoExit -Command . piarc.ps1`，包装 `prompt` 与 PSReadLine 的 Enter。其他 shell 原样启动，没有命令边界。
+- zsh：`ZDOTDIR` 指向 `zsh/`，其 `.zshenv` 还原用户的 `ZDOTDIR` 并读用户的 `.zshenv`，再装 precmd/preexec。bash（含 Git Bash）：`--rcfile piarc.bash -i`，脚本先按交互式（`PIARC_SHELL_LOGIN` 时按登录 shell）读用户文件，再加 `PROMPT_COMMAND` 与 `DEBUG` trap（bash 3.2 没有 `PS0`）。PowerShell：`-NoExit -Command . piarc.ps1`，包装 `prompt` 与返回已接受输入的 `PSConsoleHostReadLine`。其他 shell 原样启动，没有命令边界。
 - 命令行以 `cmdline_url`（百分号编码）放在 OSC 133 C 里；bash 3.2 的 `printf %d "'c"` 对 0x7f 以上的字节给负数，编码时要 `& 255`。shell 处在 C locale 时 readline 把高位字节当 Meta 键，Core 给没有 locale 的终端补一个 UTF-8 locale（`piarc-core::tool_io::exec::terminal_env`）。
 
 ## 升级 libghostty-vt 的检查项

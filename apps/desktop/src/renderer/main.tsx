@@ -5,6 +5,7 @@ import { EVENT_PROBE_HASH } from '../shared/event-probe.js';
 import { TERMINAL_LAB_HASH } from '../shared/terminal-lab.js';
 import { SESSION_GALLERY_HASH, TRANSCRIPT_LAB_HASH } from '../shared/transcript-lab.js';
 import { AppProvider } from './app/app-context.js';
+import { trackFocusOrigin } from './app/focus-origin.js';
 import { Shell } from './shell/Shell.js';
 
 const container = document.getElementById('root');
@@ -18,26 +19,7 @@ const hash = window.location.hash;
 function renderApp(target: Root): void {
   // The app's own stylesheet rules apply from the first paint (app.css), not to the test pages.
   document.documentElement.dataset.app = 'piarc';
-  // Text editors match :focus-visible even on click. Remember how this focus arrived so
-  // typing in a clicked editor keeps its quiet edge until focus actually moves.
-  let pointer = false;
-  const markFocus = () => document.documentElement.toggleAttribute('data-pointer-focus', pointer);
-  window.addEventListener(
-    'pointerdown',
-    () => {
-      pointer = true;
-      markFocus();
-    },
-    true,
-  );
-  window.addEventListener(
-    'keydown',
-    () => {
-      pointer = false;
-    },
-    true,
-  );
-  window.addEventListener('focusin', markFocus, true);
+  trackFocusOrigin(document);
 
   void window.piarc.getAppState().then((state) => {
     target.render(

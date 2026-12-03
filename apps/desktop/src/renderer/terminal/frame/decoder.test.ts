@@ -156,6 +156,7 @@ function jsonForm(frame: ReturnType<typeof decodeFrame>): unknown {
       ? {}
       : {
           body: {
+            ...(body.commands.length ? { commands: body.commands } : {}),
             cursor: body.cursor,
             ...optional('colors', body.colors, (c) => ({
               background: hexColor(c.background),
@@ -191,7 +192,7 @@ function jsonForm(frame: ReturnType<typeof decodeFrame>): unknown {
 
 describe('the L1 golden samples', () => {
   it('decode to their JSON form', () => {
-    expect(golden.version).toBe(2);
+    expect(golden.version).toBe(3);
     expect(golden.cases.length).toBeGreaterThanOrEqual(4);
     for (const sample of golden.cases) {
       expect(jsonForm(decodeFrame(fromHex(sample.hex))), sample.name).toEqual(sample.frame);

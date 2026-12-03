@@ -659,6 +659,8 @@ export declare class CoreRuntime {
    * viewport when absent); `unwrap` joins rows the terminal wrapped.
    */
   terminalText(id: number, range?: string | null, unwrap?: boolean | null): Promise<string>;
+  /** A command snapshot for an explicit attachment, or null if the anchors expired. */
+  terminalCommandSnapshot(id: number, session: string, seq: number): Promise<string>;
   /**
    * Finds `query` in the terminal's screen and scrollback; resolves with JSON text of the
    * matches (`TerminalMatch[]`), newest first.

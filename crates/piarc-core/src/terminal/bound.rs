@@ -138,6 +138,7 @@ pub(super) struct Hooks {
 pub(super) struct Bound {
     pub(super) task_id: String,
     pub(super) session_id: String,
+    pub(super) owner_session_id: String,
     origin: TerminalOrigin,
     route: Mutex<Option<Arc<piarc_sandbox::proxy::NetworkProxy>>>,
     shared: AtomicBool,
@@ -471,6 +472,7 @@ impl Bound {
         Self {
             task_id: reserved.task_id.clone(),
             session_id: spec.session_id.clone(),
+            owner_session_id: spec.owner_session_id.clone(),
             origin: spec.origin,
             route: Mutex::new(spec.route.clone()),
             shared: AtomicBool::new(false),

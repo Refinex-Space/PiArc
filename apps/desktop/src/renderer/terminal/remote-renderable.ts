@@ -3,7 +3,7 @@
 // which rows changed in the frames applied since the last draw. The view's own marks (find
 // matches, the hovered link, the cursor's blink phase and focus look, the input-method
 // preedit) are kept here too; everything about the terminal itself comes from the frames.
-import type { FrameColors, FrameCursor, Rgb } from './frame/decoder.js';
+import type { CommandSpan, FrameColors, FrameCursor, Rgb } from './frame/decoder.js';
 import type { AppliedChange, Screen } from './frame/screen.js';
 import type {
   CellSpan,
@@ -17,6 +17,7 @@ import type {
 
 /** The theme's colors (design tokens), used before Core's first frame and for marks. */
 export interface ThemeColors extends ViewColors {
+  readonly commandHover: RenderRgb;
   readonly background: RenderRgb;
   readonly foreground: RenderRgb;
   readonly cursor: RenderRgb;
@@ -28,6 +29,7 @@ const FALLBACK: ThemeColors = {
   foreground: { r: 212, g: 212, b: 212 },
   cursor: { r: 212, g: 212, b: 212 },
   selection: { r: 60, g: 70, b: 110 },
+  commandHover: { r: 52, g: 52, b: 52 },
   findMatch: { r: 90, g: 80, b: 30 },
   findCurrent: { r: 160, g: 120, b: 20 },
 };
@@ -43,6 +45,7 @@ export class RemoteRenderable implements IRenderable {
   readonly #screen: Screen;
   #dirty = new Set<number>();
   #full = true;
+  #command: CommandSpan | null = null;
   #preedit = '';
   #theme: ThemeColors = FALLBACK;
   #highlights = new Map<number, readonly Highlight[]>();
@@ -120,6 +123,18 @@ export class RemoteRenderable implements IRenderable {
       foreground: colors?.foreground ?? this.#theme.foreground,
       cursor: colors?.cursor ?? this.#theme.cursor,
     };
+  }
+
+  setCommand(span: CommandSpan | null): void {
+    for (const item of [this.#command, span]) {
+      if (item) for (let row = item.first; row <= item.last; row++) this.#dirty.add(row);
+    }
+    this.#command = span;
+  }
+
+  commandBackground(row: number): RenderRgb | undefined {
+    const span = this.#command;
+    return span && row >= span.first && row <= span.last ? this.#theme.commandHover : undefined;
   }
 
   getViewColors(): ViewColors {

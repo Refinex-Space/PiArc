@@ -53,6 +53,7 @@ export const IPC_CHANNELS = {
   terminalScroll: 'piarc:terminal.scroll',
   terminalColors: 'piarc:terminal.colors',
   terminalClearSelection: 'piarc:terminal.clearSelection',
+  terminalCommandSnapshot: 'piarc:terminal.commandSnapshot',
   terminalSelectionText: 'piarc:terminal.selectionText',
   terminalLinkAt: 'piarc:terminal.linkAt',
   terminalSearch: 'piarc:terminal.search',
@@ -728,6 +729,15 @@ export interface TerminalOpened {
 }
 
 /** An OSC 8 link on a viewport row (`piarc_protocol::terminal::TerminalLink`). */
+export interface TerminalCommandSnapshot {
+  readonly command: string;
+  readonly output: string;
+  readonly directory: string | null;
+  readonly exitCode: number | null;
+  readonly running: boolean;
+  readonly truncated: boolean;
+}
+
 export interface TerminalLinkInfo {
   readonly uri: string;
   readonly row: number;
@@ -856,6 +866,11 @@ export interface PiarcApi {
   /** Clears the selection. */
   terminalClearSelection(id: number): Promise<void>;
   /** The selected text, '' when nothing is selected. */
+  terminalCommandSnapshot(
+    id: number,
+    session: string,
+    seq: number,
+  ): Promise<TerminalCommandSnapshot | null>;
   terminalSelectionText(id: number): Promise<string>;
   /** The OSC 8 link at viewport cell (`col`, `row`), or null. */
   terminalLinkAt(id: number, col: number, row: number): Promise<TerminalLinkInfo | null>;

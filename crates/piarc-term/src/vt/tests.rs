@@ -647,3 +647,15 @@ fn no_query_answer_echoes_text_the_program_chose() {
         );
     }
 }
+
+#[test]
+fn an_overflow_of_semantic_markers_discards_the_whole_batch() {
+    let mut t = Terminal::new(20, 6, 100).unwrap();
+    t.write(&b"\x1b]133;A\x07".repeat(1024));
+    let batch = t.take_effects();
+    assert!(batch.lost_marks && batch.marks.is_empty());
+    t.write(b"\x1b]133;A\x07");
+    let next = t.take_effects();
+    assert!(!next.lost_marks);
+    assert_eq!(next.marks.len(), 1);
+}

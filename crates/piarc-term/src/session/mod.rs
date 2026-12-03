@@ -597,7 +597,9 @@ impl Session {
             }
             let now = (self.shared.now)();
             let (held, updated) = update_locked(&mut terminal, &mut frames, now)?;
-            (held, updated, terminal.scrollbar())
+            let bar = terminal.scrollbar();
+            frames.project_commands(&mut terminal, bar, held, &lock(&self.shared.commands));
+            (held, updated, bar)
         };
         if updated {
             frames.render_state().end_update()?;
@@ -684,6 +686,40 @@ impl Session {
         let mut terminal = lock(&self.shared.terminal);
         let commands = lock(&self.shared.commands);
         commands.get(seq, &mut terminal)
+    }
+
+    /// Bounded command text for an explicit user attachment.
+    ///
+    /// # Errors
+    /// Returns the formatter or render-state error if the terminal cannot be read.
+    pub fn command_snapshot(
+        &self,
+        seq: u32,
+    ) -> Result<Option<piarc_protocol::terminal::TerminalCommandSnapshot>> {
+        let mut terminal = lock(&self.shared.terminal);
+        if !terminal.command_area() || terminal.hold_since().is_some() {
+            return Ok(None);
+        }
+        let mut render = crate::vt::RenderState::new()?;
+        render.begin_update(&mut terminal)?;
+        render.end_update()?;
+        if render.cursor()?.password_input {
+            return Ok(None);
+        }
+        let commands = lock(&self.shared.commands);
+        let bar = terminal.scrollbar();
+        if !commands
+            .visible(&mut terminal, bar)
+            .iter()
+            .any(|span| span.seq == seq)
+        {
+            return Ok(None);
+        }
+        let mut snapshot = commands.snapshot(seq, &mut terminal)?;
+        if let Some(snapshot) = &mut snapshot {
+            snapshot.directory = snapshot.directory.as_deref().map(threads::pwd_path);
+        }
+        Ok(snapshot)
     }
 
     /// Waits until a command numbered above `after` has finished and returns it. Blocks up to

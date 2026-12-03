@@ -1,4 +1,4 @@
-//! Terminal frame format, version 2 (ADR-0017, ADR-0023; T10 drafted version 1, T33 finalized
+//! Terminal frame format, version 3 (ADR-0017, ADR-0023; T10 drafted version 1, T33 finalized
 //! this one).
 //!
 //! Core keeps the only terminal state (libghostty-vt in `piarc-term`). The renderer pulls one
@@ -20,13 +20,14 @@
 //!
 //! ```text
 //! frame    = header [body]                      ; body absent when EMPTY is set
-//! header   = "PTF" version:u8(=2) flags:u8 dirty:u8 seq:u32 cols:u16 rows:u16   ; 14 bytes
+//! header   = "PTF" version:u8(=3) flags:u8 dirty:u8 seq:u32 cols:u16 rows:u16   ; 14 bytes
 //! flags    : bit0 RESET  the viewer drops its rows and styles before applying the frame
 //!            bit1 COLORS a colors section follows the cursor
 //!            bit2 EMPTY  nothing changed since the previous frame; no body
 //!            bit3 HELD   captured when a synchronized-output hold began (informational)
 //! dirty    : 0 clean, 1 partial, 2 full: libghostty-vt's global dirty state for the update
-//! body     = cursor [colors] scrollbar styles rowlist
+//!            bit4 COMMANDS visible command spans follow the rows (v3)
+//! body     = cursor [colors] scrollbar styles rowlist [count:u8 (seq:u32 first:u16 last:u16)*count]
 //! cursor   = flags:u8 style:u8 x:u16 y:u16                                       ; 6 bytes
 //!            flags bit0 visible, bit1 blinking, bit2 in viewport, bit3 on a wide tail,
 //!            bit4 at a password prompt; style 0 bar, 1 block, 2 underline, 3 hollow block
@@ -74,7 +75,7 @@ pub use screen::Screen;
 /// The three magic bytes every frame starts with.
 pub const MAGIC: [u8; 3] = *b"PTF";
 /// The format version this module reads and writes.
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 /// Size of the header, the whole of an empty frame.
 pub const HEADER_BYTES: usize = 14;
 /// Size of the colors section.
@@ -84,6 +85,7 @@ pub const SCROLLBAR_BYTES: usize = 12;
 /// Longest cell text in bytes.
 pub const MAX_CELL_TEXT_BYTES: usize = 255;
 
+const FLAG_COMMANDS: u8 = 16;
 const FLAG_RESET: u8 = 1;
 const FLAG_COLORS: u8 = 1 << 1;
 const FLAG_EMPTY: u8 = 1 << 2;
@@ -117,11 +119,26 @@ pub struct Frame {
     pub body: Option<Body>,
 }
 
+/// Visible portion of one command, in physical rows of this frame, inclusive.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct CommandSpan {
+    /// Terminal-local command identity. Never reused on screen resets.
+    pub seq: u32,
+    /// First visible row.
+    pub first: u16,
+    /// Last visible row.
+    pub last: u16,
+}
+
 /// The changes a non-empty frame carries.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 #[schemars(rename = "TermFrameBody")]
 pub struct Body {
+    /// Command boundaries clipped to this frame's viewport.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub commands: Vec<CommandSpan>,
     /// The cursor, always present.
     pub cursor: Cursor,
     /// Colors, when they changed or on RESET.
@@ -359,6 +376,9 @@ pub fn encode(frame: &Frame) -> Vec<u8> {
     out.extend_from_slice(&MAGIC);
     out.push(VERSION);
     let mut flags = 0;
+    if frame.body.as_ref().is_some_and(|b| !b.commands.is_empty()) {
+        flags |= FLAG_COMMANDS;
+    }
     if frame.reset {
         flags |= FLAG_RESET;
     }
@@ -406,6 +426,14 @@ pub fn encode(frame: &Frame) -> Vec<u8> {
             out.extend_from_slice(&entry.style.flags.to_le_bytes());
         }
         encode_rows(&mut out, frame, &body.rows);
+        if !body.commands.is_empty() {
+            out.push(u8::try_from(body.commands.len()).expect("bounded command index"));
+            for span in &body.commands {
+                out.extend_from_slice(&span.seq.to_le_bytes());
+                out.extend_from_slice(&span.first.to_le_bytes());
+                out.extend_from_slice(&span.last.to_le_bytes());
+            }
+        }
     }
     out
 }
@@ -586,11 +614,13 @@ pub fn decode(bytes: &[u8]) -> Result<Frame, FrameError> {
         return Err(FrameError::new("bad magic"));
     }
     let version = r.u8()?;
-    if version != VERSION {
+    if version != VERSION && version != 2 {
         return Err(FrameError::new(format!("unsupported version {version}")));
     }
     let flags = r.u8()?;
-    if flags & !(FLAG_RESET | FLAG_COLORS | FLAG_EMPTY | FLAG_HELD) != 0 {
+    if flags & !(FLAG_RESET | FLAG_COLORS | FLAG_EMPTY | FLAG_HELD | FLAG_COMMANDS) != 0
+        || (flags & FLAG_COMMANDS != 0 && (version == 2 || flags & FLAG_EMPTY != 0))
+    {
         return Err(FrameError::new(format!("unknown flags {flags:#04x}")));
     }
     let dirty = match r.u8()? {
@@ -603,7 +633,7 @@ pub fn decode(bytes: &[u8]) -> Result<Frame, FrameError> {
     let cols = r.u16()?;
     let rows = r.u16()?;
     let body = if flags & FLAG_EMPTY == 0 {
-        Some(decode_body(&mut r, flags & FLAG_COLORS != 0, cols, rows)?)
+        Some(decode_body(&mut r, flags, cols, rows)?)
     } else if flags & FLAG_COLORS != 0 {
         return Err(FrameError::new("an empty frame cannot carry colors"));
     } else {
@@ -626,14 +656,9 @@ pub fn decode(bytes: &[u8]) -> Result<Frame, FrameError> {
     })
 }
 
-fn decode_body(
-    r: &mut Reader<'_>,
-    has_colors: bool,
-    cols: u16,
-    rows: u16,
-) -> Result<Body, FrameError> {
+fn decode_body(r: &mut Reader<'_>, flags: u8, cols: u16, rows: u16) -> Result<Body, FrameError> {
     let cursor = decode_cursor(r)?;
-    let colors = if has_colors {
+    let colors = if flags & FLAG_COLORS != 0 {
         let background = r.rgb()?;
         let foreground = r.rgb()?;
         let has_cursor = r.u8()? != 0;
@@ -680,7 +705,26 @@ fn decode_body(
         });
     }
     let list = decode_rows(r, cols, rows)?;
+    let mut commands = Vec::new();
+    if flags & FLAG_COMMANDS != 0 {
+        let count = r.u8()?;
+        if count > 64 {
+            return Err(FrameError::new("too many command spans"));
+        }
+        for _ in 0..count {
+            let span = CommandSpan {
+                seq: r.u32()?,
+                first: r.u16()?,
+                last: r.u16()?,
+            };
+            if span.seq == 0 || span.first > span.last || span.last >= rows {
+                return Err(FrameError::new("invalid command span"));
+            }
+            commands.push(span);
+        }
+    }
     Ok(Body {
+        commands,
         cursor,
         colors,
         scrollbar,

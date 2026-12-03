@@ -173,14 +173,14 @@ async function checkTerminal(core, exitedRoutes) {
 }
 
 /**
- * The text of the rows a frame carries cells for (format 2 of `piarc_protocol::term_frame`;
+ * The text of the rows a frame carries cells for (formats 2 and 3 of `piarc_protocol::term_frame`;
  * the full decoder lives in the renderer).
  * @param {Buffer} frame
  * @returns {string[]}
  */
 export function frameRows(frame) {
-  if (frame.toString('latin1', 0, 3) !== 'PTF' || frame[3] !== 2) {
-    throw new Error('not a version 2 terminal frame');
+  if (frame.toString('latin1', 0, 3) !== 'PTF' || (frame[3] !== 2 && frame[3] !== 3)) {
+    throw new Error('unsupported terminal frame header');
   }
   const flags = frame.readUInt8(4);
   if ((flags & 0b100) !== 0) {
@@ -211,6 +211,7 @@ export function frameRows(frame) {
     }
     rows.push(text);
   }
+  if ((flags & 16) !== 0) at += 1 + frame.readUInt8(at) * 8;
   if (at !== frame.length) {
     throw new Error(`terminal frame has ${String(frame.length - at)} bytes after its rows`);
   }

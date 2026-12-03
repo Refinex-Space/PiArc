@@ -385,6 +385,25 @@ impl CoreRuntime {
         Ok(promise)
     }
 
+    /// A command snapshot for an explicit attachment, or null if the anchors expired.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn terminal_command_snapshot<'env>(
+        &self,
+        env: &'env Env,
+        id: u32,
+        session: String,
+        seq: u32,
+    ) -> napi::Result<Object<'env>> {
+        let (deferred, promise) = env.create_deferred::<String, Json>()?;
+        boundary::call(env, "CoreRuntime.terminalCommandSnapshot", || {
+            self.core
+                .terminal_command_snapshot(id, &session, seq, move |result| {
+                    deferred.resolve(json(result))
+                })
+        })?;
+        Ok(promise)
+    }
+
     /// Finds `query` in the terminal's screen and scrollback; resolves with JSON text of the
     /// matches (`TerminalMatch[]`), newest first.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]

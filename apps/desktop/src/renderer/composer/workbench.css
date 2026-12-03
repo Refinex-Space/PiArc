@@ -1184,3 +1184,177 @@
   padding-inline: var(--piarc-space-1);
   white-space: nowrap;
 }
+
+/* Keep a full hit target for each action and paint the chip slightly inside its line box. */
+:root[data-app] .composer-editor .terminal-snippet {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: stretch;
+  vertical-align: middle;
+  max-inline-size: 100%;
+  height: 24px;
+  margin-inline: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--piarc-radius-md);
+  background: transparent;
+  color: var(--piarc-text-accent);
+  font: var(--piarc-font-weight-medium) var(--piarc-session-footnote) / 1 var(--piarc-font-ui);
+}
+.terminal-snippet::before {
+  content: '';
+  position: absolute;
+  inset: 2px 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--piarc-text-accent) 12%, var(--piarc-workbench-canvas));
+  pointer-events: none;
+}
+.terminal-snippet:is(:hover, :focus-within)::before {
+  background: color-mix(in srgb, var(--piarc-text-accent) 18%, var(--piarc-workbench-canvas));
+}
+.terminal-snippet:has(button:active)::before {
+  background: color-mix(in srgb, var(--piarc-text-accent) 25%, var(--piarc-workbench-canvas));
+}
+:root[data-app] .terminal-snippet > button {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  border-radius: var(--piarc-radius-sm);
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.terminal-snippet-remove {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+}
+.terminal-snippet-remove svg {
+  grid-area: 1 / 1;
+  width: var(--piarc-session-code);
+  height: var(--piarc-session-code);
+}
+.terminal-snippet .snippet-remove-mark,
+.terminal-snippet:is(:hover, :focus-within) .snippet-terminal-mark {
+  visibility: hidden;
+}
+.terminal-snippet:is(:hover, :focus-within) .snippet-remove-mark {
+  visibility: visible;
+}
+:root[data-app] .terminal-snippet > .terminal-snippet-open {
+  min-width: min(24px, 100%);
+  padding-inline-end: var(--piarc-space-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.terminal-snippet-preview {
+  position: fixed;
+  position-area: block-start span-inline-end;
+  justify-self: start;
+  position-try-fallbacks:
+    flip-inline, --terminal-snippet-above, flip-block, --terminal-snippet-below;
+  position-try-order: most-block-size;
+  position-visibility: anchors-visible;
+  box-sizing: border-box;
+  inline-size: min(34rem, calc(100vw - 2 * var(--piarc-space-3)));
+  max-block-size: min(23rem, calc(100% - 2 * var(--piarc-space-2)));
+  margin: var(--piarc-space-2) 0;
+  padding: 0;
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-workbench-menu-radius);
+  background: var(--piarc-workbench-canvas);
+  color: var(--piarc-workbench-ink);
+  box-shadow:
+    var(--piarc-session-lift-shadow),
+    0 var(--piarc-space-1) var(--piarc-space-4) var(--piarc-session-line);
+  overflow: hidden;
+}
+.terminal-snippet-preview:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+@position-try --terminal-snippet-above {
+  position-area: block-start span-all;
+  justify-self: center;
+}
+@position-try --terminal-snippet-below {
+  position-area: block-end span-all;
+  justify-self: center;
+}
+.terminal-snippet-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+  padding: var(--piarc-space-2) var(--piarc-space-3);
+  color: var(--piarc-workbench-muted);
+  font-size: var(--piarc-font-size-small);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.terminal-snippet-heading > .icon {
+  width: var(--piarc-session-code);
+  height: var(--piarc-session-code);
+}
+.terminal-snippet-heading > span:first-of-type {
+  min-width: 0;
+  margin-inline-end: auto;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.terminal-snippet-status {
+  flex: none;
+  padding-inline: var(--piarc-space-1);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-caption);
+}
+.terminal-snippet-log {
+  min-block-size: 0;
+  margin: 0;
+  padding: var(--piarc-space-2) var(--piarc-space-3) var(--piarc-space-3);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre;
+  user-select: text;
+  font: var(--piarc-font-weight-regular) var(--piarc-session-code) / 1.5 var(--piarc-font-mono);
+}
+.terminal-snippet-command {
+  color: var(--piarc-text-accent);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.terminal-snippet-command > span {
+  color: var(--piarc-workbench-muted);
+}
+.terminal-snippet-meta {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  padding: var(--piarc-space-2) var(--piarc-space-3);
+  border-block-start: 1px solid var(--piarc-session-line);
+  color: var(--piarc-workbench-muted);
+  user-select: text;
+  font: var(--piarc-font-weight-regular) var(--piarc-font-size-small) / 1.4 var(--piarc-font-ui);
+}
+.terminal-snippet-meta > .icon {
+  flex: none;
+  width: var(--piarc-font-size-small);
+  height: var(--piarc-font-size-small);
+}
+.terminal-snippet-meta > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  direction: rtl;
+  text-align: left;
+}
+@media (forced-colors: active) {
+  .terminal-snippet-preview,
+  :root[data-app] .composer-editor .terminal-snippet {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+}

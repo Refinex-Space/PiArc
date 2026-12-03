@@ -89,6 +89,7 @@ function setup(frame: () => Promise<Uint8Array> = () => Promise.resolve(new Uint
     terminalSetColors: (id, colors) =>
       calls.push(`colors ${String(id)} ${String(colors.background)}`),
     terminalClearSelection: (id) => calls.push(`clear ${String(id)}`),
+    terminalCommandSnapshot: () => Promise.resolve('null'),
     terminalSelectionText: () => Promise.resolve('selected'),
     terminalLinkAt: () =>
       Promise.resolve(JSON.stringify({ uri: 'https://example.com', row: 0, start: 1, end: 4 })),

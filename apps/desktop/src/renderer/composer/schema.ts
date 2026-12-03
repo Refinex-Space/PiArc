@@ -3,7 +3,7 @@
 // (architecture section 8.2): its data (the node's attributes), what the user sees (the chip:
 // `@label`, or the snippet's label), and what is sent (`@path`, or the snippet's text in a
 // fenced block; see serialize.ts).
-import { Schema, type Node } from 'prosemirror-model';
+import { Schema, type DOMOutputSpec, type Node } from 'prosemirror-model';
 
 import { appIcon } from './app-icons.js';
 
@@ -15,6 +15,12 @@ export interface SnippetData {
   readonly source: string;
   /** The text itself. */
   readonly text: string;
+  /** Offsets in the immutable snapshot. A manual terminal selection starts at output zero. */
+  readonly terminal?: {
+    readonly directoryTo: number;
+    readonly commandFrom: number;
+    readonly outputFrom: number;
+  };
 }
 
 /** The data a command chip stores: a slash command or skill the user picked (ADR-0080). */
@@ -185,17 +191,9 @@ export const composerSchema = new Schema({
         label: { validate: 'string' },
         source: { validate: 'string' },
         text: { validate: 'string' },
+        terminal: { default: null },
       },
-      toDOM: (node) => [
-        'span',
-        {
-          class: 'mention-chip snippet-chip',
-          'data-piarc-snippet': snippetOf(node).source,
-          title: snippetOf(node).text.slice(0, 2000),
-          contenteditable: 'false',
-        },
-        snippetOf(node).label,
-      ],
+      toDOM: (node) => snippetDOM(snippetOf(node)),
     },
   },
 });
@@ -206,7 +204,35 @@ export function snippetOf(node: Node): SnippetData {
   if (typeof label !== 'string' || typeof source !== 'string' || typeof text !== 'string') {
     throw new TypeError('A snippet node lost its attributes');
   }
-  return { label, source, text };
+  const terminal: unknown = node.attrs.terminal;
+  if (terminal == null) return { label, source, text };
+  if (
+    typeof terminal !== 'object' ||
+    !('directoryTo' in terminal) ||
+    !('commandFrom' in terminal) ||
+    !('outputFrom' in terminal) ||
+    typeof terminal.directoryTo !== 'number' ||
+    typeof terminal.commandFrom !== 'number' ||
+    typeof terminal.outputFrom !== 'number' ||
+    !Number.isInteger(terminal.commandFrom) ||
+    !Number.isInteger(terminal.outputFrom) ||
+    !Number.isInteger(terminal.directoryTo) ||
+    terminal.directoryTo < 0 ||
+    terminal.directoryTo > terminal.commandFrom ||
+    terminal.commandFrom > terminal.outputFrom ||
+    terminal.outputFrom > text.length
+  )
+    throw new TypeError('Invalid terminal snippet offsets');
+  return {
+    label,
+    source,
+    text,
+    terminal: {
+      directoryTo: terminal.directoryTo,
+      commandFrom: terminal.commandFrom,
+      outputFrom: terminal.outputFrom,
+    },
+  };
 }
 
 /** The data of a command node. */
@@ -236,4 +262,51 @@ export function mentionOf(node: Node): FileMention {
     throw new TypeError('A mention node lost its attributes');
   }
   return { id, label, path };
+}
+
+/** The editor supplies a localized remove action; clipboard serialization stays a single atom. */
+export function snippetDOM(data: SnippetData, removeLabel?: string): DOMOutputSpec {
+  const attrs = {
+    'data-piarc-snippet': data.source,
+    title: data.text.slice(0, 2000),
+    contenteditable: 'false',
+  };
+  if (!data.terminal || removeLabel === undefined) {
+    return [
+      'button',
+      { ...attrs, type: 'button', 'aria-haspopup': 'dialog', class: 'mention-chip snippet-chip' },
+      data.label,
+    ];
+  }
+  const svg = 'http://www.w3.org/2000/svg svg';
+  const stroke = {
+    viewBox: '0 0 16 16',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': 1.4,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  };
+  return [
+    'span',
+    { ...attrs, class: 'snippet-chip terminal-snippet' },
+    [
+      'button',
+      { type: 'button', class: 'terminal-snippet-remove', 'aria-label': removeLabel, title: '' },
+      [
+        svg,
+        { ...stroke, class: 'snippet-terminal-mark' },
+        ['rect', { x: 1.5, y: 2.5, width: 13, height: 11, rx: 2 }],
+        ['path', { d: 'm4 6 2 2-2 2m4 0h3' }],
+      ],
+      [svg, { ...stroke, class: 'snippet-remove-mark' }, ['path', { d: 'm4 4 8 8m0-8-8 8' }]],
+    ],
+    [
+      'button',
+      { type: 'button', class: 'terminal-snippet-open', 'aria-haspopup': 'dialog', title: '' },
+      data.label,
+    ],
+  ];
 }

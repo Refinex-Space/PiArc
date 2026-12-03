@@ -32,6 +32,7 @@ import {
 import {
   parseJson,
   terminalInfoOf,
+  terminalCommandOf,
   terminalLinkOf,
   terminalMatchesOf,
   terminalOpenedOf,
@@ -86,6 +87,7 @@ export type TerminalCore = Pick<
   | 'terminalScroll'
   | 'terminalSetColors'
   | 'terminalClearSelection'
+  | 'terminalCommandSnapshot'
   | 'terminalSelectionText'
   | 'terminalLinkAt'
   | 'terminalSearch'
@@ -551,6 +553,19 @@ function registerViewHandlers(
   });
   registerHandler(IPC_CHANNELS.terminalClearSelection, (event, [id]) => {
     core.terminalClearSelection(use(event.sender, id));
+  });
+  registerHandler(IPC_CHANNELS.terminalCommandSnapshot, (event, [id, session, seq]) => {
+    const terminal = use(event.sender, id);
+    if (
+      !isSessionId(session) ||
+      typeof seq !== 'number' ||
+      !Number.isInteger(seq) ||
+      seq < 1 ||
+      seq > 0xffffffff
+    )
+      throw new TypeError('Invalid terminal command identity');
+    owners.requireInput(event.sender, terminal);
+    return parsed(core.terminalCommandSnapshot(terminal, session, seq), terminalCommandOf);
   });
   registerHandler(IPC_CHANNELS.terminalSelectionText, (event, [id]) =>
     core.terminalSelectionText(use(event.sender, id)),

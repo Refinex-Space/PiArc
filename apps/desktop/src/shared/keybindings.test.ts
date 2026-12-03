@@ -25,6 +25,19 @@ const event = (
 });
 
 describe('keybindings', () => {
+  it('keeps the command attachment in the terminal scope and leaves shell clear-screen alone', () => {
+    const bindings = effectiveBindings({});
+    const key = event('KeyL', { ctrl: true, shift: true });
+    expect(commandForEvent(key, bindings, 'other')).toBeUndefined();
+    expect(commandForEvent(key, bindings, 'other', 'terminal')).toBe('terminal.attach');
+    expect(
+      commandForEvent(event('KeyL', { ctrl: true }), bindings, 'other', 'terminal'),
+    ).toBeUndefined();
+    expect(
+      commandForEvent(event('KeyL', { meta: true, shift: true }), bindings, 'mac', 'terminal'),
+    ).toBe('terminal.attach');
+  });
+
   it('parses and normalizes keys', () => {
     expect(parseKey('shift+mod+n')).toEqual({ modifiers: ['Mod', 'Shift'], key: 'N' });
     expect(parseKey('Mod+/')).toEqual({ modifiers: ['Mod'], key: '/' });

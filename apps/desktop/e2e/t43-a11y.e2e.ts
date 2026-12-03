@@ -9,6 +9,7 @@ import path from 'node:path';
 import type { Page } from '@playwright/test';
 
 import { exerciseElicitation } from './elicitation.js';
+import { cellPoint, rowOf, run, waitForPanel } from './terminal-panel.js';
 import { AXE_DIR, checkState } from './a11y.js';
 import { openWheelProject } from './project-tools.js';
 import { projectPathWithoutNode } from './toolchain.js';
@@ -720,6 +721,26 @@ test('a subagent card, background tasks and the terminal panel', async ({
   await page.getByTestId('terminal-view-text').click();
   await expect(page.getByTestId('terminal-text-dialog')).toBeVisible();
   await checkState(page, 'dialog:terminal-text');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('terminal-canvas').click();
+  await run(page, 'echo excerpt');
+  await waitForPanel(
+    page,
+    (t) => t.split('\n').includes('excerpt'),
+    'selection for snippet preview',
+  );
+  const pt = await cellPoint(page, 2, await rowOf(page, 'excerpt'));
+  await page.mouse.dblclick(pt.x, pt.y);
+  await expect
+    .poll(() => page.evaluate(() => globalThis.__piarcTerminalPanel?.selections().length ?? 0))
+    .toBeGreaterThan(0);
+  await page.getByTestId('terminal-actions').click();
+  await page.getByTestId('terminal-attach').click();
+  const rail = page.getByTestId('tool-rail');
+  if ((await rail.getAttribute('aria-pressed')) === 'true') await rail.click();
+  await page.locator('.snippet-chip').click();
+  await checkState(page, 'dialog:snippet-preview');
+
   await page.keyboard.press('Escape');
 });
 

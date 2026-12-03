@@ -342,7 +342,8 @@ test('pointer editing and keyboard navigation give exactly one visible focus ind
   await page.keyboard.press('Control+Backquote');
   const surface = page.getByTestId('terminal-surface');
   await expect(page.getByTestId('terminal-input')).toBeFocused();
-  await expect(surface).toHaveCSS('outline-width', '1px');
+  await expect(surface).toHaveCSS('outline-style', 'none');
+  await expect(page.getByTestId('terminal-tab').first()).toHaveCSS('outline-width', '1px');
   await page.getByTestId('terminal-canvas').click();
   await expect(page.getByTestId('terminal-input')).toBeFocused();
   await expect(surface).toHaveCSS('outline-style', 'none');

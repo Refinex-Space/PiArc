@@ -107,7 +107,9 @@ body,
 :root[data-app] .browser-address:has(> input:focus-visible),
 .segment:has(> input:focus-visible),
 .composer-attach:has(> input:focus-visible),
-:root[data-app] .terminal-surface:has(textarea:focus-visible) {
+:root[data-app]:not([data-pointer-focus])
+  :is(.tool-tile, .workbench-terminal):has(.terminal-host > textarea:focus-visible)
+  .terminal-tab[aria-selected='true'] {
   outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
   outline-offset: calc(-1 * var(--piarc-c-focus-width));
 }
@@ -145,11 +147,6 @@ body,
 }
 :root[data-app][data-pointer-focus] select:focus:not(:where([data-focus-proxy])),
 :root[data-app][data-pointer-focus] .settings-scope-project:has(select:focus) {
-  outline: none;
-}
-
-/* The focused terminal draws its own cursor on the canvas. */
-:root[data-app][data-pointer-focus] .terminal-surface:focus-within {
   outline: none;
 }
 

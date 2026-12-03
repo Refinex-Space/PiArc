@@ -62,6 +62,7 @@ pub struct Terminal {
     raw: NonNull<sys::GhosttyTerminalImpl>,
     /// `Box::into_raw` of the record the callbacks write; freed in `Drop` after the terminal.
     effects: NonNull<Effects>,
+    revision: u64,
     cols: u16,
     rows: u16,
 }
@@ -117,6 +118,7 @@ impl Terminal {
         let mut terminal = Self {
             raw,
             effects,
+            revision: 0,
             cols: 0,
             rows: 0,
         };
@@ -228,6 +230,7 @@ impl Terminal {
         if bytes.is_empty() {
             return;
         }
+        self.revision = self.revision.wrapping_add(1);
         // SAFETY: the terminal is live and exclusively borrowed; the buffer outlives the call.
         unsafe { sys::ghostty_terminal_vt_write(self.raw.as_ptr(), bytes.as_ptr(), bytes.len()) };
     }
@@ -242,6 +245,7 @@ impl Terminal {
             pwd: effects.pwd.take(),
             bells: std::mem::take(&mut effects.bells),
             marks: std::mem::take(&mut effects.marks),
+            lost_marks: std::mem::take(&mut effects.lost_marks),
             clipboard: std::mem::take(&mut effects.clipboard),
             clipboard_reads_denied: std::mem::take(&mut effects.clipboard_reads_denied),
             reset: std::mem::take(&mut effects.reset),
@@ -337,6 +341,7 @@ impl Terminal {
         check("ghostty_terminal_resize", unsafe {
             sys::ghostty_terminal_resize(self.raw.as_ptr(), cols, rows, cell_width, cell_height)
         })?;
+        self.revision = self.revision.wrapping_add(1);
         self.cols = cols;
         self.rows = rows;
         Ok(())
@@ -369,6 +374,54 @@ impl Terminal {
         } else {
             ActiveScreen::Primary
         }
+    }
+
+    /// Checks whether a tracked shell input cell still carries its VT semantics after a repaint.
+    pub fn shell_input_at(&mut self, point: super::ScreenPoint) -> bool {
+        let Ok(grid) =
+            super::formatter::grid_ref(self.raw(), sys::GHOSTTY_POINT_TAG_SCREEN, point.x, point.y)
+        else {
+            return false;
+        };
+        let mut cell: sys::GhosttyCell = 0;
+        let mut content = sys::GHOSTTY_CELL_SEMANTIC_OUTPUT;
+        // SAFETY: the grid reference was resolved under this borrow, and CELL and
+        // SEMANTIC_CONTENT write the documented GhosttyCell and semantic-content enum.
+        unsafe {
+            sys::ghostty_grid_ref_cell(&raw const grid, &raw mut cell) == sys::GHOSTTY_SUCCESS
+                && sys::ghostty_cell_get(
+                    cell,
+                    sys::GHOSTTY_CELL_DATA_SEMANTIC_CONTENT,
+                    (&raw mut content).cast(),
+                ) == sys::GHOSTTY_SUCCESS
+                && content == sys::GHOSTTY_CELL_SEMANTIC_INPUT
+        }
+    }
+
+    /// Changes to content or its physical layout, independent of the viewer.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Command decorations are inapplicable in full-screen or mouse-reporting programs.
+    pub fn command_area(&self) -> bool {
+        // SAFETY: DATA_MOUSE_TRACKING writes a bool.
+        let (code, tracking) =
+            unsafe { self.get(sys::GHOSTTY_TERMINAL_DATA_MOUSE_TRACKING, false) };
+        self.active_screen() == ActiveScreen::Primary && code == sys::GHOSTTY_SUCCESS && !tracking
+    }
+
+    /// Cursor cell, relative to the beginning of scrollback.
+    pub fn cursor_point(&self) -> Option<super::ScreenPoint> {
+        // SAFETY: both cursor data keys write a u16.
+        let (cx, x) = unsafe { self.get(sys::GHOSTTY_TERMINAL_DATA_CURSOR_X, 0u16) };
+        // SAFETY: CURSOR_Y writes a u16.
+        let (cy, y) = unsafe { self.get(sys::GHOSTTY_TERMINAL_DATA_CURSOR_Y, 0u16) };
+        let history = self.total_rows().saturating_sub(usize::from(self.rows));
+        (cx == sys::GHOSTTY_SUCCESS && cy == sys::GHOSTTY_SUCCESS).then_some(super::ScreenPoint {
+            x,
+            y: u32::try_from(history + usize::from(y)).ok()?,
+        })
     }
 
     /// Rows of the active screen including its scrollback.

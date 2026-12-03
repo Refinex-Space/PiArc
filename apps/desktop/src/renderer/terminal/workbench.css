@@ -229,3 +229,90 @@
     display: none;
   }
 }
+
+:root[data-app] .workbench-terminal {
+  --piarc-terminal-command-hover: color-mix(
+    in srgb,
+    var(--piarc-workbench-ink) 6%,
+    var(--piarc-workbench-canvas)
+  );
+}
+
+:root[data-app] .terminal-command-action {
+  position: absolute;
+  z-index: 1;
+  inset-inline-end: var(--piarc-space-2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--piarc-space-2);
+  min-block-size: var(--piarc-size-button-height);
+  max-inline-size: calc(100% - 2 * var(--piarc-space-2));
+  padding: var(--piarc-space-1) var(--piarc-space-2);
+  padding-inline-start: var(--piarc-button-small-padding);
+  appearance: none;
+  border: 0;
+  border-radius: var(--piarc-radius-button);
+  background: var(--piarc-workbench-editor);
+  color: var(--piarc-workbench-ink);
+  box-shadow:
+    0 0 0 1px var(--piarc-session-line),
+    var(--piarc-session-lift-shadow);
+  font: var(--piarc-font-weight-medium) var(--piarc-session-footnote) / 1.25 var(--piarc-font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--piarc-motion-surface) var(--piarc-motion-easing),
+    box-shadow var(--piarc-motion-surface) var(--piarc-motion-easing);
+}
+:root[data-app] .terminal-command-action:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--piarc-text-accent) 8%, var(--piarc-workbench-editor));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--piarc-text-accent) 22%, transparent),
+    var(--piarc-shadow-button);
+}
+:root[data-app] .terminal-command-action:active {
+  background: color-mix(in srgb, var(--piarc-text-accent) 15%, var(--piarc-workbench-editor));
+}
+:root[data-app] .terminal-command-action kbd {
+  flex: none;
+  padding: calc(var(--piarc-space-1) / 2) var(--piarc-space-1);
+  border: 0;
+  border-radius: var(--piarc-radius-sm);
+  background: var(--piarc-session-fill);
+  color: var(--piarc-workbench-muted);
+  font: var(--piarc-font-weight-medium) var(--piarc-font-size-caption) / 1.25 var(--piarc-font-ui);
+}
+:root[data-app] .terminal-command-action:is(:hover, :focus-visible) kbd {
+  background: color-mix(in srgb, var(--piarc-text-accent) 13%, var(--piarc-workbench-editor));
+  color: var(--piarc-text-accent);
+}
+.terminal-command-action > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A dense row has room for a compact attachment control. Its right edge stays put
+   when a deliberate hover or keyboard focus reveals the label. */
+.terminal-command-action > .icon {
+  display: none;
+}
+:root[data-app] .terminal-command-action[data-in-gutter]:not(:hover, :focus-visible) {
+  inline-size: var(--piarc-size-button-height);
+  padding: 0;
+}
+.terminal-command-action[data-in-gutter]:not(:hover, :focus-visible) > :is(span, kbd) {
+  display: none;
+}
+.terminal-command-action[data-in-gutter]:not(:hover, :focus-visible) > .icon {
+  display: block;
+  width: var(--piarc-session-icon);
+  height: var(--piarc-session-icon);
+}
+@media (forced-colors: active) {
+  :root[data-app]:not([data-pointer-focus])
+    :is(.tool-tile, .workbench-terminal):has(.terminal-host > textarea:focus-visible)
+    .terminal-tab[aria-selected='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

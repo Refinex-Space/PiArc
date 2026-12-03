@@ -234,6 +234,8 @@ describe('i18n', () => {
             hex: '#5f3dc4',
             outcome: 'Failed',
             skipped: 0,
+            requested: 1,
+            rate: '50%',
             cancelled: 0,
           }),
         ).not.toThrow();

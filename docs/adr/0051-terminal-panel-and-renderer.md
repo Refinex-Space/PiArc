@@ -23,7 +23,7 @@ S7 的结论是走正式路线：渲染进程按 `requestAnimationFrame` 拉 Cor
 5. **选区、滚动与链接在 Core。** piarc-term 暴露 libghostty-vt 的选区手势（按下、拖动、松开；双击选词、三击选行由渲染进程的点击计数决定；Shift 扩展）、选区文本（formatter，合并折行、去行尾空格）、视口滚动与单元格的 OSC 8 链接。指针事件与按键走同一个写线程，保持先后顺序：程序跟踪鼠标时交给鼠标编码器，否则（或按住 Shift 的左键）作为选区手势；滚轮在主屏滚动 scrollback，在备用屏且开启 1007 时发方向键。键入会回到底部并清除选区。帧按行带回选区列，渲染进程不保存选区状态。普通 URL 由渲染进程在帧的行文本里识别；打开任何链接都经主进程的确认框，只放行 `https:`、`http:`、`mailto:`。
 6. **默认颜色取设计令牌。** 组件令牌 `terminal.*`（背景、前景、光标、选区、查找匹配与当前匹配）是终端的主题；视图把前景、背景、光标交给 Core 作为终端的默认颜色（`terminalSetColors`，经写线程），所以没有自身颜色的单元格和程序的 OSC 10/11/12 查询都得到同一组值；ANSI 调色板仍是 libghostty-vt 的终端调色板。
 7. **渲染器按设备像素绘制。** fork 的 `CanvasRenderer` 以设备像素度量字体与格子、不做 `scale`，小数缩放比下格子落在整像素；Core 收到的格子尺寸与指针坐标也是设备像素。改动清单在 fork 目录的 README。
-8. **键盘归属。** 终端获得焦点时按键都交给终端，只有快捷键注册表中标为 `global` 的命令（Ctrl+\` 切换终端面板、Ctrl+Tab、Mod+,）留给应用；macOS 的 ⌘ 组合键不进终端。复制：macOS ⌘C；Windows Ctrl+Shift+C，或有选区时的 Ctrl+C（无选区时 Ctrl+C 发给程序）。粘贴经浏览器的 paste 事件交给 Core，由 Core 按程序的 bracketed paste 包装；可能直接执行的文本先在面板里确认。
+8. **键盘归属。** [ADR-0135](0135-terminal-context-shortcut.md) 增加了终端上下文快捷键。 终端获得焦点时按键都交给终端，只有快捷键注册表中标为 `global` 的命令（Ctrl+\` 切换终端面板、Ctrl+Tab、Mod+,）留给应用；macOS 的 ⌘ 组合键不进终端。复制：macOS ⌘C；Windows Ctrl+Shift+C，或有选区时的 Ctrl+C（无选区时 Ctrl+C 发给程序）。粘贴经浏览器的 paste 事件交给 Core，由 Core 按程序的 bracketed paste 包装；可能直接执行的文本先在面板里确认。
 
 ## 备选方案
 

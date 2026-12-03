@@ -10,7 +10,7 @@
 import type { MessageId } from './i18n/index.js';
 
 /** Where a command can run. */
-export type CommandScope = 'app';
+export type CommandScope = 'app' | 'terminal';
 
 /** One registered command. */
 export interface CommandSpec {
@@ -30,6 +30,12 @@ export interface CommandSpec {
 
 /** Commands with shortcuts, in the order the settings page lists them. */
 export const COMMANDS = [
+  {
+    id: 'terminal.attach',
+    defaultKey: 'Mod+Shift+L',
+    label: 'terminal.addToChat',
+    scope: 'terminal',
+  },
   { id: 'session.new', defaultKey: 'Mod+N', label: 'command.session.new', scope: 'app' },
   { id: 'session.close', defaultKey: 'Mod+W', label: 'command.session.close', scope: 'app' },
   { id: 'files.toggle', defaultKey: 'Mod+Shift+F', label: 'tiles.files', scope: 'app' },
@@ -297,6 +303,7 @@ export function commandForEvent(
   event: KeyEventLike,
   bindings: Readonly<Record<CommandId, string>>,
   platform: KeyPlatform,
+  scope: CommandScope = 'app',
 ): CommandId | undefined {
   const chord = chordOfEvent(event, platform);
   if (chord === undefined) {
@@ -304,6 +311,7 @@ export function commandForEvent(
   }
   const pressed = physicalKey(chord, platform);
   return COMMANDS.find((command) => {
+    if (command.scope !== scope) return false;
     const bound = parseKey(bindings[command.id]);
     return bound !== undefined && physicalKey(bound, platform) === pressed;
   })?.id;

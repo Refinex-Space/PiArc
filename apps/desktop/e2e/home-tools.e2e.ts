@@ -6,6 +6,7 @@ import { execFileSync } from 'node:child_process';
 
 import type { BrowserWindow } from 'electron';
 
+import { cellPoint, rowOf, run, waitForPanel } from './terminal-panel.js';
 import { prefer } from './t19.js';
 import { expect, makeWorkspace, openFolder, row, startSession, test } from './sessions.js';
 
@@ -40,6 +41,24 @@ test('the new-session view opens files and a terminal before the first message',
   await expect(page.getByTestId('session-row')).toHaveCount(0);
   await expect(page.getByTestId('home')).toBeVisible();
   await page.screenshot({ path: info.outputPath('home-tools.png') });
+
+  if (process.platform === 'darwin') {
+    const editor = page.getByTestId('home-input');
+    await editor.fill('Unsent draft');
+    await page.getByTestId('terminal-canvas').click();
+    await run(page, "printf 'draft-%s\\n' proof");
+    await waitForPanel(
+      page,
+      (text) => text.split('\n').includes('draft-proof'),
+      'draft terminal output',
+    );
+    const point = await cellPoint(page, 1, await rowOf(page, 'draft-proof'));
+    await page.mouse.move(point.x, point.y);
+    await page.getByTestId('terminal-command-action').click();
+    await expect(editor.locator('.snippet-chip')).toHaveAttribute('title', /draft-proof/);
+    await expect(editor).toContainText('Unsent draft');
+    await expect(page.getByTestId('session-row')).toHaveCount(0);
+  }
 
   // The first message goes to the same session; the tools stay open.
   const terminal = await page.getByTestId('terminal-tab').getAttribute('data-task');

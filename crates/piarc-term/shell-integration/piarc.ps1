@@ -40,17 +40,19 @@ function global:prompt {
     return $out
 }
 
-if (Get-Module -Name PSReadLine) {
-    Set-PSReadLineKeyHandler -Chord Enter -ScriptBlock {
-        $line = $null
-        $cursor = $null
-        [Microsoft.PowerShell.PSConsoleReadLine]::GetBufferState([ref]$line, [ref]$cursor)
-        # A native program sets $LASTEXITCODE again; anything else leaves it empty.
-        $global:__PiarcExitBefore = $global:LASTEXITCODE
-        $global:LASTEXITCODE = $null
-        [Microsoft.PowerShell.PSConsoleReadLine]::AcceptLine()
-        $encoded = [uri]::EscapeDataString($line)
-        [Console]::Write("$($global:__PiarcEsc)]133;C;cmdline_url=$encoded$($global:__PiarcBel)")
-        $global:__PiarcBusy = $true
+# The console host asks PSReadLine for the accepted line. This runs after editing and
+# validation, regardless of the user's Enter binding or the number of continuation lines.
+if (Test-Path Function:PSConsoleHostReadLine) {
+    $global:__PiarcReadLine = $function:PSConsoleHostReadLine
+    function global:PSConsoleHostReadLine {
+        $line = & $global:__PiarcReadLine
+        if (-not [string]::IsNullOrWhiteSpace($line)) {
+            $global:__PiarcExitBefore = $global:LASTEXITCODE
+            $global:LASTEXITCODE = $null
+            $encoded = [uri]::EscapeDataString($line)
+            [Console]::Write("$($global:__PiarcEsc)]133;C;cmdline_url=$encoded$($global:__PiarcBel)")
+            $global:__PiarcBusy = $true
+        }
+        return $line
     }
 }
