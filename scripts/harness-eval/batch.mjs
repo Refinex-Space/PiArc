@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isRecord, repoRoot } from '../lib/repo.mjs';
+import { gitNullConfig, isRecord, repoRoot } from '../lib/repo.mjs';
 import { loadTask, loadSuite } from './fixtures.mjs';
 import { finishTrial, invalid, save } from './grade.mjs';
 import { newDirectory, qualificationRoot } from './experiment.mjs';
@@ -83,7 +83,7 @@ async function session(
       PIARC_TEST_MANAGED_ROOT: path.join(work, 'admin'),
       NO_PROXY: '127.0.0.1',
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_GLOBAL: gitNullConfig,
     };
     const child = fork(path.join(import.meta.dirname, 'session-worker.mjs'), [], {
       cwd: ws.cwd,

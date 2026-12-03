@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { once } from 'node:events';
 
-import { isRecord } from '../lib/repo.mjs';
+import { gitNullConfig, isRecord } from '../lib/repo.mjs';
 import { safeName, sha } from './fixtures.mjs';
 
 /** @typedef {import('./fixtures.mjs').Task} Task */
@@ -78,7 +78,7 @@ function git(cwd, args) {
       PATH: process.env.PATH,
       SystemRoot: process.env.SystemRoot,
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_GLOBAL: gitNullConfig,
       GIT_CEILING_DIRECTORIES: realpathSync(os.tmpdir()),
       GIT_TERMINAL_PROMPT: '0',
       GIT_OPTIONAL_LOCKS: '0',

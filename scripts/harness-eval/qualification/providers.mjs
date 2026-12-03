@@ -8,7 +8,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { isMain, isRecord, readJsonFile, repoRoot } from '../../lib/repo.mjs';
+import { gitNullConfig, isMain, isRecord, readJsonFile, repoRoot } from '../../lib/repo.mjs';
 import { directory, fileHash, loadSuite, loadTask } from '../fixtures.mjs';
 import { finishTrial, save, regrade } from '../grade.mjs';
 import { parse, qualificationRoot, newDirectory } from '../experiment.mjs';
@@ -305,7 +305,7 @@ async function exercise(build, api, task, ws, mock) {
       PIARC_TEST_MANAGED_ROOT: path.join(work, 'admin'),
       NO_PROXY: '127.0.0.1',
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_GLOBAL: gitNullConfig,
     },
     execArgv: [],
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],

@@ -9,6 +9,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 /** Absolute path of the repository root. */
 export const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/** An empty Git configuration file. Git for Windows cannot open `os.devNull` (`\\.\nul`). */
+export const gitNullConfig = process.platform === 'win32' ? 'NUL' : '/dev/null';
+
 /**
  * True when the module with the given `import.meta.url` is the process entry point.
  * @param {string} moduleUrl

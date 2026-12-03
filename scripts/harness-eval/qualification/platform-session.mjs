@@ -4,7 +4,7 @@ import { fork } from 'node:child_process';
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isMain, isRecord, readJsonFile, repoRoot } from '../../lib/repo.mjs';
+import { gitNullConfig, isMain, isRecord, readJsonFile, repoRoot } from '../../lib/repo.mjs';
 import { fileHash, loadSuite, loadTask, sha } from '../fixtures.mjs';
 import { gateway } from '../gateway.mjs';
 import { finishTrial, regrade, save } from '../grade.mjs';
@@ -132,7 +132,7 @@ export async function probe() {
       PIARC_TEST_MANAGED_ROOT: path.join(temp, 'admin'),
       NO_PROXY: '127.0.0.1',
       GIT_CONFIG_NOSYSTEM: '1',
-      GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_GLOBAL: gitNullConfig,
     },
     stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
   });
