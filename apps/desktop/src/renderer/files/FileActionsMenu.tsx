@@ -175,7 +175,7 @@ export function FileActionsMenu({
     }
   }
   return createPortal(
-    <div role="region" aria-label={t('tiles.files')}>
+    <div className="file-actions-menu" role="region" aria-label={t('tiles.files')}>
       <MenuPopup
         items={
           documentItems

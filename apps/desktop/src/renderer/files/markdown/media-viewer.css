@@ -68,11 +68,6 @@
 .md-media-toolbar select:is(:hover, :open) {
   background: var(--piarc-session-fill);
 }
-.md-media-toolbar select::picker(select) {
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-session-radius-card);
-  box-shadow: none;
-}
 .md-media-toolbar i {
   border-inline-start: 1px solid var(--piarc-session-line);
   height: var(--piarc-space-4);

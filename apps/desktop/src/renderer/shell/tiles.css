@@ -305,16 +305,11 @@ body[data-tool-window] > #tool-root {
 .panel-layout-picker {
   position: fixed;
   z-index: 80;
-  box-sizing: border-box;
   width: min(216px, calc(100vw - 12px));
   max-height: calc(100vh - 12px);
   overflow: auto;
   padding: var(--piarc-space-2);
   color: var(--piarc-text-primary);
-  border-radius: var(--piarc-workbench-menu-radius);
-  border: 1px solid var(--piarc-border-subtle);
-  background: var(--piarc-surface-panel);
-  box-shadow: var(--piarc-shadow-overlay);
   -webkit-app-region: no-drag;
 }
 .placement-label {

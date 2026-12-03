@@ -17,6 +17,7 @@ Each version's entries are also the release notes shown in the app. How to write
 
 - Project and session actions, the conversation view picker, and the sidebar account and theme menus now match the composer menus with a thin border, rounded corners, and no drop shadow.
 - Settings dropdowns, action menus, and the custom accent palette use the same thin border and shadow-free surface.
+- Tool panels use the conversation menu outline for dropdowns and actions, including Files and Git submenus, in both docked and detached windows.
 
 ### Fixed
 

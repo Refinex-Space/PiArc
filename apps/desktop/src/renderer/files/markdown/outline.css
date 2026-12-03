@@ -90,15 +90,10 @@
   padding-inline-end: var(--piarc-space-1);
 }
 .md-outline-popover {
-  box-sizing: border-box;
   width: min(17rem, calc(100cqw - 50px));
   overflow: hidden;
   padding: var(--piarc-space-1);
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-workbench-menu-radius);
-  background: var(--piarc-surface-raised);
   color: var(--piarc-workbench-ink);
-  box-shadow: var(--piarc-shadow-overlay);
 }
 .md-outline-heading {
   display: flex;

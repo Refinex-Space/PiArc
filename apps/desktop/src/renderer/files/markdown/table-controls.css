@@ -238,10 +238,6 @@
   font-family: var(--piarc-font-ui);
   font-size: var(--piarc-font-size-body);
   line-height: 1.4;
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-workbench-menu-radius);
-  box-shadow: var(--piarc-shadow-overlay);
-  background: var(--piarc-surface-raised);
   color: var(--piarc-workbench-ink);
 }
 .md-table-popover .md-table-menu-tabs {

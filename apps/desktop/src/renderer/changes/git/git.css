@@ -537,10 +537,6 @@
 .git-branch-popup {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--piarc-border-default);
-  border-radius: var(--piarc-workbench-menu-radius);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-workbench-composer-shadow);
 }
 
 .git-goto {

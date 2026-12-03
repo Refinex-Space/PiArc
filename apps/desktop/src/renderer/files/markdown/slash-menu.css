@@ -11,16 +11,11 @@
   user-select: none;
 }
 .md-slash-list {
-  box-sizing: border-box;
   padding: var(--piarc-space-1);
   max-height: min(380px, 55vh);
   overflow: auto;
   overscroll-behavior: contain;
   min-height: 0;
-  background: var(--piarc-surface-raised);
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-workbench-menu-radius);
-  box-shadow: var(--piarc-shadow-overlay);
 }
 .md-slash-option,
 .md-slash-back {

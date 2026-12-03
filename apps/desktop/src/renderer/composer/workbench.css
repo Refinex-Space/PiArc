@@ -1480,19 +1480,33 @@
 
 /* Shared outer surface for workbench and settings popups. */
 :is(.workbench-navigation, .composer, .home-greeting, .settings-surface) .interactive-list.menu,
+:is(.tool-tile, .tile-mini-nav, .workbench-rail, .file-actions-menu) .interactive-list.menu,
+.panel-layout-picker,
+.git-goto,
+.git-branch-popup,
+.browser-suggestions,
+.md-slash-list,
+.md-outline-popover,
+.md-table-popover,
+.md-code-languages,
+.md-reader-selection,
+.cm-editor .cm-tooltip.md-selection-tools,
 .view-popover,
 .accent-palette,
 .composer-panel,
 .effort-popover,
 .terminal-snippet-preview,
-:root[data-app] :is(.composer, .settings-surface) select::picker(select) {
+:root[data-app]
+  :is(.composer, .settings-surface, .tool-tile, .workbench-rail, .md-media-toolbar)
+  select::picker(select) {
   box-sizing: border-box;
   border: 1px solid var(--piarc-border-subtle);
   border-radius: var(--piarc-workbench-composer-radius);
   background: var(--piarc-surface-raised);
   box-shadow: none;
 }
-:is(.workbench-navigation, .composer, .home-greeting, .settings-surface) .interactive-list.menu {
+:is(.workbench-navigation, .composer, .home-greeting, .settings-surface) .interactive-list.menu,
+:is(.tool-tile, .tile-mini-nav, .workbench-rail, .file-actions-menu) .interactive-list.menu {
   padding: var(--piarc-session-pad-xs);
 }
 .effort-popover {

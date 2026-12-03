@@ -91,12 +91,20 @@ test('the docked file title aligns with the workbench, row highlights are separa
   await expect(strip).toHaveCSS('border-top-style', 'solid');
 });
 
+async function expectMenuSurface(menu: Locator) {
+  await expect(menu).toHaveCSS('border-top', /^1px solid /u);
+  await expect(menu).toHaveCSS('border-radius', '18px');
+  await expect(menu).toHaveCSS('box-shadow', 'none');
+}
+
 async function checkSubmenu(page: Page, row: Locator, direction: 'right' | 'left') {
   await row.click({ button: 'right' });
   const parent = page.getByTestId('file-actions-menu');
   const trigger = parent.getByRole('menuitem', { name: 'Copy', exact: true });
   await trigger.hover();
   const child = page.getByRole('menu', { name: 'Copy', exact: true });
+  await expectMenuSurface(parent);
+  await expectMenuSurface(child);
   const [outer, nested, item] = await Promise.all([bounds(parent), bounds(child), bounds(trigger)]);
   const spacing =
     direction === 'right' ? nested.x - outer.x - outer.width : outer.x - nested.x - nested.width;
@@ -138,6 +146,7 @@ test('cascading file menus respect the outer menu and the margins of both workbe
   const settings = popup.getByRole('button', { name: 'Files settings' });
   await settings.click();
   const menu = popup.getByRole('menu', { name: 'Files settings', exact: true });
+  await expectMenuSurface(menu);
   const box = await bounds(menu);
   const viewport = await popup.evaluate(() => ({ width: innerWidth, height: innerHeight }));
   expect
@@ -150,6 +159,7 @@ test('cascading file menus respect the outer menu and the margins of both workbe
   const size = menu.getByRole('menuitem', { name: 'Tab size' });
   await size.hover();
   const submenu = popup.getByRole('menu', { name: 'Tab size', exact: true });
+  await expectMenuSurface(submenu);
   const child = await bounds(submenu);
   expect.soft(child.x - box.x - box.width, 'submenu beside the settings menu').toBeCloseTo(4, 0);
   await submenu.press('Escape');
