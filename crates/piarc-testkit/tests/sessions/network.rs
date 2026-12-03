@@ -214,7 +214,7 @@ async fn granted_background_command_uses_its_route_until_exit_and_the_browser_ca
 
 async fn command_environment(scenario: &str, origin_port: u16, upstream: &str) -> Env {
     let name = if cfg!(windows) { "PowerShell" } else { "Bash" };
-    let script = json!({"id":scenario,"steps":[{"tool_calls":[{"id":"read-route","name":name,"input":{"command":"node client.cjs background","run_in_background":true}}]},{"text":"The process is running."}]});
+    let script = json!({"id":scenario,"steps":[{"tool_calls":[{"id":"read-route","name":name,"input":{"command":"node client.mjs background","run_in_background":true}}]},{"text":"The process is running."}]});
     let env = Env::with_scenario(
         scenario,
         Some(piarc_testkit::Scenario::from_json_str(scenario, &script.to_string()).unwrap()),
@@ -227,8 +227,8 @@ async fn command_environment(scenario: &str, origin_port: u16, upstream: &str) -
     )
     .unwrap();
     std::fs::write(
-        env.ws.join("client.cjs"),
-        include_str!("../../../piarc-core/tests/harness_network_routes/client.cjs"),
+        env.ws.join("client.mjs"),
+        include_str!("../../../piarc-core/tests/harness_network_routes/client.mjs"),
     )
     .unwrap();
     std::fs::write(

@@ -48,7 +48,7 @@ impl TlsOrigin {
         let log = root.join("tls-events");
         std::fs::write(&log, "").unwrap();
         let server = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/harness_network_routes/tls-origin.cjs");
+            .join("tests/harness_network_routes/tls-origin.mjs");
         let program = staged_node().join(if cfg!(windows) { "node.exe" } else { "node" });
         let mut process = tokio::process::Command::new(program)
             .arg(server)

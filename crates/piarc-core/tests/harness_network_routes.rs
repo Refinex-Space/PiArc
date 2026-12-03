@@ -115,8 +115,8 @@ impl Fixture {
             std::fs::write(ws.join(name), "").unwrap();
         }
         std::fs::write(
-            ws.join("client.cjs"),
-            include_str!("harness_network_routes/client.cjs"),
+            ws.join("client.mjs"),
+            include_str!("harness_network_routes/client.mjs"),
         )
         .unwrap();
         let fixture = Self { root, io };
@@ -168,7 +168,7 @@ async fn exercise(name: &str, sandboxed: bool) {
     let origin = Origin::start().await;
     let relay = Relay::start(origin.port, 200).await;
     let f = Fixture::new(name, &origin, &relay, sandboxed).await;
-    let result = f.run("node client.cjs baseline").await;
+    let result = f.run("node client.mjs baseline").await;
     let output = result["output"]["head"].as_str().unwrap_or("");
     let connects = relay.targets.lock().unwrap().clone();
     let hits = origin.hits.load(Ordering::SeqCst);
@@ -193,7 +193,7 @@ async fn exercise(name: &str, sandboxed: bool) {
         let port = f.io.sandbox_proxy_port("s");
         let replacement = Relay::start(origin.port, 407).await;
         f.setting(json!({"mode":"manual","url":replacement.url}));
-        let refused = f.run("node client.cjs baseline").await;
+        let refused = f.run("node client.mjs baseline").await;
         assert_eq!(refused["exitCode"], 1);
         assert_eq!(f.io.sandbox_proxy_port("s"), port);
         assert_eq!(replacement.targets.lock().unwrap().len(), 1);
@@ -249,7 +249,7 @@ async fn npm_project_configuration_cannot_replace_the_command_adapter_and_tls_is
     assert_eq!(result["exitCode"], 0, "{result}");
     // Same origin and certificate, this time with only the platform roots.
     f.target(NAME, tls.port);
-    let failed = f.run("node client.cjs https").await;
+    let failed = f.run("node client.mjs https").await;
     assert_eq!(failed["exitCode"], 1);
     assert!(
         failed["output"]["head"]
@@ -284,14 +284,14 @@ async fn per_target_pac_direct_and_unknown_routes_do_not_turn_a_refusal_into_dir
             }))
     );
     f.target(NAME, origin.port);
-    assert_eq!(f.run("node client.cjs http").await["exitCode"], 0);
+    assert_eq!(f.run("node client.mjs http").await["exitCode"], 0);
     assert_eq!(yes.targets.lock().unwrap().len(), 1);
     *state.lock().unwrap() = vec!["DIRECT".into()];
-    assert_eq!(f.run("node client.cjs http").await["exitCode"], 0);
+    assert_eq!(f.run("node client.mjs http").await["exitCode"], 0);
     assert_eq!(yes.targets.lock().unwrap().len(), 1);
     assert_eq!(origin.hits.load(Ordering::SeqCst), 2);
     *state.lock().unwrap() = vec![refuse.url.clone(), "DIRECT".into()];
-    let failed = f.run("node client.cjs http").await;
+    let failed = f.run("node client.mjs http").await;
     assert_eq!(failed["exitCode"], 1);
     assert!(
         failed["output"]["head"]
@@ -300,7 +300,7 @@ async fn per_target_pac_direct_and_unknown_routes_do_not_turn_a_refusal_into_dir
             .contains("http=407 stage=proxy-authentication")
     );
     *state.lock().unwrap() = vec!["UNSUPPORTED".into(), "DIRECT".into()];
-    let failed = f.run("node client.cjs http").await;
+    let failed = f.run("node client.mjs http").await;
     assert_eq!(failed["exitCode"], 1);
     assert!(
         failed["output"]["head"]
@@ -325,12 +325,12 @@ async fn native_node_fetch_bypasses_authorized_loopback_and_a_raw_socket_has_ord
     let relay = Relay::start(origin.port, 407).await;
     let f = Fixture::new("ordinary-socket", &origin, &relay, false).await;
     assert!(
-        f.run("node client.cjs local").await["output"]["head"]
+        f.run("node client.mjs local").await["output"]["head"]
             .as_str()
             .unwrap()
             .contains("direct=200")
     );
-    assert_eq!(f.run("node client.cjs socket").await["exitCode"], 0);
+    assert_eq!(f.run("node client.mjs socket").await["exitCode"], 0);
     assert_eq!(origin.hits.load(Ordering::SeqCst), 2);
     assert!(relay.targets.lock().unwrap().is_empty());
     println!("ordinary IPv4 loopback and raw socket: CONNECT=0 GET=2");
@@ -343,14 +343,14 @@ async fn seatbelt_unlisted_domains_local_servers_and_raw_sockets_never_reach_the
     let relay = Relay::start(origin.port, 200).await;
     let f = Fixture::new("sandbox-denied", &origin, &relay, true).await;
     f.target("unlisted.test", origin.port);
-    let denied = f.run("node client.cjs http").await;
+    let denied = f.run("node client.mjs http").await;
     assert!(
         denied["output"]["head"]
             .as_str()
             .unwrap()
             .contains("http=403")
     );
-    let raw = f.run("node client.cjs socket").await;
+    let raw = f.run("node client.mjs socket").await;
     assert_eq!(raw["exitCode"], 1);
     assert!(raw["output"]["head"].as_str().unwrap().contains("failed="));
     assert!(relay.targets.lock().unwrap().is_empty());
@@ -378,7 +378,7 @@ async fn production_system_network_tunnels_checked_public_and_private_literals()
     .await;
     for host in ["192.0.2.88", "10.123.45.67"] {
         f.target(host, origin.port);
-        let result = f.run("node client.cjs http").await;
+        let result = f.run("node client.mjs http").await;
         assert_eq!(result["exitCode"], 0, "{result}");
     }
     let seen = upstream.targets.lock().unwrap();
@@ -431,7 +431,7 @@ async fn enterprise_proxy_wins_over_user_and_project_and_user_cannot_unlock_it()
         &json!({"proxy":{"mode":"manual","url":trap.url}}).to_string(),
     );
     f.target(NAME, origin.port);
-    assert_eq!(f.run("node client.cjs http").await["exitCode"], 0);
+    assert_eq!(f.run("node client.mjs http").await["exitCode"], 0);
     assert_eq!(admin.targets.lock().unwrap().len(), 1);
     assert!(trap.targets.lock().unwrap().is_empty());
     assert_eq!(origin.hits.load(Ordering::SeqCst), 1);
@@ -446,7 +446,7 @@ async fn an_invalid_manual_proxy_rejects_the_request_but_local_work_still_runs()
     f.setting(json!({"mode":"manual","url":"invalid-scheme"}));
     assert_eq!(f.run("echo offline").await["exitCode"], 0);
     f.target(NAME, origin.port);
-    let failed = f.run("node client.cjs http").await;
+    let failed = f.run("node client.mjs http").await;
     assert_eq!(failed["exitCode"], 1);
     assert!(
         failed["output"]["head"]
@@ -529,11 +529,11 @@ async fn cancelling_a_foreground_process_and_stopping_a_monitor_close_their_priv
         assert_eq!(stopped["killed"], true);
         port
     };
-    let (_, port) = tokio::join!(f.run("node client.cjs hold"), cancel);
+    let (_, port) = tokio::join!(f.run("node client.mjs hold"), cancel);
     closed(port).await;
     std::fs::remove_file(&listener).unwrap();
     let (peer, _) = Peer::channel(16);
-    let params = json!({"sessionId":"s","requestId":"monitor","command":"node client.cjs hold","description":"Observe test source"});
+    let params = json!({"sessionId":"s","requestId":"monitor","command":"node client.mjs hold","description":"Observe test source"});
     let task =
         f.io.dispatch("exec/monitor", params.as_object().unwrap().clone(), peer)
             .await

@@ -72,6 +72,14 @@ macOS arm64 在 `6588686d` 的 H08 工作树上完成。生产前后对照使用
 
 `cargo test -p piarc-core --test harness_network_routes` 14 项通过。`cargo test -p piarc-testkit --test sessions network::` 3 项通过，另外单跑 `sandbox::hosts_outside_the_allowlist_ask_and_a_changed_allowlist_applies_to_the_next_command` 1 项通过。`cargo test -p piarc-web --test fetch --test get --test download` 24 项通过，`cargo test -p piarc-sandbox --test proxy` 20 项通过。固定 Node 的 Host/系统代理 Vitest 5 项通过；桌面 TypeScript 构建及 macOS、Windows x64 相关 Rust 检查通过。监督复跑完整 L2，275 项通过、4 个 Windows 专项按平台跳过、216/216 能力匹配。扩大到 `cargo clippy -p piarc-core --all-targets -- -D warnings` 时，H07 提交中已存在的 `workspace_capabilities.rs` 第 237 行测试为 93/80 行，本卡未改该文件。H08 的库和新增集成目标 Clippy 通过。对完整 `piarc-testkit --test sessions` 做 Clippy 还会报告更早基线中 `environments.rs:60`、`input.rs:142` 两个已有测试超过行数限制，均与当前基线文件相同。原始失败对照与分阶段记录在 `tmp/evidence/harness/H08/`，汇总入口为 `summary.md`。
 
+### H10 验收后补齐的 JavaScript 夹具检查
+
+在 `2a442c30` 上，两份网络夹具可由 Node 执行，但全库 ESLint 对它们各报一次 `projectService` 找不到源文件。H10 首次发现的记录在 `tmp/evidence/harness/H10/lint.log`，H08 独立复现见 `tmp/evidence/harness/H08/lint-fixtures-red.log`。
+
+`client.mjs` 和 `tls-origin.mjs` 现由 `scripts/tsconfig.json` 的 `strict`、`checkJs` 与仓库现有的类型感知 ESLint 联合检查。Core 和真实会话测试执行的正是这两份源码。夹具对端点 JSON、命令环境、监听地址及固定阶段事件做了类型收窄。`tsc --listFilesOnly` 确认两份文件均属于该项目。
+
+macOS arm64 上 `npm run lint` 和 `npm run typecheck` 均退出 0。`cargo test --locked -p piarc-core --test harness_network_routes` 全部 14 项通过，`cargo test --locked -p piarc-testkit --test sessions network::` 全部 3 项通过。记录在 `tmp/evidence/harness/H08/lint-fixtures-*.log`。本次复验未运行 Windows 原生用例。
+
 ### H10 与 H15 的复用入口
 
 H10 从 Core 管理的锁记录构造 `piarc_web::download::LockedArtifact { url, origins, size, sha256 }`，`origins` 是不带尾斜杠的 HTTPS 原点（包括非默认端口）。调用 `ToolIo::network_routes().download_toolchain(&downloader, &artifact, dest, cancel, progress)`。生产用 `Downloader::new()` 取平台根证书；`Downloader::trusting` 和本地解析器仅用于受控夹具。所有网络动作、缓存核验与哈希都在取消范围和十分钟总限内。HTTP 状态、代理 407、代理不可达、TLS、目标/地址拒绝、DNS/时限、截断/超长、校验、磁盘与取消均有 `DownloadError` 类型或受限的原因。系统路由首选不可用时由调用方报告原因并等待用户决定。

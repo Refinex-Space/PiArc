@@ -16,6 +16,8 @@
   "references": [{ "path": "../apps/desktop/src/shared" }],
   "include": [
     "../crates/piarc-core/src/tool_io/verification/node-reporter.mjs",
+    "../crates/piarc-core/tests/harness_network_routes/client.mjs",
+    "../crates/piarc-core/tests/harness_network_routes/tls-origin.mjs",
     "../crates/piarc-testkit/tests/sessions/grade-verification.mjs",
     "**/*.mjs",
     "../*.mjs",
