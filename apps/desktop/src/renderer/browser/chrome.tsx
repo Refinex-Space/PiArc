@@ -10,7 +10,7 @@ import type {
 import { useApp, useT } from '../app/app-context.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
-import { MenuPopup, useMenu } from '../shell/Menu.js';
+import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
 import { SuggestionList, useSuggestions, type SuggestFetch } from './suggest.js';
 import {
   BackIcon,
@@ -37,7 +37,11 @@ export interface ChromeActions {
   readonly select: (tab: string) => void;
   readonly close: (tab: string) => void;
   readonly move: (tab: string, index: number) => void;
-  readonly tabMenu: (tab: string) => void;
+  readonly tabAction: (
+    op: 'reload' | 'shareTab' | 'closeOthers' | 'openExternal',
+    tab: string,
+  ) => void;
+  readonly copyTabUrl: (url: string) => void;
   /** Opens `input` in the shown tab, or in a new tab with `newTab` (Mod+Enter). */
   readonly navigate: (input: string, newTab?: boolean) => void;
   /** The address bar's suggestions (B1.2.3). */
@@ -90,6 +94,74 @@ export function TabStrip({
   const t = useT();
   const dragged = useRef<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const menu = useMenu();
+  const [menuTab, setMenuTab] = useState<string>();
+  const target = state.tabs.find((item) => item.id === menuTab);
+  const openMenu = (tab: string, anchor: HTMLElement, x: number, y: number) => {
+    setMenuTab(tab);
+    anchor.focus({ preventScroll: true });
+    menu.openAt(x, y, anchor);
+  };
+  useEffect(() => {
+    if (!target) menu.close();
+  }, [target, menu.close]);
+  const items: MenuItem[] = target
+    ? [
+        {
+          id: 'reload',
+          label: t('browser.menu.reload'),
+          run: () => {
+            actions.tabAction('reload', target.id);
+          },
+        },
+        {
+          id: 'copy',
+          label: t('browser.menu.copyLink'),
+          disabled: !target.url,
+          run: () => {
+            actions.copyTabUrl(target.url);
+          },
+        },
+        {
+          id: 'external',
+          label: t('browser.menu.openExternal'),
+          disabled: !/^https?:/.test(target.url),
+          run: () => {
+            actions.tabAction('openExternal', target.id);
+          },
+        },
+        ...(target.space === 'user' && state.canShareTab !== undefined
+          ? [
+              {
+                id: 'share',
+                label: t('browser.menu.shareWithAgent'),
+                disabled: !state.canShareTab,
+                run: () => {
+                  actions.tabAction('shareTab', target.id);
+                },
+              },
+            ]
+          : []),
+        {
+          id: 'others',
+          dividerBefore: true,
+          label: t('browser.menu.closeOthers'),
+          disabled: !state.tabs.some(
+            (other) => other.space === target.space && other.id !== target.id,
+          ),
+          run: () => {
+            actions.tabAction('closeOthers', target.id);
+          },
+        },
+        {
+          id: 'close',
+          label: t('browser.menu.closeTab'),
+          run: () => {
+            actions.close(target.id);
+          },
+        },
+      ]
+    : [];
   const grouped = state.spaces.length > 1;
   return (
     // The new-tab button sits beside the tablist: a tablist owns only tabs.
@@ -162,9 +234,20 @@ export function TabStrip({
                       }}
                       onContextMenu={(event) => {
                         event.preventDefault();
-                        actions.tabMenu(tab.id);
+                        event.stopPropagation();
+                        openMenu(tab.id, event.currentTarget, event.clientX, event.clientY);
                       }}
                       onKeyDown={(event) => {
+                        if (
+                          event.key === 'ContextMenu' ||
+                          (event.shiftKey && event.key === 'F10')
+                        ) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          openMenu(tab.id, event.currentTarget, rect.left, rect.bottom);
+                          return;
+                        }
                         if (isImeComposing(event.nativeEvent)) return;
                         if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
                           event.preventDefault();
@@ -254,6 +337,15 @@ export function TabStrip({
       >
         <PlusIcon size={12} />
       </IconButton>
+      {menu.open && target && (
+        <MenuPopup
+          at={menu.open}
+          label={t('browser.tabs')}
+          testId="browser-tab-menu"
+          items={items}
+          onClose={menu.close}
+        />
+      )}
     </div>
   );
 }

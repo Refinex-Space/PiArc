@@ -1,3 +1,4 @@
+import { chooseTool, splitTool } from './session-tools.js';
 // T32 with the real Core, Agent Host and mock provider: the rail's background task card shows a
 // background command's kind, status, running time and last lines, the dockable panel lists the
 // workspace's tasks and reads a task's output from Core in parts, and the stop button ends the
@@ -57,31 +58,29 @@ test('the background task card and panel show a command and stop it', async ({
   await page.getByTestId('tile-close-background-tasks').click();
   await expect(page.getByTestId('tile-background-tasks')).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Show all background tasks' })).toBeFocused();
-  await page.getByTestId('tool-more').click();
-  await page.getByTestId('tool-background-tasks').click();
+  await chooseTool(page, 'background-tasks');
   await expect(row).toContainText('Stopped');
-  await page.getByTestId('tool-more').click();
-  await page.getByTestId('tool-background-tasks').click();
+  await page.getByTestId('tile-close-background-tasks').click();
   await expect(page.getByTestId('tile-background-tasks')).toHaveCount(0);
   // The task list and terminal occupy independent tiles. Closing the list leaves the
   // same terminal live; closing just its view and reopening attaches to that shell.
-  await page.getByTestId('tool-terminal').click();
+  await chooseTool(page, 'terminal');
   const terminal = page.getByTestId('terminal-tab');
   await expect(terminal).toHaveCount(1);
   const taskId = await terminal.getAttribute('data-task');
   if (!taskId) throw new Error('Missing terminal task id');
-  await page.getByTestId('tool-more').click();
-  await page.getByTestId('tool-background-tasks').click();
+  await chooseTool(page, 'background-tasks');
   await expect(panel).toBeVisible();
+  await splitTool(page, 'background-tasks', 'terminal', 'below');
   await expect(page.getByTestId('tile-terminal')).toBeVisible();
   await expect(terminal).toHaveAttribute('data-task', taskId);
   await page.getByTestId('tile-close-background-tasks').click();
   await expect(page.getByTestId('tile-background-tasks')).toHaveCount(0);
-  await expect(page.getByTestId('tool-more')).toBeFocused();
+  await expect(page.getByTestId('workspace-tab-terminal')).toBeFocused();
   await expect(terminal).toHaveAttribute('data-task', taskId);
   await page.getByTestId('tile-close-terminal').click();
   await expect(page.getByTestId('tile-terminal')).toHaveCount(0);
-  await page.getByTestId('tool-terminal').click();
+  await chooseTool(page, 'terminal');
   await expect(terminal).toHaveAttribute('data-task', taskId);
 });
 

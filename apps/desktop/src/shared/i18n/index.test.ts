@@ -112,6 +112,7 @@ describe('i18n', () => {
             max: 3,
             profile: 'Default',
             site: 'example.test',
+            tab: 'tab-1',
             time: 'today',
             min: 10,
             queue: 'Mod+Enter',
@@ -240,6 +241,7 @@ describe('i18n', () => {
             skipped: 0,
             requested: 1,
             rate: '50%',
+            page: 1,
             cancelled: 0,
           }),
         ).not.toThrow();

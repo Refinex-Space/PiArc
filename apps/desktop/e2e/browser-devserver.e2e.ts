@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // B4 of the built-in browser (ADR-0092, design addendum B1.1.1, B1.2.3, B1.6.2, B4.1–B4.5): the
 // preview's start page runs and stops launch configurations, opens a ready server, reports a
 // failed one (log, copy, retry, send to agent), announces a port a session terminal starts
@@ -89,7 +90,7 @@ async function observe(app: ElectronApplication, sessionId: string): Promise<Bro
 }
 
 async function openPreview(page: Page): Promise<void> {
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   await expect(page.getByTestId('browser-start')).toBeVisible();
 }
@@ -142,10 +143,14 @@ test('runs a launch configuration from the start page, opens it, and stop ends i
     page.locator(`[data-testid="browser-service"][data-port="${String(web)}"]`),
   ).toBeVisible({ timeout: 10_000 });
   // It is a background task of kind devServer (B4.3).
-  await page.getByTestId('tool-more').click();
-  await page.getByTestId('tool-background-tasks').click();
-  await expect(page.getByText(/Development server|开发服务器/u).first()).toBeVisible();
-  await page.keyboard.press('Escape');
+  await chooseTool(page, 'background-tasks');
+  await expect(
+    page
+      .getByTestId('tile-background-tasks')
+      .getByText(/Development server|开发服务器/u)
+      .first(),
+  ).toBeVisible();
+  await page.getByTestId('workspace-tab-preview').click();
 
   await server(page, 'web').getByTestId('browser-server-open').click();
   await expect(page.getByTestId('browser-tab')).toHaveText([`Dev fixture ${String(web)}`]);
@@ -232,7 +237,7 @@ test('a port a session terminal listens on is announced once, with a dot while t
   // Stopped and started again in the same session: listed again, not announced again.
   // Back to the terminal (its button toggles the panel) and its canvas takes the keys.
   if (!(await page.getByTestId('terminal-panel').isVisible())) {
-    await page.getByTestId('tool-terminal').click();
+    await chooseTool(page, 'terminal');
   }
   await page.getByTestId('terminal-canvas').click();
   await page.keyboard.press('Control+C');
@@ -242,7 +247,7 @@ test('a port a session terminal listens on is announced once, with a dot while t
   await expect.poll(() => answers(port), { timeout: 15_000 }).toBe(true);
   // The preview button toggles the tool: open it only when it is not showing.
   if (!(await page.getByTestId('tile-preview').isVisible())) {
-    await page.getByTestId('tool-preview').click();
+    await chooseTool(page, 'preview');
   }
   await page.getByTestId('browser-new-tab').click();
   await expect(

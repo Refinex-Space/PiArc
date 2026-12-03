@@ -213,12 +213,28 @@ describe('side chat in a running session window', () => {
     expect(control.mock.calls).toEqual([[parent, id, false]]);
     expect(abort).not.toHaveBeenCalled();
     await settle(() => {
+      element('[data-testid="tool-add"]').click();
+    });
+    await settle(() => {
       element('[data-testid="tool-files"]').click();
+    });
+    await settle(() => {
+      element('[data-testid="tile-move-files"]').click();
+    });
+    await settle(() => {
+      element('[data-testid="menu-move-side-chat-below"]').click();
     });
     expect(element('[data-testid="tile-files"]')).toBeTruthy();
     expect(panel().closest('[hidden]')).toBeNull();
     await settle(() => {
-      element('[data-testid="tile-maximize-files"]').click();
+      element('[data-testid="tile-layout-files"]').click();
+    });
+    await settle(() => {
+      const action = document.body.querySelector<HTMLElement>(
+        '[data-testid="tile-maximize-files"]',
+      );
+      if (!action) throw new Error('Missing fill action in the window layout picker');
+      action.click();
     });
     expect(panel().closest('[hidden], [inert]')).not.toBeNull();
     const answer = 'Partial answer <as text>';
@@ -226,7 +242,14 @@ describe('side chat in a running session window', () => {
       reply.resolve(complete(answer, true));
     });
     await settle(() => {
-      element('[data-testid="tile-maximize-files"]').click();
+      element('[data-testid="tile-layout-files"]').click();
+    });
+    await settle(() => {
+      const action = document.body.querySelector<HTMLElement>(
+        '[data-testid="tile-maximize-files"]',
+      );
+      if (!action) throw new Error('Missing fill action in the window layout picker');
+      action.click();
     });
     expect(element('[data-testid="side-chat-answer"]').textContent).toBe(answer);
     expect(panel().textContent).toContain('Answer stopped');

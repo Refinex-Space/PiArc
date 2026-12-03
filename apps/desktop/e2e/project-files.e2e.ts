@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // Real session checkout, real file IPC, browser layout and scoped preview document.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -34,7 +35,7 @@ test('browse, pin, search, attach, save and retain a draft across a native file 
     project,
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   const tree = page.getByRole('tree'),
     row = (file: string) => tree.locator('[data-file-path="' + file + '"]').first();
   await row('README.md').dblclick();
@@ -42,7 +43,9 @@ test('browse, pin, search, attach, save and retain a draft across a native file 
   await expect(page.getByRole('cell', { name: 'Alpha' })).toBeVisible();
   await row('src').click();
   await row('src/example.ts').click();
-  await expect(page.getByRole('tab')).toHaveCount(2);
+  await expect(
+    page.getByTestId('tile-files').locator('.tool-header-slot').getByRole('tab'),
+  ).toHaveCount(2);
   await row('src/example.ts').click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Attach as context' }).click();
   await expect(
@@ -61,7 +64,7 @@ test('browse, pin, search, attach, save and retain a draft across a native file 
   await page.getByRole('menuitem', { name: 'Auto save', exact: true }).click();
   await editor.fill('unsaved file draft');
   const opening = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-files').click();
+  await layoutAction(page, 'files', 'popout');
   const popup = await opening;
   await expect(popup.getByTestId('file-editor')).toHaveValue('unsaved file draft');
   await popup.getByTestId('tile-popout-files').click();
@@ -101,7 +104,7 @@ test('static and offline interactive HTML previews load local styles and release
     project,
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await page.locator('[data-file-path="index.html"]').click();
   const iframe = page.frameLocator('iframe[title="index.html"]');
   await expect(iframe.getByRole('heading', { name: 'Local document' })).toBeVisible();
@@ -140,7 +143,7 @@ test('open a project image, export original bytes, browse files added on disk an
   await win.evaluate((w: BrowserWindow) => {
     w.setContentSize(1550, 860);
   });
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await expect(page.getByRole('treeitem', { name: 'src', exact: true })).toBeVisible();
   await writeFile(path.join(ws, 'sample.png'), png);
   await page.getByRole('treeitem', { name: 'sample.png' }).click();
@@ -214,8 +217,8 @@ test('project PDF and audio render in the Files tile with a real document and a 
   wave.writeUInt32LE(16000, 40);
   await writeFile(path.join(ws, 'tone.wav'), wave);
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'tone.wav' }).click();
   const audio = page.locator('audio[controls]');
   await expect.poll(() => audio.evaluate((el: HTMLAudioElement) => el.duration)).toBe(1);
@@ -277,7 +280,7 @@ test('a large checkout remains navigable by filename and line with bounded DOM r
     w.setContentSize(1550, 900);
   });
   const start = performance.now();
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await expect(page.getByRole('treeitem', { name: 'large.ts', exact: true })).toBeVisible();
   const listing = performance.now() - start;
   expect(await page.getByRole('treeitem').count()).toBeLessThan(60);

@@ -6,7 +6,7 @@ import { useSurfaceDocument } from '../app/surface-document.js';
 import { attachSnippet } from '../composer/snippets.js';
 import { useSession } from '../store/hooks.js';
 import { showTerminal } from '../terminal/panel-state.js';
-import { FolderIcon, SearchIcon, RailIcon } from '../shell/icons.js';
+import { FolderIcon, RailIcon } from '../shell/icons.js';
 import { ToolHeaderContent } from '../shell/ToolHeaderSlot.js';
 import { Dialog } from '../shell/Dialog.js';
 import { MenuPopup, type MenuItem } from '../shell/Menu.js';
@@ -337,6 +337,23 @@ export function FilesPanel({ id }: { id: string }) {
           >
             <RailIcon />
           </IconButton>
+          <FileSettings
+            settings={settings}
+            change={setSettings}
+            showTree={showTree}
+            toggleTree={toggleTree}
+            previewTabs={previewTabs}
+            togglePreview={() => {
+              setPreviewTabs(!previewTabs);
+              if (previewTabs) setTabs((old) => ({ ...old, preview: null }));
+            }}
+            active={!!projectPath}
+            issue={issue}
+            download={() => {
+              if (projectPath)
+                void window.piarc.projectFileAction(id, projectPath, 'download').catch(report);
+            }}
+          />
           {tabs.paths.length ? (
             <FileTabStrip
               tabs={tabs}
@@ -360,26 +377,6 @@ export function FilesPanel({ id }: { id: string }) {
           ) : (
             <span className="files-header-title">{t('tiles.files')}</span>
           )}
-          <IconButton label={t('files.quick')} onClick={focusSearch}>
-            <SearchIcon />
-          </IconButton>
-          <FileSettings
-            settings={settings}
-            change={setSettings}
-            showTree={showTree}
-            toggleTree={toggleTree}
-            previewTabs={previewTabs}
-            togglePreview={() => {
-              setPreviewTabs(!previewTabs);
-              if (previewTabs) setTabs((old) => ({ ...old, preview: null }));
-            }}
-            active={!!projectPath}
-            issue={issue}
-            download={() => {
-              if (projectPath)
-                void window.piarc.projectFileAction(id, projectPath, 'download').catch(report);
-            }}
-          />
         </div>
       </ToolHeaderContent>
       <div

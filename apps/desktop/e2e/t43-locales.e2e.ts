@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // T43-A09: the main pages in Chinese and in English, with no text cut off or spilling out of its
 // control: buttons, tabs, navigation items, table headers and badges whose content is wider than
 // their box are reported (text meant to end in an ellipsis is not in this set). Screenshots go to
@@ -64,8 +65,7 @@ test('the main pages in Chinese and English, with nothing cut off', async ({
     await prefer(page, { key: 'language', value: language });
     await expect(page.locator('html')).toHaveAttribute('lang', language);
     await capture(page, language, 'conversation', problems);
-    const details = page.getByTestId('tool-rail');
-    if ((await details.getAttribute('aria-pressed')) === 'false') await details.click();
+    if (!(await page.getByTestId('panel-area-rail').isVisible())) await chooseTool(page, 'rail');
     const changesSection = page.getByTestId('panel-tab-changes-card');
     if ((await changesSection.getAttribute('aria-expanded')) !== 'true')
       await changesSection.click();

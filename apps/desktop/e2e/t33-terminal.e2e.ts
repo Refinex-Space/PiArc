@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // T33 with the real Core, Agent Host and mock provider: a command the model runs with
 // `terminal` is a background task of kind Terminal in the rail's card and the dock panel; the
 // panel reads the terminal's screen file from Core (a header naming the last command and how
@@ -36,8 +37,7 @@ test('a command run in a terminal is a terminal task the panel reads and stops',
   await expect(log).toContainText('built 中文\nall done');
   await screenshots(page, info, 'terminal-screen');
 
-  const details = page.getByTestId('tool-rail');
-  if ((await details.getAttribute('aria-pressed')) === 'false') await details.click();
+  if (!(await page.getByTestId('panel-area-rail').isVisible())) await chooseTool(page, 'rail');
   await task.getByTestId('bg-task-stop').click();
   await expect(task).toContainText(/Stopped|已停止/);
   await expect(task.getByTestId('bg-task-stop')).toHaveCount(0);

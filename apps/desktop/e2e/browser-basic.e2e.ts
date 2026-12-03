@@ -1,3 +1,4 @@
+import { chooseTool, splitTool } from './session-tools.js';
 // B1 of the built-in browser (ADR-0088, design addendum section 3.1): the preview tool opens
 // pages of a local fixture server in its own partition, keeps the native view on the panel's
 // viewport, hides it behind a still frame while a menu covers it, and keeps guests away from
@@ -53,7 +54,7 @@ async function observe(app: ElectronApplication, sessionId: string): Promise<Bro
 }
 
 async function openPreview(page: Page): Promise<void> {
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   await expect(page.getByTestId('browser-start')).toBeVisible();
 }
@@ -231,6 +232,31 @@ async function coverOf(page: Page): Promise<string> {
   });
 }
 
+test('the workbench tab menu acts on the clicked background tab', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  await openSession(app, page, workspaces, 'Tab menu targets', 't18-chat', 'Hello');
+  await idle(page);
+  await openPreview(page);
+  await go(page, origin);
+  const tabs = page.getByTestId('browser-tab');
+  await expect(tabs.first()).toHaveText('Fixture home');
+  const firstId = await tabs.first().getAttribute('data-tab');
+  await page.getByTestId('browser-new-tab').click();
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().click({ button: 'right' });
+  await expect(tabs.first()).toHaveAttribute('aria-selected', 'false');
+  const menu = page.getByTestId('browser-tab-menu');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByTestId('menu-copy')).not.toHaveAttribute('aria-disabled', 'true');
+  await menu.getByTestId('menu-others').click();
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toHaveAttribute('data-tab', firstId ?? '');
+  await expect(tabs.first()).toHaveText('Fixture home');
+});
+
 test('a tool tiled under the preview leaves the page shown', async ({ app, page, workspaces }) => {
   test.setTimeout(120_000);
   const { id } = await openSession(app, page, workspaces, 'Browser tiled', 't18-chat', 'Hello');
@@ -240,8 +266,11 @@ test('a tool tiled under the preview leaves the page shown', async ({ app, page,
   await expect(page.getByTestId('browser-tab')).toHaveText(['Fixture home']);
   // The divider between the two tiles reaches a few pixels into the page's edge to be easy
   // to grab; it is part of the frame, not something over the page.
-  await page.getByTestId('tool-more').click();
-  await page.getByTestId('tool-background-tasks').click();
+  await chooseTool(page, 'background-tasks');
+  await expect(page.getByTestId('tile-preview')).toBeHidden();
+  await expect.poll(async () => (await observe(app, id)).tabs[0]?.host).toBe('parking');
+  await splitTool(page, 'background-tasks', 'preview', 'below');
+  await expect(page.getByTestId('browser-tab')).toHaveText('Fixture home');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('tile-divider-tools')).toBeVisible();
   // The menu closing and the tile mounting can cover the page for a moment on a slow runner
@@ -275,7 +304,7 @@ test('closing the tool parks the page and reopening shows it again', async ({
   await expect(page.getByTestId('browser-tab')).toHaveText(['Fixture home']);
   await page.getByTestId('tile-close-preview').click();
   await expect.poll(async () => (await observe(app, id)).tabs[0]?.host).toBe('parking');
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('browser-tab')).toHaveText(['Fixture home']);
   await expect.poll(async () => (await observe(app, id)).tabs[0]?.host).toBe('panel');
 });

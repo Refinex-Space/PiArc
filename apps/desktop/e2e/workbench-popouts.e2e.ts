@@ -1,3 +1,4 @@
+import { layoutAction } from './session-tools.js';
 // A detached surface remains the same session panel. The separate Electron window displays
 // only that tool and receives no preload bridge of its own.
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -6,7 +7,7 @@ import { openPanel, run, visibleTerminal, waitForPanel } from './terminal-panel.
 
 async function popOut(app: ElectronApplication, page: Page, id: string): Promise<Page> {
   const opening = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-' + id).click();
+  await layoutAction(page, id, 'popout');
   const tool = await opening;
   await expect(tool.getByTestId('tile-' + id)).toBeVisible();
   await expect(tool.getByTestId('app-shell')).toHaveCount(0);

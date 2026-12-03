@@ -17,6 +17,7 @@ import { SurfaceDocument } from '../app/surface-document.js';
 import { TooltipLayer } from '../app/Tooltip.js';
 import { PinIcon } from './icons.js';
 import { useUi } from './ui.js';
+import { onPanelRequest } from './registry.js';
 import { reason } from './errors.js';
 
 interface NativeTool {
@@ -121,6 +122,12 @@ export function PopoutSurface({
     return node;
   });
   const [native, setNative] = useState<NativeTool | null>(null);
+  useEffect(() => {
+    if (!native) return;
+    return onPanelRequest((request) => {
+      if (request.id === panelId && request.action === 'show') native.popup.focus();
+    });
+  }, [native, panelId]);
   const [pinned, setPinned] = useState(false);
   const callbacks = useRef({ ui, t, onDock, title });
   callbacks.current = { ui, t, onDock, title };

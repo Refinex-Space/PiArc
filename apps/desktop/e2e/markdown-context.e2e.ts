@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // Use native selection gestures, not synthetic selectionchange or synthetic menu clicks.
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
@@ -35,7 +36,7 @@ test('reading selection floats on first open, copies and attaches the selected q
     '.claude/rules/readonly.md': '# Protected guide\n\nRead-only paragraph.\n',
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await page.getByRole('treeitem', { name: 'note.md' }).click();
   const reader = page.getByTestId('markdown-reader'),
     heading = reader.getByRole('heading', { name: 'Project heading' });
@@ -90,7 +91,7 @@ test('editor menu restores context, applies grouped commands and accepts paste o
     { 'note.md': text },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await page.getByRole('treeitem', { name: 'note.md' }).click();
   await page.getByTestId('md-mode-source').check();
   const field = page.getByTestId('markdown-editor-input');

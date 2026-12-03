@@ -79,6 +79,7 @@ export interface BrowserDeps {
   /** The workbench windows that receive the browser's state. */
   windows(): BrowserWindow[];
   translator(): Translator;
+  confirmShare(owner: BrowserWindow, tabId: string, site: string): Promise<boolean>;
   /** Opens `url` outside PiArc after the app's link confirmation. */
   openExternal(window: BrowserWindow | null, url: string): void;
   /** Where session tab lists are kept (`<userData>/browser`). */
@@ -946,9 +947,8 @@ export class BrowserService {
         this.deps.openExternal(windowOf(sender, this.deps.windows()) ?? null, tab.url);
         return null;
       }
-      case 'contextMenu':
-        this.#tabMenu(model, request.tab, sender);
-        return null;
+      case 'shareTab':
+        return this.#shareUserTab(model, request.tab, sender);
       case 'focus':
         this.#tab(model, request.tab).view?.webContents.focus();
         return null;
@@ -1763,68 +1763,33 @@ export class BrowserService {
     Menu.buildFromTemplate(items).popup(window === undefined ? {} : { window });
   }
 
-  #tabMenu(model: SessionModel, tabId: string, sender: WebContents): void {
-    const t = this.deps.translator();
-    const tab = this.#tab(model, tabId);
-    const items: MenuItemConstructorOptions[] = [
-      {
-        label: t.t('browser.menu.reload'),
-        click: () => {
-          tab.view?.webContents.reload();
-        },
-      },
-      {
-        label: t.t('browser.menu.copyLink'),
-        click: () => {
-          void clipboard.writeText(tab.url);
-        },
-        enabled: tab.url !== '',
-      },
-      {
-        label: t.t('browser.menu.openExternal'),
-        enabled: /^https?:/.test(tab.url),
-        click: () => {
-          this.deps.openExternal(windowOf(sender, this.deps.windows()) ?? null, tab.url);
-        },
-      },
-      ...this.#shareItem(model, tab),
-      { type: 'separator' },
-      {
-        label: t.t('browser.menu.closeOthers'),
-        enabled: model.tabs.length > 1,
-        click: () => {
-          for (const other of [...model.tabs])
-            if (other.id !== tab.id) this.#closeTab(model, other.id);
-          this.#changed(model);
-        },
-      },
-      {
-        label: t.t('browser.menu.closeTab'),
-        click: () => {
-          this.#closeTab(model, tab.id);
-          this.#changed(model);
-        },
-      },
-    ];
-    const window = windowOf(sender, this.deps.windows());
-    Menu.buildFromTemplate(items).popup(window === undefined ? {} : { window });
-  }
-
-  /** "Share with agent" for the user's own tabs (B2.3.4). */
-  #shareItem(model: SessionModel, tab: BrowserTab): MenuItemConstructorOptions[] {
-    const share = this.#share;
-    if (share === undefined || tab.space !== USER_SPACE) return [];
-    return [
-      {
-        label: this.deps.translator().t('browser.menu.shareWithAgent'),
-        enabled: model.spaces.filter((s) => s.kind === 'agent').length < MAX_AGENT_SPACES,
-        click: () => {
-          share(model.id, tab.id).catch((error: unknown) => {
-            console.warn('[browser] the tab could not be shared', error);
-          });
-        },
-      },
-    ];
+  async #shareUserTab(model: SessionModel, tabId: string, sender: WebContents): Promise<unknown> {
+    const tab = this.#tab(model, tabId),
+      share = this.#share;
+    const owner = windowOf(sender, this.deps.windows());
+    if (
+      !share ||
+      !owner ||
+      tab.space !== USER_SPACE ||
+      model.spaces.filter((s) => s.kind === 'agent').length >= MAX_AGENT_SPACES
+    )
+      return null;
+    const url = tab.url,
+      revision = tab.revision;
+    const site = hostOf(url) || this.deps.translator().t('browser.untitled');
+    if (!(await this.deps.confirmShare(owner, tab.id, site))) return null;
+    const current = model.tabs.find((candidate) => candidate.id === tabId);
+    if (
+      sender.isDestroyed() ||
+      owner.isDestroyed() ||
+      this.#loaded.get(model.id) !== model ||
+      current?.space !== USER_SPACE ||
+      current !== tab ||
+      tab.url !== url ||
+      tab.revision !== revision
+    )
+      return null;
+    return share(model.id, tab.id);
   }
 
   #changed(model: SessionModel): void {
@@ -1851,6 +1816,12 @@ export class BrowserService {
     const owner = model.placement?.owner;
     const picking = this.#picker.picking(model.id);
     return {
+      ...(this.#share
+        ? {
+            canShareTab:
+              model.spaces.filter((space) => space.kind === 'agent').length < MAX_AGENT_SPACES,
+          }
+        : {}),
       sessionId: model.id,
       revision: model.revision,
       ...(model.interrupted.length ? { interrupted: model.interrupted } : {}),

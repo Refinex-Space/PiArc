@@ -224,10 +224,6 @@ function startTestHooks(core: CoreHost, terminalOwners: TerminalOwners, app: App
         ...(answer.blockedHosts == null ? {} : { blockedHosts: answer.blockedHosts }),
       };
     },
-    browserShare: async (sessionId, tabId) => {
-      if (browserAgent === undefined) throw new Error('The browser agent has not started');
-      return (await browserAgent.spaces.share(sessionId, tabId)) ?? null;
-    },
     attention: () => app.attention.observed(),
     notificationAction: (index, body) => app.attention.pressAction(index, body),
     failNext: (channel, message) => {
@@ -286,6 +282,17 @@ function startBrowser(
     core: core.runtime,
     windows: () => appShell.mainWindows(),
     translator: () => appShell.t(),
+    confirmShare: (owner, tab, site) => {
+      const t = appShell.t();
+      return nativeConfirm.ask(
+        owner,
+        {
+          message: t.t('browser.share.confirm'),
+          detail: t.t('browser.share.detail', { tab, site }),
+        },
+        [t.t('browser.menu.shareWithAgent'), t.t('dialog.cancel')],
+      );
+    },
     openExternal: (window, url) => {
       void links.open(window?.id ?? 0, url, electronExternalLinkPort(window, appShell.t()));
     },

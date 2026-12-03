@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { BrowserWindow } from 'electron';
@@ -30,8 +31,8 @@ test('Markdown table handles, axis context menus, selection and editor history o
     { 'table.md': text },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'table.md', exact: true }).click();
   await page.getByTestId('md-mode-edit').check();
   const widget = page.locator('.md-live-table'),
@@ -126,8 +127,8 @@ test('table grip drag moves a body row; selecting multiple cells clears only the
     'table.md': text,
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'table.md', exact: true }).click();
   await page.getByTestId('md-mode-edit').check();
   const table = page.locator('.md-live-table'),
@@ -181,8 +182,8 @@ test('a nested Markdown table copies a selected column, applies a heading row an
     { 'nested.md': original },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'nested.md', exact: true }).click();
   await page.getByTestId('md-mode-edit').check();
   const table = page.locator('.md-live-table'),
@@ -248,8 +249,8 @@ test('Markdown tables fill the column with a rounded single-pixel frame and wrap
     { 'table.md': original },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'table.md', exact: true }).click();
   const win = await app.browserWindow(page);
   for (const width of [1500, 900]) {
@@ -365,8 +366,8 @@ test('a 32-column Markdown table retains its headers and input controls when one
   await win.evaluate((window: BrowserWindow) => {
     window.setContentSize(900, 800);
   });
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'dense.md', exact: true }).click();
   for (const mode of ['preview', 'split', 'edit']) {
     await page.getByTestId('md-mode-' + mode).check();

@@ -279,6 +279,14 @@ export const A11Y_STATES = [
   },
   { id: 'approval:question', area: 'approval', note: 'question form' },
   { id: 'approval:plan', area: 'approval', note: 'plan card' },
+  {
+    id: 'state:tool-chooser',
+    area: 'state',
+    note: 'the session tool chooser before a tool is opened',
+  },
+  { id: 'state:panel-placement', area: 'state', note: 'keyboard-operated panel placement picker' },
+  { id: 'state:browser-tab-menu', area: 'state', note: 'browser tab actions for the focused tab' },
+  { id: 'state:tool-tabs', area: 'state', note: 'a group with active and inactive tool tabs' },
   // Session rail sections and independent tool tiles, one per registered panel.
   { id: 'panel:context', area: 'panel', panel: 'context', note: 'context card' },
   { id: 'panel:usage', area: 'panel', panel: 'usage', note: 'usage card' },

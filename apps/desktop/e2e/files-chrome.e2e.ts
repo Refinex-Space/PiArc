@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // Measure the chrome as painted in the owning Electron window. The tree still exposes
 // the entire virtual row as a pointer target, including its transparent vertical inset.
 import type { BrowserWindow } from 'electron';
@@ -25,17 +26,17 @@ test('the docked file title aligns with the workbench, row highlights are separa
     'beta.txt': 'World',
   });
   await idle(page);
-  const trigger = page.getByTestId('tool-files');
-  await trigger.click();
+  const trigger = page.getByTestId('tool-panel');
+  await chooseTool(page, 'files');
   const heading = page.getByTestId('tile-header-files');
-  const search = heading.getByRole('button', { name: 'Go to file or search' });
+  await expect(page.getByRole('button', { name: 'Go to file or search' })).toHaveCount(0);
   const filter = page.getByRole('textbox', { name: 'Filter files' });
   const row = (name: string) => page.getByRole('treeitem', { name, exact: true });
   await row('alpha.txt').click();
   for (const density of ['comfortable', 'compact'] as const) {
     await prefer(page, { key: 'appearance.density', value: density });
     await expect(page.locator('html')).toHaveAttribute('data-density', density);
-    const [primary, file] = await Promise.all([bounds(trigger), bounds(search)]);
+    const [primary, file] = await Promise.all([bounds(trigger), bounds(heading.getByRole('tab'))]);
     expect
       .soft(
         Math.abs(primary.y + primary.height / 2 - file.y - file.height / 2),
@@ -77,13 +78,13 @@ test('the docked file title aligns with the workbench, row highlights are separa
   // The filter's own hairline is its only frame: focus adds no outline to the field or the
   // strip (app.css, "Focus must not add a second frame"), by pointer or by keyboard.
   const strip = filter.locator('..');
-  await search.click();
+  await filter.click();
   await expect(filter).toBeFocused();
   await expect.soft(filter).toHaveCSS('outline-style', 'none', { timeout: 300 });
   await expect(strip).toHaveCSS('outline-style', 'none');
   await expect(strip).toHaveCSS('border-top-style', 'solid');
-  await search.focus();
-  await search.press('Enter');
+  await page.getByRole('button', { name: 'Hide file tree' }).click();
+  await page.keyboard.press(process.platform === 'darwin' ? 'Meta+p' : 'Control+p');
   await expect(filter).toBeFocused();
   await expect.soft(filter).toHaveCSS('outline-style', 'none', { timeout: 300 });
   await expect(strip).toHaveCSS('outline-style', 'none');
@@ -124,11 +125,11 @@ test('cascading file menus respect the outer menu and the margins of both workbe
     'notes.txt': 'Notes',
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   const row = page.getByRole('treeitem', { name: 'notes.txt', exact: true });
   await checkSubmenu(page, row, 'right');
   const popupReady = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-files').click();
+  await layoutAction(page, 'files', 'popout');
   const popup = await popupReady;
   const native = await app.browserWindow(popup);
   await native.evaluate((owner: BrowserWindow) => {
@@ -150,7 +151,7 @@ test('cascading file menus respect the outer menu and the margins of both workbe
   await size.hover();
   const submenu = popup.getByRole('menu', { name: 'Tab size', exact: true });
   const child = await bounds(submenu);
-  expect.soft(box.x - child.x - child.width, 'flipped menu gap').toBeCloseTo(4, 0);
+  expect.soft(child.x - box.x - box.width, 'submenu beside the settings menu').toBeCloseTo(4, 0);
   await submenu.press('Escape');
   await menu.press('Escape');
   // Both sides of a centred trigger can be narrower than the menu minimum. A click

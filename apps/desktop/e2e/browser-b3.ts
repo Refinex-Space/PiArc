@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // Helpers of the B3 L4 specs (picker, annotation, screenshots): real input into a guest page and
 // fixture pages for the four frameworks' dev-build metadata.
 import { readFile, writeFile } from 'node:fs/promises';
@@ -25,7 +26,7 @@ export async function observe(
 /** Opens the preview tool and loads `address` in the user's tab. */
 export async function openPage(page: Page, address: string, title: string | RegExp): Promise<void> {
   if (!(await page.getByTestId('tile-preview').isVisible())) {
-    await page.getByTestId('tool-preview').click();
+    await chooseTool(page, 'preview');
   }
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   const input = page.getByTestId('browser-address');

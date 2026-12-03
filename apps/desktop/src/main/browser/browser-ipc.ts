@@ -141,7 +141,7 @@ export function parseBrowserRequest(value: unknown): BrowserRequest {
     case 'stopFind':
     case 'openExternal':
     case 'focus':
-    case 'contextMenu':
+    case 'shareTab':
       return { op: fields.op, tab: tab() };
     case 'moveTab': {
       const index = fields.index;

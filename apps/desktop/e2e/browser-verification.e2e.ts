@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 import { writeFile } from 'node:fs/promises';
 // Real browser guests exercise storage, focus, durable page assertions and manual return.
 import type { ElectronApplication, Page } from '@playwright/test';
@@ -207,7 +208,7 @@ test('a verification left open at restart requires an explicit fresh review', as
   try {
     await row(next.page, id).getByTestId('session-title').click();
     if (!(await next.page.getByTestId('tile-preview').isVisible()))
-      await next.page.getByTestId('tool-preview').click();
+      await chooseTool(next.page, 'preview');
     await expect(next.page.getByRole('button', { name: 'Reopen for review' })).toHaveCount(1);
     await expect(next.page.getByText(/Interrupted: Obsolete/)).toHaveCount(0);
     await next.page.getByRole('button', { name: 'Reopen for review' }).click();

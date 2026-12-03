@@ -167,6 +167,8 @@ export interface BrowserCheckpoint {
   readonly origin: string;
 }
 export interface BrowserSessionState {
+  /** Whether another user tab can enter an agent space; absent when sharing is unavailable. */
+  readonly canShareTab?: boolean;
   readonly interrupted?: readonly BrowserCheckpoint[];
   readonly sessionId: string;
   /** Grows with every change; a window drops an older state. */
@@ -269,7 +271,7 @@ export type BrowserRequest =
   | { readonly op: 'openExternal'; readonly tab: string }
   /** Gives the page keyboard focus (Enter on the viewport). */
   | { readonly op: 'focus'; readonly tab: string }
-  | { readonly op: 'contextMenu'; readonly tab: string }
+  | { readonly op: 'shareTab'; readonly tab: string }
   | { readonly op: 'download'; readonly download: string; readonly action: 'cancel' | 'show' }
   /** The tab's console entries newer than `after` (B1.4.3); answers `BrowserConsoleEntry[]`. */
   | { readonly op: 'console'; readonly tab: string; readonly after: number }

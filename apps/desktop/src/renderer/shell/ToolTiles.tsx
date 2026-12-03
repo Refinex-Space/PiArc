@@ -10,21 +10,22 @@ import {
   type ReactNode,
 } from 'react';
 import { useT } from '../app/app-context.js';
+import { useOverlayRect } from '../app/overlays.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
-import {
-  CloseIcon,
-  MaximizeIcon,
-  MinimizeIcon,
-  PopoutIcon,
-  GripIcon,
-  ChevronDownIcon,
-} from './icons.js';
+import { CloseIcon, PopoutIcon, GripIcon, ChevronDownIcon } from './icons.js';
 import { ChoiceButton, MenuPopup, useMenu } from './Menu.js';
 import { onPanelRequest } from './registry.js';
 import { ToolHeaderProvider, ToolHeaderTarget } from './ToolHeaderSlot.js';
+import { PanelLayoutPicker, type PlacementChoice } from './PanelLayoutPicker.js';
 import { PopoutSurface, ToolWindowPin } from './PopoutSurface.js';
 import {
+  CONVERSATION,
+  visibleTree,
+  activateTool,
+  arrangeTiles,
+  groupTabs,
+  WORKBENCH,
   dropEdge,
   moveTile,
   readTileLayout,
@@ -40,13 +41,17 @@ import {
 interface ToolTilesProps {
   readonly sessionId: string | undefined;
   readonly openIds: readonly string[];
+  readonly panelOpen: boolean;
+  readonly chooser: (inMenu: boolean) => ReactNode;
+  readonly reportVisible: (ids: ReadonlySet<string>) => void;
+  readonly onHide: () => void;
   readonly renderPanel: (id: string) => ReactNode;
   readonly titleOf: (id: string) => string;
   readonly onClose: (id: string) => void;
   readonly children: ReactNode;
 }
 
-const EDGES = ['left', 'right', 'above', 'below'] as const;
+const EDGES = ['left', 'right', 'above', 'below', 'center'] as const;
 const storageKey = (scope: string) => `piarc.tool-layout.1.${scope}`;
 function restore(scope: string): TileLayout {
   try {
@@ -82,10 +87,13 @@ function sync(current: Presentation, ids: readonly string[]): Presentation {
     (current.focused === '' || (current.focused && ids.includes(current.focused))
       ? current.focused
       : ids.at(-1));
+  const layout = current.ids.some((id) => !ids.includes(id))
+    ? { tree: visibleTree(current.layout.tree, new Set([CONVERSATION, ...ids])) }
+    : current.layout;
   return {
     ...current,
     ids,
-    layout: withOpenTools(current.layout, ids),
+    layout: added ? activateTool(withOpenTools(layout, ids, current.focused), added) : layout,
     focused,
     detached: current.detached.filter((id) => ids.includes(id)),
     maximized:
@@ -164,6 +172,23 @@ interface Target {
   readonly id: string;
   readonly edge: Edge;
 }
+function placed(state: Presentation, id: string, choice: PlacementChoice): Presentation {
+  const tree = state.layout.tree;
+  if (!tree) return state;
+  if (choice === 'fill')
+    return { ...state, focused: id, maximized: state.maximized === id ? undefined : id };
+  return {
+    ...state,
+    focused: id,
+    maximized: undefined,
+    layout: {
+      tree:
+        choice === 'columns' || choice === 'rows' || choice === 'grid'
+          ? arrangeTiles(tree, choice)
+          : moveTile(tree, id, WORKBENCH, choice),
+    },
+  };
+}
 interface Drag {
   readonly source: string;
   readonly pointer: number;
@@ -177,6 +202,10 @@ export function ToolTiles({
   sessionId,
   openIds,
   renderPanel,
+  panelOpen,
+  chooser,
+  reportVisible,
+  onHide,
   titleOf,
   onClose,
   children,
@@ -191,13 +220,13 @@ export function ToolTiles({
   useLayoutEffect(
     () =>
       onPanelRequest((request) => {
-        if (request.action !== 'show') return;
         const target = request.id === 'conversation' ? '' : request.id;
         setState((old) =>
           target !== '' && !old.ids.includes(target)
             ? old
             : {
                 ...old,
+                layout: activateTool(old.layout, target),
                 focused: target,
                 maximized: target === old.maximized ? old.maximized : undefined,
               },
@@ -247,21 +276,37 @@ export function ToolTiles({
     () => openIds.filter((id) => !current.detached.includes(id)),
     [openIds, current.detached],
   );
+  const picker = '@picker';
+  const chooseFirst = panelOpen && !docked.length;
+  const shownIds = chooseFirst ? [picker] : panelOpen ? docked : [];
   const geo = tileGeometry(
-    current.layout,
-    docked,
+    chooseFirst ? withOpenTools({}, [picker]) : current.layout,
+    shownIds,
     size.width,
     size.height,
     current.focused,
     current.maximized,
   );
-  const miniNav = geo.single && docked.length > 0 && !current.maximized;
-  const menuItems = docked.map((id) => ({
+  useLayoutEffect(() => {
+    reportVisible(new Set([...geo.panes.keys(), ...current.detached]));
+  });
+  const pickerRect = geo.panes.get(picker);
+  const miniNav = geo.single && shownIds.length > 0 && !current.maximized;
+  const select = (id: string) => {
+    setState((old) => ({ ...old, focused: id, layout: activateTool(old.layout, id) }));
+  };
+  const focusTab = (id: string) =>
+    requestAnimationFrame(() =>
+      root.current
+        ?.querySelector<HTMLElement>('[data-testid="workspace-tab-' + CSS.escape(id) + '"]')
+        ?.focus({ preventScroll: true }),
+    );
+  const menuItems = shownIds.map((id) => ({
     id,
-    label: titleOf(id),
+    label: id === picker ? t('tiles.panel') : titleOf(id),
     selected: geo.panes.has(id),
     run: () => {
-      setState((s) => ({ ...s, focused: id }));
+      select(id);
     },
   }));
   const focusGrip = (id: string) =>
@@ -285,8 +330,39 @@ export function ToolTiles({
   const drag = useRef<Drag | undefined>(undefined);
   const keySource = useRef<string | undefined>(undefined);
   const [drop, setDrop] = useState<Target>();
+  const [dragging, setDragging] = useState(false);
+  const [placement, setPlacement] = useState<{ id: string; choice: PlacementChoice }>();
+  useOverlayRect(root, dragging || !!placement);
+  const preview =
+    placement && panelOpen ? placed(current, placement.id, placement.choice) : undefined;
+  const nextGeometry = preview
+    ? tileGeometry(
+        preview.layout,
+        docked,
+        size.width,
+        size.height,
+        preview.focused,
+        preview.maximized,
+      )
+    : undefined;
+  const previews: Rect[] = [];
+  if (placement && nextGeometry) {
+    if (
+      placement.choice === 'grid' ||
+      placement.choice === 'columns' ||
+      placement.choice === 'rows'
+    ) {
+      if (nextGeometry.main) previews.push(nextGeometry.main);
+      previews.push(...nextGeometry.panes.values());
+    } else {
+      const rect = nextGeometry.panes.get(placement.id);
+      if (rect) previews.push(rect);
+    }
+  }
+  const groupCount = 1 + new Set(docked.map((id) => groupTabs(current.layout.tree, id)[0])).size;
   const suppressClick = useRef(false);
   const cancelDrag = () => {
+    setDragging(false);
     drag.current = undefined;
     keySource.current = undefined;
     setDrop(undefined);
@@ -311,15 +387,23 @@ export function ToolTiles({
     if (!box) return;
     const x = event.clientX - box.left,
       y = event.clientY - box.top;
+    if (
+      x >= 0 &&
+      x <= size.width &&
+      y >= size.height - Math.min(48, size.height / 8) &&
+      y <= size.height
+    )
+      return { id: WORKBENCH, edge: 'below' };
     for (const [id, rect] of geo.panes) {
-      if (
-        id !== source &&
-        x >= rect.x &&
-        x <= rect.x + rect.width &&
-        y >= rect.y &&
-        y <= rect.y + rect.height
-      )
-        return { id, edge: dropEdge(rect, x, y) };
+      if (x >= rect.x && x <= rect.x + rect.width && y >= rect.y && y <= rect.y + rect.height) {
+        const to =
+          id === source
+            ? groupTabs(current.layout.tree, id).find(
+                (tab) => tab !== source && docked.includes(tab),
+              )
+            : id;
+        if (to) return { id: to, edge: dropEdge(rect, x, y) };
+      }
     }
     return;
   };
@@ -333,7 +417,8 @@ export function ToolTiles({
             'button, input, select, textarea, [role="tab"], [role="menuitem"], [contenteditable="true"]',
           )
         : null;
-    if (button && !button.hasAttribute('data-tile-grip')) return;
+    if (button && !button.hasAttribute('data-tile-grip') && button.getAttribute('role') !== 'tab')
+      return;
     drag.current = {
       source: id,
       pointer: event.pointerId,
@@ -351,6 +436,7 @@ export function ToolTiles({
       return;
     if (!action.active) {
       action.active = true;
+      setDragging(true);
       event.currentTarget.setPointerCapture(event.pointerId);
       suppressClick.current = true;
     }
@@ -418,12 +504,20 @@ export function ToolTiles({
     keySource.current = id;
     setDrop({ id: best, edge });
   };
-  const dropRect = drop ? geo.panes.get(drop.id) : undefined;
+  const dropRect =
+    drop?.id === WORKBENCH
+      ? { x: 0, y: 0, ...size }
+      : drop &&
+        [...geo.panes].find(([id]) => groupTabs(current.layout.tree, id).includes(drop.id))?.[1];
   const selectMenu = (includeMain: boolean) => (
     <ChoiceButton
       label={t('tiles.switch')}
       valueLabel={
-        geo.main && !geo.panes.size ? t('tiles.chat') : titleOf(geo.active ?? docked[0] ?? '')
+        geo.main && !geo.panes.size
+          ? t('tiles.chat')
+          : chooseFirst
+            ? t('tiles.panel')
+            : titleOf(geo.active ?? docked[0] ?? '')
       }
       testId="tile-switch"
       items={
@@ -443,16 +537,23 @@ export function ToolTiles({
       }
       above={false}
     >
-      {geo.main && !geo.panes.size ? t('tiles.chat') : titleOf(geo.active ?? docked[0] ?? '')}
+      {geo.main && !geo.panes.size
+        ? t('tiles.chat')
+        : chooseFirst
+          ? t('tiles.panel')
+          : titleOf(geo.active ?? docked[0] ?? '')}
       <ChevronDownIcon />
     </ChoiceButton>
   );
   return (
     <div
       ref={root}
+      id="session-tool-workspace"
       className="tool-tiles"
       data-testid="tool-tiles"
-      data-has-tools={docked.length > 0}
+      data-has-tools={[...geo.panes.values()].some(
+        (rect) => rect.y === 0 && rect.x + rect.width === size.width,
+      )}
       data-compact={geo.compact}
       data-mini-nav={miniNav}
       onPointerMove={update}
@@ -472,6 +573,22 @@ export function ToolTiles({
       >
         {children}
       </div>
+      {pickerRect && (
+        <aside
+          className="tool-tile-slot tool-chooser-pane"
+          data-testid="tool-chooser"
+          aria-label={t('tiles.panel')}
+          style={boundsStyle(pickerRect, miniNav ? 32 : 0)}
+        >
+          <header className="tool-tile-header">
+            <h2 className="tool-tile-title">{t('tiles.panel')}</h2>
+            <IconButton size="xs" label={t('panels.close')} onClick={onHide}>
+              <CloseIcon />
+            </IconButton>
+          </header>
+          {chooser(false)}
+        </aside>
+      )}
       {measured &&
         openIds.map((id) => {
           const rect = geo.panes.get(id);
@@ -480,12 +597,18 @@ export function ToolTiles({
           const customHeader = ['terminal', 'side-chat', 'files', 'changes', 'preview'].includes(
             id,
           );
+          const tabs = groupTabs(current.layout.tree, id).filter((tab) => docked.includes(tab));
           const showPicker =
             geo.compact && !geo.single && !detached && !expanded && docked.length > 1;
           const dock = () => {
             setState((s) =>
               s.detached.includes(id)
-                ? { ...s, detached: s.detached.filter((entry) => entry !== id), focused: id }
+                ? {
+                    ...s,
+                    detached: s.detached.filter((entry) => entry !== id),
+                    focused: id,
+                    layout: activateTool(s.layout, id),
+                  }
                 : s,
             );
           };
@@ -496,6 +619,12 @@ export function ToolTiles({
               hidden={!rect}
               style={rect ? boundsStyle(rect, miniNav ? 32 : 0) : undefined}
               data-compact-caption={rect !== undefined && rect.width < 380}
+              onFocusCapture={() => {
+                if (rect && current.focused !== id) select(id);
+              }}
+              onPointerDownCapture={() => {
+                if (rect && current.focused !== id) select(id);
+              }}
               data-window-top={!miniNav && rect?.y === 0}
               data-top-left={!miniNav && rect?.x === 0 && rect.y === 0}
               data-overlay-edge={!miniNav && rect?.y === 0 && rect.x + rect.width === size.width}
@@ -524,10 +653,65 @@ export function ToolTiles({
                         start(event, id);
                       }}
                     >
+                      {rect && !detached && (
+                        <>
+                          <div
+                            role="tablist"
+                            aria-label={t('panels.tools')}
+                            className="workspace-tabs"
+                          >
+                            {tabs.map((tab) => (
+                              <button
+                                key={tab}
+                                type="button"
+                                role="tab"
+                                tabIndex={tab === id ? 0 : -1}
+                                aria-selected={tab === id}
+                                aria-controls={'workspace-body-' + tab}
+                                id={'workspace-tab-' + tab}
+                                data-testid={'workspace-tab-' + tab}
+                                data-tooltip={titleOf(tab)}
+                                onPointerDown={(event) => {
+                                  event.stopPropagation();
+                                  start(event, tab);
+                                }}
+                                onClick={(event) => {
+                                  if (suppressClick.current && event.detail > 0) return;
+                                  select(tab);
+                                  focusTab(tab);
+                                }}
+                                onKeyDown={(event) => {
+                                  if (isImeComposing(event.nativeEvent)) return;
+                                  const index = tabs.indexOf(tab);
+                                  const next =
+                                    event.key === 'ArrowLeft'
+                                      ? tabs.at(index - 1)
+                                      : event.key === 'ArrowRight'
+                                        ? tabs[(index + 1) % tabs.length]
+                                        : event.key === 'Home'
+                                          ? tabs[0]
+                                          : event.key === 'End'
+                                            ? tabs.at(-1)
+                                            : undefined;
+                                  if (!next) return;
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  select(next);
+                                  focusTab(next);
+                                }}
+                              >
+                                {titleOf(tab)}
+                              </button>
+                            ))}
+                          </div>
+                          {chooser(true)}
+                        </>
+                      )}
                       {!detached && (
                         <MoveButton
                           id={id}
                           ids={docked}
+                          siblings={tabs}
                           titleOf={titleOf}
                           suppressed={suppressClick}
                           onMove={(to) => {
@@ -536,50 +720,59 @@ export function ToolTiles({
                           onPreview={(event) => {
                             previewKey(id, event);
                           }}
-                          onCancelPreview={cancelDrag}
-                          disabled={docked.length < 2 || expanded}
+                          onCancelPreview={() => {
+                            // A pointer press on a tab moves focus away from the previous grip.
+                            // Only a keyboard preview belongs to that grip's focus.
+                            if (keySource.current) cancelDrag();
+                          }}
+                          disabled={expanded || docked.length < 2}
                         />
                       )}
                       {showPicker && selectMenu(false)}
-                      {customHeader ? (
-                        <ToolHeaderTarget />
-                      ) : (
-                        !showPicker && <h2 className="tool-tile-title">{titleOf(id)}</h2>
-                      )}
+                      {detached &&
+                        (customHeader ? (
+                          <ToolHeaderTarget />
+                        ) : (
+                          <h2 className="tool-tile-title">{titleOf(id)}</h2>
+                        ))}
                       <div className="tool-tile-actions" data-popout-actions>
                         <ToolWindowPin />
-                        {sessionId && (
+                        {detached ? (
                           <IconButton
                             data-testid={`tile-popout-${id}`}
-                            label={t(detached ? 'tiles.dock' : 'tiles.popOut')}
-                            onClick={() => {
-                              if (detached) dock();
-                              else
-                                setState((s) => ({
-                                  ...s,
-                                  detached: [...s.detached, id],
-                                  maximized: undefined,
-                                }));
-                            }}
+                            label={t('tiles.dock')}
+                            onClick={dock}
                           >
                             <PopoutIcon />
                           </IconButton>
-                        )}
-                        {!detached && (
-                          <IconButton
-                            data-testid={`tile-maximize-${id}`}
-                            label={t(expanded ? 'tiles.restore' : 'tiles.maximize')}
-                            aria-pressed={expanded}
-                            onClick={() => {
-                              setState((s) => ({
-                                ...s,
-                                focused: id,
-                                maximized: expanded ? undefined : id,
-                              }));
-                            }}
-                          >
-                            {expanded ? <MinimizeIcon /> : <MaximizeIcon />}
-                          </IconButton>
+                        ) : (
+                          rect && (
+                            <PanelLayoutPicker
+                              id={id}
+                              groupCount={groupCount}
+                              expanded={expanded}
+                              onPreview={(choice) => { setPlacement((previous) =>
+                                  choice
+                                    ? { id, choice }
+                                    : previous?.id === id
+                                      ? undefined
+                                      : previous,
+                                ); }
+                              }
+                              onApply={(choice) => {
+                                setState((old) => placed(old, id, choice));
+                              }}
+                              onPopout={
+                                sessionId
+                                  ? () => { setState((old) => ({
+                                        ...old,
+                                        detached: [...old.detached, id],
+                                        maximized: undefined,
+                                      })); }
+                                  : undefined
+                              }
+                            />
+                          )
                         )}
                         <IconButton
                           data-testid={`tile-close-${id}`}
@@ -592,7 +785,18 @@ export function ToolTiles({
                         </IconButton>
                       </div>
                     </header>
-                    <div className="tool-tile-body" data-testid={`tile-body-${id}`}>
+                    {customHeader && !detached && (
+                      <div className="tool-context-header">
+                        <ToolHeaderTarget />
+                      </div>
+                    )}
+                    <div
+                      role={detached ? undefined : 'tabpanel'}
+                      aria-label={titleOf(id)}
+                      id={'workspace-body-' + id}
+                      className="tool-tile-body"
+                      data-testid={`tile-body-${id}`}
+                    >
                       {content.get(id)}
                     </div>
                   </section>
@@ -619,6 +823,17 @@ export function ToolTiles({
           {t(`tiles.${drop.edge}`, { panel: titleOf(drop.id) })}
         </div>
       )}
+      {previews.map((rect, index) => (
+        <div
+          key={index}
+          className="tile-drop-zone"
+          data-testid="placement-preview"
+          aria-hidden="true"
+          style={boundsStyle(rect)}
+        >
+          <div />
+        </div>
+      ))}
       {drop && dropRect && (
         <div
           className="tile-drop-zone"
@@ -637,6 +852,7 @@ export function ToolTiles({
 function MoveButton({
   id,
   ids,
+  siblings,
   titleOf,
   suppressed,
   onPreview,
@@ -646,6 +862,7 @@ function MoveButton({
 }: {
   readonly id: string;
   readonly ids: readonly string[];
+  readonly siblings: readonly string[];
   readonly titleOf: (id: string) => string;
   readonly suppressed: { current: boolean };
   readonly onPreview: (event: React.KeyboardEvent<HTMLButtonElement>) => void;
@@ -683,17 +900,28 @@ function MoveButton({
           at={menu.open}
           onClose={menu.close}
           label={t('tiles.move')}
-          items={ids
-            .filter((other) => id !== other)
-            .flatMap((other) =>
-              EDGES.map((edge) => ({
-                id: `move-${other}-${edge}`,
-                label: t(`tiles.${edge}`, { panel: titleOf(other) }),
-                run: () => {
-                  onMove({ id: other, edge });
-                },
-              })),
-            )}
+          items={[
+            ...ids
+              .filter((other) => id !== other)
+              .flatMap((other) =>
+                EDGES.filter((edge) => edge !== 'center' || !siblings.includes(other)).map(
+                  (edge) => ({
+                    id: `move-${other}-${edge}`,
+                    label: t(`tiles.${edge}`, { panel: titleOf(other) }),
+                    run: () => {
+                      onMove({ id: other, edge });
+                    },
+                  }),
+                ),
+              ),
+            {
+              id: 'move-bottom',
+              label: t('tiles.bottom'),
+              run: () => {
+                onMove({ id: WORKBENCH, edge: 'below' });
+              },
+            },
+          ]}
         />
       )}
     </>

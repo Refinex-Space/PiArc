@@ -709,7 +709,7 @@ function ShortcutsPage() {
                         {isRecording ? (
                           t('settings.shortcuts.recording')
                         ) : binding ? (
-                          <Keycaps binding={binding} platform={keyPlatform} />
+                          <Keycaps variant="shortcut" binding={binding} platform={keyPlatform} />
                         ) : (
                           t('settings.shortcuts.unbound')
                         )}

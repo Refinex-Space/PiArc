@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // Plan mode as the user drives it, with the real Core, Agent Host and mock provider: a session
 // started in Plan from the new-session page streams like any other turn, and the plan card is
 // answered from the card, the panel or the composer. Screenshots go to tmp/evidence/plan-mode/
@@ -272,7 +273,7 @@ test('a second session in a trusted workspace started in Plan streams while it p
   await expect(page.getByTestId('agent-message')).toHaveText(/Done\./u, { timeout: 30_000 });
   await page.getByTestId('new-session').click();
   await expect(page.getByTestId('home')).toBeVisible();
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await page.getByTestId('home-mode').click();
   await page.getByTestId('menu-plan').click();
   await startSession(page, 'Plan the parser fix', 'plan-live', 'none');
@@ -387,7 +388,7 @@ test('a draft session (a tool opened first) started in Plan streams while it pla
   const ws = await makeWorkspace(workspaces, 'plan draft', { 'README.md': '# parser\n' });
   await openFolder(page, app, ws);
   // A tool opened on the new-session page makes a draft session the message then goes to.
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await expect(page.getByRole('treeitem', { name: 'README.md', exact: true })).toBeVisible();
   await page.getByTestId('home-mode').click();
   await page.getByTestId('menu-plan').click();

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { projectRecord } from '../../shared/project-files.js';
 import { useT } from '../app/app-context.js';
 import { IconButton } from '../app/IconButton.js';
-import { MoreIcon } from '../shell/icons.js';
+import { GearIcon } from '../shell/icons.js';
 import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
 import { DEFAULT_VIEWER_SETTINGS, type ViewerSettings } from './viewer-model.js';
 import type { ViewerRequest } from './FileViewer.js';
@@ -98,7 +98,7 @@ export function FileSettings({
           menu.openAt(r.left, r.bottom, e.currentTarget);
         }}
       >
-        <MoreIcon />
+        <GearIcon />
       </IconButton>
       {menu.open && (
         <MenuPopup label={t('files.settings')} at={menu.open} items={items} onClose={menu.close} />

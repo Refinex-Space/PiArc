@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // The Git tool (ADR-0084, ADR-0085, ADR-0086) with the real Core, Agent Host and mock provider on
 // a real repository: the Changes view's scopes (all changes against the base branch, uncommitted,
 // one commit), the commits list, go to file and side by side; the Commit view's staging
@@ -83,7 +84,7 @@ test('the Changes view shows the branch, uncommitted and one commit, with go to 
     .toEqual(['README.md', 'notes.txt', 'src/app.ts', 'src/login.ts']);
   await expect(page.getByTestId('git-scope')).toContainText('main');
   await page.getByTestId('tile-close-changes').click();
-  await page.getByTestId('tool-changes').click();
+  await chooseTool(page, 'changes');
   await expect(page.getByTestId('git-scope')).toContainText('main');
   const app3 = page.locator('[data-testid=git-file-section][data-path="src/app.ts"]');
   await expect(app3.getByTestId('git-diff')).toContainText("line3 = 'three'");
@@ -111,7 +112,7 @@ test('the Changes view shows the branch, uncommitted and one commit, with go to 
   await expect(page.getByTestId('git-menu-split')).toContainText('Needs a wider panel');
   await page.getByTestId('git-menu-split').click();
   await expect(page.locator('.git-table.is-split')).toHaveCount(0);
-  await page.getByTestId('tile-maximize-changes').click();
+  await layoutAction(page, 'changes', 'maximize');
   await expect(page.locator('.git-table.is-split').first()).toBeVisible();
   await screenshots(page, info, 'git-changes-commit-split');
 });
@@ -125,7 +126,7 @@ test('Git column dividers stay thin while dragging from either side of the line'
   await makeRepository(ws);
   await idle(page);
   await openGit(page);
-  await page.getByTestId('tile-maximize-changes').click();
+  await layoutAction(page, 'changes', 'maximize');
 
   for (const view of ['files', 'commit'] as const) {
     if (view === 'commit') await page.getByTestId('git-view-commit').click();

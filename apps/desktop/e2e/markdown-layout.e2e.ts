@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // The document column must respond to the width of the Files pane, including narrow split views.
 import { writeFile } from 'node:fs/promises';
 import type { BrowserWindow } from 'electron';
@@ -33,8 +34,8 @@ test('Markdown uses the available pane width with a single transparent command r
       '# Document layout\n\nA paragraph in the workspace.\n\n| Name | State |\n| --- | --- |\n| Example | Ready |\n',
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'layout.md' }).click();
   const viewer = page.getByTestId('file-viewer'),
     row = viewer.locator('.file-viewer-toolbar'),
@@ -89,8 +90,8 @@ test('the document side outline stays centered, fades long outlines, and support
     'guide.md': lines.join('\n') + '\n' + 'End of document.\n\n'.repeat(45),
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'guide.md' }).click();
   const rail = page.getByTestId('md-outline-trigger'),
     popup = page.getByTestId('md-outline-popover');
@@ -156,8 +157,8 @@ test('outline highlights retain a visible gap and its markers leave space beside
     'toc.md': content,
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'toc.md' }).click();
   const trigger = page.getByTestId('md-outline-trigger'),
     popup = page.getByTestId('md-outline-popover');

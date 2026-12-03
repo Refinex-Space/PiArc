@@ -31,7 +31,7 @@ export type MenuItem = {
   /** A second line under the label. */
   readonly hint?: string;
   readonly tooltip?: string;
-  readonly shortcut?: string;
+  readonly shortcut?: ReactNode;
   readonly valueLabel?: string;
   readonly dividerBefore?: boolean;
   readonly opensDialog?: boolean;

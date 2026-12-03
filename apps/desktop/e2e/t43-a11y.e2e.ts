@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // T43-A01: axe on every state of the accessibility state list (`a11y/states.ts`), light and
 // dark, with the real Core, Agent Host and mock provider. Journeys reach the states the way a
 // user does; `checkState` writes each axe result to tmp/evidence/T43/axe/ and fails on any
@@ -40,8 +41,7 @@ async function newSession(page: Page, text: string, scenario: string): Promise<v
 
 /** Opens a rail tab (card) by its panel id. */
 async function railTab(page: Page, panel: string): Promise<void> {
-  const details = page.getByTestId('tool-rail');
-  if ((await details.getAttribute('aria-pressed')) === 'false') await details.click();
+  if (!(await page.getByTestId('panel-area-rail').isVisible())) await chooseTool(page, 'rail');
   const section = page.getByTestId(`panel-tab-${panel}`);
   if ((await section.getAttribute('aria-expanded')) !== 'true') await section.click();
   await expect(section).toHaveAttribute('aria-expanded', 'true');
@@ -166,6 +166,40 @@ test('custom accent palette in both themes', async ({ page }) => {
   await checkState(settings, 'state:accent-palette');
 });
 
+test('session tool chooser and active and inactive tabs in both themes', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  await openFolder(
+    page,
+    app,
+    await makeWorkspace(workspaces, 'Tool chooser', { 'notes.txt': 'notes' }),
+  );
+  await page.getByTestId('tool-panel').click();
+  await expect(page.getByTestId('tool-chooser')).toBeVisible();
+  await expect(page.getByTestId('tool-files').locator('.shortcut-keycaps kbd')).toHaveCount(3);
+  await checkState(page, 'state:tool-chooser');
+  await chooseTool(page, 'files');
+  await chooseTool(page, 'terminal');
+  await expect(page.getByTestId('workspace-tab-terminal')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('workspace-tab-files')).toHaveAttribute('aria-selected', 'false');
+  await checkState(page, 'state:tool-tabs');
+  await page.getByTestId('tile-layout-terminal').press('Enter');
+  await checkState(page, 'state:panel-placement');
+  await page.keyboard.press('Escape');
+  await chooseTool(page, 'preview');
+  await page.getByTestId('browser-new-tab').click();
+  const tab = page.getByTestId('browser-tab').last();
+  await tab.press('Shift+F10');
+  const menu = page.getByTestId('browser-tab-menu');
+  await expect(menu).toBeFocused();
+  await expect(menu.getByTestId('menu-copy')).toHaveAttribute('aria-disabled', 'true');
+  await checkState(page, 'state:browser-tab-menu');
+  await page.keyboard.press('Escape');
+  await expect(tab).toBeFocused();
+});
+
 test('the three composer pickers in light and dark themes', async ({ app, page, workspaces }) => {
   const workspace = await makeWorkspace(workspaces, 'Composer accessibility', {
     'notes.md': 'Local fixture.',
@@ -228,17 +262,17 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await expect(page.getByTestId('side-chat')).toBeVisible();
   await checkState(page, 'panel:side-chat');
   await page.getByTestId('tile-close-side-chat').click();
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   await expect(page.getByTestId('tile-files')).toBeVisible();
   await checkState(page, 'panel:files');
   const opening = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-files').click();
+  await layoutAction(page, 'files', 'popout');
   const fileWindow = await opening;
   await expect(fileWindow.getByTestId('project-files')).toBeVisible();
   await checkState(fileWindow, 'window:tool', { themeOwner: page });
   await fileWindow.getByTestId('tile-popout-files').click();
   await expect(page.getByTestId('project-files')).toBeVisible();
-  await page.getByTestId('tile-maximize-files').click();
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'guide.md', exact: true }).click();
   await expect(
     page.getByTestId('markdown-reader').getByRole('heading', { name: 'Project Guide' }),
@@ -313,8 +347,8 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
   await expect(page.getByRole('dialog')).toBeVisible();
   await checkState(page, 'dialog:files-discard');
   await page.getByRole('dialog').getByRole('button', { name: 'Discard changes' }).click();
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'files');
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   await checkState(page, 'panel:preview');
   // B3: a picked element's card, the annotation tools and the discard question.
@@ -736,8 +770,7 @@ test('a subagent card, background tasks and the terminal panel', async ({
     .toBeGreaterThan(0);
   await page.getByTestId('terminal-actions').click();
   await page.getByTestId('terminal-attach').click();
-  const rail = page.getByTestId('tool-rail');
-  if ((await rail.getAttribute('aria-pressed')) === 'true') await rail.click();
+  if (await page.getByTestId('panel-area-rail').isVisible()) await chooseTool(page, 'rail');
   await page.locator('.snippet-chip').click();
   await checkState(page, 'dialog:snippet-preview');
 
@@ -828,7 +861,7 @@ test('manual browser handoff, the pending step and tab groups in light and dark 
     'Hello',
   );
   await idle(page);
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await page.getByTestId('browser-new-tab').click();
   await app.evaluate(async (_e, id) => {
     const reply = await globalThis.__piarcTestHooks?.browserScript(
@@ -871,7 +904,7 @@ test('a Browser call with its screenshot, and the preview console', async ({
   // B1.1.1, B4.5: the start page with a launch configuration, and a server that failed.
   // The agent's call may have opened the preview already; its button toggles the tool.
   if (!(await page.getByTestId('tile-preview').isVisible())) {
-    await page.getByTestId('tool-preview').click();
+    await chooseTool(page, 'preview');
   }
   await expect(page.getByTestId('browser-start')).toBeVisible();
   const broken = page.locator('[data-testid="browser-server"][data-name="broken"]');

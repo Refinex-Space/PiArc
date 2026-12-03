@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // T28 with the real Core, Agent Host and mock provider: the Changes panel (unified diff with line
 // counts and syntax colors, discarding a hunk and a file, CRLF and the byte order mark kept,
 // Mod+Shift+D, the note about command-only changes, plain text past the limits), the rewind
@@ -113,7 +114,7 @@ test('the Changes panel shows, highlights and discards the session’s changes',
   await expect(made).toHaveCount(0);
   expect(existsSync(path.join(ws, 'src', 'made.ts'))).toBe(false);
   // A wide diff can temporarily fold the rail. Its summary still follows the discard.
-  if (!(await card.isVisible())) await page.getByTestId('tool-rail').click();
+  if (!(await card.isVisible())) await chooseTool(page, 'rail');
   await expect(card.getByTestId('changes-counts')).toHaveText('+1 −1');
 });
 

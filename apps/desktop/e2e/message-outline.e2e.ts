@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 import { writeHistoryFixture } from '../../../scripts/bench/t18-cold-start.mjs';
 import {
   expect,
@@ -84,16 +85,15 @@ test('the conversation outline previews and locates virtual messages, and follow
   await expect(nav.locator('[aria-current="location"]')).toHaveCount(1);
 
   // Keep the window fixed while the tool pane consumes the left gutter.
-  const railToggle = page.getByTestId('tool-rail');
-  if (await page.getByTestId('panel-area-rail').isVisible()) await railToggle.click();
+  if (await page.getByTestId('panel-area-rail').isVisible()) await chooseTool(page, 'rail');
   await app.evaluate(({ BrowserWindow }) => {
     BrowserWindow.getAllWindows()[0]?.setContentSize(1324, 800);
   });
   await expect(nav).toBeVisible();
-  await railToggle.click();
+  await chooseTool(page, 'rail');
   await expect(nav).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('outline-narrow.png') });
-  await railToggle.click();
+  await chooseTool(page, 'rail');
   await expect(nav).toBeVisible();
   await page.getByTestId('back-to-bottom').click();
   await expect(marker(1038)).toHaveAttribute('aria-current', 'location');

@@ -9,7 +9,7 @@ import { useApp, useT } from '../app/app-context.js';
 import { Button } from '../app/Button.js';
 import { reason } from '../shell/errors.js';
 import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
-import { ToolHeaderContent } from '../shell/ToolHeaderSlot.js';
+import { ToolHeaderContent, useToolVisible } from '../shell/ToolHeaderSlot.js';
 import { useUi } from '../shell/ui.js';
 import { AgentBar, DeviceBar, Downloads, FindBar, PromptBar } from './bars.js';
 import { NavigationRow, TabStrip, type ChromeActions } from './chrome.js';
@@ -48,7 +48,8 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
     if (blank) setFocusAddress((n) => n + 1);
   }, [blank, tab?.id]);
   // The preview is on screen: its tool button's dot goes (B4.4).
-  useEffect(() => showPreview(sessionId), [sessionId]);
+  const visible = useToolVisible();
+  useEffect(() => (visible ? showPreview(sessionId) : undefined), [sessionId, visible]);
   // The Space of the shown tab: an agent's shows its control bar (B2.5).
   const space = state?.spaces.find((candidate) => candidate.id === tab?.space);
 
@@ -84,8 +85,11 @@ export function BrowserPanel({ sessionId }: { readonly sessionId: string }) {
       move: (id, index) => {
         call({ op: 'moveTab', tab: id, index });
       },
-      tabMenu: (id) => {
-        call({ op: 'contextMenu', tab: id });
+      tabAction: (op, id) => {
+        call({ op, tab: id });
+      },
+      copyTabUrl: (url) => {
+        void navigator.clipboard.writeText(url).catch(report);
       },
       navigate: (input, newTab) => {
         call(

@@ -275,7 +275,7 @@ sessionTest(
     await page.getByTestId('conversation-title').hover();
     await page.locator('.tooltip[data-placed="true"]').waitFor();
     await page.screenshot({ path: path.join(EVIDENCE, 'real-title-hover.png') });
-    await page.getByTestId('tool-terminal').hover();
+    await page.getByTestId('tool-panel').hover();
     await expect(page.locator('.tooltip[data-placed="true"]')).toContainText(/Terminal|终端/u);
     await page.screenshot({ path: path.join(EVIDENCE, 'real-tool-hover.png') });
 

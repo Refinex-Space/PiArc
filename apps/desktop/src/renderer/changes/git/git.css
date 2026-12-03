@@ -927,6 +927,7 @@
 }
 
 .git-message {
+  margin-block-start: auto;
   display: flex;
   flex: none;
   flex-direction: column;
@@ -937,18 +938,29 @@
 
 .git-message-field {
   position: relative;
+  border-radius: var(--piarc-workbench-composer-radius);
+  background: var(--piarc-workbench-editor);
+  box-shadow:
+    0 0 0 1px var(--piarc-session-line),
+    var(--piarc-workbench-composer-shadow);
+}
+.git-message-field:focus-within {
+  box-shadow:
+    0 0 0 1px var(--piarc-session-line),
+    var(--piarc-session-composer-shadow-focus);
 }
 
 :root[data-app] .git-message-input {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   min-height: 84px;
   max-height: 240px;
-  padding: var(--piarc-space-2) calc(var(--piarc-space-2) + 24px) var(--piarc-space-2)
-    var(--piarc-space-2);
-  border: 1px solid var(--piarc-c-input-border);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-input);
+  padding: var(--piarc-space-3) calc(var(--piarc-space-3) + 24px) var(--piarc-space-3)
+    var(--piarc-space-3);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
   color: var(--piarc-text-primary);
   font: inherit;
   font-size: var(--piarc-font-size-small);
@@ -956,8 +968,16 @@
 }
 
 :root[data-app] .git-message-input:focus-visible {
-  outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
-  outline-offset: -1px;
+  outline: none;
+}
+
+@media (forced-colors: active) {
+  .git-message-field {
+    border: 1px solid CanvasText;
+  }
+  .git-message-field:focus-within {
+    outline: 2px solid Highlight;
+  }
 }
 
 .git-generate {

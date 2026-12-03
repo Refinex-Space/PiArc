@@ -8,6 +8,7 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Added
 
+- Open files, Git, the browser, and the terminal as tabs beside a conversation. Use the layout picker to preview a split, tile groups, or open a tool in its own window.
 - Hover a terminal command to add its output to the current draft. Click its chip to preview or copy the snapshot, or remove it inline.
 - Sessions can check a project's Git setup and toolchains, request approval to initialize Git or install Node for that checkout, then run the project's original check.
 - Open a command or browser check in the conversation to see its evidence. Results show when an input changed after the check ran.

@@ -1,3 +1,4 @@
+import { layoutAction } from './session-tools.js';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { expect, test } from './sessions.js';
@@ -52,7 +53,7 @@ test('a side chat tile uses completed history while the main turn and its queue 
   await expect(panel.getByRole('button', { name: 'Send', exact: true })).toBeEnabled();
   // Detaching and redocking keep the private conversation, including an unsent follow-up.
   const newWindow = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-side-chat').click();
+  await layoutAction(page, 'side-chat', 'popout');
   const tool = await newWindow;
   const detached = tool.getByTestId('side-chat');
   await expect(detached.getByRole('textbox')).toHaveValue('Private side question.');
