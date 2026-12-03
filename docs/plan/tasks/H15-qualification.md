@@ -72,3 +72,15 @@ macOS ARM64 打包版 12/12 通过。Rosetta 完整桌面用例两轮共 0/10，
 冻结 H15 的原始结论保留。本轮补验与维护者的跨平台决定单独登记。Intel Mac 已按维护者决定接受，原生实测次数为零。Windows 等实际设备按独立提示词补录。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
 
 本地合并接收既有冷启动偏差。正式探针中位 799 ms，25 次均低于 1 秒，最大 904 ms。464 ms 历史基线与 10% 相对门槛继续生效。工作区就绪 677.7 ms 通过；最新 ARM64 打包版 27/27 项通过。[裁定与原始分母](../../research/harness-closeout.md)
+
+## Windows 11 x64 原生验收（2026-12-03）
+
+平台表的 Windows 11 x64 一行改为原生已验，ARM64 仍为 `NOT RUN`。机器是 HUAWEI KLVG-XX 物理笔记本，Windows 11 专业版 26H2（build 26300），Intel Core i5-1340P；驱动 Node 24.22.2 x64，打包 Electron 45.3.2 x64，非转译。候选 `7f7997fb` 即增量包头 `7cb23d2e` 加两个修复提交。
+
+- **确定性正常入口与 L4 实际操作。** `node scripts/harness-eval/qualification/windows.mjs` 得到 `automated-checks-passed`，证据在 `tmp/evidence/harness/windows-x64-I7nLFW`。除打包外 11 组共 58 项通过，跳过 0。两种协议各有一份修复收据，原工程测试的退出码从 1 变为 0。
+- **修复。** `f88e7d4f` 修正 Windows 上私有 Node 暂存目录无法删除的问题。修复前 H10 1/4、H12 6/7，所有安装卡都显示“目录已变化或被占用”。`7f7997fb` 修正一个夹具的 verbatim 路径问题，并新增几项 Windows 断言：Maven Wrapper 用例可在 Windows 运行，同时检查私有 Node 的 PE 架构，以及第二个 checkout 不会继承第一个 checkout 的 Node。`3617d2b0` 让 harness-eval 评分器在 Windows 上给 Git 传 `NUL` 作为空配置，原先的 `os.devNull` 会导致每次 git 调用退出 128。之后完整 Vitest 在 Windows 上为 3,680 通过、2 项 macOS 专用跳过、0 失败。
+- **平台独有行为。** 测试用的临时目录路径同时含空格和中文。H06 的进程树、取消与后台用例全部通过；H08 在 PowerShell 下由 node 和 npm 发出的 CONNECT、源站、407 与证书失败均有实际计数；H10 的私有 Node 为 x64 PE，原项目的通过与失败两种结果都实际运行到；H11 的 Maven Wrapper 在 JDK 21 上失败、在 JDK 17 上通过，之后普通会话的 JDK 保持原样，wheel 由真实 venv 导入。
+- **真实模型。** 未运行，费用 0。
+- **未运行。** Windows 11 ARM64；干净 VM 中的 Git 安装旅程；UAC 与机器级安装；系统 PAC；文件被占用时的替换；机器级 JDK 发现。
+
+完整记录见[收口报告的 Windows 一节](../../research/harness-closeout.md#windows-11-x64-原生验收)与[机读摘要](../../research/harness-windows-qualification-index.json)。

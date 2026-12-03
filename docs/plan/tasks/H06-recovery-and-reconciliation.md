@@ -113,3 +113,7 @@ H09 可据本卡识别已派发、可核验和须人工核实的准备操作。H
 ## 本轮收口
 
 macOS 的拒绝、断连、真实副作用计数与后台任务读回已有可重评证据。Windows 普通用户进程与进程树的原生验证按维护者决定移交 Windows 端。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
+
+## Windows 11 x64 原生验收（2026-12-03）
+
+候选 `7f7997fb`，临时目录路径含空格和中文。`cargo test -p piarc-testkit --test sessions recovery::` 10/10、`verification::` 9/9。首轮旧会话夹具把 `\\?\` 路径写入 Pi 会话头，导致 1 项失败，已修正夹具。进程树部分：Core `background_tasks` 4/4，KillShell 结束子进程与孙进程并保留输出；`terminal_windows` 2/2；`exec_commands` 12/12；`piarc-exec` 54/54；会话 `tasks::` 2/2；打包版 `agent-host-kill` 1/1。前台取消与停止 Monitor 后私有监听全部关闭。Windows 11 ARM64 为 `NOT RUN`。[Windows 一节](../../research/harness-closeout.md#windows-11-x64-原生验收) · [机读摘要](../../research/harness-windows-qualification-index.json)

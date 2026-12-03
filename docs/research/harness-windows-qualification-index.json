@@ -1,0 +1,323 @@
+{
+  "format": "piarceval-windows-qualification-index/1",
+  "date": "2026-12-03",
+  "source": {
+    "bundle": "PiArc-harness-main-7cb23d2e.bundle",
+    "bundleSha256": "99e0f44385962a8ef346f8f9943f2b7d09bdb5f9e4b7b4ae268877495d8d99f6",
+    "bundleHead": "7cb23d2e34ee6c71440521c73085f4d3a8e96176",
+    "prerequisite": "v1.2.2 a60c9afcde53f06aa1a73f1b15a136eca920d313",
+    "matchedPushedMain": true,
+    "candidateCommit": "7f7997fb75b007c158f3b0bf34a112188d93656f",
+    "fixCommits": [
+      "f88e7d4f fix(fs): remove an empty staging directory through its last handle on Windows",
+      "7f7997fb test(harness): run the Windows native equivalents of H10 and H11 checks",
+      "3617d2b0 fix(harness-eval): give Git an empty global config Git for Windows can open"
+    ],
+    "branchHead": "3617d2b0",
+    "note": "The entry evidence ran at 7f7997fb; 3617d2b0 only changes the Git environment of harness-eval scripts and adds a constant to scripts/lib/repo.mjs."
+  },
+  "host": {
+    "os": "Windows 11 Pro 26H2",
+    "build": 26300,
+    "productType": 1,
+    "cimProcessorArchitecture": 9,
+    "nativeArch": "x64",
+    "cpu": "13th Gen Intel Core i5-1340P",
+    "logicalProcessors": 16,
+    "memoryGiB": 15.7,
+    "machine": "HUAWEI KLVG-XX laptop (physical; CIM HypervisorPresent=true)",
+    "driverNode": "v24.22.2 x64 (official zip, project-local)",
+    "rust": "1.99.1 x86_64-pc-windows-msvc",
+    "git": "2.56.0.windows.3",
+    "python": "3.14.3",
+    "electron": "45.3.2 x64",
+    "embeddedNode": "24.22.2",
+    "emulatedPrograms": []
+  },
+  "entry": {
+    "command": "node scripts/harness-eval/qualification/windows.mjs",
+    "evidence": "tmp/evidence/harness/windows-x64-I7nLFW",
+    "summarySha256": "d8e8ba34694f3182a036c812aa956c94dfe7a45035b0147f2fdf6d81e4b92e21",
+    "status": "automated-checks-passed",
+    "steps": [
+      {
+        "id": "package",
+        "kind": "build",
+        "exit": 0
+      },
+      {
+        "id": "routes",
+        "kind": "cargo",
+        "passed": 10,
+        "failed": 0,
+        "notCompiledOnWindows": 4
+      },
+      {
+        "id": "recovery",
+        "kind": "cargo",
+        "passed": 10,
+        "failed": 0
+      },
+      {
+        "id": "receipts",
+        "kind": "cargo",
+        "passed": 9,
+        "failed": 0
+      },
+      {
+        "id": "w1-windows-shells",
+        "kind": "packaged-desktop",
+        "passed": 2,
+        "skipped": 0
+      },
+      {
+        "id": "r2-workflow",
+        "kind": "packaged-desktop",
+        "passed": 2,
+        "skipped": 0
+      },
+      {
+        "id": "h09-preparation",
+        "kind": "packaged-desktop",
+        "passed": 3,
+        "skipped": 0
+      },
+      {
+        "id": "h10-toolchain",
+        "kind": "packaged-desktop",
+        "passed": 4,
+        "skipped": 0
+      },
+      {
+        "id": "h11-toolchains",
+        "kind": "packaged-desktop",
+        "passed": 3,
+        "skipped": 0
+      },
+      {
+        "id": "h12-delivery",
+        "kind": "packaged-desktop",
+        "passed": 7,
+        "skipped": 0
+      },
+      {
+        "id": "browser-verification",
+        "kind": "packaged-desktop",
+        "passed": 7,
+        "skipped": 0
+      },
+      {
+        "id": "t29-webfetch-proxy",
+        "kind": "packaged-desktop",
+        "passed": 1,
+        "skipped": 0
+      }
+    ],
+    "repairReceipts": [
+      {
+        "wire": "anthropic_messages",
+        "desktop": "win32-x64",
+        "projectExitBefore": 1,
+        "projectExitAfter": 0,
+        "originalTestPreserved": true,
+        "providerRequests": 4
+      },
+      {
+        "wire": "openai_chat_completions",
+        "desktop": "win32-x64",
+        "projectExitBefore": 1,
+        "projectExitAfter": 0,
+        "originalTestPreserved": true,
+        "providerRequests": 4
+      }
+    ]
+  },
+  "firstFailures": [
+    {
+      "evidence": "tmp/evidence/harness/windows-x64-cpyIrf",
+      "commit": "7cb23d2e",
+      "step": "package",
+      "cause": "network: ECONNRESET while downloading the locked sherpa-onnx runtime; rerun used the hash-checked cache"
+    },
+    {
+      "evidence": "tmp/evidence/harness/windows-x64-S36Kp4",
+      "commit": "7cb23d2e",
+      "step": "receipts",
+      "result": "8 passed, 1 failed",
+      "cause": "test fixture wrote a verbatim \\\\?\\ cwd into a legacy Pi header; Pi's session directory name then contained '?'"
+    },
+    {
+      "evidence": "tmp/evidence/harness/windows-x64-S36Kp4",
+      "commit": "7cb23d2e",
+      "step": "h10-toolchain",
+      "result": "1 passed, 3 failed",
+      "cause": "product: DirectoryBinding::remove_empty removed the staging directory through a cloned handle; Windows sharing violation (os error 32) turned every private Node installation into 'conflict'"
+    },
+    {
+      "evidence": "tmp/evidence/harness/windows-x64-S36Kp4",
+      "commit": "7cb23d2e",
+      "step": "h12-delivery",
+      "result": "6 passed, 1 failed",
+      "cause": "same remove_empty defect as h10-toolchain"
+    },
+    {
+      "evidence": "tmp/evidence/harness/windows-x64-v4SzDf",
+      "commit": "uncommitted",
+      "step": "h10-toolchain",
+      "result": "3 passed, 1 failed",
+      "cause": "new second-checkout assertion reused a strict mock scenario within one test; changed to the existing h10-node-offer scenario"
+    },
+    {
+      "evidence": "tmp/evidence/harness/windows-vitest",
+      "commit": "7f7997fb",
+      "step": "npx vitest run scripts/harness-eval",
+      "result": "35 passed, 1 failed",
+      "cause": "GIT_CONFIG_GLOBAL=os.devNull is \\\\.\\nul on Windows; Git for Windows 2.56 exits 128 (unable to access). Fixed in 3617d2b0"
+    }
+  ],
+  "platformChecks": {
+    "tempRoot": "a directory whose path contains spaces and Chinese characters (TMP/TEMP overridden)",
+    "H06": [
+      {
+        "command": "cargo test -p piarc-core --test background_tasks",
+        "passed": 4,
+        "observes": "KillShell ends child and grandchild, output kept; another session cannot stop the task"
+      },
+      {
+        "command": "cargo test -p piarc-core --test terminal_windows",
+        "passed": 2
+      },
+      {
+        "command": "cargo test -p piarc-core --test exec_commands",
+        "passed": 12
+      },
+      {
+        "command": "cargo test -p piarc-exec",
+        "passed": 54
+      },
+      {
+        "command": "cargo test -p piarc-testkit --test sessions tasks::",
+        "passed": 2,
+        "observes": "background command survives a killed Agent Host; exit ends the tree"
+      },
+      {
+        "command": "playwright agent-host-kill --project packaged",
+        "passed": 1,
+        "observes": "ending the main process ends the Agent Host and its process tree"
+      },
+      {
+        "command": "harness_network_routes cancelling_a_foreground_process_and_stopping_a_monitor_close_their_private_listeners",
+        "passed": 1,
+        "counts": "CONNECT=2 GET=2 closed adapters=2"
+      }
+    ],
+    "H08": {
+      "command": "cargo test -p piarc-core --test harness_network_routes -- --nocapture",
+      "shell": "powershell (normal integrity)",
+      "passed": 10,
+      "counts": {
+        "ordinaryNode": "configured=true CONNECT=1 origin=1",
+        "npmProjectOverride": "selected CONNECT=1 project proxy=0 TLS GET=1",
+        "nodeUntrustedCa": "CONNECT=1 TCP=1 GET=0",
+        "artifact407": "CONNECT=1 sourceTCP=0 sourceGET=0",
+        "artifactTlsName": "CONNECT=1 sourceTCP=1 sourceGET=0",
+        "lockedRedirect": "routes=2 CONNECT=1 authorized-DIRECT=1",
+        "loopbackAndRawSocket": "CONNECT=0 GET=2",
+        "enterpriseLocked": "managed CONNECT=1 user/project=0",
+        "pac": "valid+unknown selected=1/1; DIRECT=0/1; 407+DIRECT=1/0; unknown+DIRECT=0/0"
+      },
+      "notCompiledOnWindows": [
+        "seatbelt_node_uses_the_upstream_after_admission",
+        "seatbelt_unlisted_domains_local_servers_and_raw_sockets_never_reach_the_upstream",
+        "production_system_network_tunnels_checked_public_and_private_literals",
+        "sandbox_npm_project_bypass_list_cannot_prevent_an_admitted_request"
+      ],
+      "notRun": [
+        "system PAC from Windows settings",
+        "machine-level proxy settings"
+      ]
+    },
+    "H10": {
+      "command": "playwright h10-toolchain --project packaged",
+      "passed": 4,
+      "privateNode": {
+        "version": "24.22.3",
+        "peMachine": "x64",
+        "electronArch": "x64",
+        "insideUserData": true,
+        "downloadsPerInstall": 1
+      },
+      "projectResults": [
+        "pass",
+        "fail"
+      ],
+      "secondCheckout": {
+        "card": "pending",
+        "projectRan": false,
+        "downloads": 1
+      },
+      "damagedArchive": "integrity failure before activation",
+      "notRun": [
+        "file in use during replacement",
+        "Rust session module git::toolchain (macOS only)"
+      ]
+    },
+    "H11": {
+      "mavenWrapper": {
+        "command": "cargo test -p piarc-testkit --test sessions git::h11_wrapper:: -- --nocapture",
+        "shell": "Git Bash",
+        "passed": 1,
+        "wrapper": "3.3.4",
+        "maven": "3.9.12",
+        "offline": true,
+        "projectChecks": [
+          {
+            "jdkFeature": "21",
+            "passed": false
+          },
+          {
+            "jdkFeature": "17",
+            "passed": true
+          }
+        ],
+        "selectedJdk": "user-selected JDK 17 outside Program Files",
+        "ambientJavaHomePreserved": true,
+        "installedJdkDiscovery": "NOT RUN (no JDK under a Program Files vendor root; machine install needs the maintainer)"
+      },
+      "desktop": {
+        "command": "playwright h11-toolchains --project packaged",
+        "passed": 3,
+        "covers": [
+          "Git handoff: still unavailable, recheck succeeded",
+          "Git decline",
+          "wheel imported by the real .venv\\Scripts\\python.exe after native consent"
+        ]
+      },
+      "notRun": [
+        "clean VM without Git and the official installer (no recyclable VM)",
+        "UAC and machine-level installs",
+        "Rust session module git::h11 (macOS only)"
+      ]
+    }
+  },
+  "realModel": {
+    "status": "NOT RUN",
+    "reason": "no model is signed in for this candidate's isolated test configuration; the user's regular PiArc profile was not used",
+    "spend": 0
+  },
+  "notRunPlatforms": [
+    "Windows 11 ARM64"
+  ],
+  "vitest": {
+    "command": "npm test -- --maxWorkers=2 (vitest run)",
+    "commit": "3617d2b0",
+    "files": 401,
+    "passed": 3680,
+    "skipped": 2,
+    "failed": 0,
+    "skippedTests": [
+      "mac-update swap helper (2, macOS only)"
+    ],
+    "runs": 2
+  }
+}

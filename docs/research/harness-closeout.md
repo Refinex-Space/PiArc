@@ -1,6 +1,6 @@
 # Harness 合并验收
 
-2026-12-03。维护者将本轮原生验收范围确定为当前 Apple Silicon 开发机。原生 Intel Mac 按维护者决定接受，实机运行次数为 0。Windows 11 x64 与 ARM64 的原生验收转交 Windows 设备。每一个真实运行、失败和外部条件都保留自己的记录。[逐卡状态](../plan/plan.md) · [Windows 接力提示词](../plan/windows-harness-handoff.md)
+2026-12-03。维护者将本轮原生验收范围确定为当前 Apple Silicon 开发机。原生 Intel Mac 按维护者决定接受，实机运行次数为 0。Windows 11 x64 已在一台 Windows 设备完成原生验收，见[下节](#windows-11-x64-原生验收)；Windows 11 ARM64 仍待对应设备。每一个真实运行、失败和外部条件都保留自己的记录。[逐卡状态](../plan/plan.md) · [Windows 接力提示词](../plan/windows-harness-handoff.md)
 
 ## 版本与证据
 
@@ -31,7 +31,7 @@
 
 - `cargo clippy --locked -p piarc-testkit --all-targets -- -D warnings` 先在两个会话测试的函数长度上失败。提取原有断言和合成输入后全目标通过；两个原会话测试实际运行 2/2。修复提交 `d019fe2a`。
 - 完整中英文目录的格式化用例发现，H12 收据新增的 `outcome`、`skipped`、`cancelled` 缺少测试值。补齐后逐键验证，另与 ICU 的实际结果比对纯文本目录项。每个只包含字面文本的条目都与原 ICU 格式器对照。Ego 在本地隔离页面打开中英文过期收据的详情，核对 1 通过、1 跳过、0 取消，并确认“查看原工具步骤”将键盘焦点移至源项。
-- Windows 入口核对实际 Windows 11 客户端与处理器架构，每组 Cargo 和 Electron 用例需实际运行。两种协议的项目都要有运行中 Electron 架构、原测试未改和退出码从 1 到 0 的收据。macOS 已验证入口拒绝、架构判别和收据校验，Windows 原生结果由对应设备生成。[自动入口](../../scripts/harness-eval/qualification/windows.mjs)
+- Windows 入口核对实际 Windows 11 客户端与处理器架构，每组 Cargo 和 Electron 用例需实际运行。两种协议的项目都要有运行中 Electron 架构、原测试未改和退出码从 1 到 0 的收据。macOS 已验证入口拒绝、架构判别和收据校验，Windows 原生结果由对应设备生成，x64 的结果见[Windows 11 x64 原生验收](#windows-11-x64-原生验收)。[自动入口](../../scripts/harness-eval/qualification/windows.mjs)
 
 原生 Intel Mac 的维护者验收与 Rosetta 的观测分别登记。既有 Rosetta 包使用原测试时限，两轮共 0/10。收口又用原生 arm64 Playwright 驱动同一份 x64 应用，五项仍超时。独立观察确认 x64 窗口可见且有焦点，初始 4 秒内出现超过一秒的渲染帧间隔。此前从 x64 包加载的 Core/Host 已两次完成 7/7 项工程断言。更换驱动不能将转译结果记作 Intel 实机通过。[原平台索引](harness-native-qualification-index.json)
 
@@ -57,6 +57,41 @@
 | ARM64 打包版 Playwright，一次实际运行 7 个相关文件 | **27/27**。两种模型协议的原工程检查均从退出 1 变为 0；原测试文件保留，各有 4 个受控请求。其余覆盖 Git、私有 Node、wheel、后台与浏览器等路径 |
 | `npm run typecheck`、`npm run lint`、`npm run audit:deps`、Quick check 的发布契约 | 均退出 0，发布契约测试 17/17。应用版本继续是 1.2.2 |
 | `cargo check --locked --target x86_64-pc-windows-msvc -p piarc-testkit --test sessions` | 在 macOS 使用仓库的 C 占位编译器通过类型检查。原生 Windows 链接、执行与 GUI 仍由 Windows 提示词接续 |
+
+## Windows 11 x64 原生验收
+
+2026-12-03，在 Windows 设备上按[接力提示词](../plan/windows-harness-handoff.md)执行。增量包 `PiArc-harness-main-7cb23d2e.bundle` 的 SHA-256 与提示一致，`git bundle verify` 通过，头为 `refs/heads/main` → `7cb23d2e`，与已推送的 `origin/main` 相同，前提 `v1.2.2`（`a60c9afc`）本机已有。验收在独立 worktree `test/harness-windows` 进行，本机原有分支未动。自动入口的候选为 `7f7997fb`，即 `7cb23d2e` 加两个修复提交；分支末端 `3617d2b0` 又修正了 harness-eval 脚本的 Git 配置，与入口步骤无关。[机读摘要](harness-windows-qualification-index.json)
+
+| 项 | 实际值 |
+|---|---|
+| 系统 | Windows 11 专业版 26H2，build 26300，CIM `ProductType=1`（客户端） |
+| 机器与 CPU | HUAWEI KLVG-XX 笔记本（物理机），13th Gen Intel Core i5-1340P，16 逻辑处理器，15.7 GB；CIM `Architecture=9`（x64） |
+| 驱动与工具链 | 官方 Node 24.22.2 x64 解压到项目 `.tools/`（未改全局 nvm），npm 11.19.1；Rust 1.99.1 `x86_64-pc-windows-msvc`；Git 2.56.0.windows.3；Python 3.14.3 |
+| 打包产物 | `PiArc-win32-x64` 开发包，Electron 45.3.2 x64，内置 Node 24.22.2，非转译运行。本次没有使用仿真程序 |
+
+**自动入口。** `node scripts/harness-eval/qualification/windows.mjs` 在 `7f7997fb` 上得到 `automated-checks-passed`，证据目录 `tmp/evidence/harness/windows-x64-I7nLFW`（`summary.json` SHA-256 `d8e8ba34…2e21`）。除打包外，11 组实际执行 58 项，全部通过，跳过 0：路由 10、恢复 10、验证收据 9 三组 Cargo，以及打包 Electron 的 Windows shell 2、R2 2、H09 3、H10 4、H11 3、H12 7、浏览器验证 7、WebFetch 代理 1。路由测试另有 4 项 Seatbelt 用例按 `cfg(target_os = "macos")` 不在 Windows 编译。Anthropic Messages 与 OpenAI Chat Completions 两份修复收据都记录 `win32`/`x64` 的运行中 Electron、原测试未改、4 次受控请求，项目退出码从 1 变为 0。
+
+**第一次失败与修复。** 原始失败目录均保留。
+
+| 证据 | 提交 | 失败 | 处理 |
+|---|---|---|---|
+| `windows-x64-cpyIrf` | `7cb23d2e` | 打包下载锁定的 sherpa-onnx 运行库时 `ECONNRESET` | 网络问题。改用按锁文件复核 SHA-256 的本机缓存后重跑 |
+| `windows-x64-S36Kp4` | `7cb23d2e` | 验证收据 8/9：旧会话夹具把 `canonicalize` 的 `\\?\` 路径写入 Pi 会话头，Pi 生成的目录名含 `?` | 单独复现后，按 Pi 实际记录的 `process.cwd()` 写法修正夹具（`7f7997fb`） |
+| 同上 | `7cb23d2e` | H10 1/4、H12 6/7：私有 Node 安装卡一律显示“目录已变化或被占用”，损坏归档也看不到 SHA-256 错误 | 产品缺陷。`DirectoryBinding::remove_empty` 通过克隆的句柄删除暂存目录，Windows 打开目录时不带删除共享，原句柄未关就报 os error 32；`cleanup` 的失败又覆盖了原本的结果。新增 `piarc-fs` 跨平台用例先复现 2/2 失败，改为消费最后一个句柄后 2/2 通过，原 H10/H12 套件 11/11（`f88e7d4f`） |
+| `windows-x64-v4SzDf` | 修复中的工作树 | H10 3/4：新增的第二 checkout 断言在同一测试中复用严格 mock 场景 | 测试自身问题，改用已有的 `h10-node-offer` 场景 |
+| `windows-vitest` | `7f7997fb` | `npx vitest run scripts/harness-eval` 35/36：评分器夹具把 `GIT_CONFIG_GLOBAL` 设为 `os.devNull`，即 Windows 上的 `\\.\nul`，Git for Windows 2.56 打不开，每次 git 调用都退出 128 | 与 Core 一致，Windows 上改用 `NUL`。共用常量放在 `scripts/lib/repo.mjs`，覆盖评分器、批次与两个资格脚本；harness-eval 与 lib 82/82（`3617d2b0`） |
+
+**平台独有行为。** 临时目录 `TMP`/`TEMP` 指向一个同时含空格和中文的路径；会话夹具本身也带空格和中文。
+
+- H06：`background_tasks` 4/4，KillShell 结束子进程和孙进程且保留输出，其他会话停不了；`terminal_windows` 2/2；`exec_commands` 12/12；`piarc-exec` 54/54；会话层 `tasks::` 2/2，Agent Host 被杀后后台命令继续，退出时结束整棵进程树；打包版 `agent-host-kill` 1/1。前台取消与停止 Monitor 后私有监听全部关闭，计数为 CONNECT 2、GET 2、关闭的适配器 2。
+- H08：路由用例在 Windows 上经普通完整性的 PowerShell 运行 node 和 npm，10/10。普通 Node 经所选上游 CONNECT 1、源站 1；npm 项目里的代理设置无法替换命令适配器，所选上游 CONNECT 1、项目代理 0、TLS GET 1；Node 使用不受信任的 CA 时 CONNECT 1、TCP 1、GET 0；下载遇 407 时 CONNECT 1、源站 TCP 0；证书名不符时源站 GET 0；PAC 的拒绝不会退回 DIRECT。Windows 系统 PAC 与机器级代理设置未运行。
+- H10：打包版 4/4。私有 Node 24.22.3 的 PE 机器类型为 x64，与运行中 Electron 一致，位于用户数据目录内；原项目的通过、失败两种结果都实际得到，每次安装只下载 1 次。同一应用里另开第二个 checkout 时，它得到自己的待批准安装卡，项目测试没有运行，下载仍为 1 次。损坏归档在激活前报完整性失败，拒绝安装时不下载。替换时文件被占用的情况未运行。
+- H11：`git::h11_wrapper` 放开到 Windows 后经 Git Bash 运行 1/1。官方 Wrapper 3.3.4 与 Maven 3.9.12 离线构建，在 JDK 21 上原测试失败，在本机明确选择的 JDK 17 上通过，之后普通会话的 `JAVA_HOME` 仍是 JDK 21。本机 JDK 17 不在 Program Files 的厂商目录下，Core 只报告 `JAVA_HOME` 的 JDK，并标为与声明不兼容；机器级 JDK 发现未运行。打包版 H11 3/3：Git 交接卡先报告仍不可用、重检后成功，另有拒绝路径；wheel 获原生确认后，由真实 `.venv\Scripts\python.exe` 导入。
+- 未运行：Windows 11 ARM64；在可回收的干净 VM 中缺 Git 后由用户经官方界面安装、重检并继续原任务（本机没有这类 VM）；UAC、机器级安装、系统 PAC；仅限 macOS 的 Rust 会话模块 `git::toolchain`、`git::h11` 与 `harness_toolchain`，Windows 上由打包桌面套件提供对应证据。
+
+**真实模型。** 这个候选没有在独立测试配置里登录模型，本次没有动用户日常配置里的账号，云模型对照未运行，费用 0。
+
+**本机检查。** `cargo fmt --all -- --check`、`cargo clippy --locked -p piarc-fs -p piarc-testkit --all-targets -- -D warnings`、`npm run typecheck`、改动文件的 ESLint 与 Prettier 均通过；`piarc-fs` 91/91。在 `3617d2b0` 上用 `vitest run --maxWorkers=2` 跑完整套件两次，结果相同：401 个文件，3,680 通过，2 跳过（macOS 专用的更新替换辅助脚本），0 失败。改动的 Rust 测试与脚本未在 macOS 复跑。
 
 ## 复现和补证
 

@@ -90,3 +90,7 @@ H11 从 `workspace_capabilities.rs`、`tool_io/preparation/node.rs` 及上述两
 ## 本轮收口
 
 四个发行归档和内部可执行文件已核验。macOS ARM64 另有原项目运行和拒绝、摘要损坏的对照。Windows 上的 PE 执行和文件占用随原生验收移交。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
+
+## Windows 11 x64 原生验收（2026-12-03）
+
+首轮打包版 H10 1/4：Windows 打开目录时不带删除共享，`DirectoryBinding::remove_empty` 删除暂存目录时报 os error 32，每次安装都显示“目录已变化或被占用”，损坏归档的 SHA-256 错误也被这条提示覆盖。`f88e7d4f` 修复后，候选 `7f7997fb` 打包版 4/4。私有 Node 24.22.3 的 PE 机器类型为 x64，与运行中 Electron 一致，位于用户数据目录内，原项目的通过、失败两种结果都实际运行到；第二个 checkout 得到自己的待批准卡，未运行项目测试，下载仍为 1 次；损坏归档在激活前报完整性失败。替换时文件被占用、Rust 会话模块 `git::toolchain`（仅 macOS）与 Windows 11 ARM64 为 `NOT RUN`。[Windows 一节](../../research/harness-closeout.md#windows-11-x64-原生验收) · [机读摘要](../../research/harness-windows-qualification-index.json)

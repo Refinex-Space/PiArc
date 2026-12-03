@@ -93,3 +93,7 @@ H10 从 Core 管理的锁记录构造 `piarc_web::download::LockedArtifact { url
 ## 本轮收口
 
 已验收 macOS 环回计数、真实 Node/npm、Seatbelt、Chromium 与 Core 下载路径。Windows 的普通 PowerShell/Node/npm、系统 PAC 和机器级设置在 Windows 端按权限实测。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
+
+## Windows 11 x64 原生验收（2026-12-03）
+
+候选 `7f7997fb` 上，`cargo test -p piarc-core --test harness_network_routes` 10/10，另有 4 项 Seatbelt 用例不在 Windows 编译。命令经普通完整性的 PowerShell 运行：普通 Node 经所选上游 CONNECT 1、源站 1；npm 项目代理无法替换命令适配器，所选上游 CONNECT 1、项目代理 0、TLS GET 1；Node 不信任 CA 时 GET 0；下载遇 407 时源站 TCP 0；PAC 的拒绝不会退回 DIRECT；前台取消后监听关闭。打包版 WebFetch 代理 1/1、浏览器验证 7/7。系统 PAC、机器级代理设置与 Windows 11 ARM64 为 `NOT RUN`。[Windows 一节](../../research/harness-closeout.md#windows-11-x64-原生验收) · [机读摘要](../../research/harness-windows-qualification-index.json)

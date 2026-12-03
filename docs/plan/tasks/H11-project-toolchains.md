@@ -70,3 +70,7 @@ macOS ARM64 是上述原会话和进程验收的平台。Windows 11 x64 仅在 m
 ## 本轮收口
 
 本机已跑过原会话 Git 重检、真实 Maven/JDK、venv wheel 和项目 npm。机器级 Git 安装留给维护者在可回收的干净系统中操作。Windows 的 UAC、PowerShell 和目标解释器按 Windows 提示词继续。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
+
+## Windows 11 x64 原生验收（2026-12-03）
+
+`git::h11_wrapper` 在候选 `7f7997fb` 上放开到 Windows，经 Git Bash 运行 1/1。官方 Wrapper 3.3.4 与 Maven 3.9.12 离线构建，在 JDK 21 上原测试失败，在本机明确选择的 JDK 17 上通过，之后普通会话的 `JAVA_HOME` 仍是 JDK 21。本机的 JDK 17 不在 Program Files 厂商目录，Core 只报告 `JAVA_HOME` 的 JDK 并标为不兼容，机器级 JDK 发现为 `NOT RUN`。Maven 审批等待放宽到 120 s，因为前一步是真实构建。打包版 H11 3/3：Git 仍不可用、重检成功、拒绝三条路径，以及 wheel 由真实 `.venv\Scripts\python.exe` 导入。干净 VM 中的 Git 安装、UAC 与机器级安装、Rust 会话模块 `git::h11`（仅 macOS）、Windows 11 ARM64 为 `NOT RUN`。[Windows 一节](../../research/harness-closeout.md#windows-11-x64-原生验收) · [机读摘要](../../research/harness-windows-qualification-index.json)
