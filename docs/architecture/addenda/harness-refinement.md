@@ -1,6 +1,6 @@
 # 工程任务的 Harness 优化设计
 
-2026-12-03 · 供 [H01–H15 实施](../../plan/plan.md)。基线是[架构 v2.100](../ARCHITECTURE.md)。本增补规定专项的目标行为与模块落点。维护者已接受 [ADR-0131](../../adr/0131-harness-network-routes.md) 和 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 的设计。
+2026-12-03 · [H01–H15](../../plan/plan.md) 的实现记录。已落地的环境准备、验证证据、恢复与窗口预算并入[架构 v2.101](../ARCHITECTURE.md)第 6 章。维护者已接受 [ADR-0131](../../adr/0131-harness-network-routes.md) 和 [ADR-0132](../../adr/0132-scoped-environment-preparation.md) 的设计。
 
 ## 一次任务怎样走通
 
@@ -63,3 +63,5 @@ JDK 和 npm 的安装声明与实际运行结果分开。固定系统 JDK 的 `r
 ## 可调整的策略
 
 只有工具反馈详略、上下文选择、计划提示与委派等非授权策略可参与消融。元数据说明模型支持的协议和能力，实际任务测得的表现按模型快照、任务族和预算保存。沿用已有 profile 和用户选择。任务表现不能改变 Auto 审查员资格。普通模型、子 agent、MCP 和仓库内容均无权解锁核心能力。一个改动若仅降低 token 却同时减少有效验收，需要回到独立评分器重估。详见[评估报告](../../research/2026-12-03-harness-assessment.md)。
+
+默认仍采用直接执行。用户显式选择的工具配置按字段生效，Todo 提醒受当次可用工具和权限约束。单处编辑反馈、工具集收缩和自动委派按模型和任务分别评估。试验结果与默认策略裁定见[工程交付终验](../../research/harness-qualification.md)。
