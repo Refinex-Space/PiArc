@@ -22747,6 +22747,24 @@
       "required": ["seq", "command", "state", "startedAt", "output", "outputComplete"],
       "type": "object"
     },
+    "TerminalCommandEnd": {
+      "description": "Completion of the original agent command, independent of the interactive shell's exit.",
+      "properties": {
+        "at": {
+          "description": "Unix milliseconds when Core observed the command finish.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exitCode": {
+          "description": "The shell integration's exit code, when available.",
+          "format": "int32",
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["at"],
+      "type": "object"
+    },
     "TerminalCommandState": {
       "description": "Running or finished.",
       "oneOf": [
@@ -23151,6 +23169,17 @@
     "TerminalTask": {
       "description": "The terminal of a `terminal` task.",
       "properties": {
+        "commandEnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TerminalCommandEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when the agent's initial command finishes, even if the shell stays open."
+        },
         "origin": {
           "$ref": "#/$defs/TerminalOrigin",
           "description": "Who opened it."

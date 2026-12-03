@@ -1,7 +1,9 @@
 //! A task's record: the protocol's [`BackgroundTask`] as the database stores it.
 
 use piarc_protocol::exec::CommandOutcome;
-use piarc_protocol::tasks::{BackgroundTask, TaskKind, TaskStatus, TerminalOrigin, TerminalTask};
+use piarc_protocol::tasks::{
+    BackgroundTask, TaskKind, TaskStatus, TerminalCommandEnd, TerminalOrigin, TerminalTask,
+};
 use piarc_store::TaskRow;
 use serde::{Deserialize, Serialize};
 
@@ -30,6 +32,8 @@ struct Metadata {
     terminal_origin: Option<TerminalOrigin>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     terminal_shared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    terminal_command_end: Option<TerminalCommandEnd>,
 }
 
 /// A new task id: `bg-` and 12 hexadecimal digits.
@@ -106,6 +110,7 @@ pub(super) fn to_row(task: &BackgroundTask) -> TaskRow {
         meaning: task.meaning.clone(),
         timeout_ms: task.timeout_ms,
         terminal_origin: task.terminal.as_ref().map(|t| t.origin),
+        terminal_command_end: task.terminal.as_ref().and_then(|t| t.command_end),
         terminal_shared: task.terminal.as_ref().is_some_and(|t| t.shared),
     };
     TaskRow {
@@ -156,6 +161,7 @@ pub(super) fn from_row(row: TaskRow) -> Option<BackgroundTask> {
             terminal_id: None,
             origin,
             shared: metadata.terminal_shared,
+            command_end: metadata.terminal_command_end,
         }),
     })
 }
@@ -199,8 +205,12 @@ mod tests {
             kind: TaskKind::Terminal,
             terminal: Some(TerminalTask {
                 terminal_id: None,
-                origin: TerminalOrigin::User,
+                origin: TerminalOrigin::Agent,
                 shared: true,
+                command_end: Some(TerminalCommandEnd {
+                    at: 15,
+                    exit_code: Some(0),
+                }),
             }),
             ..task
         };

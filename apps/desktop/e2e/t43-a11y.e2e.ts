@@ -1,4 +1,4 @@
-import { chooseTool, layoutAction } from './session-tools.js';
+import { chooseTool, layoutAction, splitTool } from './session-tools.js';
 // T43-A01: axe on every state of the accessibility state list (`a11y/states.ts`), light and
 // dark, with the real Core, Agent Host and mock provider. Journeys reach the states the way a
 // user does; `checkState` writes each axe result to tmp/evidence/T43/axe/ and fails on any
@@ -735,6 +735,7 @@ test('a subagent card, background tasks and the terminal panel', async ({
   await page.getByTestId('home-start').click();
   await expect(page.getByTestId('conversation')).toBeVisible({ timeout: 30_000 });
   await idle(page);
+  await railTab(page, 'background-tasks-card');
   const tasks = page.getByTestId('bg-tasks-card');
   await expect(tasks.getByTestId('bg-task')).toContainText('Running');
   await checkState(page, 'panel:background-tasks-card');
@@ -748,8 +749,11 @@ test('a subagent card, background tasks and the terminal panel', async ({
 
   await page.keyboard.press('Control+Backquote');
   await expect(page.getByTestId('terminal-panel')).toBeVisible();
-  await expect(page.getByTestId('tile-background-tasks')).toBeVisible();
   await expect(page.getByRole('textbox', { name: /Terminal|终端/u })).toBeFocused();
+  // The shortcut opens a tab in the active group. Split it to inspect both tools together.
+  await splitTool(page, 'terminal', 'background-tasks', 'below');
+  await expect(page.getByTestId('tile-background-tasks')).toBeVisible();
+  await expect(page.getByTestId('terminal-panel')).toBeVisible();
   await checkState(page, 'panel:terminal');
   await page.getByTestId('terminal-actions').click();
   await page.getByTestId('terminal-view-text').click();

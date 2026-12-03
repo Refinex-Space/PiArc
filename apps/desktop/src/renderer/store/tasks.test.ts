@@ -27,6 +27,38 @@ describe('background task snapshots (T32)', () => {
     expect(taskOf({ ...row, startedAt: -1 })).toBeUndefined();
   });
 
+  it('keeps personal shells available to terminal tabs without listing them as background runs', () => {
+    const list = new TaskList();
+    const tasks = [
+      { ...row, taskId: 'user', kind: 'terminal', terminal: { origin: 'user', shared: false } },
+      {
+        ...row,
+        taskId: 'restored-user',
+        kind: 'terminal',
+        terminal: { origin: 'user', shared: true },
+        status: 'interrupted',
+      },
+      { ...row, taskId: 'old-shell', kind: 'terminal', command: undefined },
+      { ...row, taskId: 'old-agent', kind: 'terminal' },
+      { ...row, taskId: 'agent', kind: 'terminal', terminal: { origin: 'agent', shared: true } },
+      ...['command', 'monitor', 'devServer', 'subagent'].map((kind) => ({
+        ...row,
+        taskId: kind,
+        kind,
+      })),
+    ];
+    expect(list.apply({ revision: 1, tasks })).toBe(true);
+    expect(list.all).toHaveLength(tasks.length);
+    expect(tasksOfSession(list.all, 'main').map((task) => task.taskId)).toEqual([
+      'old-agent',
+      'agent',
+      'command',
+      'monitor',
+      'devServer',
+      'subagent',
+    ]);
+  });
+
   it('reads terminal tasks with their terminal (T33)', () => {
     const terminal = { terminalId: 3, origin: 'agent', shared: true };
     const task = taskOf({ ...row, kind: 'terminal', terminal, exitCode: 1 });

@@ -606,7 +606,8 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'palette.group.commands': '本会话的斜杠命令',
   'command.app.settings': '设置…',
 
-  'bgTasks.finishedGroup': '已结束（{count, number}）',
+  'bgTasks.finishedGroup': '{count, number} 项已结束',
+  'bgTasks.runningCount': '{count, number} 项运行中',
   'workbench.mode.manualHint': '在执行更改前询问',
   'workbench.mode.editHint': '自动接受文件编辑',
   'workbench.mode.planHint': '先制定计划，再进行更改',
@@ -1932,6 +1933,10 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'models.aliases.failed': '保存别名失败：{reason}',
 
   'bgTasks.empty': '这个会话没有后台任务。',
+  'bgTasks.noRunning': '当前没有运行中的后台任务',
+  'bgTasks.status.finished': '已结束',
+  'bgTasks.closeTerminal': '关闭终端',
+  'bgTasks.outputUnavailable': '输出文件已不存在。',
   'bgTasks.workspaceEmpty': '这个工作区还没有后台任务。',
   'bgTasks.kind.command': '命令',
   'bgTasks.kind.subagent': '子 agent',

@@ -637,7 +637,8 @@ export const en = {
   'palette.group.commands': 'Slash commands of this session',
   'command.app.settings': 'Settings…',
 
-  'bgTasks.finishedGroup': 'Finished ({count, number})',
+  'bgTasks.finishedGroup': '{count, number} finished',
+  'bgTasks.runningCount': '{count, number} running',
   'workbench.mode.manualHint': 'Ask before changes',
   'workbench.mode.editHint': 'Automatically accept file edits',
   'workbench.mode.planHint': 'Plan before making changes',
@@ -2006,6 +2007,10 @@ export const en = {
   'models.aliases.failed': 'Could not save the alias: {reason}',
 
   'bgTasks.empty': 'This session has no background tasks.',
+  'bgTasks.noRunning': 'No background tasks running',
+  'bgTasks.status.finished': 'Finished',
+  'bgTasks.closeTerminal': 'Close terminal',
+  'bgTasks.outputUnavailable': 'The output file is no longer available.',
   'bgTasks.workspaceEmpty': 'No background tasks in this workspace yet.',
   'bgTasks.kind.command': 'Command',
   'bgTasks.kind.subagent': 'Subagent',

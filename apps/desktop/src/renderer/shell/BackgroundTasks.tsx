@@ -3,7 +3,7 @@
 // panel lists the tasks of the workspace's sessions and shows a task's output, read from Core
 // in parts (`readTaskOutput`) so the window never holds a whole log. Stopping goes through
 // `stopTask`, the same Core entry as KillShell.
-import type { BackgroundTask, TaskStatus } from '@piarc/protocol';
+import type { BackgroundTask } from '@piarc/protocol';
 import {
   createContext,
   useContext,
@@ -19,17 +19,33 @@ import type { MessageId } from '../../shared/i18n/index.js';
 import { documentWindow, useSurfaceDocument } from '../app/surface-document.js';
 import { useT } from '../app/app-context.js';
 import { useSession, useSessions, useTasks } from '../store/hooks.js';
-import { durationParts, taskDuration, tasksOfSession } from '../store/tasks.js';
+import {
+  durationParts,
+  isBackgroundRun,
+  runStatus,
+  taskDuration,
+  tasksOfSession,
+} from '../store/tasks.js';
 import { showTerminal } from '../terminal/panel-state.js';
-import { ChevronDownIcon, SideChatIcon, TasksIcon, TerminalIcon } from './icons.js';
+import {
+  AlertIcon,
+  ArrowRightIcon,
+  ChevronDownIcon,
+  DoneGlyph,
+  PendingGlyph,
+  StopDictationIcon,
+  StopGlyph,
+  LayersIcon,
+  TerminalIcon,
+  WarningGlyph,
+} from './icons.js';
 import { revealBidi } from '../transcript/reveal.js';
 import { SCROLL_FOLLOW } from '../transcript/constants.js';
 import { PanelEmpty } from './PanelEmpty.js';
 import { IconButton } from '../app/IconButton.js';
-import { StopIcon } from './icons.js';
 import { Button } from '../app/Button.js';
 import { showPanel } from './registry.js';
-import { reason as failureText } from './errors.js';
+import { failureKind, reason as failureText } from './errors.js';
 
 /** Bytes one read asks for (Core's chunk size). */
 const CHUNK = 64 * 1024;
@@ -40,12 +56,13 @@ const KEPT_CHARS = 512 * 1024;
 /** Last lines the card shows of a running task. */
 const CARD_LINES = 3;
 
-const STATUS_MESSAGE: Record<TaskStatus, MessageId> = {
+const STATUS_MESSAGE: Record<ReturnType<typeof runStatus>, MessageId> = {
   running: 'bgTasks.status.running',
   completed: 'bgTasks.status.completed',
   failed: 'bgTasks.status.failed',
   killed: 'bgTasks.status.killed',
   interrupted: 'bgTasks.status.interrupted',
+  finished: 'bgTasks.status.finished',
 };
 
 const KIND_MESSAGE: Record<BackgroundTask['kind'], MessageId> = {
@@ -117,13 +134,20 @@ function StopButton({ task }: { readonly task: BackgroundTask }) {
   return (
     <>
       <IconButton
-        label={t(stopping ? 'bgTasks.stopping' : 'bgTasks.stop')}
+        label={t(
+          stopping
+            ? 'bgTasks.stopping'
+            : task.terminal?.commandEnd
+              ? 'bgTasks.closeTerminal'
+              : 'bgTasks.stop',
+        )}
+        size="xs"
         className="bg-task-stop"
         disabled={stopping}
         onClick={stop}
         data-testid="bg-task-stop"
       >
-        <StopIcon />
+        <StopDictationIcon size={12} />
       </IconButton>
       {error === undefined ? null : (
         <p className="bg-task-error" role="alert">
@@ -141,53 +165,120 @@ function OpenTerminalButton({ task }: { readonly task: BackgroundTask }) {
     return null;
   }
   return (
-    <Button
-      size="small"
-      variant="ghost"
+    <IconButton
+      size="xs"
+      label={t('bgTasks.openTerminal')}
+      className="bg-task-terminal"
       data-testid="bg-task-open-terminal"
       onClick={() => {
         showTerminal(task.ownerSessionId, task.taskId);
         showPanel('terminal');
       }}
     >
-      {t('bgTasks.openTerminal')}
-    </Button>
+      <TerminalIcon />
+    </IconButton>
   );
 }
 
-function TaskSummary({ task }: { readonly task: BackgroundTask }) {
+const END_MARK = {
+  completed: DoneGlyph,
+  failed: AlertIcon,
+  killed: StopGlyph,
+  finished: PendingGlyph,
+  interrupted: WarningGlyph,
+};
+
+function TaskRow({
+  task,
+  output,
+}: {
+  readonly task: BackgroundTask;
+  readonly output?: { readonly expanded: boolean; readonly toggle: () => void };
+}) {
   const t = useT();
-  const code =
-    task.exitCode === undefined || task.status === 'running'
-      ? undefined
-      : t('bgTasks.exitCode', { code: String(task.exitCode) });
+  const status = runStatus(task);
+  const running = status === 'running';
+  const Mark = running ? undefined : END_MARK[status];
+  const end = task.terminal?.commandEnd;
+  const endedAt = end?.at ?? task.endedAt;
+  const exitCode = end ? end.exitCode : task.exitCode;
+  const title = revealBidi(task.title);
   return (
-    <div className="bg-task-summary">
-      <span className="bg-task-icon" aria-hidden="true">
-        {task.kind === 'subagent' ? (
-          <SideChatIcon />
-        ) : task.kind === 'monitor' ? (
-          <TasksIcon />
-        ) : (
-          <TerminalIcon />
-        )}
+    <li
+      className="bg-task"
+      data-status={status}
+      data-testid={output ? 'bg-panel-task' : 'bg-task'}
+      data-task={task.taskId}
+    >
+      <span key={status} className="bg-task-mark" aria-hidden="true">
+        {Mark && <Mark />}
       </span>
-      <span className="bg-task-kind">{t(KIND_MESSAGE[task.kind])}</span>
       <span className="bg-task-title" title={revealBidi(task.command ?? task.title)}>
-        {revealBidi(task.title)}
-      </span>
-      <span className="bg-task-status" data-status={task.status}>
-        {t(STATUS_MESSAGE[task.status])}
-        {code === undefined ? '' : ` · ${code}`}
+        {title}
       </span>
       <span className="bg-task-duration">
-        {task.endedAt == null ? (
+        {endedAt == null ? (
           <LiveDuration task={task} />
         ) : (
-          t('bgTasks.duration', durationParts(taskDuration(task, task.endedAt)))
+          t('bgTasks.duration', durationParts(Math.max(0, endedAt - task.startedAt)))
         )}
       </span>
-    </div>
+      <div className="bg-task-detail">
+        <div className="bg-task-meta">
+          <span>{t(KIND_MESSAGE[task.kind])}</span>
+          <span>{t(STATUS_MESSAGE[status])}</span>
+          {!running && exitCode != null && (
+            <span>{t('bgTasks.exitCode', { code: String(exitCode) })}</span>
+          )}
+        </div>
+        {(output !== undefined || task.status === 'running') && (
+          <div className="bg-task-actions">
+            <OpenTerminalButton task={task} />
+            <StopButton task={task} />
+            {output && (
+              <Button
+                size="small"
+                variant="ghost"
+                className="bg-task-disclosure"
+                aria-label={t(output.expanded ? 'bgTasks.hideOutput' : 'bgTasks.showOutput')}
+                aria-expanded={output.expanded}
+                onClick={output.toggle}
+              >
+                {t('bgTasks.showOutput')}
+                <ChevronDownIcon size={12} />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+      {output?.expanded && <TaskOutput task={task} />}
+      {!output && task.status === 'running' && task.tail && task.tail.length > 0 && (
+        <pre className="bg-task-tail">{task.tail.slice(-CARD_LINES).join('\n')}</pre>
+      )}
+    </li>
+  );
+}
+
+function TaskCount({ running, total }: { readonly running: number; readonly total: number }) {
+  const t = useT();
+  return (
+    <span className="bg-task-count">
+      {t(running > 0 ? 'bgTasks.runningCount' : 'bgTasks.finishedGroup', {
+        count: running || total,
+      })}
+    </span>
+  );
+}
+
+/** The count remains visible when the session card is collapsed. */
+export function TasksCardCount({ sessionId }: { readonly sessionId: string | undefined }) {
+  const all = useTasks();
+  const tasks = useMemo(() => tasksOfSession(all, sessionId), [all, sessionId]);
+  return (
+    <TaskCount
+      running={tasks.filter((task) => runStatus(task) === 'running').length}
+      total={tasks.length}
+    />
   );
 }
 
@@ -196,32 +287,23 @@ export function TasksCard({ sessionId }: { readonly sessionId: string }) {
   const t = useT();
   const all = useTasks();
   const tasks = useMemo(() => tasksOfSession(all, sessionId), [all, sessionId]);
-  const active = tasks.some((task) => task.status === 'running');
+  const running = tasks.filter((task) => runStatus(task) === 'running');
+  const recent = tasks.reduce<BackgroundTask | undefined>((latest, task) => {
+    const ended = task.terminal?.commandEnd?.at ?? task.endedAt ?? 0;
+    return !latest || ended > (latest.terminal?.commandEnd?.at ?? latest.endedAt ?? 0)
+      ? task
+      : latest;
+  }, undefined);
+  const visible = running.length ? running : recent ? [recent] : [];
   return (
-    <TaskTimes active={active}>
+    <TaskTimes active={running.length > 0}>
       <div className="bg-tasks-card" data-testid="bg-tasks-card">
         {tasks.length === 0 ? (
           <p className="muted">{t('bgTasks.empty')}</p>
         ) : (
           <ul className="bg-task-list">
-            {tasks.map((task) => (
-              <li
-                key={task.taskId}
-                className="bg-task"
-                data-testid="bg-task"
-                data-task={task.taskId}
-              >
-                <div className="bg-card-heading">
-                  <TaskSummary task={task} />
-                  <StopButton task={task} />
-                </div>
-                {task.status === 'running' && (task.tail ?? []).length > 0 ? (
-                  <pre className="bg-task-tail">
-                    {(task.tail ?? []).slice(-CARD_LINES).join('\n')}
-                  </pre>
-                ) : null}
-                <OpenTerminalButton task={task} />
-              </li>
+            {visible.map((task) => (
+              <TaskRow key={task.taskId} task={task} />
             ))}
           </ul>
         )}
@@ -234,6 +316,7 @@ export function TasksCard({ sessionId }: { readonly sessionId: string }) {
           }}
         >
           {t('bgTasks.openPanel')}
+          <ArrowRightIcon size={12} />
         </Button>
       </div>
     </TaskTimes>
@@ -292,7 +375,11 @@ function TaskOutput({ task }: { readonly task: BackgroundTask }) {
           setError(undefined);
         })
         .catch((reason: unknown) => {
-          setError(failureText(reason));
+          setError(
+            failureKind(reason) === 'notFound'
+              ? t('bgTasks.outputUnavailable')
+              : t('bgTasks.readFailed', { reason: failureText(reason) }),
+          );
         })
         .finally(() => {
           reading.current = false;
@@ -312,7 +399,7 @@ function TaskOutput({ task }: { readonly task: BackgroundTask }) {
         );
       });
     }
-  }, [task.taskId, task.outputPath, bytes, loaded]);
+  }, [task.taskId, task.outputPath, bytes, loaded, t]);
   if (task.outputPath == null) {
     return <p className="muted small">{t('bgTasks.noOutputFile')}</p>;
   }
@@ -331,7 +418,11 @@ function TaskOutput({ task }: { readonly task: BackgroundTask }) {
         );
       })
       .catch((reason: unknown) => {
-        setError(failureText(reason));
+        setError(
+          failureKind(reason) === 'notFound'
+            ? t('bgTasks.outputUnavailable')
+            : t('bgTasks.readFailed', { reason: failureText(reason) }),
+        );
       });
   };
   return (
@@ -343,7 +434,7 @@ function TaskOutput({ task }: { readonly task: BackgroundTask }) {
       ) : null}
       {error === undefined ? null : (
         <p className="bg-task-error" role="alert">
-          {t('bgTasks.readFailed', { reason: error })}
+          {error}
         </p>
       )}
       {loaded === undefined ? (
@@ -382,8 +473,10 @@ export function TasksPanel({ sessionId }: { readonly sessionId: string | undefin
   const all = useTasks();
   const sessions = useSessions();
   const workspace = useSession(sessionId)?.workspace;
+  const [open, setOpen] = useState<string>();
+  const [showFinished, setShowFinished] = useState<boolean>();
   const groups = useMemo(() => {
-    const ofWorkspace = all.filter((task) => task.workspace === workspace);
+    const ofWorkspace = all.filter((task) => task.workspace === workspace && isBackgroundRun(task));
     const order: string[] = [];
     const bySession = new Map<string, BackgroundTask[]>();
     for (const task of ofWorkspace) {
@@ -399,90 +492,74 @@ export function TasksPanel({ sessionId }: { readonly sessionId: string | undefin
     order.sort((a, b) => Number(b === sessionId) - Number(a === sessionId));
     return order.map((id) => ({ id, tasks: bySession.get(id) ?? [] }));
   }, [all, workspace, sessionId]);
-  const active = groups.some((group) => group.tasks.some((task) => task.status === 'running'));
-  if (groups.length === 0) {
-    return (
-      <div className="bg-tasks-panel" data-testid="bg-tasks-panel">
-        <PanelEmpty icon={<TasksIcon />} title={t('bgTasks.workspaceEmpty')} />
-      </div>
-    );
-  }
+  const finished = groups
+    .flatMap((group) => group.tasks)
+    .filter((task) => runStatus(task) !== 'running');
+  const expanded = showFinished ?? finished.some((task) => task.taskId === open);
+  const active = groups.some((group) => group.tasks.some((task) => runStatus(task) === 'running'));
+  const toggleOutput = (id: string) => {
+    setOpen(open === id ? undefined : id);
+    if (!expanded) setShowFinished(undefined);
+  };
   return (
     <TaskTimes active={active}>
       <div className="bg-tasks-panel" data-testid="bg-tasks-panel">
-        {groups.map((group) => {
-          const title = sessions.find((s) => s.id === group.id)?.title ?? group.id;
-          return (
-            <section key={group.id} className="bg-task-group">
-              <h2 className="bg-task-group-title">{t('bgTasks.otherSession', { title })}</h2>
-              <SessionTaskList tasks={group.tasks} />
-            </section>
-          );
-        })}
-      </div>
-    </TaskTimes>
-  );
-}
-
-/** Keep finished output reachable while the active jobs remain the first rows in a group. */
-function SessionTaskList({ tasks }: { tasks: readonly BackgroundTask[] }) {
-  const t = useT();
-  const [open, setOpen] = useState<string>();
-  const [showFinished, setShowFinished] = useState<boolean>();
-  const running = tasks.filter((task) => task.status === 'running');
-  const finished = tasks.filter((task) => task.status !== 'running');
-  const expanded =
-    showFinished ?? (running.length === 0 || finished.some((task) => task.taskId === open));
-  const list = (items: readonly BackgroundTask[]) => (
-    <ul className="bg-task-list">
-      {items.map((task) => (
-        <li
-          key={task.taskId}
-          className="bg-task"
-          data-testid="bg-panel-task"
-          data-task={task.taskId}
-        >
-          <TaskSummary task={task} />
-          <div className="bg-task-actions">
-            <Button
-              size="small"
-              variant="ghost"
-              className="bg-task-disclosure"
-              aria-expanded={open === task.taskId}
-              onClick={() => {
-                setOpen(open === task.taskId ? undefined : task.taskId);
-              }}
-            >
-              <ChevronDownIcon />
-              {t(open === task.taskId ? 'bgTasks.hideOutput' : 'bgTasks.showOutput')}
-            </Button>
-            <StopButton task={task} />
-            <OpenTerminalButton task={task} />
-          </div>
-          {open === task.taskId ? <TaskOutput task={task} /> : null}
-        </li>
-      ))}
-    </ul>
-  );
-  return (
-    <>
-      {running.length > 0 && list(running)}
-      {finished.length > 0 && (
-        <div className="bg-task-history">
+        {finished.length > 0 && (
           <button
             type="button"
             className="bg-task-history-toggle"
             aria-expanded={expanded}
             onClick={() => {
               setShowFinished(!expanded);
+              if (expanded && finished.some((task) => task.taskId === open)) setOpen(undefined);
             }}
           >
-            <ChevronDownIcon />
-            {t('bgTasks.finishedGroup', { count: finished.length })}
+            <ChevronDownIcon size={12} />
+            <span className="bg-task-history-label">
+              {t('bgTasks.finishedGroup', { count: finished.length })}
+            </span>
           </button>
-          {expanded && list(finished)}
-        </div>
-      )}
-    </>
+        )}
+        {!active && !expanded && (
+          <PanelEmpty
+            icon={<LayersIcon />}
+            title={t(groups.length ? 'bgTasks.noRunning' : 'bgTasks.workspaceEmpty')}
+          />
+        )}
+        {groups.map((group) => {
+          const running = group.tasks.filter((task) => runStatus(task) === 'running');
+          const visible = expanded
+            ? [...running, ...group.tasks.filter((task) => runStatus(task) !== 'running')]
+            : running;
+          if (!visible.length) return null;
+          const title = revealBidi(sessions.find((s) => s.id === group.id)?.title ?? group.id);
+          return (
+            <section key={group.id} className="bg-task-group">
+              <h2 className="bg-task-group-head">
+                <LayersIcon />
+                <span className="bg-task-session" title={t('bgTasks.otherSession', { title })}>
+                  {title}
+                </span>
+                <TaskCount running={running.length} total={group.tasks.length} />
+              </h2>
+              <ul className="bg-task-list">
+                {visible.map((task) => (
+                  <TaskRow
+                    key={task.taskId}
+                    task={task}
+                    output={{
+                      expanded: open === task.taskId,
+                      toggle: () => {
+                        toggleOutput(task.taskId);
+                      },
+                    }}
+                  />
+                ))}
+              </ul>
+            </section>
+          );
+        })}
+      </div>
+    </TaskTimes>
   );
 }

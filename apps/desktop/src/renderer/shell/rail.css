@@ -365,17 +365,6 @@
   border-radius: var(--piarc-radius-pill);
   background: color-mix(in srgb, var(--piarc-workbench-ink) 10%, transparent);
 }
-/* Background tasks are rows in their card, not cards of their own. */
-:root[data-app] .workbench-rail .bg-task {
-  padding: var(--piarc-space-1) 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-:root[data-app] .workbench-rail .bg-task + .bg-task {
-  border-top: 1px solid var(--piarc-session-line);
-}
-
 @media (hover: none) {
   .rail-heading .rail-grip,
   .rail-heading .rail-actions > .icon-button,

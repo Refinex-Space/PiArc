@@ -7,7 +7,7 @@
           "id": "term-build",
           "name": "Bash",
           "input": {
-            "command": "printf 'built 中文\\nall done\\n'",
+            "command": "while [ ! -f finish.flag ]; do sleep 0.1; done; printf 'built 中文\\nall done\\n'",
             "terminal": true
           }
         }

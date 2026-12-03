@@ -7999,6 +7999,10 @@ export interface BackgroundTask {
  */
 export interface TerminalTask {
   /**
+   * Set when the agent's initial command finishes, even if the shell stays open.
+   */
+  commandEnd?: TerminalCommandEnd | null;
+  /**
    * Who opened it.
    */
   origin: TerminalOrigin;
@@ -8010,6 +8014,19 @@ export interface TerminalTask {
    * The terminal's handle for the client (`createTerminal`'s id) while it is open.
    */
   terminalId?: number | null;
+}
+/**
+ * Completion of the original agent command, independent of the interactive shell's exit.
+ */
+export interface TerminalCommandEnd {
+  /**
+   * Unix milliseconds when Core observed the command finish.
+   */
+  at: number;
+  /**
+   * The shell integration's exit code, when available.
+   */
+  exitCode?: number | null;
 }
 /**
  * Request for `exec/background/read`.

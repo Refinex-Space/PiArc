@@ -375,6 +375,11 @@ async fn the_model_reads_its_terminal_task_and_hears_when_the_command_ends() {
     // The command's exit code shows on the task, which runs on: the terminal stays open.
     assert_eq!(task["status"], "running");
     assert_eq!(task["exitCode"], 3);
+    let end = &task["terminal"]["commandEnd"];
+    assert_eq!(end["exitCode"], 3);
+    assert!(
+        end["at"].as_u64().expect("command ended") >= task["startedAt"].as_u64().expect("start")
+    );
     let read = f
         .call("s", "exec/background/read", json!({ "taskId": task_id }))
         .await

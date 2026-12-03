@@ -13,6 +13,7 @@ import { preloadSettings, SettingsLayer } from '../settings/SettingsLayer.js';
 import { useOnboarding } from '../onboarding/use-onboarding.js';
 import { AppStore } from '../store/app-store.js';
 import { StoreConnection } from '../store/connection.js';
+import { isBackgroundRun } from '../store/tasks.js';
 import { StoreContext, useHarnessOf, useSessionOf, useTasksOf } from '../store/hooks.js';
 import { createTranscriptServices } from '../transcript/services.js';
 import { Conversation } from './Conversation.js';
@@ -76,7 +77,8 @@ function usePanelContext(
   const pendingPlan = session?.approvals.some((r) => r.kind === 'plan');
   const tasks = useTasksOf(store);
   const backgroundTasks =
-    sessionId !== undefined && tasks.some((t) => t.ownerSessionId === sessionId);
+    sessionId !== undefined &&
+    tasks.some((t) => t.ownerSessionId === sessionId && isBackgroundRun(t));
   // The new-session view without a draft yet opens one for the tool asked for (ADR-0099).
   const openTool = sessionId === undefined ? home?.open : undefined;
   const prepare = sessionId === undefined ? home?.prepare : undefined;
