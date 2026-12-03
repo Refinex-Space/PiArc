@@ -1,3 +1,9 @@
+import { mediaTest, configureAccount, mediaFixtureEnv } from './media-generation-fixture.js';
+import {
+  openFolder as openMediaFolder,
+  makeWorkspace as makeMediaWorkspace,
+  startSession as startMediaSession,
+} from './sessions.js';
 import { chooseTool, layoutAction, splitTool } from './session-tools.js';
 // T43-A01: axe on every state of the accessibility state list (`a11y/states.ts`), light and
 // dark, with the real Core, Agent Host and mock provider. Journeys reach the states the way a
@@ -1270,6 +1276,37 @@ firstRun('the first-run guide: welcome and connect a model', async ({ page }) =>
   await page.getByTestId('onboarding-start').click();
   await expect(page.getByTestId('onboarding-card')).toBeVisible();
   await checkState(page, 'window:onboarding-connect');
+});
+
+mediaTest.describe('native generation', () => {
+  mediaTest.use({
+    kind: 'video',
+    appEnv: async ({ feed }, use) => use({ ...mediaFixtureEnv(feed), PIARC_TEST_GH: gh.program }),
+  });
+  mediaTest(
+    'authorized media progress and original player',
+    async ({ app, page, workspaces, feed }) => {
+      mediaTest.setTimeout(120000);
+      await page.evaluate(() => window.piarc.setPreference({ key: 'language', value: 'en' }));
+      await openMediaFolder(page, app, await makeMediaWorkspace(workspaces, 'a11y-media', {}));
+      await configureAccount(page);
+      await startMediaSession(page, 'Generate a short video.', null);
+      const approval = page.getByTestId('approval-card');
+      await expect(approval).toContainText('Runway');
+      await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
+      await approval.getByRole('button', { name: 'Allow once', exact: true }).click();
+      const card = page.getByTestId('media-generation');
+      await expect(card).toHaveAttribute('data-phase', 'generating', { timeout: 20000 });
+      expect(feed.submitted).toEqual(['/v1/text_to_video']);
+      await checkState(page, 'row:mediaGeneration', { include: '.media-generation' });
+      feed.release();
+      await expect(card).toHaveAttribute('data-phase', 'completed', { timeout: 20000 });
+      await expect
+        .poll(() => card.locator('video').evaluate((v) => (v as HTMLVideoElement).videoWidth))
+        .toBe(128);
+      await checkState(page, 'state:generated-media', { include: '.media-generation' });
+    },
+  );
 });
 
 test('every listed state was checked in this run', async () => {

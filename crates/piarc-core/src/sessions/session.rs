@@ -665,6 +665,15 @@ impl SessionActor {
             && let Some(turn) = notification.params.payload["turnId"].as_str()
             && self.active_turn.as_deref() == Some(turn)
         {
+            if let Some(attachments) = notification.params.payload["item"].get("attachments")
+                && let Err(e) = self
+                    .ctx
+                    .tool_io
+                    .remember_media_attachments(&self.id, turn, attachments)
+                    .await
+            {
+                tracing::warn!(reason=?e.data.kind,"could not register media references from delivered attachments");
+            }
             let (id, turn) = (self.id.clone(), turn.to_owned());
             if let Err(error) = self
                 .ctx

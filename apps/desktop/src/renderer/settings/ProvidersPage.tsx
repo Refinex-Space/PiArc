@@ -1,6 +1,7 @@
 import { useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AliasSection } from './AliasSection.js';
 import { ModelSettingsSection } from './ModelSettingsSection.js';
+import { MediaGenerationSection } from './MediaGenerationSection.js';
 import { WebSearchSection } from './WebSearchSection.js';
 import { useSignInDialog } from './SignInSection.js';
 import { ServiceChooser, type ServiceChoice } from './ServiceChooser.js';
@@ -290,6 +291,7 @@ export function ProvidersPage() {
           }}
         />
         <WebSearchSection settings={settings} />
+        <MediaGenerationSection />
         {choosing ? (
           <ServiceChooser
             settings={settings}

@@ -16,6 +16,7 @@ function render() {
   const bundled = buildSync({
     stdin: {
       contents: `
+        import { MEDIA_DESCRIPTIONS } from './agent-host/src/harness/prompts/tools.ts';
         import { assembleSystem } from './agent-host/src/harness/prompts/system.ts';
         import * as notice from './agent-host/src/harness/prompts/notices.ts';
         import { LEGACY_FILE_HISTORY, SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
@@ -41,6 +42,7 @@ function render() {
         const descriptions = CANONICAL_TOOLS.flatMap((tool) =>
           // T29: the conservative profile's own descriptions too.
           [...new Set([DEFAULT_PROFILE[tool].description, conservative[tool].description])]);
+        descriptions.push(...Object.values(MEDIA_DESCRIPTIONS));
         const todo = [{ content: '', status: 'pending' }];
         const notices = [notice.PLAN_ON,
           ...['default', 'acceptEdits', 'bypassPermissions', 'auto'].map(notice.planOff),

@@ -1,0 +1,92 @@
+{
+  "id": "native-media-lineage",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "image-original",
+          "name": "GenerateImage",
+          "input": {
+            "prompt": "A kitten."
+          }
+        }
+      ]
+    },
+    {
+      "text": "Image requested."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "image-edit",
+          "name": "EditImage",
+          "input": {
+            "prompt": "Blue background.",
+            "source": "{{result:image-original:\"generationId\":\"([^\"]+)\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Edit requested."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "video-original",
+          "name": "GenerateVideo",
+          "input": {
+            "prompt": "Let it walk.",
+            "source": "{{result:image-edit:\"generationId\":\"([^\"]+)\"}}",
+            "duration": 2,
+            "ratio": "720:1280"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Video requested."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "video-edit",
+          "name": "EditVideo",
+          "input": {
+            "prompt": "A warmer palette.",
+            "source": "{{result:video-original:\"generationId\":\"([^\"]+)\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Video edit requested."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "project-copy",
+          "name": "MediaArtifact",
+          "input": {
+            "action": "prepareCopy",
+            "generationId": "{{result:video-edit:\"generationId\":\"([^\"]+)\"}}"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "integrate-asset",
+          "name": "Bash",
+          "input": {
+            "command": "node install-media.mjs \"{{result:project-copy:\"sourcePath\":\"([^\"]+)\"}}\""
+          }
+        }
+      ]
+    },
+    {
+      "text": "The verified media file has been copied into the project."
+    }
+  ]
+}

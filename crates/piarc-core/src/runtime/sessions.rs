@@ -24,6 +24,21 @@ impl CoreRuntime {
         Ok(())
     }
 
+    /// Local media settings and session-scoped receipts.
+    ///
+    /// # Errors
+    /// Returns session or storage errors to the callback.
+    pub fn media_admin(
+        &self,
+        request: String,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(
+            done,
+            move |hub| async move { hub.media_admin(&request).await },
+        )
+    }
+
     /// Locally initiated desktop preferences, connection and app-picker requests.
     ///
     /// # Errors

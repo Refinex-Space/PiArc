@@ -9,6 +9,7 @@
 import type { Item } from '@piarc/protocol';
 
 import type { MessageId } from '../../shared/i18n/index.js';
+import { isMediaTool } from '../../shared/media-generation.js';
 import { ROW_KINDS, type RowKind } from '../../shared/row-kinds.js';
 import type { TranscriptRow } from '../store/transcript.js';
 import { OWN_ROW_TOOLS } from '../store/transcript.js';
@@ -52,9 +53,11 @@ export function rowKind(row: TranscriptRow): RowKind | undefined {
     case 'browser':
       return item.type;
     case 'dynamicToolCall':
+      if (isMediaTool(item.tool)) return 'mediaGeneration';
       if (OWN_ROW_TOOLS.has(item.tool)) return HOST_TOOL_KIND[item.tool] ?? 'group';
       return 'group';
     case 'mcpToolCall':
+      return item.media?.length ? 'mediaGeneration' : 'group';
     case 'webFetch':
       return 'group';
   }
@@ -128,8 +131,11 @@ function itemLabel(item: Item, t: Translate, members: readonly Item[], compact: 
         status,
       });
     case 'dynamicToolCall':
+      if (isMediaTool(item.tool)) return t('media.title');
       return hostToolLabel(item, t, members, compact);
     case 'mcpToolCall':
+      if (item.media?.length) return t('media.title');
+      return groupLabel(members.length > 0 ? members : [item], t, compact);
     case 'webFetch':
       return groupLabel(members.length > 0 ? members : [item], t, compact);
   }

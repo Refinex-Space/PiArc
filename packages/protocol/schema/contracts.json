@@ -1083,6 +1083,30 @@
     },
     {
       "kind": "request",
+      "method": "media/import",
+      "name": "media/import",
+      "schema": "MediaImportRequest"
+    },
+    {
+      "kind": "response",
+      "method": "media/import",
+      "name": "media/import/result",
+      "schema": "MediaImportResponse"
+    },
+    {
+      "kind": "request",
+      "method": "media/run",
+      "name": "media/run",
+      "schema": "MediaRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "media/run",
+      "name": "media/run/result",
+      "schema": "MediaRunResponse"
+    },
+    {
+      "kind": "request",
       "method": "computer/run",
       "name": "computer/run",
       "schema": "ComputerRunRequest"

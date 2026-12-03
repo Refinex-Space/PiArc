@@ -54,6 +54,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'workspacePreparation',
   'checkoutNodePreparation',
   'projectToolchains',
+  'mediaArtifacts',
   'hooks',
   'planMode',
   'todo',
@@ -841,6 +842,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
         projectToolchains: welcome.enabled.includes('projectToolchains'),
+        mediaArtifacts: welcome.enabled.includes('mediaArtifacts'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,

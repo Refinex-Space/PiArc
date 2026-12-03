@@ -1,0 +1,6 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "media/run",
+  "params": { "sessionId": "session-a", "toolCallId": "call-a", "tool": "Shell", "input": {} }
+}

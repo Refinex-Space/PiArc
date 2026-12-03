@@ -48,6 +48,7 @@ export interface RegistryOptions {
   readonly workspacePreparation?: boolean;
   readonly checkoutNodePreparation?: boolean;
   readonly projectToolchains?: boolean;
+  readonly mediaArtifacts?: boolean;
   readonly sinkFor: SessionSinkFactory;
   /**
    * Asks Core whether `cwd` is a trusted project (`askCoreTrust`); must resolve `false` on any

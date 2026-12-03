@@ -10,7 +10,9 @@ export type AnswerOutcome = 'applied' | 'cancelled' | 'handled';
  * through the main process's native confirmation; Core refuses it from the page alone.
  */
 export function sendAnswer(tool: string, answer: ApprovalAnswer): Promise<string> {
-  return (tool === 'EnvironmentChange' || tool === 'ComputerControl') &&
+  return (tool === 'EnvironmentChange' ||
+    tool === 'ComputerControl' ||
+    tool === 'MediaGeneration') &&
     answer.decision === 'allowOnce'
     ? window.piarc.confirmEnvironmentOperation(answer)
     : window.piarc.answerApproval(answer);

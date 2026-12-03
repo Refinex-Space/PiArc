@@ -144,10 +144,20 @@ impl Request {
         M: RequestMethod<Result = SessionRewound>,
     {
         let supervisor = self.host().await?;
-        let rewound = supervisor
+        self.tool_io.hide_branch_media(&self.id.0).await?;
+        let moved = supervisor
             .session_call_within::<M>(&self.id, params, MOVE_TIMEOUT)
             .await
-            .map_err(host_error)?;
+            .map_err(host_error);
+        let cwd = self
+            .tool_io
+            .scope(&self.id.0)
+            .ok_or_else(|| crate::sessions::session_not_found(&self.id.0))?;
+        let media = self
+            .tool_io
+            .reconcile_branch_media(&self.id.0, &self.id.0, cwd.root(), &supervisor)
+            .await;
+        let rewound = moved?;
         self.tool_io.invalidate_preparation(&self.id.0);
         self.tool_io.reset_file_states(&self.id.0);
         self.tool_io
@@ -155,6 +165,7 @@ impl Request {
             .await
             .map_err(|e| feature(&e))?;
         self.branch_changed().await;
+        media?;
         Ok(rewound)
     }
 

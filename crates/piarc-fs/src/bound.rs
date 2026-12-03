@@ -736,6 +736,34 @@ impl DirectoryBinding {
             .map_err(|e| Error::io(&self.path, e))
     }
 
+    /// Publish a completed content-addressed file inside this bound directory. An existing
+    /// digest is returned to the caller for verification and is never replaced.
+    ///
+    /// # Errors
+    /// The temporary file changed or exclusive publication failed.
+    pub fn publish_digest(&self, name: &str, identity: (u64, u64), digest: &str) -> Result<bool> {
+        use std::io::ErrorKind;
+        self.component(name)?;
+        if digest.len() != 64
+            || !digest
+                .bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
+            return Err(Error::io(&self.path, changed()));
+        }
+        let source = self.path.join(name);
+        let f = self.open_file(&source)?;
+        if Self::file_id(&f).map_err(|e| Error::io(&source, e))? != identity {
+            return Err(Error::io(&source, changed()));
+        }
+        drop(f);
+        match self.publish_new(self, name, digest) {
+            Ok(()) => Ok(true),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(false),
+            Err(e) => Err(Error::io(&source, e)),
+        }
+    }
+
     /// Publish one identified member by exclusive rename into an already-bound same-volume directory.
     ///
     /// # Errors

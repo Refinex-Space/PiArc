@@ -1,3 +1,4 @@
+import { mediaToolNames } from '../../shared/media-generation.js';
 // One session's conversation in the renderer (architecture sections 8.2–8.4): Core's session
 // notifications and history windows reduced into rows by one reducer, so the live stream and a
 // reopened session show the same rows (T19). Every row has its own subscribers: a streaming
@@ -197,6 +198,7 @@ const GROUPED_TYPES = new Set([
 /** Host tools with rows of their own (T26): the task card, the plan card, the answered
  * questions and the next steps. */
 export const OWN_ROW_TOOLS: ReadonlySet<string> = new Set([
+  ...mediaToolNames,
   'TodoWrite',
   'ExitPlanMode',
   'AskUserQuestion',
@@ -242,6 +244,7 @@ function keepFinishedRun(previous: Item, next: Item): Item {
 export function isGrouped(item: Item): boolean {
   return (
     GROUPED_TYPES.has(item.type) &&
+    !(item.type === 'mcpToolCall' && item.media?.length) &&
     !(item.type === 'dynamicToolCall' && OWN_ROW_TOOLS.has(item.tool))
   );
 }

@@ -89,6 +89,7 @@ const PIARC_API_SNAPSHOT = [
   'mcpReconnect',
   'mcpSetEnabled',
   'mcpStatus',
+  'mediaAdmin',
   'memoryEdit',
   'memoryView',
   'notifyAttention',

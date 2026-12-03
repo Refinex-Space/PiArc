@@ -207,6 +207,9 @@ pub enum Item {
         server: String,
         /// The tool's name on the server.
         server_tool: String,
+        /// Session-owned, validated passive media from the authorized MCP result.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        media: Vec<crate::media::McpMediaRef>,
         /// The text the tool returned, in `item/completed`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output: Option<String>,

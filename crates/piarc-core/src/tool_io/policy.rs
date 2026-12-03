@@ -404,6 +404,27 @@ impl ToolIo {
                 .is_none();
         to_value(&PolicyToolsResult {
             denied,
+            media_tools: if settings.trust().is_trusted()
+                && s.subagent.is_none()
+                && lock(&s.policy).mode() != PermissionMode::Plan
+            {
+                let mut offered = self.offered_media_tools().await?;
+                if !offered.is_empty()
+                    || media_history_available(&services.storage, &p.session_id).await?
+                {
+                    offered.push("MediaArtifact".into());
+                }
+                offered
+                    .into_iter()
+                    .filter(|t| {
+                        rules
+                            .whole_tool(piarc_policy::rules::Behavior::Deny, t)
+                            .is_none()
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
             environment_available,
             selected_environment: selection
                 .filter(|_| s.subagent.is_none())
@@ -1149,3 +1170,15 @@ impl ToolIo {
 }
 #[cfg(test)]
 mod tests;
+
+async fn media_history_available(
+    storage: &crate::storage::Storage,
+    id: &str,
+) -> Result<bool, ErrorObject> {
+    let id = id.to_owned();
+    storage
+        .run(move |s| s.has_session_media(&id))
+        .await
+        .map_err(|e| e.to_error_object())?
+        .map_err(|e| e.to_error_object())
+}

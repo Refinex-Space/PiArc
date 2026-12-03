@@ -491,6 +491,7 @@ pub fn report(inputs: &Inputs<'_>, keep: &dyn Fn(&UsageSession) -> bool) -> Usag
         })
         .collect();
     UsageReport {
+        media: None,
         tokens: total.tokens.clone(),
         cost: total.cost(),
         partial: total.unpriced,

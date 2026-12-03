@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
-| M3 | 47 | 47 | 0 | 0 |
+| M3 | 49 | 49 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
 | M5 | 31 | 31 | 0 | 0 |
 
@@ -166,6 +166,8 @@
 | CAP-MCP-SUBAGENT-001 | 子 agent 定义的 `mcpServers`：按名称引用的 server 复用连接池，内联 server 只在该子 agent 运行期间连接 | FR-HN-04、FR-EX-03、ARCH-6.4、ARCH-6.8 | T36 | `mcp-subagent-servers`<br>`mcp-subagent-untrusted` | 已实现 |
 | CAP-MCP-TRANSPORT-001 | MCP 的 stdio 与 Streamable HTTP 传输 | FR-EX-03、ARCH-6.8 | T36 | `mcp-http-oauth`<br>`mcp-pool-shared` | 已实现 |
 | CAP-MCP-TRUST-001 | 未信任项目的 MCP server（`.mcp.json`、`.piarc/` 设置、项目级子 agent 的内联定义）不连接、不启动进程 | FR-EX-03、ARCH-6.8、ARCH-10.2 | T36 | `mcp-subagent-untrusted`<br>`mcp-untrusted-project` | 已实现 |
+| CAP-MEDIA-ARTIFACT-001 | 经授权的 MCP 图片与嵌入视频导入会话 | FR-EX-03、ARCH-6.8 | NativeMedia | `media-mcp-artifacts`<br>`media-sent-attachment` | 已实现 |
+| CAP-MEDIA-ROUTING-001 | 原生媒体工具按独立账户与权限提供 | FR-MD-07、ARCH-6.8 | NativeMedia | `media-unconfigured` | 已实现 |
 | CAP-MODEL-ALIAS-001 | 模型别名表供子 agent 与 skills 引用 | FR-MD-05 | T31 | `model-default-setting`<br>`subagent-degrade`<br>`subagent-explore-fast`<br>`subagent-model-aliases` | 已实现 |
 | CAP-MODEL-DEGRADE-001 | 按模型能力降级（例如不支持图片输入时的处理） | ARCH-6.13 | T31 | `subagent-degrade` | 已实现 |
 | CAP-MONITOR-PERM-001 | Monitor 的命令受 Bash 规则、Bash 分析与 Bash matcher 的 PreToolUse hooks 约束，Manual 模式下需要审批 | FR-TL-04、FR-PM-03、ARCH-6.2、ARCH-6.3 | T32 | `monitor-hooks-bash-matcher`<br>`monitor-permissions` | 已实现 |

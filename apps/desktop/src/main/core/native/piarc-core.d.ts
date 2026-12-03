@@ -2,6 +2,8 @@
 
 /** PiArc Core, loaded once in the Electron main process (ADR-0014). */
 export declare class CoreRuntime {
+  /** User media settings and session-scoped generation receipts. */
+  mediaAdmin(requestJson: string): Promise<string>;
   /** Main-window computer settings and local catalog. Never accepts a native input command. */
   computerAdmin(requestJson: string): Promise<string>;
   /** Installs the main-process route resolver. Guest pages cannot call this export. */

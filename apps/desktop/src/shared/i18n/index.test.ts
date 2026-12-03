@@ -59,6 +59,7 @@ describe('i18n', () => {
         // Every placeholder gets a value, so a malformed message or a missing one fails here.
         expect(() =>
           translator.t(id, {
+            reserved: 12,
             title: 't',
             plan: '# Plan\n\n1. Run the tests',
             summary: 'npm test',

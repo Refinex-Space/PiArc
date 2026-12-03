@@ -665,6 +665,9 @@ pub struct PolicyToolsResult {
     /// A paired desktop is available to this trusted local main session.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub computer_available: bool,
+    /// Media operations enabled by local user configuration and workspace policy.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub media_tools: Vec<String>,
 }
 
 crate::method::request!(

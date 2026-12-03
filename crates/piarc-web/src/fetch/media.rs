@@ -219,9 +219,196 @@ fn valid_range(value: &str, requested: Option<(u64, u64)>, size: usize) -> bool 
         && end.checked_sub(start).and_then(|n| n.checked_add(1)) == Some(size as u64)
 }
 
+/// One checked, credential-free result download. The file is a fresh private staging handle.
+pub struct MediaDownload<'a> {
+    pub url: &'a str,
+    pub kind: MediaKind,
+    pub max_bytes: u64,
+    pub proxy: Option<&'a str>,
+    pub cancel: &'a CancellationToken,
+}
+/// Verified transfer length, response type and SHA-256 of exactly the bytes written.
+pub struct DownloadedMedia {
+    pub size: u64,
+    pub mime: String,
+    pub digest: [u8; 32],
+}
+impl Fetcher {
+    /// Stream one complete generated original, checking every HTTPS hop even behind a proxy.
+    pub async fn download_media(
+        &self,
+        job: MediaDownload<'_>,
+        file: &mut tokio::fs::File,
+        mut progress: impl FnMut(u64, Option<u64>),
+    ) -> Result<DownloadedMedia, FetchError> {
+        let run = async {
+            let mut url = parse_target(job.url)?;
+            for _ in 0..=self.limits.max_redirects {
+                if url.scheme() != "https" {
+                    return Err(FetchError::InvalidUrl("result requires HTTPS".into()));
+                }
+                let tcp = self.connect(&url, Reach::Public, job.proxy).await?;
+                let tls = self.connector.target_tls(&url, tcp).await.map_err(|_| {
+                    FetchError::Tls("result server certificate or handshake failed".into())
+                })?;
+                let (mut sender, connection) =
+                    hyper::client::conn::http1::handshake(TokioIo::new(tls))
+                        .await
+                        .map_err(|_| FetchError::Http("result server handshake failed".into()))?;
+                tokio::spawn(connection);
+                let req = Request::builder()
+                    .method("GET")
+                    .uri(&url[url::Position::BeforePath..url::Position::AfterQuery])
+                    .header(HOST, host_header(&url))
+                    .header(ACCEPT_ENCODING, "identity")
+                    .header(CONNECTION, "close")
+                    .body(Full::new(Bytes::new()))
+                    .map_err(|_| FetchError::InvalidUrl("invalid media URL".into()))?;
+                let response = sender
+                    .send_request(req)
+                    .await
+                    .map_err(|_| FetchError::Http("result request failed".into()))?;
+                if response.status().is_redirection() {
+                    let next = response
+                        .headers()
+                        .get(LOCATION)
+                        .and_then(|h| h.to_str().ok())
+                        .and_then(|s| url.join(s).ok())
+                        .ok_or_else(|| FetchError::InvalidUrl("invalid media redirect".into()))?;
+                    url = parse_target(next.as_str())?;
+                    continue;
+                }
+                return write_download(response, &job, file, &mut progress).await;
+            }
+            Err(FetchError::TooManyRedirects(self.limits.max_redirects))
+        };
+        let limit = Duration::from_secs(300);
+        tokio::select! {()=job.cancel.cancelled()=>Err(FetchError::Cancelled),r=tokio::time::timeout(limit,run)=>r.unwrap_or(Err(FetchError::Timeout(limit)))}
+    }
+}
+
+async fn write_download(
+    response: http::Response<hyper::body::Incoming>,
+    job: &MediaDownload<'_>,
+    file: &mut tokio::fs::File,
+    progress: &mut impl FnMut(u64, Option<u64>),
+) -> Result<DownloadedMedia, FetchError> {
+    use sha2::{Digest, Sha256};
+    use tokio::io::AsyncWriteExt;
+    let (mime, total) = download_headers(&response, job)?;
+    let mut size = 0u64;
+    let mut hash = Sha256::new();
+    let mut body = response.into_body();
+    let mut last = std::time::Instant::now();
+    progress(0, total);
+    while let Some(frame) = body.frame().await {
+        let frame = frame.map_err(|_| FetchError::Http("incomplete result".into()))?;
+        if let Ok(data) = frame.into_data() {
+            size += data.len() as u64;
+            if size > job.max_bytes || total.is_some_and(|n| size > n) {
+                return Err(FetchError::Http("result exceeds limit".into()));
+            }
+            file.write_all(&data)
+                .await
+                .map_err(|_| FetchError::Http("cannot write result".into()))?;
+            hash.update(&data);
+            if last.elapsed() >= Duration::from_millis(400) {
+                progress(size, total);
+                last = std::time::Instant::now();
+            }
+        }
+    }
+    if size == 0 || total.is_some_and(|n| n != size) {
+        return Err(FetchError::Http("incomplete result".into()));
+    }
+    Ok(DownloadedMedia {
+        size,
+        mime,
+        digest: hash.finalize().into(),
+    })
+}
+
+fn download_headers(
+    response: &http::Response<hyper::body::Incoming>,
+    job: &MediaDownload<'_>,
+) -> Result<(String, Option<u64>), FetchError> {
+    if response.status() != StatusCode::OK {
+        return Err(FetchError::Http(format!(
+            "result HTTP {}",
+            response.status().as_u16()
+        )));
+    }
+    let header = |name| {
+        response
+            .headers()
+            .get(name)
+            .and_then(|h: &http::HeaderValue| h.to_str().ok())
+    };
+    if header(CONTENT_ENCODING).is_some_and(|s| !s.eq_ignore_ascii_case("identity")) {
+        return Err(FetchError::UnsupportedEncoding(
+            "media content encoding".into(),
+        ));
+    }
+    let mime = header(CONTENT_TYPE)
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
+    if !job.kind.accepts(&mime)
+        || !matches!(
+            mime.as_str(),
+            "image/jpeg"
+                | "image/png"
+                | "image/webp"
+                | "video/mp4"
+                | "audio/mpeg"
+                | "audio/wav"
+                | "audio/x-wav"
+        )
+    {
+        return Err(FetchError::UnsupportedContent(
+            "unexpected result MIME".into(),
+        ));
+    }
+    let total = header(http::header::CONTENT_LENGTH)
+        .map(str::parse::<u64>)
+        .transpose()
+        .map_err(|_| FetchError::Http("invalid result length".into()))?;
+    if total.is_some_and(|n| n == 0 || n > job.max_bytes) {
+        return Err(FetchError::Http("result exceeds limit".into()));
+    }
+    Ok((mime, total))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every hop of an isolated result download goes through connect, including redirects.
+    #[tokio::test]
+    async fn fixture_destinations_are_rejected_before_dns_or_tcp() {
+        struct NoDns;
+        impl Resolve for NoDns {
+            fn resolve<'a>(
+                &'a self,
+                _: &'a str,
+                _: u16,
+            ) -> Pin<Box<dyn Future<Output = std::io::Result<Vec<std::net::IpAddr>>> + Send + 'a>>
+            {
+                panic!("an isolated transfer attempted external resolution")
+            }
+        }
+        let mut fetcher =
+            Fetcher::fixture(include_bytes!("../../tests/fixtures/tls/ca.test.crt")).unwrap();
+        fetcher.connector.resolver = Arc::new(NoDns);
+        let url = Url::parse("https://external-fixture.invalid/example").unwrap();
+        assert!(matches!(
+            fetcher.connect(&url, Reach::Public, None).await,
+            Err(FetchError::InvalidUrl(_))
+        ));
+    }
 
     #[test]
     fn commons_original_photos_use_the_published_display_size() {

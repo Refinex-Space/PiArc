@@ -1,3 +1,4 @@
+import type { MediaAdmin } from './media-generation.js';
 // The IPC contract between the preload script and the main process: channel names and the
 // shape of `window.piarc`. Every channel is registered in the main process through
 // `registerHandler` (src/main/ipc/register.ts), which checks the sender's origin first.
@@ -179,6 +180,7 @@ export const IPC_CHANNELS = {
   marketDetail: 'piarc:market.detail',
   marketRefresh: 'piarc:market.refresh',
   marketInstall: 'piarc:market.install',
+  mediaAdmin: 'piarc:media.admin',
   computerAdmin: 'piarc:computer.admin',
   updateStatus: 'piarc:updates.status',
   updateCheck: 'piarc:updates.check',
@@ -1291,6 +1293,7 @@ export interface PiarcApi {
    * In-app updates (ADR-0111) as `UpdateStatus` JSON; changes and download progress arrive on
    * `core/updates`.
    */
+  mediaAdmin(request: MediaAdmin): Promise<string>;
   computerAdmin(request: ComputerAdmin): Promise<string>;
   updateStatus(): Promise<string>;
   /** Reads the latest release through the user's proxy; answers `UpdateStatus` JSON. */

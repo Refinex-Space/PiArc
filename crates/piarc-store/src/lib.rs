@@ -38,6 +38,7 @@ pub mod index;
 pub mod jsonl;
 pub mod market;
 mod mcp;
+pub mod media_jobs;
 mod memory_imports;
 pub mod migrate;
 mod packages;

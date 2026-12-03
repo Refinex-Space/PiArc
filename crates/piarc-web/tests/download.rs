@@ -312,3 +312,56 @@ async fn a_proxy_refusal_is_reported() {
     );
     assert_eq!(result.unwrap_err().code(), "proxy");
 }
+
+#[tokio::test]
+async fn generated_original_streams_past_the_preview_limit_without_a_second_request() {
+    use piarc_web::{Fetcher, MediaDownload, MediaKind};
+    let mut bytes = include_bytes!("../../../tests/scenarios/fixtures/media/motion.mp4").to_vec();
+    let padding = 12 * 1024 * 1024_u32;
+    bytes.extend_from_slice(&padding.to_be_bytes());
+    bytes.extend_from_slice(b"free");
+    bytes.resize(bytes.len() + padding as usize - 8, 0);
+    let expected = sha256(&bytes);
+    let size = bytes.len() as u64;
+    let server=serve(Box::new(move|_,_|{
+        let mut response=format!("HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {size}\r\nConnection: close\r\n\r\n").into_bytes();
+        response.extend_from_slice(&bytes);Some(response)
+    })).await;
+    let fetcher = Fetcher::with_parts(
+        Default::default(),
+        Allowlist::new(&["127.0.0.1".into()]).unwrap(),
+        Names::loopback(&["models.test"]),
+        tls(),
+    );
+    let dir = Dir::new("generated-original");
+    let path = dir.0.join("clip.mp4");
+    let mut file = tokio::fs::File::create(&path).await.unwrap();
+    let url = format!("https://models.test:{}/clip", server.port);
+    let mut observed = Vec::new();
+    let start = std::time::Instant::now();
+    let result = fetcher
+        .download_media(
+            MediaDownload {
+                url: &url,
+                kind: MediaKind::Video,
+                max_bytes: size,
+                proxy: None,
+                cancel: &CancellationToken::new(),
+            },
+            &mut file,
+            |n, t| observed.push((n, t)),
+        )
+        .await
+        .unwrap();
+    file.sync_all().await.unwrap();
+    drop(file);
+    assert_eq!(result.size, size);
+    assert_eq!(result.mime, "video/mp4");
+    assert_eq!(observed.first(), Some(&(0, Some(size))));
+    assert_eq!(sha256(&std::fs::read(path).unwrap()), expected);
+    assert_eq!(server.seen.lock().unwrap().len(), 1);
+    println!(
+        "Local HTTPS media transfer: {size} bytes, {} ms",
+        start.elapsed().as_millis()
+    );
+}

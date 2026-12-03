@@ -25,6 +25,7 @@ import { registerEventHandlers } from './core/event-ipc.js';
 import { hasTestingExports } from './core/load.js';
 import { EventRouter } from './core/router.js';
 import { registerTerminalHandlers, TerminalOwners } from './core/terminal-ipc.js';
+import { registerMediaGeneration } from './core/media-generation.js';
 import { registerComputerHandlers } from './core/computer-ipc.js';
 import { registerPermissionHandlers } from './core/permissions-ipc.js';
 import { registerSandboxHandlers } from './core/sandbox-ipc.js';
@@ -572,6 +573,14 @@ function start(dirs: DataDirs): void {
       },
     );
     const terminalOwners = new TerminalOwners(core.runtime);
+    registerMediaGeneration(
+      registerHandler,
+      core.runtime,
+      dirs.data,
+      () => appShell.t(),
+      (id) => appShell.mainWindows().some((w) => w.webContents.id === id),
+      (id) => terminalOwners.hasRecentInput(id),
+    );
     registerComputerHandlers(
       registerHandler,
       core.runtime,

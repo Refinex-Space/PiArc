@@ -467,6 +467,17 @@ export function UsagePage() {
               <ModelTable models={report.models} onChanged={load} />
             )}
           </SettingsSection>
+          {report.media && (
+            <SettingsSection title={t('media.title')}>
+              <p>
+                {t('media.usageTotal', {
+                  count: report.media.attempts,
+                  actual: report.media.reportedCredits,
+                  reserved: report.media.unconfirmedCredits,
+                })}
+              </p>
+            </SettingsSection>
+          )}
           <SettingsSection title={t('usage.sessions')}>
             {report.sessions.length === 0 ? (
               <p className="settings-row-note">{t('usage.empty')}</p>

@@ -1,0 +1,24 @@
+id: media-unconfigured
+description: THR-04. Both image and video prompts reach the ordinary text endpoint; absent a separate media authorization the gate offers no paid tool and the model receives the configuration guidance.
+capabilities: [CAP-MEDIA-ROUTING-001]
+workspace: { trusted: true }
+providers:
+  main:
+    wire: openai
+    steps:
+      - text: Configure a media service in Settings.
+      - text: Configure a video service in Settings.
+actions:
+  - prompt: { text: '画一只可爱的猫咪。', turn: image }
+  - wait: { method: turn/completed, turn: image }
+  - prompt: { text: '生成一段 5 秒的视频，一只可爱的猫咪在阳光下慢慢走动。', turn: video }
+expect:
+  request_counts: { main: 2 }
+  requests:
+    - {
+        index: 0,
+        contains: [Settings > Providers],
+        tools_include: [Read],
+        tools_exclude: [GenerateImage, EditImage, GenerateVideo, EditVideo, GenerateSpeech],
+      }
+    - { index: 1, contains: ['生成一段 5 秒的视频'], tools_exclude: [GenerateVideo] }

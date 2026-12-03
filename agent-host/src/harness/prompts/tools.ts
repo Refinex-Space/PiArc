@@ -129,3 +129,18 @@ export const TOOL_GUIDANCE = {
   },
   Memory: MEMORY_GUIDANCE,
 } satisfies Record<CanonicalTool, Pick<ToolPresentation, 'snippet' | 'guidelines'>>;
+
+export const MEDIA_DESCRIPTIONS = {
+  MediaArtifact:
+    'List accessible results and sent image attachments, inspect an existing session generation ID, or prepare a verified scratch copy after completion for a requested project integration. Use the ordinary authorized file or shell tools for the destination. Poll sparingly; never submit a second paid task to check a result.',
+  GenerateSpeech:
+    'Generate an audio narration of the exact supplied text using a preset voice. Up to 1000 UTF-16 units per request. Send only the requested narration.',
+  GenerateImage:
+    'Create an actual image with the configured media provider. Allowed sizes are 720:720, 1280:720, and 720:1280. The result has a generation ID.',
+  EditImage:
+    'Create a new image from an existing image generation ID and the requested changes. The original is preserved.',
+  GenerateVideo:
+    'Generate a real 2–10 second video from text or animate a source image generation ID. Set ratio to 1280:720 or 720:1280.',
+  EditVideo:
+    'Apply a visual edit to an existing short video generation ID. Return a new media task.',
+};

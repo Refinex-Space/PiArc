@@ -3,6 +3,8 @@
 // (I50: an error boundary per row).
 import { Component, memo, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
 
+import { MediaGeneration } from './MediaGeneration.js';
+import { isMediaTool } from '../../../shared/media-generation.js';
 import type { PermissionMode } from '@piarc/protocol';
 import { useDetail } from '../detail.js';
 import { useT } from '../../app/app-context.js';
@@ -188,7 +190,40 @@ const RowContent = memo(function RowContent({ id }: { readonly id: string }) {
       return <WebSearchCard id={id} item={item} />;
     case 'browser':
       return <BrowserCard id={id} item={item} />;
+    case 'mcpToolCall':
+      if (item.media?.length)
+        return (
+          <div className="row row-generated-media">
+            {item.media.map((a) => (
+              <MediaGeneration
+                embedded
+                key={a.id}
+                tool={
+                  a.kind === 'video'
+                    ? 'GenerateVideo'
+                    : a.kind === 'audio'
+                      ? 'GenerateSpeech'
+                      : 'GenerateImage'
+                }
+                call={item.itemId + '#media-' + String(a.index)}
+                turn={row.turnId}
+                status={item.status}
+              />
+            ))}
+          </div>
+        );
+      return <ToolGroupRow id={id} members={[id]} />;
     case 'dynamicToolCall':
+      if (isMediaTool(item.tool))
+        return (
+          <MediaGeneration
+            tool={item.tool}
+            call={item.itemId}
+            turn={row.turnId}
+            status={item.status}
+            requestedRatio={item.arguments.ratio}
+          />
+        );
       if (OWN_ROW_TOOLS.has(item.tool)) return <HostToolRow id={id} item={item} />;
       return <ToolGroupRow id={id} members={[id]} />;
     default:

@@ -77,6 +77,7 @@ pub mod input;
 pub mod jsonrpc;
 pub mod market;
 pub mod mcp;
+pub mod media;
 pub mod memory;
 pub mod method;
 pub mod models;

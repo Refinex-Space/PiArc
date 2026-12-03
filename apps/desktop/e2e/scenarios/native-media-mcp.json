@@ -1,0 +1,7 @@
+{
+  "id": "native-media-mcp",
+  "steps": [
+    { "tool_calls": [{ "id": "import-media", "name": "mcp__media__media", "input": {} }] },
+    { "text": "The two session media originals are ready." }
+  ]
+}

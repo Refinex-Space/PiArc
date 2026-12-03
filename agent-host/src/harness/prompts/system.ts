@@ -20,7 +20,10 @@ export function sourced(file: MemoryFile): string {
 }
 
 function toolGuidance(active: readonly string[], profile: ToolProfile | undefined): string {
-  const rows = ['Use the tools available in this session and respect their access decisions.'];
+  const rows = [
+    'Use the tools available in this session and respect their access decisions.',
+    'For requested AI images, video clips, narration or edits, select an authorized media tool. If none is available, explain how to configure media generation in Settings > Providers. Text art, storyboards and code are separate deliverables. Report a remote receipt as pending until the artifact is ready. Keep the generation ID for follow-up edits.',
+  ];
   const names = new Map(CANONICAL_TOOLS.map((key) => [key as string, profile?.[key].name ?? key]));
   const renamed = (line: string): string =>
     line.replace(

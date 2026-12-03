@@ -14,6 +14,18 @@ type ResolveRoute = ThreadsafeFunction<String, Promise<Vec<String>>, String, Sta
 
 #[napi]
 impl CoreRuntime {
+    /// User media settings and session-scoped generation receipts.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn media_admin<'env>(
+        &self,
+        env: &'env Env,
+        request_json: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.mediaAdmin", |core, done| {
+            core.media_admin(request_json, done)
+        })
+    }
+
     /// Main-window computer settings and local catalog. Never accepts a native input command.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
     pub fn computer_admin<'env>(

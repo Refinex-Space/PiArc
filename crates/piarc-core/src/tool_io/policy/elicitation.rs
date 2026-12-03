@@ -268,6 +268,29 @@ fn hook_fields(p: &McpElicitParams) -> Result<Map<String, Value>, ErrorObject> {
     Ok(fields)
 }
 
+impl ToolIo {
+    pub(in crate::tool_io) fn require_mcp_owner(
+        &self,
+        id: &str,
+        call: &str,
+        server: &str,
+        tool: &str,
+        peer: &Peer,
+    ) -> Result<(), ErrorObject> {
+        let session = self.session(id)?;
+        if piarc_config::mcp::valid_name(server)
+            && lock(&session.policy)
+                .grants
+                .get(call)
+                .is_some_and(|g| owns_tool(g, server, tool, peer))
+        {
+            Ok(())
+        } else {
+            Err(denied("MCP media belongs to a different call."))
+        }
+    }
+}
+
 fn begin_interaction(
     s: &SessionIo,
     p: &McpElicitParams,

@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 2,
+  "method": "media/import",
+  "params": {
+    "sessionId": "s",
+    "toolCallId": "c",
+    "server": "media",
+    "serverTool": "render",
+    "step": { "op": "seal" }
+  }
+}

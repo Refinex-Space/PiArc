@@ -18,6 +18,27 @@ use url::Url;
 /// Largest image import or embedded image preview.
 pub const MAX_IMAGE_BYTES: usize = 8 * 1024 * 1024;
 
+/// Fully validate a generated raster image within the same decoder budgets as imported images.
+///
+/// # Errors
+/// Returns an error for oversized, unreadable, or non-raster content.
+pub fn generated_image(bytes: &[u8]) -> Result<(&'static str, u32, u32)> {
+    let kind = validation::inspect(bytes)?;
+    if !matches!(kind.mime, "image/png" | "image/jpeg" | "image/webp") {
+        return Err(Error::InvalidRequest {
+            message: "Unsupported generated image format".into(),
+        });
+    }
+    let (w, h) = image::ImageReader::new(std::io::Cursor::new(bytes))
+        .with_guessed_format()
+        .ok()
+        .and_then(|r| r.into_dimensions().ok())
+        .ok_or_else(|| Error::InvalidRequest {
+            message: "Invalid raster dimensions".into(),
+        })?;
+    Ok((kind.mime, w, h))
+}
+
 /// Preferences are read only from the user's own file. The directory identity belongs to
 /// the trusted native picker, so the renderer can choose its mode but cannot supply a grant.
 #[derive(Debug, Clone, Default, Deserialize, Serialize)]

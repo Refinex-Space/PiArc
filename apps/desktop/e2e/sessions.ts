@@ -166,10 +166,10 @@ export async function optimisticSeen(page: Page): Promise<{ appeared: number; te
 export async function startSession(
   page: Page,
   text: string,
-  scenario: string,
+  scenario: string | null,
   trust: 'trust' | 'deny' | 'none' = 'trust',
 ): Promise<string> {
-  const message = `${text} [[piarc-scenario:${scenario}]]`;
+  const message = scenario === null ? text : `${text} [[piarc-scenario:${scenario}]]`;
   await page.getByTestId('home-input').fill(message);
   await page.getByTestId('home-start').click();
   if (trust !== 'none') {

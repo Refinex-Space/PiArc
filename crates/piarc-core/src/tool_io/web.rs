@@ -17,6 +17,8 @@ use super::{ToolIo, lock, policy, to_value};
 /// The limits and allowlist of `web/fetch`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WebConfig {
+    /// Local provider fixture supplied by the test host, never loaded from project settings.
+    pub media_fixture: Option<(String, Vec<u8>)>,
     pub limits: FetchLimits,
     /// Synthetic HTTPS origin and CA for development tests. Product metadata stays locked.
     pub toolchain_fixture: Option<(String, Vec<u8>)>,

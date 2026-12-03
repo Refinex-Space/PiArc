@@ -193,6 +193,12 @@ export function deliveryQuery(
   args: Record<string, unknown> | undefined,
   turnId?: string,
 ): Omit<PolicyRecoverParams, 'sessionId'> {
+  if (
+    turnId &&
+    ['GenerateImage', 'EditImage', 'GenerateVideo', 'EditVideo', 'GenerateSpeech'].includes(tool)
+  ) {
+    return { toolCallId, turnId };
+  }
   const kind =
     tool === 'Browser'
       ? 'browser'

@@ -47,6 +47,7 @@ mod memory;
 mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
+mod media;
 pub(crate) mod policy;
 pub(crate) mod preparation;
 mod recovery;
@@ -282,6 +283,10 @@ pub struct SandboxSettings {
 /// Answers `fs/*` and `exec/*` for the registered sessions. Cheap to clone.
 #[derive(Clone)]
 pub struct ToolIo {
+    media_test_client: Arc<std::sync::OnceLock<Result<Arc<piarc_web::Fetcher>, ErrorObject>>>,
+    media_imports: Arc<Mutex<HashMap<String, media::import::Stage>>>,
+    media_wake: Arc<tokio::sync::Notify>,
+    media_config_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) computer: Arc<crate::computer::Desktop>,
     verification_binaries: verification::node::BinaryCache,
     preparations: Arc<Mutex<HashMap<String, preparation::Live>>>,
@@ -339,6 +344,10 @@ impl ToolIo {
             notices.clone(),
         );
         Self {
+            media_test_client: Arc::default(),
+            media_imports: Arc::default(),
+            media_wake: Arc::default(),
+            media_config_lock: Arc::default(),
             verification_binaries: Default::default(),
             preparations: Arc::default(),
             sessions: Arc::default(),
@@ -423,6 +432,8 @@ impl ToolIo {
                     | "mcp/cancelElicitation"
                     | "context/settings"
                     | "web/fetch"
+                    | "media/import"
+                    | "media/run"
                     | "computer/run"
                     | "browser/run"
                     | "web/search"
@@ -936,6 +947,8 @@ impl ToolIo {
             "mcp/elicit" => return self.elicit(parse(method, params)?, peer).await,
             "ui/ask" => return self.ask(parse(method, params)?, peer).await,
             "web/fetch" => return self.web_fetch(parse(method, params)?, peer).await,
+            "media/import" => return self.import_media(parse(method, params)?, peer).await,
+            "media/run" => return self.media_run(parse(method, params)?, peer).await,
             "computer/run" => return self.computer_run(Value::Object(params), peer, None).await,
             "browser/run" => return self.browser_run(parse(method, params)?, peer).await,
             "web/search" => return self.web_search(parse(method, params)?, peer).await,

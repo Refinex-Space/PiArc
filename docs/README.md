@@ -18,3 +18,5 @@ PiArc 的设计与决策文档都在这里。动手写代码前先读架构设�
 - 设计文档用中文；代码、命令、配置、标识符保持原文。
 - 架构设计与其他文档冲突时，以架构设计和已接受的 ADR 为准；发现冲突就提 ADR 修正。
 - 改动架构基线的流程：提 ADR → 通过 → 修改 `architecture/ARCHITECTURE.md` 并递增版本号 → 再改代码。
+
+[原生图像、视频与语音生成](product/media-generation.md) · [能力调查与验证证据](research/native-media-generation.md)

@@ -1,3 +1,4 @@
+import type { mcpMediaWriter } from '../runtime/mcp-media.js';
 // One session's view of the workspace MCP pool (T36): PiArc's MCP extension, which replaces
 // Pi's built-in one (SDK sessions load no built-in extension; PiArc adds this one instead, so
 // neither Pi's MCP extension nor codemode is loaded). It
@@ -68,6 +69,7 @@ export interface McpSessionOptions {
   readonly log: (line: string) => void;
   /** A subagent definition's inline servers, for this session only. */
   readonly inline?: readonly McpServerDefinition[];
+  readonly importMedia?: ReturnType<typeof mcpMediaWriter>;
   /** Overrides the startup wait (tests). */
   readonly startupWaitMs?: number;
 }
@@ -93,7 +95,15 @@ export function toolResult(
   details: { server: string; tool: string };
   isError?: true;
 } {
-  const content = toLlmContent(result);
+  const visible = result.content
+    .filter((b) => !b.annotations?.audience || b.annotations.audience.includes('assistant'))
+    .map((b) =>
+      b.type === 'resource' && 'blob' in b.resource
+        ? { ...b, resource: { ...b.resource, uri: 'mcp-media:result' } }
+        : b,
+    );
+  // A resource restricted to the user must not re-enter the model via structuredContent.
+  const content = toLlmContent(result.content.length ? { content: visible } : result);
   if (
     result.isError === true &&
     !content.some((block) => block.type === 'text' && block.text !== '')
@@ -346,7 +356,7 @@ export class McpSession {
   }
 
   #definition(server: string, tool: Tool, name: string, exposure: Exposure): ToolDefinition {
-    const { pool, sessionId } = this.#o;
+    const { pool, sessionId, importMedia } = this.#o;
     const description =
       tool.description?.trim() !== undefined && tool.description.trim() !== ''
         ? tool.description.trim()
@@ -378,7 +388,18 @@ export class McpSession {
             });
           },
         });
-        return toolResult(server, tool.name, result);
+        const normalized = toolResult(server, tool.name, result);
+        if (!importMedia || result.isError) return normalized;
+        const media = await importMedia(server, tool.name, toolCallId, result, signal);
+        if (!media.length) return normalized;
+        return {
+          ...normalized,
+          content: [
+            ...normalized.content,
+            { type: 'text' as const, text: 'Session media references: ' + JSON.stringify(media) },
+          ],
+          details: { ...normalized.details, media },
+        };
       },
     };
   }

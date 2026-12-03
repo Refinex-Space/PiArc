@@ -150,6 +150,11 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "checkout_nodes",
         sql: include_str!("sql/0025_checkout_nodes.sql"),
     },
+    Migration {
+        version: 26,
+        name: "media_jobs",
+        sql: include_str!("sql/0026_media_jobs.sql"),
+    },
 ];
 
 /// The highest version in `migrations`.

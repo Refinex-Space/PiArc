@@ -108,7 +108,11 @@ export function registerEnvironmentHandlers(
       BrowserWindow.fromWebContents(event.sender),
       {
         message: language.t(
-          facts.tool === 'ComputerControl' ? 'computer.confirmAction' : 'env.confirmWrite',
+          facts.tool === 'MediaGeneration'
+            ? 'media.confirm'
+            : facts.tool === 'ComputerControl'
+              ? 'computer.confirmAction'
+              : 'env.confirmWrite',
         ),
         detail: facts.detail,
       },

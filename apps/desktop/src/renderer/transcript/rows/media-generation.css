@@ -1,0 +1,190 @@
+/* The outer transcript row supplies the same reading measure and responsive gutters as prose. */
+.media-generation {
+  box-sizing: border-box;
+  inline-size: min(86%, 22rem);
+  min-inline-size: 0;
+  margin: 0;
+  color: var(--piarc-text-secondary);
+  line-height: var(--piarc-session-footnote-line);
+}
+.media-generation.is-image {
+  inline-size: min(80%, 15rem);
+}
+.media-generation.is-audio {
+  inline-size: min(94%, 21rem);
+}
+.media-generation form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--piarc-space-2);
+}
+.media-generation form input {
+  min-inline-size: 0;
+  flex: 1 1 10rem;
+}
+.media-stage {
+  position: relative;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-session-radius);
+  background: var(--piarc-surface-raised);
+}
+.media-stage canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--piarc-text-secondary);
+  pointer-events: none;
+}
+.media-generation.is-audio .media-stage {
+  min-height: 4rem;
+}
+.media-status {
+  position: absolute;
+  right: var(--piarc-space-2);
+  bottom: var(--piarc-space-2);
+  background: var(--piarc-surface-raised);
+  border: 1px solid var(--piarc-session-line);
+  border-radius: var(--piarc-radius-pill);
+  padding: var(--piarc-space-1) var(--piarc-space-2);
+  font-size: var(--piarc-session-footnote);
+}
+.media-picture {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: zoom-in;
+}
+.media-picture img,
+.media-picture .md-media-thumb,
+.media-picture .md-media-photo-button {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.media-caption,
+.media-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--piarc-space-2);
+}
+.media-caption {
+  justify-content: space-between;
+  font-size: var(--piarc-session-footnote);
+  margin-block: var(--piarc-space-1);
+}
+.media-actions button,
+.media-actions button:focus-visible {
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-radius: var(--piarc-session-radius);
+}
+.media-actions button:hover {
+  color: var(--piarc-text-primary);
+  text-decoration: underline;
+}
+.media-generation .reply-player {
+  margin: 0;
+  width: 100%;
+}
+@media (forced-colors: active) {
+  .media-stage,
+  .media-status {
+    border-color: CanvasText;
+  }
+}
+
+.media-stage {
+  isolation: isolate;
+  min-inline-size: 0;
+}
+.media-stage > .reply-player:not(:popover-open) {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+.media-generation.is-video .reply-player:not(:popover-open) video {
+  aspect-ratio: inherit;
+  block-size: 100%;
+}
+.media-generation.is-video .reply-player:not(:popover-open) {
+  block-size: 100%;
+}
+.media-generation .media-caption {
+  align-items: baseline;
+  column-gap: var(--piarc-space-2);
+  row-gap: var(--piarc-space-1);
+}
+.media-generation .media-actions {
+  min-inline-size: 0;
+  flex-wrap: wrap;
+}
+.media-generation .media-actions > button {
+  padding: var(--piarc-space-1);
+}
+.media-generation
+  .media-stage:has(.media-picture, .reply-player)
+  > :is(.media-picture, .reply-player) {
+  animation: media-result-in var(--piarc-motion-fast) var(--piarc-motion-curve-out);
+}
+@keyframes media-result-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .media-generation .media-stage > * {
+    animation: none !important;
+  }
+}
+
+.media-actions button {
+  display: inline-grid;
+  place-items: center;
+  min-block-size: var(--piarc-space-6);
+  min-inline-size: var(--piarc-space-6);
+}
+.media-actions button:hover,
+.media-actions button:focus-visible {
+  background: var(--piarc-surface-raised);
+}
+.media-audio-transport {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  width: 100%;
+}
+.media-audio-transport .player-timeline {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.media-audio-transport .player-timeline input {
+  min-width: 1.5rem;
+}
+.media-generation .reply-player.is-audio {
+  padding: var(--piarc-space-2);
+}
+.media-generation .media-audio-transport .player-volume input {
+  position: absolute;
+  bottom: 100%;
+  right: 0;
+}
+
+.media-generation .media-picture .md-media-photo-button {
+  padding: 0;
+}
+
+.media-generation[data-portrait] {
+  inline-size: min(78%, 12rem);
+}

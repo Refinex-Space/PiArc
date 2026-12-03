@@ -19,6 +19,7 @@ import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject, parseReview } from '../runtime/items.js';
 import { readPathCandidates, resolveToolPath } from '../tools/paths.js';
 import { reminderMessage } from './reminders.js';
+import { MEDIA_TOOLS, type MediaToolName } from './media-generation.js';
 import { environmentNotice } from './prompts/environments.js';
 import type { HookNote } from './hooks.js';
 
@@ -320,6 +321,7 @@ export function policyGate(
     const removed = new Set<string>();
     let environmentRegistered = false;
     let computerRegistered = false;
+    const registeredMedia = new Set<MediaToolName>();
     let environmentContext: string | undefined;
     // This selection belongs to this run only. Rebuild it on resume or change,
     // without persisting old availability or resource details in the conversation.
@@ -360,9 +362,19 @@ export function policyGate(
                       ? value.selectedEnvironment
                       : undefined,
                   computer: value.computerAvailable === true,
+                  media: MEDIA_TOOLS.filter(
+                    (name) => Array.isArray(value.mediaTools) && value.mediaTools.includes(name),
+                  ),
                 }
               : undefined,
         );
+        for (const name of result.media) {
+          if (!registeredMedia.has(name)) {
+            const { mediaTool } = await import('./media-generation.js');
+            pi.registerTool(mediaTool(name, bridge, sessionId));
+            registeredMedia.add(name);
+          }
+        }
         if (result.environment && !environmentRegistered) {
           const { environmentTool } = await import('./environments.js');
           pi.registerTool(environmentTool(bridge, sessionId));
@@ -376,9 +388,11 @@ export function policyGate(
         const original = nextActiveTools(active, removed, result.denied, canonical) ?? active;
         const next = original.filter(
           (t) =>
+            !MEDIA_TOOLS.some((name) => name === t) &&
             (!environmentRegistered || t !== 'Environment') &&
             (!computerRegistered || t !== 'Computer'),
         );
+        next.push(...result.media.filter((name) => !result.denied.has(name)));
         if (result.computer && !result.denied.has('Computer')) next.push('Computer');
         if (result.environment && !result.denied.has('Environment')) next.push('Environment');
         if (next.length !== active.length || next.some((v, i) => active[i] !== v))
@@ -386,10 +400,11 @@ export function policyGate(
         if (result.selection)
           environmentContext = environmentNotice(result.selection, next.includes('Environment'));
       } catch (error) {
-        if (environmentRegistered || computerRegistered)
+        if (environmentRegistered || computerRegistered || registeredMedia.size > 0)
           pi.setActiveTools(
             active.filter(
               (t) =>
+                !MEDIA_TOOLS.some((name) => name === t) &&
                 (!environmentRegistered || t !== 'Environment') &&
                 (!computerRegistered || t !== 'Computer'),
             ),

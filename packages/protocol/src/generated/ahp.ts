@@ -251,6 +251,10 @@ export type AhpMessage =
   | WebFetchResponse
   | ModelsComputerLocateRequest
   | ModelsComputerLocateResponse
+  | MediaImportRequest
+  | MediaImportResponse
+  | MediaRunRequest
+  | MediaRunResponse
   | ComputerRunRequest
   | ComputerRunResponse
   | BrowserRunRequest
@@ -811,6 +815,10 @@ export type Item =
        * The item's identifier: the tool call id.
        */
       itemId: ItemId;
+      /**
+       * Session-owned, validated passive media from the authorized MCP result.
+       */
+      media?: McpMediaRef[];
       /**
        * The text the tool returned, in `item/completed`.
        */
@@ -1390,6 +1398,48 @@ export type DatabaseOperation =
  * How `content` was produced.
  */
 export type WebContentFormat = 'markdown' | 'text';
+/**
+ * Begin a bounded transfer, or seal the same Core-owned staging handle.
+ */
+export type ImportStep =
+  | {
+      bytes: number;
+      index: number;
+      mime: string;
+      op: 'open';
+    }
+  | {
+      op: 'seal';
+      ticket: string;
+    };
+export type MediaImportResult =
+  | {
+      op: 'open';
+      ticket: string;
+    }
+  | {
+      artifact: McpMediaRef;
+      op: 'sealed';
+    };
+export type MediaTool =
+  | 'GenerateImage'
+  | 'EditImage'
+  | 'GenerateVideo'
+  | 'EditVideo'
+  | 'GenerateSpeech'
+  | 'MediaArtifact';
+export type MediaPhase =
+  | 'submitting'
+  | 'submissionUnknown'
+  | 'queued'
+  | 'generating'
+  | 'downloading'
+  | 'downloadFailed'
+  | 'completed'
+  | 'failed'
+  | 'paused'
+  | 'cancelRequested'
+  | 'cancelled';
 /**
  * Batch wrapper kept distinct from steps so batches cannot be nested.
  */
@@ -4098,6 +4148,10 @@ export interface PolicyToolsResult {
    */
   environmentAvailable?: boolean;
   /**
+   * Media operations enabled by local user configuration and workspace policy.
+   */
+  mediaTools?: string[];
+  /**
    * Display name of the trusted main session's selection, including an empty usable scope.
    */
   selectedEnvironment?: string | null;
@@ -5759,6 +5813,14 @@ export interface DiffLine {
    * The line without its line break.
    */
   text: string;
+}
+/**
+ * A validated MCP medium referenced by a completed tool item.
+ */
+export interface McpMediaRef {
+  id: string;
+  index: number;
+  kind: string;
 }
 /**
  * What the subagent card shows.
@@ -9529,6 +9591,66 @@ export interface LocateReply {
   point?: [number, number] | null;
 }
 /**
+ * Request for `media/import`.
+ */
+export interface MediaImportRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'media/import';
+  params: MediaImportParams;
+}
+export interface MediaImportParams {
+  server: string;
+  serverTool: string;
+  sessionId: string;
+  step: ImportStep;
+  toolCallId: string;
+}
+/**
+ * Successful response to `media/import`.
+ */
+export interface MediaImportResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: MediaImportResult;
+}
+/**
+ * Request for `media/run`.
+ */
+export interface MediaRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'media/run';
+  params: MediaRunParams;
+}
+export interface MediaRunParams {
+  /**
+   * The exact object approved by the tool gate. The selected adapter validates its schema.
+   */
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool: MediaTool;
+  toolCallId: string;
+}
+/**
+ * Successful response to `media/run`.
+ */
+export interface MediaRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: MediaReceipt;
+}
+export interface MediaReceipt {
+  id: string;
+  phase: MediaPhase;
+  provider: string;
+  revision: number;
+}
+/**
  * Request for `computer/run`.
  */
 export interface ComputerRunRequest {
@@ -12603,6 +12725,10 @@ export interface UsageReport {
    */
   cost?: number | null;
   /**
+   * Separately billed media jobs in service credits. Never added to token counts or USD.
+   */
+  media?: MediaBilling | null;
+  /**
    * By model.
    */
   models: ModelUsage[];
@@ -12618,6 +12744,14 @@ export interface UsageReport {
    * All of it.
    */
   tokens: UsageTokens;
+}
+/**
+ * The provider's final credits and estimates still held for attempts without a final bill.
+ */
+export interface MediaBilling {
+  attempts: number;
+  reportedCredits: number;
+  unconfirmedCredits: number;
 }
 /**
  * One model's usage.

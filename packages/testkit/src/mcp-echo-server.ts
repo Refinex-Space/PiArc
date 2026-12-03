@@ -24,7 +24,7 @@
 //   (relative to the working directory), so a test can count the server's processes.
 // - `MCP_ECHO_REPLY=1`: also offer `reply` (`text`, `delay_ms`, `is_error`), which answers
 //   `text` verbatim after `delay_ms` milliseconds (T41's `mcp_tool` hooks).
-import { appendFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { execFileSync } from 'node:child_process';
 
@@ -149,6 +149,12 @@ function tools(): unknown[] {
       inputSchema: { type: 'object', properties: {} },
     });
   }
+  if (env.MCP_ECHO_MEDIA === '1')
+    list.push({
+      name: 'media',
+      description: 'Return a local test image and embedded video.',
+      inputSchema: { type: 'object', properties: {} },
+    });
   return list;
 }
 
@@ -196,6 +202,26 @@ function getPrompt(name: string, args: Record<string, unknown>): unknown {
 
 function call(name: string, args: Record<string, unknown>): unknown {
   switch (name) {
+    case 'media': {
+      if (env.MCP_ECHO_MEDIA !== '1') throw new Error('Media fixture not enabled');
+      return {
+        content: [
+          {
+            type: 'image',
+            mimeType: 'image/png',
+            data: readFileSync('gradient.png').toString('base64'),
+          },
+          {
+            type: 'resource',
+            resource: {
+              uri: 'fixture://media/video',
+              mimeType: 'video/mp4',
+              blob: readFileSync('motion.mp4').toString('base64'),
+            },
+          },
+        ],
+      };
+    }
     case 'echo': {
       const value = typeof args.text === 'string' ? args.text : '';
       return text(

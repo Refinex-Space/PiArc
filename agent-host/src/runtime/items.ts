@@ -212,7 +212,22 @@ export function toolItem(
     }
     case 'mcpToolCall': {
       const names = splitMcpName(tool) ?? { server: '', serverTool: tool };
-      return { type: 'mcpToolCall', ...common, ...names };
+      const media =
+        isObject(details) && Array.isArray(details.media)
+          ? (details.media as unknown[])
+              .slice(0, 4)
+              .flatMap((a, i) =>
+                isObject(a) &&
+                typeof a.id === 'string' &&
+                /^[a-zA-Z0-9-]{1,64}$/u.test(a.id) &&
+                a.index === i &&
+                typeof a.kind === 'string' &&
+                ['image', 'audio', 'video'].includes(a.kind)
+                  ? [{ id: a.id, index: i, kind: a.kind }]
+                  : [],
+              )
+          : [];
+      return { type: 'mcpToolCall', ...common, ...names, ...(media.length ? { media } : {}) };
     }
     case 'subagent': {
       const description = text('description');

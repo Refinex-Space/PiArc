@@ -240,6 +240,22 @@ impl ToolIo {
                 json!({"reason":expired["reason"],"recovery":Decision::new(Delivery::NotDispatched,Reason::PendingApprovalExpired,Action::Stop)}),
             );
         }
+        if p.kind.is_none()
+            && let Some(turn) = p.turn_id.as_deref()
+            && let Some(job) = self.media_by_call(id, turn, &p.tool_call_id).await?
+        {
+            let phase = job.state["phase"].as_str().unwrap_or("submissionUnknown");
+            let (delivery, action) = match phase {
+                "submitting" | "submissionUnknown" => (Delivery::Unknown, Action::VerifyWithUser),
+                "completed" | "failed" | "cancelled" => (Delivery::ResultKnown, Action::UseResult),
+                _ => (Delivery::Dispatched, Action::QueryTask),
+            };
+            let mut decision = Decision::new(delivery, Reason::RecordedAttempt, action);
+            decision.task_id = Some(job.id.clone());
+            return Ok(
+                json!({"reason":format!("Media task {} is {phase}. Inspect its existing receipt before any new submission.",job.id),"recovery":decision}),
+            );
+        }
         let (Some(turn), Some(kind), Some(target)) = (p.turn_id, p.kind, p.target_digest) else {
             return Ok(expired);
         };

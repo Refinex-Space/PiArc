@@ -781,6 +781,7 @@ fn open_state(
     terminals.attach(data, tasks.clone());
     {
         let _entered = handle.enter();
+        ports_io.start_media_worker(cancel.child_token());
         tasks.start(storage.clone(), events.clone(), cancel.child_token());
         // The scan also tells the browser's proxies PiArc's own ports (ADR-0088 rule 5).
         crate::ports::spawn(ports_io, proxies, events.clone(), cancel.child_token());
@@ -826,6 +827,7 @@ fn open_storage(
     let managed = crate::managed::ManagedSettings::load(&config.managed)?;
     managed.spawn_poll(handle, cancel.child_token());
     let storage = Storage::open(dirs.with_home(config.home.clone()).with_managed(managed))?;
+    storage.with(|s| s.interrupt_media_submissions())??;
     storage.with(|s| s.recover_environment_operations())??;
     storage.with(|s| s.recover_computer_operations(crate::storage::now_ms()))??;
     Ok(storage)

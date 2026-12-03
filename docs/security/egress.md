@@ -9,12 +9,13 @@ PiArc 没有遥测：没有上报代码，也没有遥测开关（架构第 10.5
 | `crates/piarc-testkit/tests/egress.rs` 的 `thr04_a_whole_mock_session_connects_only_to_the_model_provider` | Agent Host 按应用中的方式运行（不设 `PI_OFFLINE`），包装模块订阅 Node 的 `diagnostics_channel`（`net.client.socket`、undici 的 `client:connected`、`http.client.request.start`），把每个连接写进 `<数据目录>/agent-host/egress.jsonl`；会话做一个回合：Bash 命令、stdio MCP server 的工具调用、回复 | 全部连接都指向 mock 服务商（127.0.0.1） |
 | `apps/desktop/e2e/t45-egress.e2e.ts` 的 `THR-04 a whole mock session makes no outbound connection from Electron` | 全新用户数据目录，带 `--log-net-log` 启动；打开工作区、建会话跑一个回合、打开设置窗口的四个页面；Chromium 的 net log（主进程与渲染进程的请求、Chromium 自己的后台请求）与主进程 Node 层的连接；用一次经 Electron `net` 到 mock 服务商的环回请求证明 net log 能记录请求 | 只有环回目标；macOS 上没有拼写检查词典下载 |
 
-Core（Rust）在这次会话里不发起连接：它的网络出口只有下表的 WebFetch、WebSearch 第三方后端与沙箱代理，三者都只在工具调用或沙箱命令时才连接，测试中的会话没有用到。
+Core（Rust）在上述普通 mock 会话中不发起连接。原生媒体另有隔离的 HTTPS 专项，核对提交前的用户批准、API 请求头、结果下载不携带服务商密钥，以及重启后只查询原任务。
 
 ## 2. 外连清单
 
 | 外连 | 由谁发起 | 发出什么 | 何时 | 状态 |
 |---|---|---|---|---|
+| 原生媒体生成（Runway） | Core，经用户网络代理 | 用户确认的提示、预设音色或所选引用字节；查询与取消带原任务 ID；API 凭据只发送给固定 API 源，临时结果由 Core 无凭据下载 | 用户设置独立预算和密钥并确认生成；重启后按原授权取回 | 见[使用说明](../product/media-generation.md)与[恢复决策](../adr/0140-remote-media-job-recovery.md) |
 | 模型服务商 | Agent Host（pi-ai） | 会话内容 | 每次模型请求 | 用户配置；本页测试中是 mock |
 | 网络代理 | Agent Host（Node 的 `fetch` 与 pi-ai 的 WebSocket） | 模型请求与服务商登录（HTTPS 经 CONNECT 隧道，代理看不到内容） | 用户设置了代理，或设置为自动检测且系统有代理时（ADR-0082） | 用户配置；本机地址直连，测试环境没有系统代理 |
 | MCP server（HTTP 传输）及其 OAuth | Agent Host 的连接池 | 工具调用参数与结果 | 用户配置的 server | 用户配置；stdio server 不经网络 |

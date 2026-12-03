@@ -118,6 +118,12 @@ const ROWS: Record<RowKind, TranscriptRow> = {
       { title: 'b', url: 'https://b.example' },
     ],
   }),
+  mediaGeneration: item({
+    type: 'dynamicToolCall',
+    itemId: 'media-1',
+    tool: 'GenerateVideo',
+    arguments: { prompt: 'A kitten' },
+  }),
   browser: item({
     type: 'browser',
     itemId: 'br1',
@@ -176,6 +182,7 @@ const EXPECTED: Record<'en' | 'zh-CN', Record<RowKind, string>> = {
     reminder: 'System reminder: memory',
     subagent: 'Subagent reviewer: Check the build, Done',
     webSearch: 'Web search: piarc release, 2 sources, Done',
+    mediaGeneration: 'Media generation',
     browser: 'Browser: Check the login form, 1 screenshot, Done',
     todo: 'Task list: 1 of 3 done',
     plan: 'Plan: Approved',
@@ -199,6 +206,7 @@ const EXPECTED: Record<'en' | 'zh-CN', Record<RowKind, string>> = {
     reminder: '',
     subagent: '子 agent reviewer：Check the build，完成',
     webSearch: '网页搜索：piarc release，2 个来源，完成',
+    mediaGeneration: '图像、视频与语音生成',
     browser: '浏览器：Check the login form，1 张截图，完成',
     todo: '任务清单：已完成 1/3',
     plan: '计划：已批准',

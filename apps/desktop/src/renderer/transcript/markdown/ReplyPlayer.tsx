@@ -22,12 +22,14 @@ export function ReplyPlayer({
   label,
   host,
   onSource,
+  generated = false,
   onError,
 }: {
   kind: 'audio' | 'video';
   src: string;
   label: string;
   host: string;
+  generated?: boolean;
   onSource: () => void;
   onError: () => void;
 }) {
@@ -55,6 +57,29 @@ export function ReplyPlayer({
     },
     [],
   );
+  useEffect(() => {
+    const el = media.current;
+    if (!generated || !el) return;
+    const doc = el.ownerDocument;
+    const pauseHidden = () => {
+      if (doc.hidden) el.pause();
+    };
+    const onlyThis = (e: Event) => {
+      if (e.target !== el && e.target instanceof HTMLMediaElement) el.pause();
+    };
+    const view = new IntersectionObserver(([entry]) => {
+      if (entry && !entry.isIntersecting && !stage.current?.matches(':popover-open')) el.pause();
+    });
+    if (stage.current) view.observe(stage.current);
+    doc.addEventListener('visibilitychange', pauseHidden);
+    doc.addEventListener('play', onlyThis, true);
+    return () => {
+      view.disconnect();
+      doc.removeEventListener('visibilitychange', pauseHidden);
+      doc.removeEventListener('play', onlyThis, true);
+      el.pause();
+    };
+  }, [generated, src]);
   const [expanded, setExpanded] = useState(false);
   const setPosition = (value: number) => {
     if (media.current && duration > 0) {
@@ -140,17 +165,19 @@ export function ReplyPlayer({
   );
   const transport = (
     <span className="player-transport">
-      <button
-        type="button"
-        aria-label={t('reply.media.back')}
-        title={t('reply.media.back')}
-        disabled={!duration}
-        onClick={() => {
-          setPosition((media.current?.currentTime ?? time) - 10);
-        }}
-      >
-        <SeekTenGlyph />
-      </button>
+      {!generated && (
+        <button
+          type="button"
+          aria-label={t('reply.media.back')}
+          title={t('reply.media.back')}
+          disabled={!duration}
+          onClick={() => {
+            setPosition((media.current?.currentTime ?? time) - 10);
+          }}
+        >
+          <SeekTenGlyph />
+        </button>
+      )}
       <button
         type="button"
         className="reply-play"
@@ -160,17 +187,19 @@ export function ReplyPlayer({
       >
         {playing ? <PauseGlyph size={20} /> : <PreviewIcon size={20} />}
       </button>
-      <button
-        type="button"
-        aria-label={t('reply.media.forward')}
-        title={t('reply.media.forward')}
-        disabled={!duration}
-        onClick={() => {
-          setPosition((media.current?.currentTime ?? time) + 10);
-        }}
-      >
-        <SeekTenGlyph forward />
-      </button>
+      {!generated && (
+        <button
+          type="button"
+          aria-label={t('reply.media.forward')}
+          title={t('reply.media.forward')}
+          disabled={!duration}
+          onClick={() => {
+            setPosition((media.current?.currentTime ?? time) + 10);
+          }}
+        >
+          <SeekTenGlyph forward />
+        </button>
+      )}
     </span>
   );
   const timeline = (
@@ -300,12 +329,22 @@ export function ReplyPlayer({
             </span>
             {transport}
             <span className="video-legend">
-              <span className="player-title">{label}</span>
-              {source}
+              {!generated && (
+                <>
+                  <span className="player-title">{label}</span>
+                  {source}
+                </>
+              )}
               {timeline}
             </span>
           </span>
         </>
+      ) : generated ? (
+        <span className="media-audio-transport">
+          {transport}
+          {timeline}
+          {sound}
+        </span>
       ) : (
         <>
           <span className="reply-audio-heading">

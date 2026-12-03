@@ -677,3 +677,11 @@ py -3 docs/research/scripts/computer-use/windows_probe.py --package apps/desktop
 - `cargo test -p piarc-protocol` 核对请求及反例。构建 Host 后运行 `cargo test -p piarc-testkit --test scenarios -- prompt-prediction --exact`，验证成功回合的独立请求、请求次数、用量和下一次主请求的隔离。
 - `npm run package:desktop -- --flavor development` 后运行 `npx playwright test -c apps/desktop/playwright.config.ts prompt-predictions --project dev --project packaged`。同一组严格 mock 测试验证从结束回合到主动发送的路径、回退与跨工作区隔离、超时、限流、退出、输入法事件及两种主题下的 axe。设置 `PIARC_EVIDENCE_TASK` 可选择输出证据目录。
 - `node scripts/dev/evaluate-predictions.mjs` 使用仓库自带的合成回放；`--split audit --review` 输出最后一组的逐例对照。模型、数据划分、门控后的质量、成本口径和已知限制见[预测设计与评估](../architecture/addenda/prompt-predictions.md)。
+
+### 原生媒体生成与交付验收
+
+生成服务使用严格的本地 HTTPS 夹具、测试 CA 和单独的保险箱。图片、MP4 与 WAV 样本位于 `tests/scenarios/fixtures/media/`。测试保险箱缺少回环夹具时会在提交前返回错误，测试下载的每一跳也受回环约束。先打开发包，再运行以下用例。
+
+- `npx playwright test -c apps/desktop/playwright.config.ts media-generation.e2e.ts --project dev` 从设置、授权和真实工具请求走到原件导出，检查播放、Range、重启取回、素材引用、错误、取消、重复收费及阅读列边界。主模型的 Anthropic 和 OpenAI 兼容请求均用本地模型端点。
+- `cargo test -p piarc-store --test media_jobs --test migrations` 核对账本、扣费预留、同调用重放、分支可见性和迁移；`cargo test -p piarc-testkit --test scenarios -- media-` 核对无媒体服务、MCP 工具结果与已发送图片附件。
+- `npx vitest run agent-host/src/mcp/media-results.test.ts apps/desktop/src/main/core/media-generation.test.ts` 核对资源来源、窗口归属、字节范围、摘要与释放。实际界面证据与平台范围见[交付调查](../research/native-media-generation.md)。

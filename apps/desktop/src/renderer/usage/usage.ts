@@ -126,7 +126,19 @@ export function parseUsageReport(text: string): UsageReport {
   const value: unknown = JSON.parse(text);
   if (!isRecord(value)) throw new Error('Invalid usage report');
   const spent = cost(value.cost);
+  const media =
+    isRecord(value.media) &&
+    typeof value.media.attempts === 'number' &&
+    typeof value.media.reportedCredits === 'number' &&
+    typeof value.media.unconfirmedCredits === 'number'
+      ? {
+          attempts: value.media.attempts,
+          reportedCredits: value.media.reportedCredits,
+          unconfirmedCredits: value.media.unconfirmedCredits,
+        }
+      : undefined;
   return {
+    ...(media ? { media } : {}),
     tokens: tokens(value.tokens),
     models: models(value.models),
     sessions: (Array.isArray(value.sessions) ? value.sessions : []).flatMap((s) => {

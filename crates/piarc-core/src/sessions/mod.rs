@@ -406,7 +406,21 @@ impl Hub {
         let handle = session::SessionHandle::spawn(&self.ctx, &workspace, id.clone(), cwd)?;
         self.register(handle.clone())?;
         match handle.resume().await {
-            Ok(opened) => Ok(opened),
+            Ok(opened) => {
+                let owner = id.clone();
+                if self
+                    .ctx
+                    .storage
+                    .run(move |s| s.pending_media_branch(&owner))
+                    .await??
+                {
+                    self.ctx
+                        .tool_io
+                        .reconcile_branch_media(&id, &id, &handle.cwd, &workspace.acquire().await?)
+                        .await?;
+                }
+                Ok(opened)
+            }
             Err(error) => {
                 lock(&self.routes).sessions.remove(&id);
                 let _ = handle.close().await;
@@ -425,6 +439,10 @@ impl Hub {
         let workspace = self.workspace(workspace).await?;
         let opened = workspace.fork(&id, &cwd, at).await?;
         let new_id = opened.session_id.0;
+        self.ctx
+            .tool_io
+            .reconcile_branch_media(&id, &new_id, &cwd, &workspace.acquire().await?)
+            .await?;
         let handle = session::SessionHandle::spawn(&self.ctx, &workspace, new_id, cwd)?;
         self.register(handle.clone())?;
         handle.adopt(opened.permission_mode).await
@@ -472,6 +490,65 @@ impl Hub {
             Some(session) => session.op(op).await,
             None => Err(session_not_found(&id)),
         }
+    }
+
+    pub(crate) async fn media_admin(&self, raw: &str) -> Result<Value> {
+        #[derive(serde::Deserialize)]
+        #[serde(
+            tag = "op",
+            rename_all = "camelCase",
+            rename_all_fields = "camelCase",
+            deny_unknown_fields
+        )]
+        enum Command {
+            Settings,
+            Configure {
+                daily_credits: u32,
+                key: Option<String>,
+            },
+            Detail {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+            Retry {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+            Cancel {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+        }
+        let command: Command = serde_json::from_str(raw).map_err(|_| Error::InvalidArgument {
+            field: "media",
+            reason: "invalid command".into(),
+        })?;
+        let io = &self.ctx.tool_io;
+        match command {
+            Command::Settings => io.media_settings().await,
+            Command::Configure { daily_credits, key } => {
+                io.configure_media(daily_credits, key).await
+            }
+            Command::Detail {
+                session_id,
+                turn,
+                call,
+            } => io.media_detail(&session_id, &turn, &call).await,
+            Command::Retry {
+                session_id,
+                turn,
+                call,
+            } => io.media_control(&session_id, &turn, &call, true).await,
+            Command::Cancel {
+                session_id,
+                turn,
+                call,
+            } => io.media_control(&session_id, &turn, &call, false).await,
+        }
+        .map_err(|e| Error::feature(&e))
     }
 
     pub(crate) async fn computer_admin(&self, raw: &str) -> Result<Value> {

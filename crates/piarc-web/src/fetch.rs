@@ -102,6 +102,7 @@ pub enum Reach {
 pub enum Method {
     Get,
     Post,
+    Delete,
 }
 
 /// One request of [`Fetcher::call`].
@@ -142,6 +143,7 @@ const PAGE_HEADERS: &[(&str, &str)] = &[(
 
 /// Fetches with fixed limits, allowlist, resolver and TLS configuration.
 pub struct Fetcher {
+    loopback_only: bool,
     limits: FetchLimits,
     connector: Connector,
 }
@@ -207,6 +209,20 @@ impl Fetcher {
         ))
     }
 
+    /// A loopback test server with an isolated certificate authority.
+    pub fn fixture(ca: &[u8]) -> Result<Self, FetchError> {
+        let allow = Allowlist::new(&["localhost".into(), "127.0.0.1".into(), "::1".into()])
+            .map_err(FetchError::InvalidUrl)?;
+        let mut fetcher = Self::with_parts(
+            FetchLimits::default(),
+            allow,
+            Arc::new(SystemResolver),
+            crate::connect::trusting_tls(ca).map_err(FetchError::Tls)?,
+        );
+        fetcher.loopback_only = true;
+        Ok(fetcher)
+    }
+
     pub fn with_parts(
         limits: FetchLimits,
         allow: Allowlist,
@@ -214,6 +230,7 @@ impl Fetcher {
         tls: Arc<rustls::ClientConfig>,
     ) -> Self {
         Self {
+            loopback_only: false,
             limits,
             connector: Connector {
                 allow,
@@ -262,6 +279,17 @@ impl Fetcher {
         reach: Reach,
         cancel: &CancellationToken,
     ) -> Result<Reply, FetchError> {
+        self.call_with_proxy(call, reach, None, cancel).await
+    }
+
+    /// One non-redirecting API call, optionally through the application's configured proxy.
+    pub async fn call_with_proxy(
+        &self,
+        call: &Call,
+        reach: Reach,
+        proxy: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<Reply, FetchError> {
         let timeout = self.limits.timeout;
         let run = async {
             let url = parse_target(&call.url)?;
@@ -270,12 +298,13 @@ impl Fetcher {
                 method: match call.method {
                     Method::Get => http::Method::GET,
                     Method::Post => http::Method::POST,
+                    Method::Delete => http::Method::DELETE,
                 },
                 headers: &headers,
                 body: &call.body,
                 max_body_bytes: call.max_body_bytes,
             };
-            let response = self.request(&url, reach, None, &outgoing).await?;
+            let response = self.request(&url, reach, proxy, &outgoing).await?;
             Ok(Reply {
                 status: response.status.as_u16(),
                 content_type: response.content_type,
@@ -384,7 +413,19 @@ impl Fetcher {
         reach: Reach,
         proxy: Option<&str>,
     ) -> Result<Stream, FetchError> {
+        if self.loopback_only
+            && !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+        {
+            return Err(FetchError::InvalidUrl(
+                "isolated media accepts only loopback destinations".into(),
+            ));
+        }
         let (addresses, port) = self.addresses(url, reach).await?;
+        if self.loopback_only && !addresses.iter().all(|ip| ip.to_canonical().is_loopback()) {
+            return Err(FetchError::InvalidUrl(
+                "isolated fixture resolved outside loopback".into(),
+            ));
+        }
         let proxy = proxy.filter(|_| !addresses.iter().all(|ip| ip.to_canonical().is_loopback()));
         let mut last = None;
         for ip in addresses {

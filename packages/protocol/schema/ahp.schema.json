@@ -11250,6 +11250,50 @@
       ],
       "type": "object"
     },
+    "ImportStep": {
+      "description": "Begin a bounded transfer, or seal the same Core-owned staging handle.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bytes": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "index": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mime": {
+              "type": "string"
+            },
+            "op": {
+              "const": "open",
+              "type": "string"
+            }
+          },
+          "required": ["op", "index", "mime", "bytes"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "seal",
+              "type": "string"
+            },
+            "ticket": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "ticket"],
+          "type": "object"
+        }
+      ]
+    },
     "InputAccepted": {
       "description": "Result of `session/steer` and `session/followUp`.",
       "oneOf": [
@@ -11687,6 +11731,13 @@
             "itemId": {
               "$ref": "#/$defs/ItemId",
               "description": "The item's identifier: the tool call id."
+            },
+            "media": {
+              "description": "Session-owned, validated passive media from the authorized MCP result.",
+              "items": {
+                "$ref": "#/$defs/McpMediaRef"
+              },
+              "type": "array"
             },
             "output": {
               "description": "The text the tool returned, in `item/completed`.",
@@ -13594,6 +13645,25 @@
       "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
+    "McpMediaRef": {
+      "description": "A validated MCP medium referenced by a completed tool item.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "kind", "index"],
+      "type": "object"
+    },
     "McpOAuth": {
       "description": "OAuth client settings of an HTTP server, for servers without dynamic client registration.",
       "properties": {
@@ -14123,6 +14193,219 @@
           "type": "string"
         }
       ]
+    },
+    "MediaBilling": {
+      "description": "The provider's final credits and estimates still held for attempts without a final bill.",
+      "properties": {
+        "attempts": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reportedCredits": {
+          "format": "double",
+          "type": "number"
+        },
+        "unconfirmedCredits": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": ["attempts", "reportedCredits", "unconfirmedCredits"],
+      "type": "object"
+    },
+    "MediaImportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "serverTool": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "step": {
+          "$ref": "#/$defs/ImportStep"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "server", "serverTool", "step"],
+      "type": "object"
+    },
+    "MediaImportRequest": {
+      "description": "Request for `media/import`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "media/import",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/MediaImportParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "MediaImportResponse": {
+      "description": "Successful response to `media/import`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/MediaImportResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "MediaImportResult": {
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "open",
+              "type": "string"
+            },
+            "ticket": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "ticket"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "artifact": {
+              "$ref": "#/$defs/McpMediaRef"
+            },
+            "op": {
+              "const": "sealed",
+              "type": "string"
+            }
+          },
+          "required": ["op", "artifact"],
+          "type": "object"
+        }
+      ]
+    },
+    "MediaPhase": {
+      "enum": [
+        "submitting",
+        "submissionUnknown",
+        "queued",
+        "generating",
+        "downloading",
+        "downloadFailed",
+        "completed",
+        "failed",
+        "paused",
+        "cancelRequested",
+        "cancelled"
+      ],
+      "type": "string"
+    },
+    "MediaReceipt": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/MediaPhase"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": ["id", "phase", "provider", "revision"],
+      "type": "object"
+    },
+    "MediaRunParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "description": "The exact object approved by the tool gate. The selected adapter validates its schema.",
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/MediaTool"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "tool", "input"],
+      "type": "object"
+    },
+    "MediaRunRequest": {
+      "description": "Request for `media/run`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "media/run",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/MediaRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "MediaRunResponse": {
+      "description": "Successful response to `media/run`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/MediaReceipt"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "MediaTool": {
+      "enum": [
+        "GenerateImage",
+        "EditImage",
+        "GenerateVideo",
+        "EditVideo",
+        "GenerateSpeech",
+        "MediaArtifact"
+      ],
+      "type": "string"
     },
     "MemoryAction": {
       "description": "What a `Memory` call does.",
@@ -16602,6 +16885,13 @@
         "environmentAvailable": {
           "description": "Core found usable resources in the current session's trusted environment.",
           "type": "boolean"
+        },
+        "mediaTools": {
+          "description": "Media operations enabled by local user configuration and workspace policy.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "selectedEnvironment": {
           "description": "Display name of the trusted main session's selection, including an empty usable scope.",
@@ -24302,6 +24592,17 @@
           "format": "double",
           "type": ["number", "null"]
         },
+        "media": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaBilling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Separately billed media jobs in service credits. Never added to token counts or USD."
+        },
         "models": {
           "description": "By model.",
           "items": {
@@ -25711,6 +26012,18 @@
     },
     {
       "$ref": "#/$defs/ModelsComputerLocateResponse"
+    },
+    {
+      "$ref": "#/$defs/MediaImportRequest"
+    },
+    {
+      "$ref": "#/$defs/MediaImportResponse"
+    },
+    {
+      "$ref": "#/$defs/MediaRunRequest"
+    },
+    {
+      "$ref": "#/$defs/MediaRunResponse"
     },
     {
       "$ref": "#/$defs/ComputerRunRequest"
