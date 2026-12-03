@@ -19,3 +19,5 @@
 ```
 
 自动入口的 `automated-checks-passed` 只表示程序执行的检查通过。系统安装、UAC 与额外的真实工程收据按提示词第 4 项记录。[Windows 自动验收入口](../../scripts/harness-eval/qualification/windows.mjs) · [Windows 命令隔离边界](../adr/0057-windows-command-isolation.md)
+
+机器识别使用 Windows CIM 的客户端类型、系统构建号和处理器架构，并与运行测试的 Node 比对。枚举值及构建号规则可查 [Win32_OperatingSystem](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-operatingsystem)、[Win32_Processor](https://learn.microsoft.com/en-us/windows/win32/cimwin32prov/win32-processor) 和 [Windows 11 发布记录](https://learn.microsoft.com/en-us/windows/release-health/windows11-release-information)。

@@ -89,3 +89,7 @@ H10 从 Core 管理的锁记录构造 `piarc_web::download::LockedArtifact { url
 ## 执行提示词
 
 请执行 `docs/plan/tasks/H08-network-routes.md`，先读完整卡片、`docs/plan/plan.md`、`docs/plan/protocol.md`、H07 交接与 ADR-0131 当前状态。沿生产构造分别追踪 Host、普通命令、沙箱、Browser、WebFetch 与下载。用本地代理和源站计数建立失败对照。按已接受条款改变出网语义，保持目的准入、证书、代理凭据与平台边界，通过真实会话验证普通命令和沙箱切片。执行卡上定向测试，交付受支持客户端、分阶段证据、未验平台与 H10 使用入口。本次只处理 H08。
+
+## 本轮收口
+
+已验收 macOS 环回计数、真实 Node/npm、Seatbelt、Chromium 与 Core 下载路径。Windows 的普通 PowerShell/Node/npm、系统 PAC 和机器级设置在 Windows 端按权限实测。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)

@@ -79,3 +79,7 @@
 | `node scripts/dev/check-prompt-originality.mjs` | 3,533 份本地参考文件，12,256 个受检词，连续 10 词匹配 0 |
 | `cargo check --target x86_64-pc-windows-msvc -p piarc-testkit --test sessions` | 使用根说明的 C 占位编译器和 SQLite 配置，类型检查通过。Windows 链接和进程执行未运行 |
 | `cargo clippy -p piarc-testkit --all-targets -- -D warnings` | 退出 101，基线原有的 `sessions/environments.rs:60` 和 `sessions/input.rs:142` 两个测试函数分别为 130/80、88/80 行，H14 文件无告警 |
+
+## 本轮收口
+
+直接执行、Todo 和只读子会话在相同权限与总预算下比较。Core 恢复收据和不可用 Todo 的处理有独立回归，默认策略按模型证据裁定。[收口报告](../../research/harness-closeout.md)

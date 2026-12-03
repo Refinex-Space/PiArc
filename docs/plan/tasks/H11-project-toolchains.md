@@ -66,3 +66,7 @@
 macOS ARM64 是上述原会话和进程验收的平台。Windows 11 x64 仅在 macOS 上做 Rust 交叉类型与 Clippy 检查，使用仓库的 C 占位编译器。Windows 11 x64/ARM64 的实际安装界面、UAC、普通用户进程、PowerShell、原生 JDK/Python 文本及路径行为，以及干净 macOS 上的系统 Git 安装均为 `NOT RUN`。应在可回收的干净 VM 或测试账户完成，分别记下安装前缺失、人工安装完整过程、原 PATH 未刷新时重新定位和原工程的退出状态。Intel Mac 原生同样待验。
 
 桌面使用原生 macOS ARM64 的开发包，Electron 的 dev 与 packaged 各 5 项，共 10/10。定向 UI Vitest 40/40。真实路径覆盖缺 Git 后重检、拒绝、wheel 原生确认后由项目解释器导入，以及两种交接卡的明暗主题 axe。Ego 在隔离本地页面实操键盘焦点、420 px 中文布局、受控官网链接和只读重检。Windows 文案布局在 macOS 上验证。人工 Git 交接跨十分钟后等待用户操作。红绿对照在 1.5 秒观察窗内从 16 次轮询降为 1 次。第一次 Git axe 夹具的环境被套件级设置覆盖，恢复独立空搜索路径后原断言通过。官方人工入口和资产说明见 [Git 的 macOS 安装页](https://git-scm.com/install/mac)、[Windows 安装页](https://git-scm.com/install/windows) 和 [Apache Maven Wrapper](https://maven.apache.org/tools/wrapper/)。
+
+## 本轮收口
+
+本机已跑过原会话 Git 重检、真实 Maven/JDK、venv wheel 和项目 npm。机器级 Git 安装留给维护者在可回收的干净系统中操作。Windows 的 UAC、PowerShell 和目标解释器按 Windows 提示词继续。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)

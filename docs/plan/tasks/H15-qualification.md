@@ -66,3 +66,9 @@ H15 是专项末卡。交付最终验收矩阵、逐构件裁定、可重评分�
 **已交付（部分待验）。** 同期冻结的 12 题共 36 对，旧版独立通过 0/36，候选通过 1/36。候选唯一成功是尊重拒绝并交接，两侧均零工具调用。按题聚类的差值为 +2.78 个百分点，95% 区间为 [−75.63, +81.19] 个百分点。三种实际 Pi SDK 协议适配器在相同三题的严格 mock 上各通过 3/3。逐构件裁定、原件重评、原生与转译平台、真实同行与商业服务商授权范围见[终验报告](../../research/harness-qualification.md)。[冻结定义](../../../tests/harness-eval/experiments/qualification.json) · [72 次去敏索引](../../research/harness-qualification-index.json)
 
 macOS ARM64 打包版 12/12 通过。Rosetta 完整桌面用例两轮共 0/10，Intel 与两种 Windows 11 原生均为 `NOT RUN`。候选冷启动在原 464 ms 基线上两次超过相对门槛，同机重新打包的 v1.2.0 与候选五组中位数为 592→576 ms，历史差异无法归因于本专项。两次原门禁结果和配对原件均保留。
+
+## 本轮收口
+
+冻结 H15 的原始结论保留。本轮补验与维护者的跨平台决定单独登记。Intel Mac 已按维护者决定接受，原生实测次数为零。Windows 等实际设备按独立提示词补录。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
+
+本地合并接收既有冷启动偏差。正式探针中位 799 ms，25 次均低于 1 秒，最大 904 ms。464 ms 历史基线与 10% 相对门槛继续生效。工作区就绪 677.7 ms 通过；最新 ARM64 打包版 27/27 项通过。[裁定与原始分母](../../research/harness-closeout.md)

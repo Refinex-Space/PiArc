@@ -97,3 +97,7 @@ node scripts/dev/check-prompt-originality.mjs
 修复后 `shell.test.ts` 和指定的 4 个文件合计 34/34。`cargo test -p piarc-testkit --test agent_host -- tools::a_tool_profile_renames_tools_for_the_model_only --exact` 所对应的用例，以及声明、未协商和只协商观察的另外 3 项，在同次精确筛选中 4/4。两种既有 profile × 三代 Core 能力的 6 对默认声明在修复前后逐字节相同（名称、标签、描述、摘要、指引、schema，`profile-help-default-bytes.json`）。`cargo clippy -p piarc-testkit --lib --test agent_host --test scenarios -p piarc-fs -- -D warnings` 通过；全目标重跑只剩 `c96793d2` 已有的两条会话测试行数报告。实际模型试次使用前述两个冻结构件，这项确定性修复另经真实 Agent Host 和 mock 回归验收。
 
 最终全 L2 还复现了 H11 Git 人工准备夹具的取样时序：原夹具等到最后一个 Write 的 `item/completed` 就核对请求数，完整并发运行和单题精确重跑均只观察到 5/6。补等续跑回合的真实 `turn/completed` 后，原文件、权限、调用与 6 次请求的断言全部通过。夹具不依赖固定延时。修正后的完整 L2 再跑通过 281/281，4 个 Windows 项按平台跳过；`accepted-all-l2.json`、`accepted-capabilities.log` 分别保存原始完整报告与 219/219 的覆盖核查。最终 `npm run typecheck`、`npm run lint`、Prettier 与 rustfmt 定向检查均通过。[H11 续跑夹具](../../../tests/scenarios/harness-project-git-handoff.yaml)
+
+## 本轮收口
+
+工程交付和消融试验分别验收。保留显式配置和现有默认，独立记录真实模型的工程通过、实际编辑机会与技能可见性。[收口报告](../../research/harness-closeout.md)

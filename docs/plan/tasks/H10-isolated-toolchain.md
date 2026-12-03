@@ -86,3 +86,7 @@ macOS 原生检查实际 Node 运行、文件模式和沙箱项目测试。Windo
 | Windows 11 ARM64 | 官方 ZIP、生产提取器、PE 机器类型与摘要核验。ARM64 Windows 交叉编译与原生运行 `NOT RUN` |
 
 H11 从 `workspace_capabilities.rs`、`tool_io/preparation/node.rs` 及上述两张独立收据接手，新的适配器需要各自的声明、来源和激活验证。H12 可复用桌面的 `h10-node-offer`、`h10-node-test`、损坏发行物夹具和断进程得到的 `unknown` 两态；对外展示版本、来源、路由类别、动作结果以及原项目退出码。H15 应补做 Windows 11 真机的普通权限、PowerShell 及在用文件检查。
+
+## 本轮收口
+
+四个发行归档和内部可执行文件已核验。macOS ARM64 另有原项目运行和拒绝、摘要损坏的对照。Windows 上的 PE 执行和文件占用随原生验收移交。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)

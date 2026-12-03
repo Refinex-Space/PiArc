@@ -41,3 +41,7 @@ node scripts/harness-eval/run.mjs --run <frozen-plan.json>
 ## 执行提示词
 
 请在 PiArc Harness 专项 worktree 只执行 `docs/plan/tasks/H02-paired-baseline.md`。先读取本卡、`docs/plan/protocol.md` 和已交接的 H01 产物。固定 `c96793d2e68a93c518d8d82d81e38fbd18a00338` 的产物，沿真实会话和独立评分器打通离线自检、配对预检、预算中止、重评与同行适配，再按本卡处理已授权的真实抽样。将原始证据、研发自检和独立真实结论分别标清。没有获准的付费预算或某平台不可用时，交付离线验证及冻结清单，在持久基线摘要写明哪些真实试验尚待采样。
+
+## 本轮收口
+
+H15 已在同一真实本地模型上完成 36 对同期试次，另在两种原生 CLI 各完成 3 对。收口阶段另用工具调用模型重测，并用已授权的真实订阅核验合成工程。各批次的模型、产品与独立评分单列。[收口报告](../../research/harness-closeout.md)

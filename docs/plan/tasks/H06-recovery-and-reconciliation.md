@@ -109,3 +109,7 @@ H09 可据本卡识别已派发、可核验和须人工核实的准备操作。H
 同一操作已经被用户拒绝，随后管理员或用户增加明确的拒绝规则时，Core 原先把这次裁决的审计步骤也写成 `recoveryStop`。修复后当前生效的拒绝规则提供具体原因和 `denyRule` 审计。移除规则、模型改换调用号后，已记录的拒绝仍有效。真实用户提出新请求后仍需依原权限流程重新获批。原先用同一无回合夹具模拟多次互相独立的人工答复的测试，现显式经过会话收到用户输入的边界，保留了原有规则、审查和技能授权断言。
 
 在 macOS ARM64，完整 Core 权限组 `cargo test --locked -p piarc-core --lib -- tool_io::policy --test-threads=1 --nocapture` 通过 125/125。自动裁决 1,000 次的 P95 为 1.65 ms，预算 2 ms。并行构建时的首轮 P95 7.34 ms 保留作负载对照。严格 mock 通过正常会话重放同次拒绝、改调用名和再次真实批准，独立复跑 1/1。原始结果在 `tmp/evidence/harness/H09/supervisor-policy-complete.log` 与 `supervisor-recovery-real-session.log`。
+
+## 本轮收口
+
+macOS 的拒绝、断连、真实副作用计数与后台任务读回已有可重评证据。Windows 普通用户进程与进程树的原生验证按维护者决定移交 Windows 端。[收口报告](../../research/harness-closeout.md) · [Windows 设备提示词](../windows-harness-handoff.md)
