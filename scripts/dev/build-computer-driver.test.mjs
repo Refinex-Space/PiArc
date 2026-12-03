@@ -69,22 +69,37 @@ describe('pinned Cua Driver sources', () => {
     expect(readFileSync(path.join(out, 'a.rs'), 'utf8')).toBe('one\nthree\n');
   });
 
-  it('collects each license once when Cargo colors repeated dependencies', () => {
+  it('collects cross-target build dependencies and counts colored repeats once', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'piarc driver notices-'));
     dirs.push(root);
     const source = path.join(root, 'upstream');
     const workspace = path.join(source, 'libs', 'cua-driver', 'rust');
     const recipe = path.join(root, 'recipe');
     const out = path.join(root, 'out');
+    const [target, targetOs] =
+      process.platform === 'win32'
+        ? ['aarch64-apple-darwin', 'macos']
+        : ['aarch64-pc-windows-msvc', 'windows'];
     for (const { name, relative, dependencies } of [
       {
         name: 'cua-driver',
         relative: '',
-        dependencies: 'branch = { path = "branch" }\nshared = { path = "shared" }',
+        dependencies: [
+          'branch = { path = "branch" }',
+          'shared = { path = "shared" }',
+          '[build-dependencies]',
+          'builder = { path = "builder" }',
+        ].join('\n'),
       },
       { name: 'branch', relative: 'branch', dependencies: 'shared = { path = "../shared" }' },
       { name: 'shared', relative: 'shared', dependencies: 'leaf = { path = "../leaf" }' },
       { name: 'leaf', relative: 'leaf', dependencies: '' },
+      {
+        name: 'builder',
+        relative: 'builder',
+        dependencies: `\n[target.'cfg(not(target_os = "${targetOs}"))'.dependencies]\nhost-only = { path = "../host-only" }`,
+      },
+      { name: 'host-only', relative: 'host-only', dependencies: '' },
     ]) {
       const crate = path.join(workspace, relative);
       mkdirSync(path.join(crate, 'src'), { recursive: true });
@@ -94,6 +109,7 @@ describe('pinned Cua Driver sources', () => {
         `[package]\nname = "${name}"\nversion = "0.1.0"\nedition = "2024"\nlicense = "MIT"\n[dependencies]\n${dependencies}\n`,
       );
     }
+    writeFileSync(path.join(workspace, 'build.rs'), 'fn main() {}\n');
     writeFileSync(path.join(source, 'LICENSE.md'), 'Fixture license');
     mkdirSync(path.join(recipe, 'licenses'), { recursive: true });
     writeFileSync(path.join(recipe, 'source.json'), '{"commit":"fixture"}');
@@ -120,9 +136,9 @@ describe('pinned Cua Driver sources', () => {
       // Registry dependencies have no path between the version and the repeat marker.
       '    return re.sub(r"(?m)^(shared v0\\.1\\.0) \\([^\\n]*?\\)(?= |$)", r"\\1", result) if args[1] == "tree" else result',
       'with patch("computer_driver_notices.subprocess.check_output", registry_style):',
-      '    notices(Path(sys.argv[2]), "aarch64-pc-windows-msvc", Path(sys.argv[3]), Path(sys.argv[4]))',
+      '    notices(Path(sys.argv[2]), sys.argv[5], Path(sys.argv[3]), Path(sys.argv[4]))',
     ].join('\n');
-    const result = spawnSync(python, ['-I', '-c', script, here, manifest, out, recipe], {
+    const result = spawnSync(python, ['-I', '-c', script, here, manifest, out, recipe, target], {
       encoding: 'utf8',
       env: { ...process.env, CARGO_TERM_COLOR: 'always' },
     });
@@ -130,5 +146,6 @@ describe('pinned Cua Driver sources', () => {
     const components = readFileSync(path.join(out, 'components.json'), 'utf8');
     expect(components.match(/"package": "shared@0\.1\.0"/gu)).toHaveLength(1);
     expect(components).toContain('"package": "leaf@0.1.0"');
+    expect(components).toContain('"package": "host-only@0.1.0"');
   });
 });
