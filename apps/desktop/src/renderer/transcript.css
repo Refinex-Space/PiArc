@@ -1139,14 +1139,7 @@
 .reply-code-head .md-diagram-tools .icon-button {
   margin: 0;
 }
-:is(.md-diagram-download-menu, .sent-image-menu) .interactive-list.menu {
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-session-radius-card);
-  box-shadow: none;
-}
-
 .sent-image-menu .interactive-list.menu {
-  padding: var(--piarc-session-pad-xs);
   min-width: min(12rem, calc(100vw - 2 * var(--menu-edge)));
 }
 .md-diagram-tools > .md-diagram-fix {
@@ -2352,10 +2345,6 @@
   padding: var(--piarc-space-1);
   overflow-y: auto;
   list-style: none;
-  border: 1px solid var(--piarc-border-default);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-shadow-overlay);
   user-select: none;
 }
 

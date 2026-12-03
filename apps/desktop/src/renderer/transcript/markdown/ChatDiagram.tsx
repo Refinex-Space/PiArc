@@ -251,31 +251,29 @@ export const ChatDiagram = memo(function ChatDiagram({
       {/* Outside the row: the transcript scrolls and moves its rows, the menu stays put. */}
       {menu.open &&
         createPortal(
-          <div className="md-diagram-download-menu">
-            <MenuPopup
-              at={menu.open}
-              label={t('transcript.diagram.download')}
-              onClose={menu.close}
-              items={[
-                {
-                  id: 'svg',
-                  label: t('transcript.diagram.downloadSvg'),
-                  testId: 'diagram-download-svg',
-                  run: () => {
-                    void save('svg');
-                  },
+          <MenuPopup
+            at={menu.open}
+            label={t('transcript.diagram.download')}
+            onClose={menu.close}
+            items={[
+              {
+                id: 'svg',
+                label: t('transcript.diagram.downloadSvg'),
+                testId: 'diagram-download-svg',
+                run: () => {
+                  void save('svg');
                 },
-                {
-                  id: 'png',
-                  label: t('transcript.diagram.downloadPng'),
-                  testId: 'diagram-download-png',
-                  run: () => {
-                    void save('png');
-                  },
+              },
+              {
+                id: 'png',
+                label: t('transcript.diagram.downloadPng'),
+                testId: 'diagram-download-png',
+                run: () => {
+                  void save('png');
                 },
-              ]}
-            />
-          </div>,
+              },
+            ]}
+          />,
           doc.body,
         )}
     </figure>

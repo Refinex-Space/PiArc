@@ -443,6 +443,7 @@ test('sent image actions open a read-only tab, attach to the draft, copy pixels,
   await chip.locator('button').press('Shift+F10');
   const menu = page.getByRole('menu', { name: 'pixel.png' });
   await expect(menu.getByRole('menuitem')).toHaveCount(5);
+  await expect(menu).toHaveCSS('border-radius', '18px');
   await expect(menu).toHaveCSS('box-shadow', 'none');
   await expect(menu).toHaveCSS('border-top-width', '1px');
   await page.screenshot({ path: info.outputPath('sent-image-menu.png') });

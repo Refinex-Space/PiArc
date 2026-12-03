@@ -412,6 +412,12 @@ sessionTest('images and diagrams in a real reply', async ({ app, page, workspace
   await diagrams.first().getByTestId('diagram-toggle').click();
   await diagrams.first().getByTestId('diagram-download').click();
   await expect(page.getByTestId('diagram-download-png')).toBeVisible();
+  const downloadMenu = page
+    .getByRole('menu')
+    .filter({ has: page.getByTestId('diagram-download-png') });
+  await expect(downloadMenu).toHaveCSS('border-top', /^1px solid /u);
+  await expect(downloadMenu).toHaveCSS('border-radius', '18px');
+  await expect(downloadMenu).toHaveCSS('box-shadow', 'none');
   await page.screenshot({ path: path.join(EVIDENCE, 'real-diagram-download.png') });
   await page.keyboard.press('Escape');
 

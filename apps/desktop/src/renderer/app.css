@@ -235,13 +235,7 @@ body,
     padding: var(--piarc-space-1);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: 0;
-    border-radius: calc(var(--piarc-c-button-radius) + var(--piarc-space-1));
-    background: var(--piarc-surface-raised);
     color: var(--piarc-text-primary);
-    box-shadow:
-      0 0 0 1px var(--piarc-segment-edge),
-      var(--piarc-shadow-overlay);
     font: inherit;
   }
 
@@ -1237,11 +1231,7 @@ textarea.input {
   max-height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: var(--piarc-space-1);
-  border: 1px solid var(--piarc-c-dialog-border);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-shadow-overlay);
+  padding: var(--piarc-session-pad-xs);
   /* Its own ink: a menu opened from the environment bar does not take the bar's grey. */
   color: var(--piarc-text-primary);
   outline: none;

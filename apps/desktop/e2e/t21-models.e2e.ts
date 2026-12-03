@@ -70,6 +70,12 @@ test('two configured endpoints complete tool turns; a text-only model refuses an
     })
     .toBeLessThan(2);
   await expect(effortChoice).toHaveCSS('border-inline-start-width', '0px');
+  expect(
+    await effortChoice.evaluate((element) => {
+      const picker = getComputedStyle(element, '::picker(select)');
+      return [picker.borderTopWidth, picker.borderTopStyle, picker.borderRadius, picker.boxShadow];
+    }),
+  ).toEqual(['1px', 'solid', '18px', 'none']);
   await page.screenshot({ path: testInfo.outputPath('switch-preview.png') });
   await page.getByTestId('model-switch-confirm').click();
   await expect(page.getByTestId('session-model')).toContainText('second');
