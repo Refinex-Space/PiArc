@@ -9,6 +9,7 @@ import { useApp, useT } from '../app/app-context.js';
 import { IconButton } from '../app/IconButton.js';
 import { CATEGORY_ORDER, levelOf, percentOf } from '../store/context-usage.js';
 import { useContextUsage, useTurnInfo } from '../store/hooks.js';
+import { Breakdown, type BreakdownRow } from '../usage/Breakdown.js';
 import { CompactIcon, SpinnerGlyph } from './icons.js';
 import { showPanel } from './registry.js';
 import { reason } from './errors.js';
@@ -168,6 +169,17 @@ export function CompactAction({ sessionId }: { readonly sessionId: string }) {
   );
 }
 
+const CATEGORY_COLORS = {
+  tools: 'indigo',
+  conversation: 'mint',
+  skills: 'amber',
+  systemPrompt: 'violet',
+  mcpTools: 'rose',
+  memory: 'green',
+  toolResults: 'red',
+  unclassified: 'slate',
+} as const;
+
 /** The rail's context card. */
 export function ContextPanel({ sessionId }: { readonly sessionId: string }) {
   const { t, format } = useApp();
@@ -180,15 +192,23 @@ export function ContextPanel({ sessionId }: { readonly sessionId: string }) {
       )
     : [];
   const free = usage ? Math.max(0, usage.contextWindow - usage.tokens) : 0;
-  const shareOf = (tokens: number, capacity: number) => {
-    const share = tokens / capacity;
-    return format.number(
-      share,
-      share > 0 && share < 0.001
-        ? { style: 'percent', maximumSignificantDigits: 2 }
-        : { style: 'percent', maximumFractionDigits: 1 },
-    );
-  };
+  const rows: BreakdownRow[] = usage
+    ? categories.map((id) => ({
+        id,
+        label: t(`context.category.${id}`),
+        color: `var(--piarc-chart-${CATEGORY_COLORS[id]})`,
+        amount: usage.categories[id],
+        value: format.number(usage.categories[id]),
+      }))
+    : [];
+  rows.push({
+    id: 'free',
+    label: t('context.free'),
+    color: 'var(--piarc-border-strong)',
+    amount: free,
+    value: format.number(free),
+    available: true,
+  });
   return (
     <div className="context-panel" data-testid="context-panel" data-level={levelOf(percent)}>
       {usage === undefined || percent === undefined ? (
@@ -196,50 +216,20 @@ export function ContextPanel({ sessionId }: { readonly sessionId: string }) {
       ) : (
         <>
           <div className="context-summary">
-            <strong data-testid="context-percent">{t('context.percent', { percent })}</strong>
-            <span
-              className="context-window"
-              aria-hidden="true"
-              title={t('context.tokens', { tokens: usage.tokens, window: usage.contextWindow })}
-            >
-              {format.number(usage.tokens, { notation: 'compact' })} /{' '}
-              {format.number(usage.contextWindow, { notation: 'compact' })}
+            <span className="context-window" aria-hidden="true">
+              {format.number(usage.tokens)} <span>/ {format.number(usage.contextWindow)}</span>
             </span>
-          </div>
-          <div className="context-meter" aria-hidden="true">
-            {categories.map((category) => (
-              <span
-                key={category}
-                className={`context-swatch swatch-${category}`}
-                style={{
-                  inlineSize:
-                    String((100 * usage.categories[category]) / usage.contextWindow) + '%',
-                }}
-              />
-            ))}
+            <span data-testid="context-percent">{t('context.percent', { percent })}</span>
           </div>
           <span className="visually-hidden">
             {t('context.tokens', { tokens: usage.tokens, window: usage.contextWindow })}
           </span>
-          <ul className="context-categories" data-testid="context-categories">
-            {categories.map((category) => {
-              const tokens = usage.categories[category];
-              return (
-                <li key={category} className="context-category" data-category={category}>
-                  <span className={`context-swatch swatch-${category}`} aria-hidden="true" />
-                  <span className="context-category-name">{t(`context.category.${category}`)}</span>
-                  <span className="context-category-tokens">{format.number(tokens)}</span>
-                  <span className="context-share">{shareOf(tokens, usage.contextWindow)}</span>
-                </li>
-              );
-            })}
-            <li className="context-category" data-category="free">
-              <span className="context-swatch swatch-free" aria-hidden="true" />
-              <span className="context-category-name">{t('context.free')}</span>
-              <span className="context-category-tokens">{format.number(free)}</span>
-              <span className="context-share">{shareOf(free, usage.contextWindow)}</span>
-            </li>
-          </ul>
+          <Breakdown
+            rows={rows}
+            total={usage.contextWindow}
+            label={t('context.ring.window')}
+            testId="context-categories"
+          />
           <div className="context-meta">
             <span>
               {t(

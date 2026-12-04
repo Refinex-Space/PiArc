@@ -2079,6 +2079,9 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'settings.usage': '用量',
   'usage.overview': '用量概览',
   'usage.breakdown': 'Token 构成',
+  'usage.includesReasoning': '其中推理 {count, number} 个',
+  'usage.costByModel': '按模型估算费用',
+  'usage.pricedOnly': '费用占比仅统计已知价格的模型。',
   'usage.modelDetails': '模型用量与价格',
   'usage.hint':
     '每个会话的模型请求所用的 token 与估算成本。价格单位是美元 / 百万 token：取模型目录的价格，你设置过的模型用你的价格。没有价格的模型显示"未知"，不计入合计。',

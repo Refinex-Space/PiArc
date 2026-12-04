@@ -2170,6 +2170,9 @@ export const en = {
   'settings.usage': 'Usage',
   'usage.overview': 'Usage overview',
   'usage.breakdown': 'Token breakdown',
+  'usage.includesReasoning': 'Includes {count, number} reasoning tokens',
+  'usage.costByModel': 'Estimated cost by model',
+  'usage.pricedOnly': 'Shares cover models with a known price.',
   'usage.modelDetails': 'Model usage and pricing',
   'usage.hint':
     "Tokens of every session's model requests and their estimated cost. Prices are US dollars per million tokens: the model catalog's, or yours where you set one. A model without a price shows Unknown and is left out of the totals.",

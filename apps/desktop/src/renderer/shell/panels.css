@@ -47,54 +47,6 @@
   :is(.context-panel, .usage-card, .changes-card, .bg-tasks-card, .task-panel) {
   padding: 0;
 }
-:root[data-app] .rail-section .context-summary {
-  justify-content: space-between;
-  font-variant-numeric: tabular-nums;
-}
-.context-window,
-.context-category .context-category-name {
-  color: var(--piarc-text-secondary);
-}
-.context-meter {
-  display: flex;
-  height: var(--piarc-space-1);
-  overflow: hidden;
-  border-radius: var(--piarc-radius-pill);
-  background: var(--piarc-surface-active);
-}
-.context-swatch {
-  background: var(--piarc-text-secondary);
-}
-.swatch-tools,
-.swatch-mcpTools {
-  background: var(--piarc-text-accent);
-}
-.swatch-conversation {
-  background: var(--piarc-state-success);
-}
-.swatch-toolResults,
-.swatch-skills {
-  background: var(--piarc-state-warning);
-}
-.swatch-systemPrompt,
-.swatch-memory {
-  background: var(--piarc-state-danger);
-}
-:root[data-app] .rail-section .context-categories {
-  gap: var(--piarc-space-2);
-}
-:root[data-app] .rail-section .context-category {
-  grid-template-columns: auto minmax(0, 1fr) auto minmax(3em, auto);
-}
-.context-category .context-swatch {
-  width: var(--piarc-space-2);
-  height: var(--piarc-space-2);
-  border-radius: 2px;
-}
-.context-share {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-}
 .workspace-primary-frame {
   container: session-frame / inline-size;
   display: flex;

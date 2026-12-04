@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 
 import { useApp } from '../app/app-context.js';
 import { useTurnInfo } from '../store/hooks.js';
-import { Cost, TokenList, purposeLabel } from './UsageViews.js';
+import { Cost, ModelCosts, TokenList, purposeLabel } from './UsageViews.js';
 import { parseSessionUsage, totalTokens, usageChanged } from './usage.js';
 import { reason } from '../shell/errors.js';
 
@@ -20,8 +20,12 @@ export function UsageCard({ sessionId }: { readonly sessionId: string }) {
     const refresh = () => {
       setRevision((previous) => previous + 1);
     };
+    const unsubscribe = window.piarc.onAppEvent((event) => {
+      if (event.type === 'modelPricesChanged') refresh();
+    });
     usageChanged.addEventListener(sessionId, refresh);
     return () => {
+      unsubscribe();
       usageChanged.removeEventListener(sessionId, refresh);
     };
   }, [sessionId]);
@@ -40,7 +44,8 @@ export function UsageCard({ sessionId }: { readonly sessionId: string }) {
     return () => {
       current = false;
     };
-  }, [sessionId, turn.running, revision]);
+    // A short turn can start and complete in one renderer batch.
+  }, [sessionId, turn.running, turn.predictionTurn, revision]);
   if (error !== undefined) {
     return (
       <p className="usage-card error-text" role="alert">
@@ -62,15 +67,9 @@ export function UsageCard({ sessionId }: { readonly sessionId: string }) {
         <Cost cost={usage.cost} partial={usage.partial} testId="usage-card-cost" />
         <span className="muted small">{t('usage.requests', { count: usage.tokens.requests })}</span>
       </div>
+      <ModelCosts models={usage.models} cost={usage.cost} />
+      <h3 className="usage-subheading usage-breakdown-heading">{t('usage.breakdown')}</h3>
       <TokenList tokens={usage.tokens} />
-      <ul className="usage-lines" data-testid="usage-card-models">
-        {usage.models.map((m) => (
-          <li key={`${m.provider}/${m.model}`} data-model={`${m.provider}/${m.model}`}>
-            <span className="usage-line-name">{m.model}</span>
-            <Cost cost={m.cost} />
-          </li>
-        ))}
-      </ul>
       {(usage.subagents ?? []).length === 0 ? null : (
         <>
           <h3 className="usage-subheading">{t('usage.subagents')}</h3>

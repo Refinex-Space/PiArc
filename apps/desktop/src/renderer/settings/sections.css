@@ -260,152 +260,45 @@
   margin-block: 0 var(--piarc-space-2);
 }
 
-.usage-metrics,
 .usage-distribution {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--piarc-space-2);
-  margin: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--piarc-space-3);
 }
-
-.usage-metrics > div,
 .usage-distribution > section {
   min-width: 0;
-  padding: var(--piarc-space-3) var(--piarc-space-4);
-  border-radius: var(--piarc-radius-md);
+  padding: var(--piarc-space-4);
+  border: 1px solid var(--settings-divider);
+  border-radius: var(--piarc-session-radius-card);
 }
-
-.usage-metrics > div {
-  background: var(--piarc-surface-active);
+.usage-distribution h3 {
+  margin: 0;
+  font-size: var(--piarc-font-size-body);
+  font-weight: var(--piarc-font-weight-medium);
 }
-
-.usage-metrics dt {
+.usage-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--piarc-space-1) var(--piarc-space-2);
+  margin-block: var(--piarc-space-2) var(--piarc-space-3);
+  font-size: var(--piarc-font-size-small);
+  font-variant-numeric: tabular-nums;
+  color: var(--piarc-text-secondary);
+}
+.usage-headline strong {
+  color: var(--piarc-text-primary);
+  font-size: var(--piarc-font-size-display);
+  font-weight: var(--piarc-font-weight-medium);
+  overflow-wrap: anywhere;
+}
+.usage-headline .usage-cost {
+  font: inherit;
+}
+.usage-price-note {
   color: var(--piarc-text-secondary);
   font-size: var(--piarc-font-size-small);
 }
-
-.usage-metrics dd {
-  margin: var(--piarc-space-1) 0 0;
-  font-size: var(--piarc-font-size-heading);
-  font-weight: var(--piarc-font-weight-medium);
-  font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-
-.usage-metrics .usage-cost {
-  font: inherit;
-  color: inherit;
-}
-
-.usage-distribution {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.usage-distribution > section {
-  border: 1px solid var(--settings-divider);
-}
-
-.usage-distribution h3 {
-  margin: 0;
-  font-size: inherit;
-  font-weight: var(--piarc-font-weight-medium);
-}
-
-.usage-stack,
-.usage-share-meter {
-  display: flex;
-  overflow: hidden;
-  min-width: 0;
-  height: var(--piarc-space-2);
-  border-radius: var(--piarc-radius-pill);
-  background: var(--piarc-surface-active);
-}
-
-.usage-stack {
-  column-gap: 1px;
-  margin-block: var(--piarc-space-3);
-}
-
-.usage-stack span,
-.usage-distribution .usage-token dt::before {
-  background: var(--chart-color, var(--piarc-text-secondary));
-}
-
-.usage-overview [data-rate='usage.tokens.input'],
-.usage-share-meter > span {
-  --chart-color: var(--piarc-accent-solid);
-}
-
-.usage-overview [data-rate='usage.tokens.cacheRead'] {
-  --chart-color: var(--piarc-state-success);
-}
-
-.usage-overview [data-rate='usage.tokens.output'] {
-  --chart-color: var(--piarc-state-warning);
-}
-
-.usage-distribution .usage-tokens,
-.usage-model-shares {
-  display: grid;
-  gap: var(--piarc-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--piarc-font-size-small);
-  font-variant-numeric: tabular-nums;
-}
-
-.usage-distribution .usage-tokens {
-  grid-template-columns: 1fr;
-}
-
-.usage-distribution .usage-token,
-.usage-model-shares li {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--piarc-space-2);
-}
-
-.usage-distribution .usage-token dt {
-  color: var(--piarc-text-primary);
-}
-
-.usage-distribution .usage-token dt::before {
-  content: '';
-  display: inline-block;
-  width: var(--piarc-space-2);
-  height: var(--piarc-space-2);
-  margin-inline-end: var(--piarc-space-2);
-  border-radius: 2px;
-}
-
-.usage-distribution .usage-token[data-rate='usage.tokens.reasoning'] dt::before {
-  visibility: hidden;
-}
-
-.usage-model-shares {
-  margin-block-start: var(--piarc-space-3);
-}
-
-.usage-model-shares li {
-  align-items: center;
-}
-
-.usage-share-model {
-  overflow-wrap: anywhere;
-  min-width: 0;
-  flex: 0 1 42%;
-}
-
-.usage-share-meter {
-  flex: 1;
-}
-
-.usage-share-meter > span {
-  background: var(--chart-color);
-}
-
 @container (max-width: 32rem) {
   .usage-distribution {
     grid-template-columns: 1fr;
@@ -416,9 +309,6 @@
 }
 
 @container (max-width: 24rem) {
-  .usage-metrics {
-    grid-template-columns: 1fr;
-  }
   .settings-connect-row {
     flex-wrap: wrap;
   }

@@ -537,7 +537,9 @@ function start(dirs: DataDirs): void {
         appShell.notifyAutomation();
     });
     registerAutomationHandlers(registerHandler, core.runtime, () => appShell.t(), nativeConfirm);
-    registerUsageHandlers(registerHandler, core.runtime);
+    registerUsageHandlers(registerHandler, core.runtime, () => {
+      appShell.modelPricesChanged();
+    });
     registerDiagnosticsHandlers(registerHandler, core.runtime, () => appShell.t());
     registerDataHandlers(registerHandler, core.runtime, () => appShell.t());
     registerTranscriptExportHandlers(registerHandler, () => appShell.t());

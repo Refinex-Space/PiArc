@@ -445,6 +445,7 @@ export type AppEvent =
   | { readonly type: 'projectFilesChanged'; readonly sessionId: string }
   | { readonly type: 'preferences'; readonly preferences: Preferences; readonly locale: Locale }
   | { readonly type: 'providersChanged' }
+  | { readonly type: 'modelPricesChanged' }
   | { readonly type: 'command'; readonly command: AppCommand }
   | { readonly type: 'openSession'; readonly sessionId: string }
   /**

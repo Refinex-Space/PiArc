@@ -5,5 +5,8 @@
   "danger": "red",
   "warning": "amber",
   "success": "green",
-  "link": "indigo"
+  "link": "indigo",
+  "violet": "purple",
+  "mint": "emerald",
+  "rose": "pink"
 }

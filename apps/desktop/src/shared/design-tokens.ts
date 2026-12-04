@@ -68,6 +68,14 @@ export type ColorToken =
   | 'diff.addedText'
   | 'diff.removedBackground'
   | 'diff.removedText'
+  | 'chart.indigo'
+  | 'chart.violet'
+  | 'chart.mint'
+  | 'chart.amber'
+  | 'chart.rose'
+  | 'chart.green'
+  | 'chart.red'
+  | 'chart.slate'
   | 'graph.lane0'
   | 'graph.lane1'
   | 'graph.lane2'
@@ -386,6 +394,14 @@ export const COLORS: Readonly<Record<ColorMode, Readonly<Record<ColorToken, stri
     'diff.addedText': '#1d7a43',
     'diff.removedBackground': '#feebeb',
     'diff.removedText': '#c0262d',
+    'chart.indigo': '#3b5bdb',
+    'chart.violet': '#863fc4',
+    'chart.mint': '#178044',
+    'chart.amber': '#b97a00',
+    'chart.rose': '#ba1d70',
+    'chart.green': '#2f9e5a',
+    'chart.red': '#d93d42',
+    'chart.slate': '#858a94',
     'graph.lane0': '#3b5bdb',
     'graph.lane1': '#288e50',
     'graph.lane2': '#a86f00',
@@ -474,6 +490,14 @@ export const COLORS: Readonly<Record<ColorMode, Readonly<Record<ColorToken, stri
     'diff.addedText': '#6fd69a',
     'diff.removedBackground': '#3a1719',
     'diff.removedText': '#ff8c8c',
+    'chart.indigo': '#4568e6',
+    'chart.violet': '#914dcf',
+    'chart.mint': '#178044',
+    'chart.amber': '#e2a336',
+    'chart.rose': '#c6317b',
+    'chart.green': '#3dbb72',
+    'chart.red': '#e5484d',
+    'chart.slate': '#6b707c',
     'graph.lane0': '#9db0ff',
     'graph.lane1': '#3dbb72',
     'graph.lane2': '#e2a336',
@@ -562,6 +586,14 @@ export const COLORS: Readonly<Record<ColorMode, Readonly<Record<ColorToken, stri
     'diff.addedText': '#123d24',
     'diff.removedBackground': '#feebeb',
     'diff.removedText': '#5c1418',
+    'chart.indigo': '#3b5bdb',
+    'chart.violet': '#863fc4',
+    'chart.mint': '#178044',
+    'chart.amber': '#b97a00',
+    'chart.rose': '#ba1d70',
+    'chart.green': '#2f9e5a',
+    'chart.red': '#d93d42',
+    'chart.slate': '#858a94',
     'graph.lane0': '#3b5bdb',
     'graph.lane1': '#288e50',
     'graph.lane2': '#a86f00',
@@ -650,6 +682,14 @@ export const COLORS: Readonly<Record<ColorMode, Readonly<Record<ColorToken, stri
     'diff.addedText': '#c8f2d8',
     'diff.removedBackground': '#3a1719',
     'diff.removedText': '#ffd1d1',
+    'chart.indigo': '#4568e6',
+    'chart.violet': '#914dcf',
+    'chart.mint': '#178044',
+    'chart.amber': '#e2a336',
+    'chart.rose': '#c6317b',
+    'chart.green': '#3dbb72',
+    'chart.red': '#e5484d',
+    'chart.slate': '#6b707c',
     'graph.lane0': '#9db0ff',
     'graph.lane1': '#3dbb72',
     'graph.lane2': '#e2a336',
@@ -741,6 +781,14 @@ export const CSS_VARS: Readonly<Record<ColorToken | ScaleToken | ComponentToken,
   'diff.addedText': '--piarc-diff-added-text',
   'diff.removedBackground': '--piarc-diff-removed-background',
   'diff.removedText': '--piarc-diff-removed-text',
+  'chart.indigo': '--piarc-chart-indigo',
+  'chart.violet': '--piarc-chart-violet',
+  'chart.mint': '--piarc-chart-mint',
+  'chart.amber': '--piarc-chart-amber',
+  'chart.rose': '--piarc-chart-rose',
+  'chart.green': '--piarc-chart-green',
+  'chart.red': '--piarc-chart-red',
+  'chart.slate': '--piarc-chart-slate',
   'graph.lane0': '--piarc-graph-lane0',
   'graph.lane1': '--piarc-graph-lane1',
   'graph.lane2': '--piarc-graph-lane2',

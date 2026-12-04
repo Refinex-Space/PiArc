@@ -13,6 +13,7 @@
 @import './files/tree-style.css';
 @import './changes/git/git.css';
 @import './browser/browser.css';
+@import './usage/breakdown.css';
 @import './settings/browser-page.css';
 @import './settings/voice-page.css';
 @import './settings/about.css';
@@ -2452,15 +2453,29 @@ textarea.input {
   gap: var(--piarc-space-2);
   padding: var(--piarc-space-3);
 }
-:root[data-app] .context-summary {
+.context-summary {
   display: flex;
-  align-items: center;
-  gap: var(--piarc-space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--piarc-space-1) var(--piarc-space-2);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-small);
+  font-variant-numeric: tabular-nums;
 }
-:root[data-app] .context-tokens,
+.context-window {
+  color: var(--piarc-text-primary);
+  font-size: var(--piarc-font-size-heading);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.context-window > span {
+  color: var(--piarc-text-secondary);
+  font-weight: var(--piarc-font-weight-regular);
+  font-size: var(--piarc-font-size-title);
+}
 :root[data-app] .context-auto {
   margin: 0;
-  font-size: var(--piarc-font-size-small);
+  font-size: inherit;
 }
 :root[data-app] .context-auto.is-stopped,
 :root[data-app] .context-error {
@@ -2468,45 +2483,6 @@ textarea.input {
   color: var(--piarc-text-warning);
   font-size: var(--piarc-font-size-small);
 }
-:root[data-app] .context-categories {
-  display: grid;
-  gap: var(--piarc-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--piarc-font-size-small);
-}
-:root[data-app] .context-category {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 5.5em;
-  align-items: center;
-  gap: var(--piarc-space-2);
-}
-:root[data-app] .context-category-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:root[data-app] .context-category-bar {
-  block-size: 6px;
-  border-radius: var(--piarc-radius-pill);
-  background: var(--piarc-surface-active);
-  overflow: hidden;
-}
-:root[data-app] .context-category-bar > span {
-  display: block;
-  block-size: 100%;
-  background: var(--piarc-text-accent);
-}
-:root[data-app] .context-category-tokens {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-  color: var(--piarc-text-secondary);
-}
-:root[data-app] .context-panel > .button {
-  justify-self: start;
-}
-
 /* T28: the Changes panel and the rail's changes card, the rewind dialog, the branch switcher. */
 :root[data-app] .changes-panel,
 :root[data-app] .changes-card {
@@ -3028,19 +3004,13 @@ textarea.input {
   color: var(--piarc-text-secondary);
   font-weight: var(--piarc-font-weight-medium);
 }
-.usage-tokens {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr));
-  gap: var(--piarc-space-1) var(--piarc-space-3);
-  flex-basis: 100%;
-  margin: 0;
+.usage-total > .usage-cost {
+  font-size: var(--piarc-font-size-title);
+  font-weight: var(--piarc-font-weight-medium);
 }
-.usage-token dt {
-  color: var(--piarc-text-secondary);
-}
-.usage-token dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.usage-card .usage-breakdown-heading {
+  padding-block-start: var(--piarc-space-3);
+  border-block-start: 1px solid var(--piarc-border-subtle);
 }
 .usage-lines {
   display: grid;

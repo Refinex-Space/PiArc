@@ -99,6 +99,10 @@ export class AppShell {
     for (const window of this.mains) this.send(window, { type: 'providersChanged' });
   }
 
+  modelPricesChanged(): void {
+    for (const window of this.mains) this.send(window, { type: 'modelPricesChanged' });
+  }
+
   mainWindow(): BrowserWindow | null {
     return this.main;
   }

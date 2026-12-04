@@ -59,7 +59,11 @@ export function modelPrice(value: unknown): ModelPriceInput | null {
 }
 
 /** Registers the usage commands. */
-export function registerUsageHandlers(registerHandler: RegisterHandler, core: UsageCore): void {
+export function registerUsageHandlers(
+  registerHandler: RegisterHandler,
+  core: UsageCore,
+  pricesChanged: () => void,
+): void {
   registerHandler(IPC_CHANNELS.usageReport, (_event, [dir]) => core.usageReport(workspace(dir)));
   registerHandler(IPC_CHANNELS.sessionUsage, (_event, [id]) => {
     if (!isSessionId(id)) throw new TypeError('sessionId must be a session id');
@@ -74,5 +78,6 @@ export function registerUsageHandlers(registerHandler: RegisterHandler, core: Us
       modelId(model, 'model'),
       parsed === null ? null : JSON.stringify(parsed),
     );
+    pricesChanged();
   });
 }
