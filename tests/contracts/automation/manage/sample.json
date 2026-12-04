@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "automation/manage",
+  "params": {
+    "sessionId": "one",
+    "toolCallId": "call-example",
+    "input": {
+      "action": "list"
+    }
+  }
+}

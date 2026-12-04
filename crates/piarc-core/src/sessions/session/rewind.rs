@@ -145,6 +145,7 @@ impl Request {
     {
         let supervisor = self.host().await?;
         self.tool_io.hide_branch_media(&self.id.0).await?;
+
         let moved = supervisor
             .session_call_within::<M>(&self.id, params, MOVE_TIMEOUT)
             .await
@@ -158,6 +159,10 @@ impl Request {
             .reconcile_branch_media(&self.id.0, &self.id.0, cwd.root(), &supervisor)
             .await;
         let rewound = moved?;
+        self.ctx
+            .automations
+            .retire_thread(&self.ctx, self.id.0.clone())
+            .await?;
         self.tool_io.invalidate_preparation(&self.id.0);
         self.tool_io.reset_file_states(&self.id.0);
         self.tool_io

@@ -31,6 +31,25 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'dialog:schedule-calendar',
+    area: 'dialog',
+    source: 'automations/ScheduleDatePicker.tsx',
+    note: 'Keyboard-operable calendar and time entry',
+  },
+  { id: 'window:automations', area: 'window', note: 'Application-wide local schedules and inbox' },
+  {
+    id: 'dialog:automation-editor',
+    area: 'dialog',
+    source: 'automations/AutomationEditor.tsx',
+    note: 'Schedule, execution scope and budget',
+  },
+  {
+    id: 'dialog:automation-detail',
+    area: 'dialog',
+    source: 'automations/AutomationsPage.tsx',
+    note: 'Saved schedule detail and management actions',
+  },
+  {
     id: 'state:verification-receipt',
     area: 'state',
     note: 'An expanded Core verification result with source and scope in completed work',

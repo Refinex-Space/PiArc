@@ -52,6 +52,18 @@ pub struct CreateSessionOptions {
 
 #[napi]
 impl CoreRuntime {
+    /// A bounded local automation command. Results are JSON from Core.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn automation_request<'env>(
+        &self,
+        env: &'env Env,
+        request: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.automationRequest", |core, done| {
+            core.automation_request(request, done)
+        })
+    }
+
     /// Opens a workspace (an absolute directory): starts its Agent Host at once and resolves
     /// when it is ready, with the workspace as `core/workspaces` lists it (JSON).
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]

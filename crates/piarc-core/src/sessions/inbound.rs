@@ -245,6 +245,148 @@ impl WorkspaceInbound {
     }
 }
 
+impl WorkspaceInbound {
+    fn tool_request(
+        &self,
+        method: String,
+        params: Map<String, Value>,
+        peer: Peer,
+    ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
+        let session = params
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let ours = self
+            .sessions
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contains(&session);
+        if !ours {
+            return Box::pin(async move {
+                let mut error = ErrorObject::new(
+                    ErrorKind::SessionNotFound,
+                    format!("{method}: no session {session} in this workspace"),
+                    false,
+                );
+                error.data.details = Some(serde_json::json!({ "sessionId": session }));
+                Err(error)
+            });
+        }
+        let io = self.tool_io.clone();
+        let context = self.environment.clone();
+        let observed = (method == "fs/stat"
+            && params.get("completeRead") == Some(&Value::Bool(true)))
+        .then(|| {
+            params
+                .get("origin")?
+                .get("toolCallId")?
+                .as_str()
+                .map(str::to_owned)
+        })
+        .flatten();
+        let workspace = self.workspace.clone();
+        Box::pin(async move {
+            if method == "policy/evaluate"
+                && params
+                    .get("tool")
+                    .and_then(Value::as_str)
+                    .is_some_and(|t| t.starts_with("mcp__"))
+                && let Some(ctx) = context.upgrade()
+            {
+                ctx.automations
+                    .verify_mcp(&ctx, &workspace, &session)
+                    .await
+                    .map_err(|e| e.to_error_object())?;
+            }
+            let value = io.dispatch(&method, params, peer).await?;
+            if let (Some(ctx), Some(call)) = (context.upgrade(), observed) {
+                ctx.automations.file_observed(&session, &call)
+            }
+            Ok(value)
+        })
+    }
+    fn automation_call(
+        &self,
+        method: &str,
+        params: Map<String, Value>,
+        peer: Peer,
+        ctx: Arc<super::Ctx>,
+    ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
+        let session = params
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        if !self.ours(&session) {
+            return Box::pin(async {
+                Err(ErrorObject::new(
+                    ErrorKind::SessionNotFound,
+                    "session unavailable",
+                    false,
+                ))
+            });
+        }
+        if method == "automation/permit" {
+            let p = serde_json::from_value::<piarc_protocol::automation::AutomationPermitParams>(
+                Value::Object(params),
+            );
+            let ws = self.workspace.clone();
+            return Box::pin(async move {
+                let p = p.map_err(|_| {
+                    ErrorObject::new(ErrorKind::InvalidParams, "invalid permit", false)
+                })?;
+                ctx.automations
+                    .permit(&ctx, &ws, p)
+                    .await
+                    .map(Value::Bool)
+                    .map_err(|e| e.to_error_object())
+            });
+        }
+        if method != "automation/manage" {
+            return Box::pin(async {
+                Err(ErrorObject::new(
+                    ErrorKind::MethodNotFound,
+                    "unknown automation method",
+                    false,
+                ))
+            });
+        }
+        let workspace = self.workspace.clone();
+        let input = params.get("input").cloned().unwrap_or(Value::Null);
+        let call = params
+            .get("toolCallId")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned();
+        let Some(args) = input.as_object() else {
+            return Box::pin(async {
+                Err(ErrorObject::new(
+                    ErrorKind::InvalidParams,
+                    "invalid automation input",
+                    false,
+                ))
+            });
+        };
+        let create = params.get("tool").and_then(Value::as_str) == Some("AutomationCreate");
+        let tool = if create {
+            "AutomationCreate"
+        } else {
+            "AutomationManage"
+        };
+        if let Err(e) = ctx
+            .tool_io
+            .claim_native_tool(tool, &session, &call, args, &peer)
+        {
+            return Box::pin(async move { Err(e) });
+        }
+        Box::pin(async move {
+            crate::automations::host_command(&ctx, &workspace, &session, &call, input, create)
+                .await
+                .map_err(|e| e.to_error_object())
+        })
+    }
+}
 impl InboundHandler for WorkspaceInbound {
     fn handle(
         &self,
@@ -252,6 +394,19 @@ impl InboundHandler for WorkspaceInbound {
         params: Map<String, Value>,
         peer: Peer,
     ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
+        let session = params
+            .get("sessionId")
+            .or_else(|| params.get("parentSessionId"))
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if let Some(ctx) = self.environment.upgrade() {
+            if let Err(e) = ctx.automations.gate(&ctx, session, &method, &params) {
+                return Box::pin(async move { Err(e) });
+            }
+            if method.starts_with("automation/") {
+                return self.automation_call(&method, params, peer, ctx);
+            }
+        }
         if TrustService::handles(&method) {
             let trust = self.trust.clone();
             return Box::pin(async move { trust.trust_get(params).await });
@@ -303,29 +458,7 @@ impl InboundHandler for WorkspaceInbound {
             return self.native_call(method == "computer/run", params, peer);
         }
         if ToolIo::handles(&method) {
-            let session = params
-                .get("sessionId")
-                .and_then(Value::as_str)
-                .unwrap_or_default()
-                .to_owned();
-            let ours = self
-                .sessions
-                .lock()
-                .unwrap_or_else(PoisonError::into_inner)
-                .contains(&session);
-            if !ours {
-                return Box::pin(async move {
-                    let mut error = ErrorObject::new(
-                        ErrorKind::SessionNotFound,
-                        format!("{method}: no session {session} in this workspace"),
-                        false,
-                    );
-                    error.data.details = Some(serde_json::json!({ "sessionId": session }));
-                    Err(error)
-                });
-            }
-            let io = self.tool_io.clone();
-            return Box::pin(async move { io.dispatch(&method, params, peer).await });
+            return self.tool_request(method, params, peer);
         }
         Box::pin(async move {
             Err(ErrorObject::new(

@@ -229,6 +229,40 @@ test('the three composer pickers in light and dark themes', async ({ app, page, 
   await checkState(page, 'state:composer-commands');
 });
 
+test('scheduled tasks, its date picker and its dialogs in both themes', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  await prefer(page, { key: 'language', value: 'en' });
+  const ws = await makeWorkspace(workspaces, 'scheduled accessibility', {
+    'notes.txt': 'Local fixture.',
+  });
+  await openFolder(page, app, ws);
+  await page.getByTestId('automations-nav').click();
+  await checkState(page, 'window:automations');
+  await page
+    .getByTestId('automations-page')
+    .getByRole('button', { name: 'New task', exact: true })
+    .first()
+    .click();
+  await checkState(page, 'dialog:automation-editor');
+  const editor = page.getByTestId('automation-editor');
+  await editor.getByTestId('schedule-start-picker').click();
+  await checkState(page, 'dialog:schedule-calendar');
+  await page.keyboard.press('Escape');
+  await editor.getByLabel('Name', { exact: true }).fill('Accessibility review');
+  await editor.getByLabel('Instructions', { exact: true }).fill('Read the project notes.');
+  await app.evaluate(() => globalThis.__piarcTestHooks?.answerConfirm(true));
+  await editor.getByRole('button', { name: 'Save', exact: true }).click();
+  await page
+    .getByTestId('automations-page')
+    .getByRole('button', { name: /Accessibility review/ })
+    .click();
+  await checkState(page, 'dialog:automation-detail');
+  await page.keyboard.press('Escape');
+});
+
 test('windows, the trust dialog, a first conversation, palettes, rail cards and settings pages', async ({
   app,
   page,

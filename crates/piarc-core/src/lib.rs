@@ -72,6 +72,7 @@
 
 pub mod agent_host;
 pub mod auto_memory;
+mod automations;
 pub mod browser;
 pub mod checkpoints;
 pub mod client_settings;

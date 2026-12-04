@@ -127,9 +127,9 @@ export function WorkbenchHeader({
       )}
       {sessionId ? (
         <SessionHeading key={sessionId} id={sessionId} />
-      ) : (
+      ) : ui.view.kind === 'home' ? (
         <h1 className="workbench-heading home-heading">{t('sidebar.newSession')}</h1>
-      )}
+      ) : null}
       {/* The new-session view has its tools too (ADR-0099); they render nothing without use. */}
       <div className="header-tools">{children}</div>
     </header>

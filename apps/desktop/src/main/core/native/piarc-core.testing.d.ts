@@ -255,6 +255,8 @@ export declare class CoreRuntime {
    * denyRead? }`; answers the new view of `workspace`.
    */
   setSandboxSettings(workspace: string | null, changeJson: string): Promise<string>;
+  /** A bounded local automation command. Results are JSON from Core. */
+  automationRequest(request: string): Promise<string>;
   /**
    * Opens a workspace (an absolute directory): starts its Agent Host at once and resolves
    * when it is ready, with the workspace as `core/workspaces` lists it (JSON).

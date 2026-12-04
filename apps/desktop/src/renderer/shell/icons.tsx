@@ -3,6 +3,7 @@
 // lacks, drawn here on the same grid. Toolbars may thin the stroke to 1 in CSS. Model providers
 // show their brand marks (`ProviderMark`, ADR-0107), generated from design/brand/providers/.
 import {
+  CalendarClock,
   AudioLines,
   Film,
   Pause,
@@ -147,6 +148,7 @@ function glyph(Shape: LucideIcon) {
 
 // ---- Workbench and session icons ----
 
+export const ClockIcon = glyph(CalendarClock);
 export const PlusIcon = glyph(Plus);
 export const GearIcon = glyph(Settings);
 export const FolderIcon = glyph(Folder);

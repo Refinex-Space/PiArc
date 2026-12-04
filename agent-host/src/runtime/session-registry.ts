@@ -65,6 +65,7 @@ import { fetchCatalog } from '../harness/subagents/definitions.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import { recoveryQueries, repairInterruptedTurn } from '../harness/interruption.js';
 import { parseSkillsCatalog } from '../harness/skills/catalog.js';
+import { executeAutomatic, type AutomaticInput } from './automation.js';
 import { expandInput, withPromptCommands } from '../mcp/prompts.js';
 import { changedExtensions, pluginExtensions } from './plugin-extensions.js';
 import { stopFailureType } from './turn-errors.js';
@@ -262,10 +263,19 @@ export class SessionRegistry {
     model: ModelRef | undefined,
     sessionId: string | undefined,
     defaults: SessionDefaults = {},
+    isolatedAutomation = false,
   ): Promise<SessionOpened> {
     const chosen = model ?? (await defaultModel(this.workspace, defaults.model, this.#options.log));
     const open = async (manager: SessionManager) => {
-      const opened = await this.#open(cwd, manager, chosen);
+      const opened = await this.#open(
+        cwd,
+        manager,
+        chosen,
+        'startup',
+        undefined,
+        undefined,
+        isolatedAutomation,
+      );
       applyDefaultEffort(
         this.workspace,
         this.#get(opened.sessionId).runtime.session,
@@ -287,7 +297,7 @@ export class SessionRegistry {
   }
 
   /** Reopens a session by id; one that never stored a message starts empty under that id. */
-  async resume(sessionId: string, cwd: string): Promise<SessionOpened> {
+  async resume(sessionId: string, cwd: string, isolatedAutomation = false): Promise<SessionOpened> {
     checkSessionId(sessionId);
     if (this.#sessions.has(sessionId)) {
       return this.#opened(sessionId);
@@ -298,7 +308,15 @@ export class SessionRegistry {
         file === undefined
           ? SessionManager.create(cwd, undefined, { id: sessionId })
           : SessionManager.open(file);
-      return this.#open(cwd, manager, undefined, 'resume');
+      return this.#open(
+        cwd,
+        manager,
+        undefined,
+        'resume',
+        undefined,
+        undefined,
+        isolatedAutomation,
+      );
     });
   }
 
@@ -335,7 +353,12 @@ export class SessionRegistry {
     input: UserInput,
     hookContext?: string,
   ): Promise<PromptAccepted> {
-    const hosted = await this.#settled(sessionId);
+    let hosted = await this.#settled(sessionId);
+    if (hosted.isolatedAutomation && hosted.runtime.session.sessionFile) {
+      this.#checkIdle(sessionId, hosted);
+      await this.#reopen(sessionId, hosted);
+      hosted = await this.#settled(sessionId);
+    }
     const known = hosted.prompts.get(requestId);
     if (known !== undefined) {
       return { turnId: known };
@@ -649,6 +672,31 @@ export class SessionRegistry {
     checkImageInput(this.workspace, hosted.runtime.session.model, input);
   }
 
+  async automatic(input: AutomaticInput) {
+    if (!this.#options.automations)
+      throw new AhpError('methodNotFound', 'Automation execution is unavailable');
+    const hosted = this.#get(input.sessionId);
+    this.#checkIdle(input.sessionId, hosted);
+    const tools = this.#options.tools;
+    if (tools.kind !== 'core')
+      throw new AhpError('methodNotFound', 'Core automation service is required');
+    return executeAutomatic(hosted, input, (model) =>
+      tools.bridge.request('automation/permit', {
+        model,
+        sessionId: input.sessionId,
+        runId: input.runId,
+        turnId: input.turnId,
+      }),
+    );
+  }
+  async abortAutomatic(id: string, turn: string) {
+    const hosted = this.#get(id);
+    if (hosted.automation?.turn !== turn) return { stopped: false };
+    hosted.automation.controller.abort();
+    await hosted.runtime.session.abort();
+    return { stopped: true };
+  }
+
   #checkIdle(sessionId: string, hosted: HostedSession): void {
     if (hosted.changingModel) throw new AhpError('sessionBusy', 'The model is changing');
     const running = hosted.projector.activeTurnId;
@@ -889,6 +937,7 @@ export class SessionRegistry {
     source: 'startup' | 'resume' | 'fork' | 'branch' = 'startup',
     profileKind?: ToolProfileKind,
     offerWebSearch?: boolean,
+    isolatedAutomation = false,
   ): Promise<SessionOpened> {
     const recovering = source === 'resume';
     const { workspace } = this.#options;
@@ -927,9 +976,19 @@ export class SessionRegistry {
       this.#options.log(`[session ${manager.getSessionId()}] ${line}`);
     };
     // The `Agent` tool lists the types Core found from the session's directory (T31).
-    const agents = await this.subagents.hostFor(manager.getSessionId(), cwd);
+    const agents = isolatedAutomation
+      ? undefined
+      : await this.subagents.hostFor(manager.getSessionId(), cwd);
+    const options = { ...this.#options };
+    if (isolatedAutomation) {
+      delete options.hooksBridge;
+      delete options.hostTools;
+      delete options.memoryBridge;
+      options.isTrusted = () => Promise.resolve(false);
+    }
     const { harness, memory, hooks, mcp, skills } = sessionParts({
-      options: this.#options,
+      scheduledOnly: isolatedAutomation,
+      options,
       manager,
       cwd,
       source,
@@ -955,11 +1014,11 @@ export class SessionRegistry {
     // The packages' Pi extensions (T40), as Core confirmed them for this directory.
     const { hostTools } = this.#options;
     const extensions =
-      hostTools?.plugins === true
+      !isolatedAutomation && hostTools?.plugins === true
         ? await pluginExtensions(hostTools.bridge, cwd, sessionLog)
         : undefined;
     const { runtime, trusted } = await createSessionRuntime({
-      options: this.#options,
+      options,
       manager,
       cwd,
       ...(extensions === undefined ? {} : { extensions }),
@@ -995,7 +1054,15 @@ export class SessionRegistry {
       hooks?.mute();
       memory.cancel();
       await runtime.dispose();
-      return this.#open(cwd, manager, model, source, this.#profileKind(session.model), offer);
+      return this.#open(
+        cwd,
+        manager,
+        model,
+        source,
+        this.#profileKind(session.model),
+        offer,
+        isolatedAutomation,
+      );
     }
     opened.session = session;
     if (agents) trackForkContext(session);
@@ -1044,6 +1111,8 @@ export class SessionRegistry {
       },
     );
     const hosted: HostedSession = {
+      ...(mcp ? { mcp } : {}),
+      isolatedAutomation,
       runtime,
       projector,
       memory,

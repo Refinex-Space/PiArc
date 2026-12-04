@@ -113,6 +113,17 @@ export class AppShell {
     this.languageListeners.add(listener);
   }
 
+  notifyAutomation(): void {
+    if (
+      !this.options.preferences.get().notifications.enabled ||
+      this.mainWindows().some((w) => w.isFocused())
+    )
+      return;
+    this.attention.automation(this.t(), () => {
+      this.launch({ kind: 'automations' });
+    });
+  }
+
   /** Opens a main window (or focuses the most recent one) and returns it. */
   focusMain(): BrowserWindow {
     const window = this.main === null || this.main.isDestroyed() ? this.openMain() : this.main;

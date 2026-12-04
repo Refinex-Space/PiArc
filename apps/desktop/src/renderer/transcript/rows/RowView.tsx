@@ -3,6 +3,7 @@
 // (I50: an error boundary per row).
 import { Component, memo, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
 
+import { AutomationCard } from '../../automations/AutomationCard.js';
 import { MediaGeneration } from './MediaGeneration.js';
 import { isMediaTool } from '../../../shared/media-generation.js';
 import type { PermissionMode } from '@piarc/protocol';
@@ -214,6 +215,8 @@ const RowContent = memo(function RowContent({ id }: { readonly id: string }) {
         );
       return <ToolGroupRow id={id} members={[id]} />;
     case 'dynamicToolCall':
+      if (item.tool === 'AutomationCreate' || item.tool === 'AutomationManage')
+        return <AutomationCard item={item} />;
       if (isMediaTool(item.tool))
         return (
           <MediaGeneration

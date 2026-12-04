@@ -197,6 +197,7 @@ impl HostSupervisor {
     pub async fn create_session(&self, params: SessionCreateParams) -> Result<SessionOpened> {
         let cwd = params.cwd.clone();
         let chosen = params.session_id.clone();
+        let isolated = params.isolated_automation;
         let result = self
             .inner
             .call::<SessionCreate>(
@@ -206,8 +207,8 @@ impl HostSupervisor {
             )
             .await;
         match (&result, chosen) {
-            (Ok(opened), _) => self.track(&opened.session_id, &cwd),
-            (Err(error), Some(id)) if error.outcome_unknown() => self.track(&id, &cwd),
+            (Ok(opened), _) => self.track(&opened.session_id, &cwd, isolated),
+            (Err(error), Some(id)) if error.outcome_unknown() => self.track(&id, &cwd, isolated),
             _ => {}
         }
         result
@@ -226,7 +227,22 @@ impl HostSupervisor {
         cwd: &str,
         last_seq: Option<u64>,
     ) -> Result<SessionOpened> {
+        self.resume_scoped(session_id, cwd, last_seq, false).await
+    }
+
+    /// Restores an authorized automatic session without loading project executables.
+    ///
+    /// # Errors
+    /// Returns the same connection and resume errors as `resume_session`.
+    pub async fn resume_scoped(
+        &self,
+        session_id: &SessionId,
+        cwd: &str,
+        last_seq: Option<u64>,
+        isolated: bool,
+    ) -> Result<SessionOpened> {
         let params = SessionResumeParams {
+            isolated_automation: isolated,
             session_id: session_id.clone(),
             cwd: cwd.to_owned(),
             last_seq,
@@ -240,8 +256,8 @@ impl HostSupervisor {
             )
             .await;
         match &result {
-            Ok(_) => self.track(session_id, cwd),
-            Err(error) if error.outcome_unknown() => self.track(session_id, cwd),
+            Ok(_) => self.track(session_id, cwd, isolated),
+            Err(error) if error.outcome_unknown() => self.track(session_id, cwd, isolated),
             Err(_) => {}
         }
         if let Some(seq) = last_seq
@@ -267,14 +283,15 @@ impl HostSupervisor {
                 self.inner.config.call_timeout,
             )
             .await?;
-        self.track(&opened.session_id, &cwd);
+        self.track(&opened.session_id, &cwd, false);
         Ok(opened)
     }
 
-    fn track(&self, session_id: &SessionId, cwd: &str) {
+    fn track(&self, session_id: &SessionId, cwd: &str, isolated: bool) {
         lock(&self.inner.shared.sessions)
             .entry(session_id.0.clone())
             .or_insert_with(|| TrackedSession {
+                isolated,
                 cwd: cwd.to_owned(),
                 last_seq: 0,
             });
@@ -467,17 +484,22 @@ impl Tracking {
     }
 }
 
+fn unsupported(method: &str, message: &str) -> Error {
+    Error::Remote {
+        method: method.into(),
+        error: piarc_protocol::ErrorObject::new(ErrorKind::MethodNotFound, message, false),
+    }
+}
 impl Link {
     fn check_method(&self, method: &str) -> Result<()> {
+        if !self.enabled.automations && method.starts_with("session/automation") {
+            return Err(unsupported(method, "automation capability unavailable"));
+        }
         if !self.enabled.git_assist && method == "session/gitAssist" {
-            return Err(Error::Remote {
-                method: method.to_owned(),
-                error: piarc_protocol::ErrorObject::new(
-                    ErrorKind::MethodNotFound,
-                    "the connected Agent Host does not write PR descriptions or reviews",
-                    false,
-                ),
-            });
+            return Err(unsupported(
+                method,
+                "the connected Agent Host does not write PR descriptions or reviews",
+            ));
         }
         if !self.enabled.session_title && method == "session/title" {
             return Err(Error::Remote {
@@ -920,6 +942,7 @@ impl Inner {
             let params = SessionResumeParams {
                 session_id: SessionId(session_id.clone()),
                 cwd: tracked.cwd,
+                isolated_automation: tracked.isolated,
                 last_seq: Some(tracked.last_seq),
             };
             let outcome = match self

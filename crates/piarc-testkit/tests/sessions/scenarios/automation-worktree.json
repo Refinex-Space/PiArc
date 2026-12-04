@@ -1,0 +1,49 @@
+{
+  "id": "automation-worktree",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "write-own",
+          "name": "Write",
+          "input": {
+            "path": "files/out.txt",
+            "content": "isolated output"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "read-own",
+          "name": "Read",
+          "input": {
+            "path": "files/out.txt"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "report-own",
+          "name": "AutomationManage",
+          "input": {
+            "action": "report",
+            "report": {
+              "outcome": "findings",
+              "summary": "Created the isolated output.",
+              "evidence": [
+                "file:read-own"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "text": "The isolated file is ready."
+    }
+  ]
+}

@@ -811,6 +811,10 @@ const api: PiarcApi = {
   setOutputStyle: async (workspace, name) => {
     await ipcRenderer.invoke(IPC_CHANNELS.outputStyleSet, workspace, name);
   },
+  automationRequest: (request) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.automationRequest, request)
+      .then((value: unknown) => expectString(value)),
   usageReport: (workspace) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.usageReport, workspace)

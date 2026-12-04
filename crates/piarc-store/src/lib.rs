@@ -26,6 +26,7 @@
 //! The authoritative rules are in `crates/deps-rules.json`, enforced by
 //! `scripts/ci/check-crate-deps.mjs` (architecture section 7.1).
 
+pub mod automations;
 mod background_tasks;
 mod browser_imports;
 mod checkpoints;

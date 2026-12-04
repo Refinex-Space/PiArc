@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "automation/permit",
+  "params": {
+    "sessionId": "one",
+    "runId": "run-example",
+    "turnId": "turn-example",
+    "model": {
+      "provider": "fixture",
+      "id": "small"
+    }
+  }
+}

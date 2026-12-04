@@ -53,6 +53,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'workspaceCapabilities',
   'workspacePreparation',
   'checkoutNodePreparation',
+  'automations',
   'projectToolchains',
   'mediaArtifacts',
   'hooks',
@@ -392,6 +393,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
       modelField('session/create', fields),
       sessionId,
       defaults,
+      fields.isolatedAutomation === true,
     );
   });
   connection.handle('session/resume', async (params) => {
@@ -403,7 +405,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     if (lastSeq !== undefined) {
       outbound.continueSeq(sessionId, lastSeq);
     }
-    return registry.resume(sessionId, cwd);
+    return registry.resume(sessionId, cwd, fields.isolatedAutomation === true);
   });
   connection.handle('session/fork', async (params) => {
     const fields = paramsObject('session/fork', params);
@@ -547,6 +549,65 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     const method = 'session/getContextUsage';
     const sessionId = stringField(method, paramsObject(method, params), 'sessionId');
     return (await sessions(method)).harness(sessionId).contextUsage();
+  });
+  connection.handle('session/automationAbort', async (params) => {
+    const f = paramsObject('session/automationAbort', params);
+    return (await sessions('session/automationAbort')).abortAutomatic(
+      stringField('automation', f, 'sessionId'),
+      stringField('automation', f, 'turnId'),
+    );
+  });
+  connection.handle('session/automationExecute', async (params) => {
+    const f = paramsObject('session/automationExecute', params),
+      spec = f.spec;
+    if (
+      !isObject(spec) ||
+      !isObject(spec.budget) ||
+      !isObject(spec.end) ||
+      typeof spec.title !== 'string' ||
+      typeof spec.prompt !== 'string' ||
+      typeof f.scheduledAt !== 'number'
+    )
+      throw new AhpError('invalidParams', 'Invalid automation execution');
+    const { requests, timeoutMinutes, maxCostCents } = spec.budget;
+    if (
+      typeof requests !== 'number' ||
+      !Number.isInteger(requests) ||
+      requests < 1 ||
+      requests > 100 ||
+      typeof timeoutMinutes !== 'number' ||
+      !Number.isInteger(timeoutMinutes) ||
+      timeoutMinutes < 1 ||
+      timeoutMinutes > 120
+    )
+      throw new AhpError('invalidParams', 'Invalid automation budget');
+    return (await sessions('session/automationExecute')).automatic({
+      sessionId: stringField('automation', f, 'sessionId'),
+      turnId: stringField('automation', f, 'turnId'),
+      runId: stringField('automation', f, 'runId'),
+      scheduledAt: f.scheduledAt,
+      title: spec.title,
+      prompt: spec.prompt,
+      ...(isObject(f.previous) ? { previous: JSON.stringify(f.previous).slice(0, 4096) } : {}),
+      skillContext: Array.isArray(f.skillContext)
+        ? f.skillContext.filter((v: unknown): v is string => typeof v === 'string')
+        : [],
+      mcpGrants: Array.isArray(f.mcpGrants)
+        ? f.mcpGrants.flatMap((v: unknown) =>
+            isObject(v) &&
+            typeof v.server === 'string' &&
+            typeof v.tool === 'string' &&
+            typeof v.connectionKey === 'string'
+              ? [{ server: v.server, tool: v.tool, connectionKey: v.connectionKey }]
+              : [],
+          )
+        : [],
+      write: spec.permission === 'worktreeEdits',
+      requests,
+      milliseconds: timeoutMinutes * 60000,
+      maxCostCents: typeof maxCostCents === 'number' ? maxCostCents : undefined,
+      condition: typeof spec.end.condition === 'string' ? spec.end.condition : undefined,
+    });
   });
   connection.handle('session/remind', async (params) => {
     const method = 'session/remind';
@@ -841,6 +902,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
+        automations: welcome.enabled.includes('automations'),
         projectToolchains: welcome.enabled.includes('projectToolchains'),
         mediaArtifacts: welcome.enabled.includes('mediaArtifacts'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),

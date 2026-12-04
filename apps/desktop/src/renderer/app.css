@@ -1,3 +1,5 @@
+@import './automations/automations.css';
+@import './automations/calendar.css';
 @import './transcript/rows/media-generation.css';
 @import './files/markdown/reader-selection.css';
 @import './files/markdown/workspace.css';
@@ -68,30 +70,7 @@ body,
   transition-duration: 0s !important;
 }
 
-/* Scrollbars (docs/engineering/visual-design.md section 5): a thumb only, no track, corner or
-   border; clear until the pointer is over the scroller, darker on the thumb itself. `:where`
-   keeps this the floor, so a surface's own scrollbar rules still win. A styled scrollbar is
-   never an overlay one, so it looks the same with "always show scroll bars" on. */
-:where(:root[data-app]) ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-  background: transparent;
-}
-:where(:root[data-app]) ::-webkit-scrollbar-track,
-:where(:root[data-app]) ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-:where(:root[data-app]) ::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: var(--piarc-radius-pill);
-  background: transparent padding-box;
-}
-:where(:root[data-app] :hover)::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--piarc-text-primary) 16%, transparent);
-}
-:where(:root[data-app]) ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--piarc-text-primary) 30%, transparent);
-}
+/* Workbench scroll surfaces, including top-layer select lists: public/workbench-scrollbars.css. */
 
 /* A search field's native clear button looks different on each platform (and sits beside the
    field's own close or clear control): it is not shown (visual-design.md section 6). */

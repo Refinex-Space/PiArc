@@ -1,3 +1,4 @@
+import type { McpSession } from '../mcp/session.js';
 // Types of the session registry (session-registry.ts): its options, the tool backends and what
 // it keeps per hosted session.
 import type { ToolProfileKind } from '@piarc/protocol';
@@ -47,6 +48,7 @@ export interface RegistryOptions {
   readonly workspaceCapabilities?: boolean;
   readonly workspacePreparation?: boolean;
   readonly checkoutNodePreparation?: boolean;
+  readonly automations?: boolean;
   readonly projectToolchains?: boolean;
   readonly mediaArtifacts?: boolean;
   readonly sinkFor: SessionSinkFactory;
@@ -89,6 +91,9 @@ export type RecordedControl =
   | { readonly control: 'steer' | 'followUp'; readonly text: string };
 
 export interface HostedSession {
+  readonly mcp?: McpSession;
+  readonly isolatedAutomation?: boolean;
+  automation?: { turn: string; controller: AbortController };
   readonly runtime: AgentSessionRuntime;
   readonly projector: Projector;
   readonly memory: SessionMemory;

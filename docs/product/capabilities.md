@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
-| M3 | 49 | 49 | 0 | 0 |
+| M3 | 50 | 50 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
 | M5 | 31 | 31 | 0 | 0 |
 
@@ -147,6 +147,7 @@
 | CAP-AGENT-INTERRUPT-001 | 中断主会话时进行中的子 agent 一并中止，未完成的工具调用补齐已中断结果 | FR-HN-04、ARCH-6.15 | T31 | `subagent-interrupt`<br>`subagent-interrupt-starting` | 已实现 |
 | CAP-AGENT-LIMIT-001 | 子 agent 深度上限移除 Agent 工具，并发上限立即返回说明上限的错误 | FR-HN-04、ARCH-6.4 | T31 | `subagent-concurrency`<br>`subagent-depth` | 已实现 |
 | CAP-AGENT-RUN-001 | 子 agent 使用任意服务商模型、可后台运行、最多 3 层、默认不继承父会话历史 | FR-HN-04、ARCH-6.4、ARCH-6.15 | T31 | `subagent-background`<br>`subagent-compaction`<br>`subagent-explore-fast`<br>`subagent-general-purpose`<br>`subagent-max-turns`<br>`subagent-worktree` | 已实现 |
+| CAP-AUTOMATION-001 | 通过宿主工具生成定时任务提议、读取真实定义并等待用户确认 | FR-TL-08、ARCH-6.11 | Automations | `automation-conversation-proposal`<br>`automation-openai-proposal` | 已实现 |
 | CAP-BG-COMMAND-001 | run_in_background 启动的命令立即返回任务 id 与输出文件，模型用 Read 读取输出 | FR-TL-04、ARCH-6.11 | T32 | `bg-run-in-background` | 已实现 |
 | CAP-BG-KILL-001 | KillShell 终止整棵进程树并保留输出，只能停止本会话（含子 agent）的任务 | FR-TL-04、ARCH-6.11 | T32 | `exec-timeout-kills-tree` | 已实现 |
 | CAP-BG-MONITOR-001 | Monitor 后台运行命令，把新增输出按行回灌给模型 | FR-TL-04、ARCH-6.11 | T32 | `monitor-wake-idle` | 已实现 |

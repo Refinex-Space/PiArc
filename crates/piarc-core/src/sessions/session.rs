@@ -57,6 +57,9 @@ const MAILBOX: usize = 1024;
 /// A client request on an open session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
+    /// A scheduled invocation with an exclusive idle-turn reservation.
+    AbortAutomation(String),
+    Automation(Box<piarc_protocol::automation::AutomationExecuteParams>),
     /// Change the environment of an idle session at the exact selection revision.
     Environment {
         fingerprint: String,
@@ -183,7 +186,7 @@ impl OpKind {
     fn of(op: &Op) -> Self {
         match op {
             Op::Prompt(_) | Op::Steer(_) | Op::FollowUp(_) | Op::Compact(_) => Self::Starting,
-            Op::Environment { .. } => Self::Exclusive,
+            Op::Automation(_) | Op::Environment { .. } => Self::Exclusive,
             Op::Checkpoint(checkpoint) if checkpoint.needs_idle() => Self::Exclusive,
             Op::Model(ModelOp::Set(_, _) | ModelOp::Effort(_)) => Self::Exclusive,
             _ => Self::Other,
@@ -265,6 +268,7 @@ impl SessionHandle {
             filling: false,
             prediction_turn: None,
             active_turn: None,
+            automated: false,
             status: SessionStatus::Idle,
             error: None,
             unread: false,
@@ -309,6 +313,7 @@ impl SessionHandle {
         &self,
         model: Option<ModelRef>,
         mode: Option<piarc_protocol::policy::PermissionMode>,
+        isolated_automation: bool,
     ) -> Result<Value> {
         let started = std::time::Instant::now();
         self.io
@@ -324,6 +329,7 @@ impl SessionHandle {
             .await?;
         let mut params = SessionCreateParams::new(path_text(&self.cwd)).with_model(model);
         params.session_id = Some(SessionId(self.id.clone()));
+        params.isolated_automation = isolated_automation;
         if params.model.is_none() {
             params.default_model = default_model;
         }
@@ -332,7 +338,12 @@ impl SessionHandle {
             Ok(opened) => opened,
             // The create may have happened: converge on the id Core chose (R1-A3).
             Err(error) if error.outcome_unknown() => supervisor
-                .resume_session(&SessionId(self.id.clone()), &path_text(&self.cwd), None)
+                .resume_scoped(
+                    &SessionId(self.id.clone()),
+                    &path_text(&self.cwd),
+                    None,
+                    isolated_automation,
+                )
                 .await
                 .map_err(host_error)?,
             Err(error) => return Err(host_error(error)),
@@ -357,10 +368,15 @@ impl SessionHandle {
     }
 
     /// Reopens the session from its file.
-    pub async fn resume(&self) -> Result<Value> {
+    pub async fn resume(&self, isolated: bool) -> Result<Value> {
         let supervisor = self.ws.acquire().await?;
         let opened = supervisor
-            .resume_session(&SessionId(self.id.clone()), &path_text(&self.cwd), None)
+            .resume_scoped(
+                &SessionId(self.id.clone()),
+                &path_text(&self.cwd),
+                None,
+                isolated,
+            )
             .await
             .map_err(host_error)?;
         self.in_host.set();
@@ -441,6 +457,7 @@ struct SessionActor {
     filling: bool,
     prediction_turn: Option<String>,
     active_turn: Option<String>,
+    automated: bool,
     status: SessionStatus,
     error: Option<String>,
     unread: bool,
@@ -706,6 +723,7 @@ impl SessionActor {
                     self.ctx.tool_io.turn_started(&self.id, turn);
                 }
                 self.ctx.tool_io.tasks().turn_started(&self.id);
+                self.automated = self.ctx.automations.unattended(&self.id);
                 self.active_turn = turn;
                 self.status = SessionStatus::Running;
                 self.error = None;
@@ -737,9 +755,9 @@ impl SessionActor {
                 self.ctx.tool_io.turn_completed(&self.id);
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
                 self.send_notices();
-                self.prediction_turn = turn
-                    .clone()
-                    .filter(|_| notification.params.payload["status"] == "completed");
+                self.prediction_turn = turn.clone().filter(|_| {
+                    !self.automated && notification.params.payload["status"] == "completed"
+                });
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
                     SessionStatus::Error
@@ -791,6 +809,38 @@ impl SessionActor {
 
     // ---- requests ----
 
+    fn note_user_input(&mut self, text: &str) {
+        self.titling.offer(text);
+        if self.first_message.is_none() && !text.trim().is_empty() {
+            self.first_message = Some(
+                text.chars()
+                    .take(piarc_store::pi_session::FIRST_MESSAGE_CHARS)
+                    .collect(),
+            );
+            self.publish();
+        }
+    }
+    fn reserve_automation(
+        &self,
+        params: &piarc_protocol::automation::AutomationExecuteParams,
+    ) -> Result<()> {
+        let mut runs = self
+            .ctx
+            .automations
+            .active
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(run) = runs.get_mut(&params.run_id).filter(|r| {
+            r.session == self.id && r.turn == params.turn_id && !r.cancel.is_cancelled()
+        }) else {
+            return Err(Error::InvalidArgument {
+                field: "runId",
+                reason: "automation is no longer active".into(),
+            });
+        };
+        run.engaged = true;
+        Ok(())
+    }
     fn start_op(&mut self, op: Op, reply: oneshot::Sender<Result<Value>>) {
         match op {
             Op::MarkRead => {
@@ -832,26 +882,19 @@ impl SessionActor {
             ))));
             return;
         }
+        if let Op::Automation(params) = &op
+            && let Err(e) = self.reserve_automation(params)
+        {
+            let _ = reply.send(Err(e));
+            return;
+        }
         match kind {
             OpKind::Starting => self.starting += 1,
             OpKind::Exclusive => self.exclusive = true,
             OpKind::Other => {}
         }
         if let Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) = &op {
-            self.titling.offer(&input.text);
-        }
-        if let Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) = &op
-            && self.first_message.is_none()
-            && !input.text.trim().is_empty()
-        {
-            self.first_message = Some(
-                input
-                    .text
-                    .chars()
-                    .take(piarc_store::pi_session::FIRST_MESSAGE_CHARS)
-                    .collect(),
-            );
-            self.publish();
+            self.note_user_input(&input.text);
         }
         self.ops += 1;
         self.report_busy();
@@ -927,6 +970,7 @@ impl SessionActor {
     /// A request of this session, to run outside the actor.
     fn request(&self) -> Request {
         Request {
+            ctx: self.ctx.clone(),
             storage: self.ctx.storage.clone(),
             id: SessionId(self.id.clone()),
             ws: self.ws.clone(),
@@ -946,6 +990,7 @@ impl SessionActor {
             cwd: path_text(&self.cwd),
             status: self.status,
             unread: self.unread,
+            automated: self.automated,
             error: self.error.clone(),
             prefs: self.prefs.clone(),
             first_message: self.first_message.clone(),
@@ -1015,6 +1060,7 @@ impl SessionActor {
 
 /// One request on its way to the Agent Host.
 struct Request {
+    ctx: Arc<Ctx>,
     storage: crate::storage::Storage,
     id: SessionId,
     ws: WorkspaceHandle,
@@ -1148,6 +1194,38 @@ impl Request {
         self.ws.acquire().await
     }
 
+    async fn abort_automation(
+        &self,
+        supervisor: &HostSupervisor,
+        turn_id: String,
+    ) -> Result<Value> {
+        self.call::<piarc_protocol::automation::AutomationAbort>(
+            supervisor,
+            None,
+            piarc_protocol::automation::AutomationAbortParams {
+                session_id: self.id.clone(),
+                turn_id,
+            },
+        )
+        .await
+    }
+    async fn run_automation(
+        &self,
+        supervisor: &HostSupervisor,
+        params: piarc_protocol::automation::AutomationExecuteParams,
+    ) -> Result<Value> {
+        let deadline =
+            std::time::Duration::from_secs(u64::from(params.spec.budget.timeout_minutes) * 60 + 5);
+        let answer = supervisor
+            .session_call_within::<piarc_protocol::automation::AutomationExecute>(
+                &self.id, params, deadline,
+            )
+            .await
+            .map_err(host_error)?;
+        serde_json::to_value(answer).map_err(|e| Error::Internal {
+            reason: e.to_string(),
+        })
+    }
     async fn send(
         &self,
         op: Op,
@@ -1204,6 +1282,8 @@ impl Request {
             }
             Op::CommitMessage(params) => self.commit_message(&supervisor, *params).await,
             Op::GitAssist(params) => self.git_assist(&supervisor, *params).await,
+            Op::AbortAutomation(turn) => self.abort_automation(&supervisor, turn).await,
+            Op::Automation(params) => self.run_automation(&supervisor, *params).await,
             Op::ContextUsage => {
                 let params = SessionTarget {
                     session_id: self.id.clone(),

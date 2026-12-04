@@ -100,7 +100,7 @@ impl Fixture {
             CancellationToken::new(),
         );
         tokio::spawn(coalescer.run());
-        let snapshots = Snapshots::spawn(&Handle::current(), events.clone(), storage.clone());
+        let snapshots = Snapshots::spawn(&Handle::current(), events.clone(), storage.clone(), None);
         let hooks = hooks.then(|| {
             crate::hooks::HooksService::new(
                 storage.clone(),

@@ -92,6 +92,8 @@ pub struct CoreConfig {
     pub dirs: Option<DataDirs>,
     /// The session layer: how Agent Hosts start, the idle threshold and its clock (T14).
     pub sessions: SessionsConfig,
+    /// UTC time for calendar schedules, independently adjustable from monotonic timers.
+    pub automation_now: Arc<dyn Fn() -> i64 + Send + Sync>,
     /// The credential store of the vault's master key; the system credential store under the
     /// application's own name when absent. Tests use an in-memory store and a `piarc-test.` name.
     pub secret_store: Option<SecretStoreSetup>,
@@ -177,6 +179,7 @@ impl Default for CoreConfig {
             web: crate::tool_io::WebConfig::default(),
             tasks: crate::tasks::TasksConfig::default(),
             worktrees: crate::worktrees::WorktreeConfig::default(),
+            automation_now: Arc::new(crate::storage::now_ms),
             sandbox: crate::tool_io::SandboxConfig::default(),
             review_timeout: piarc_policy::review::REVIEW_TIMEOUT,
             managed: crate::managed::ManagedConfig::default(),
@@ -719,7 +722,16 @@ fn open_state(
     let trust = TrustService::new(storage.clone());
     let data = storage.dirs().data().to_owned();
     let secrets = state_secrets(config, &data);
-    let snapshots = crate::sessions::Snapshots::spawn(handle, events.clone(), storage.clone());
+    let automations = crate::automations::Service::open(
+        &storage.dirs().database(),
+        config.automation_now.clone(),
+    )?;
+    let snapshots = crate::sessions::Snapshots::spawn(
+        handle,
+        events.clone(),
+        storage.clone(),
+        Some(automations.clone()),
+    );
     let checkpoints =
         crate::checkpoints::Checkpoints::open(storage.clone(), config.checkpoints.clone())?;
     checkpoints.spawn_sweeper(handle, config.sessions.clock.clone(), cancel.child_token());
@@ -743,6 +755,7 @@ fn open_state(
         proxy.ports.clone(),
     ));
     let sessions = Hub::new(crate::sessions::Ctx {
+        automations,
         handle: handle.clone(),
         events: events.clone(),
         storage: storage.clone(),
@@ -775,6 +788,7 @@ fn open_state(
             config.home.as_deref(),
         ),
     });
+    sessions.start_automation_worker();
     tasks.set_outlet(sessions.task_outlet());
     sessions.connect_hooks();
     sessions.connect_reviews();

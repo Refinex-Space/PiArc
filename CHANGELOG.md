@@ -8,6 +8,8 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Added
 
+- Schedule recurring project work from a conversation or the Scheduled tasks page. Review upcoming runs in the task’s time zone and open each run’s results and conversation.
+
 - Generate and edit images and short videos or synthesize preset-voice narration using a separately authorized Runway account. Media appears in the conversation, and PiArc can retrieve acknowledged tasks after a restart.
 
 - Open files, Git, the browser, and the terminal as tabs beside a conversation. Use the layout picker to preview a split, tile groups, or open a tool in its own window.

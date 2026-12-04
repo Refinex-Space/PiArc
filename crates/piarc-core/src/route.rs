@@ -98,6 +98,11 @@ impl RouteKey {
         Self(Arc::from(crate::git::GIT_ROUTE))
     }
 
+    /// Automation invalidations and notifications after a committed transition.
+    pub fn automations() -> Self {
+        Self(Arc::from("core/automations"))
+    }
+
     /// The route of the built-in browser's runs for the desktop client (`core/browser`,
     /// ADR-0089).
     #[must_use]

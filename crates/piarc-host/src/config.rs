@@ -109,6 +109,7 @@ impl HostConfig {
                 Capability::new("workspaceCapabilities"),
                 Capability::new("workspacePreparation"),
                 Capability::new("checkoutNodePreparation"),
+                Capability::new("automations"),
                 Capability::new("projectToolchains"),
                 Capability::new("mediaArtifacts"),
                 Capability::new("hooks"),

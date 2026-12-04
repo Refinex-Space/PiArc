@@ -19,6 +19,11 @@ threats:
   - id: THR-01
     title: 提示注入导致破坏性操作
     countermeasures:
+      - measure: 对话生成的定时任务须由用户确认，隔离工作树中的定时执行不能修改主工作区
+        type: automated
+        tests:
+          - cap:CAP-AUTOMATION-001
+          - rust:crates/piarc-testkit/tests/sessions/automations.rs::scheduled_edits_and_selected_skill_are_isolated_from_the_dirty_checkout
       - arch: 默认询问
         measure: 手动模式下非只读的命令与改动先询问
         type: automated

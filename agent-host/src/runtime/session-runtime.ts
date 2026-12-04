@@ -17,6 +17,7 @@ import { IDENTITY } from '../harness/prompts/system.js';
 import { policyGate } from '../harness/policy.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import type { SessionHooks } from '../harness/hooks.js';
+import { automationCreateTool, automationTool } from '../harness/automation.js';
 import type { SessionMemory } from '../harness/session-memory.js';
 import { hidingOthers, toolGate } from '../harness/subagents/tool-filter.js';
 import { selectedInputContext } from './selected-input-context.js';
@@ -84,7 +85,15 @@ export async function createSessionRuntime(
                 await shellsFor(io, options.log),
                 settingsManager.getImageAutoResize(),
                 options.memoryBridge ? memory.searched : undefined,
-                harness.tools(),
+                [
+                  ...harness.tools(),
+                  ...(options.automations && !spec.childTools
+                    ? [
+                        automationCreateTool(tools.bridge, sessionId),
+                        automationTool(tools.bridge, sessionId),
+                      ]
+                    : []),
+                ],
                 options.workspaceCapabilities,
                 options.workspacePreparation,
                 options.checkoutNodePreparation,

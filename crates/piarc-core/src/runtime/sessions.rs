@@ -24,6 +24,30 @@ impl CoreRuntime {
         Ok(())
     }
 
+    /// Queries or updates the local automation service through the trusted application host.
+    ///
+    /// # Errors
+    /// Returns validation, revision or storage errors through the completion callback.
+    pub fn automation_request(
+        &self,
+        request: String,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(done, move |hub| async move {
+            if request.len() > 131072 {
+                return Err(Error::InvalidArgument {
+                    field: "request",
+                    reason: "automation request too large".into(),
+                });
+            }
+            let value = serde_json::from_str(&request).map_err(|_| Error::InvalidArgument {
+                field: "request",
+                reason: "invalid JSON".into(),
+            })?;
+            crate::automations::command(hub.environment_context(), value).await
+        })
+    }
+
     /// Local media settings and session-scoped receipts.
     ///
     /// # Errors

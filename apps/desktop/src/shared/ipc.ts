@@ -169,6 +169,7 @@ export const IPC_CHANNELS = {
   permissionCheck: 'piarc:permissions.check',
   permissionUpdate: 'piarc:permissions.update',
   auditEvents: 'piarc:permissions.audit',
+  automationRequest: 'piarc:automations.request',
   usageReport: 'piarc:usage.report',
   sessionUsage: 'piarc:usage.session',
   modelPriceSet: 'piarc:usage.price.set',
@@ -254,6 +255,7 @@ export type LaunchTarget =
   | { readonly kind: 'workspace'; readonly path: string }
   | { readonly kind: 'draft'; readonly path: string; readonly text: string }
   | { readonly kind: 'newSession' }
+  | { readonly kind: 'automations' }
   | { readonly kind: 'chooseFolder' }
   | { readonly kind: 'settings'; readonly page?: string }
   | { readonly kind: 'session'; readonly sessionId: string };
@@ -1014,6 +1016,7 @@ export interface PiarcApi {
    * Usage by model and by session with estimated costs (JSON `UsageReport`, T41), for every
    * workspace or one.
    */
+  automationRequest(request: string): Promise<string>;
   usageReport(workspace: string | null): Promise<string>;
   /** One session's usage with its subagents and auxiliary calls (JSON `SessionUsage`, T41). */
   sessionUsage(sessionId: string): Promise<string>;

@@ -89,6 +89,7 @@ pub(crate) struct LiveSession {
     pub cwd: String,
     pub status: SessionStatus,
     pub unread: bool,
+    pub automated: bool,
     pub error: Option<String>,
     /// Metadata the client changed while the session is open; written to the index once it
     /// has the session's row.
@@ -167,6 +168,9 @@ pub struct SessionView {
     pub status: SessionStatus,
     /// A turn completed since the client last showed it.
     pub unread: bool,
+    /// Last turn was scheduled; its attention is managed by the automation inbox.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub automated: bool,
     /// Pinned to the top of its workspace.
     pub pinned: bool,
     /// Archived: hidden from the default list.
@@ -288,11 +292,17 @@ impl Activity {
 }
 
 impl Snapshots {
-    pub fn spawn(handle: &tokio::runtime::Handle, events: EventSender, storage: Storage) -> Self {
+    pub fn spawn(
+        handle: &tokio::runtime::Handle,
+        events: EventSender,
+        storage: Storage,
+        automations: Option<crate::automations::Service>,
+    ) -> Self {
         let (tx, rx) = mpsc::unbounded_channel();
         let activity = Arc::new(std::sync::Mutex::new(Activity::default()));
         let running = Arc::new(std::sync::Mutex::new(Vec::new()));
         let task = SnapshotTask {
+            automations,
             rx,
             events,
             storage,
@@ -342,6 +352,7 @@ impl Snapshots {
 }
 
 struct SnapshotTask {
+    automations: Option<crate::automations::Service>,
     rx: mpsc::UnboundedReceiver<SnapshotMsg>,
     events: EventSender,
     storage: Storage,
@@ -397,6 +408,13 @@ impl SnapshotTask {
                         sessions = true;
                     }
                     SnapshotMsg::Policy(id, mode, requests, auto) => {
+                        if let Some(service) = &self.automations
+                            && let Err(e) = service
+                                .approval(&id, !requests.is_empty(), &self.events)
+                                .await
+                        {
+                            tracing::warn!("automation approval state: {e}");
+                        }
                         self.policies.insert(id, (mode, requests, auto));
                         sessions = true;
                     }
@@ -598,6 +616,7 @@ fn indexed_view(record: &piarc_store::SessionRecord) -> SessionView {
             SessionStatus::Idle
         },
         unread: record.unread,
+        automated: false,
         pinned: record.pinned,
         archived: record.archived,
         open: false,
@@ -646,6 +665,7 @@ fn empty_view(id: &str) -> SessionView {
         title: None,
         status: SessionStatus::Idle,
         unread: false,
+        automated: false,
         pinned: false,
         archived: false,
         open: true,
@@ -691,6 +711,7 @@ fn apply_live(
     view.draft = live.draft;
     view.status = live.status;
     view.unread = live.unread;
+    view.automated = live.automated;
     view.open = true;
     view.error.clone_from(&live.error);
     view.title = live_title(record, live);

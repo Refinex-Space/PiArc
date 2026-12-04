@@ -102,6 +102,9 @@ pub struct ModelRef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionCreateParams {
+    /// Suppresses project executables when Core opens a scheduled run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolated_automation: bool,
     /// Absolute working directory of the session: tools resolve relative paths against it.
     pub cwd: String,
     /// The new session's id, chosen by Core so that a timed-out request can still be
@@ -129,6 +132,7 @@ impl SessionCreateParams {
     pub fn new(cwd: impl Into<String>) -> Self {
         Self {
             cwd: cwd.into(),
+            isolated_automation: false,
             session_id: None,
             model: None,
             default_model: None,
@@ -148,6 +152,9 @@ impl SessionCreateParams {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionResumeParams {
+    /// Select the unattended resource profile for a cold resume.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolated_automation: bool,
     /// The session to reopen.
     pub session_id: SessionId,
     /// Its working directory, as given to `session/create`.

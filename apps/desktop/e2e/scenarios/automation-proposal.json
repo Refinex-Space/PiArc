@@ -1,0 +1,24 @@
+{
+  "id": "automation-proposal",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "make-weekday-review",
+          "name": "AutomationCreate",
+          "input": {
+            "title": "Weekday code review",
+            "prompt": "Inspect project.txt and report findings. [[piarc-scenario:automation-execution]]",
+            "cadence": "weekdays",
+            "date": "2099-01-05",
+            "time": "09:00",
+            "timezone": "Asia/Shanghai"
+          }
+        }
+      ]
+    },
+    {
+      "text": "Review the proposed local task before enabling it."
+    }
+  ]
+}

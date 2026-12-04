@@ -29,6 +29,7 @@ import { registerMediaGeneration } from './core/media-generation.js';
 import { registerComputerHandlers } from './core/computer-ipc.js';
 import { registerPermissionHandlers } from './core/permissions-ipc.js';
 import { registerSandboxHandlers } from './core/sandbox-ipc.js';
+import { registerAutomationHandlers } from './core/automations-ipc.js';
 import { registerUsageHandlers } from './core/usage-ipc.js';
 import { registerDiagnosticsHandlers } from './core/diagnostics-ipc.js';
 import { registerDataHandlers } from './core/data-ipc.js';
@@ -524,6 +525,17 @@ function start(dirs: DataDirs): void {
     // T42: notification buttons answer through the same ledger as the card.
     appShell.attention.connect({ answer: (json) => core.runtime.answerApproval(json) });
     registerSandboxHandlers(registerHandler, core.runtime, () => appShell.t());
+    eventRouter.listen('core/automations', (batch) => {
+      const events: unknown = JSON.parse(new TextDecoder().decode(batch.payload));
+      if (
+        Array.isArray(events) &&
+        events.some(
+          (e: unknown) => typeof e === 'object' && e !== null && 'notice' in e && e.notice === true,
+        )
+      )
+        appShell.notifyAutomation();
+    });
+    registerAutomationHandlers(registerHandler, core.runtime, () => appShell.t(), nativeConfirm);
     registerUsageHandlers(registerHandler, core.runtime);
     registerDiagnosticsHandlers(registerHandler, core.runtime, () => appShell.t());
     registerDataHandlers(registerHandler, core.runtime, () => appShell.t());

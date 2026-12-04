@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { displayKey, effectiveBindings } from '../../shared/keybindings.js';
 import { THEMES } from '../../shared/preferences.js';
 import { IconButton } from '../app/IconButton.js';
+import { useAutomationUnread } from '../automations/changes.js';
+import { ClockIcon } from './icons.js';
 import { useApp } from '../app/app-context.js';
 import { isManaged, parseManagedView } from '../settings/managed.js';
 import { useSessions, useStore, useWorkspaces } from '../store/hooks.js';
@@ -91,6 +93,7 @@ export function Sidebar({
 }) {
   const { t, preferences, keyPlatform } = useApp();
   const ui = useUi();
+  const unread = useAutomationUnread();
   const store = useStore();
   const workspaces = useWorkspaces();
   const sessions = useSessions();
@@ -187,6 +190,19 @@ export function Sidebar({
         >
           <SearchIcon />
           {t('nav.search')}
+        </button>
+        <button
+          className="nav-entry"
+          type="button"
+          data-testid="automations-nav"
+          aria-current={ui.view.kind === 'automations' ? 'page' : undefined}
+          onClick={() => {
+            ui.show({ kind: 'automations' });
+          }}
+        >
+          <ClockIcon />
+          {t('automation.nav')}
+          {unread > 0 && <span className="automation-nav-count">{unread}</span>}
         </button>
         <button
           className="nav-entry"

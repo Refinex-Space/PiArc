@@ -957,6 +957,686 @@
       "required": ["state"],
       "type": "object"
     },
+    "AutomationAbortParams": {
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/SessionId"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "turnId"],
+      "type": "object"
+    },
+    "AutomationAbortRequest": {
+      "description": "Request for `session/automationAbort`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/automationAbort",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationAbortParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationAbortResponse": {
+      "description": "Successful response to `session/automationAbort`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": true
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationAnswer": {
+      "properties": {
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": ["outcome", "summary", "evidence"],
+      "type": "object"
+    },
+    "AutomationBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "dailyRequests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "maxCostCents": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "monthlyRequests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "requests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeoutMinutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCalls": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["requests", "toolCalls", "timeoutMinutes"],
+      "type": "object"
+    },
+    "AutomationEnd": {
+      "additionalProperties": false,
+      "description": "Bounds on actual executions, elapsed lifetime and verified observations are independent.",
+      "properties": {
+        "condition": {
+          "type": ["string", "null"]
+        },
+        "durationMinutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "maxRuns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "throughDate": {
+          "type": ["string", "null"]
+        }
+      },
+      "type": "object"
+    },
+    "AutomationExecuteParams": {
+      "description": "A single bounded execution on a Core-owned session. The turn ID is reserved before dispatch.",
+      "properties": {
+        "mcpGrants": {
+          "items": {
+            "$ref": "#/$defs/AutomationMcpGrant"
+          },
+          "type": "array"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runId": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionId"
+        },
+        "skillContext": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "spec": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "runId", "turnId", "scheduledAt", "spec"],
+      "type": "object"
+    },
+    "AutomationExecuteRequest": {
+      "description": "Request for `session/automationExecute`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/automationExecute",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationExecuteParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationExecuteResponse": {
+      "description": "Successful response to `session/automationExecute`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/AutomationAnswer"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationManageParams": {
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": ["string", "null"]
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "AutomationManageRequest": {
+      "description": "Request for `automation/manage`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "automation/manage",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationManageParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationManageResponse": {
+      "description": "Successful response to `automation/manage`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": true
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationMcpGrant": {
+      "properties": {
+        "connectionKey": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": ["server", "tool", "connectionKey"],
+      "type": "object"
+    },
+    "AutomationMcpSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": ["server", "tool"],
+      "type": "object"
+    },
+    "AutomationMisfire": {
+      "enum": ["skip", "latest", "lastThree"],
+      "type": "string"
+    },
+    "AutomationNotify": {
+      "enum": ["findings", "failures", "attention", "always", "silent"],
+      "type": "string"
+    },
+    "AutomationOverlap": {
+      "enum": ["skip", "coalesce"],
+      "type": "string"
+    },
+    "AutomationPermission": {
+      "enum": ["readOnly", "worktreeEdits"],
+      "type": "string"
+    },
+    "AutomationPermitParams": {
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ModelRef"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["model", "sessionId", "runId", "turnId"],
+      "type": "object"
+    },
+    "AutomationPermitRequest": {
+      "description": "Request for `automation/permit`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "automation/permit",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationPermitParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationPermitResponse": {
+      "description": "Successful response to `automation/permit`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationRecord": {
+      "properties": {
+        "generation": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "nextAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "spec": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "starts": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "revision", "generation", "status", "starts", "spec"],
+      "type": "object"
+    },
+    "AutomationResources": {
+      "additionalProperties": false,
+      "properties": {
+        "mcp": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AutomationMcpSelection"
+          },
+          "type": "array"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AutomationRun": {
+      "properties": {
+        "attempts": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "automationId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "finishedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "type": ["string", "null"]
+        },
+        "requests": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "scheduledAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": ["string", "null"]
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": ["string", "null"]
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "unread": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "automationId",
+        "revision",
+        "scheduledAt",
+        "createdAt",
+        "trigger",
+        "status",
+        "requests",
+        "attempts",
+        "evidence",
+        "unread",
+        "snapshot"
+      ],
+      "type": "object"
+    },
+    "AutomationSchedule": {
+      "additionalProperties": false,
+      "description": "Local date and time in ISO minute precision and its IANA time zone.",
+      "properties": {
+        "start": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/AutomationTrigger"
+        }
+      },
+      "required": ["start", "timezone", "trigger"],
+      "type": "object"
+    },
+    "AutomationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/AutomationBudget"
+        },
+        "end": {
+          "$ref": "#/$defs/AutomationEnd"
+        },
+        "misfire": {
+          "$ref": "#/$defs/AutomationMisfire"
+        },
+        "notify": {
+          "$ref": "#/$defs/AutomationNotify"
+        },
+        "overlap": {
+          "$ref": "#/$defs/AutomationOverlap"
+        },
+        "permission": {
+          "$ref": "#/$defs/AutomationPermission"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "resources": {
+          "$ref": "#/$defs/AutomationResources",
+          "default": {
+            "mcp": [],
+            "skills": []
+          }
+        },
+        "retryLimit": {
+          "description": "Safe preparation retries before any model request or uncertain external effect.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "schedule": {
+          "$ref": "#/$defs/AutomationSchedule"
+        },
+        "target": {
+          "$ref": "#/$defs/AutomationTarget"
+        },
+        "title": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "prompt",
+        "workspace",
+        "target",
+        "schedule",
+        "end",
+        "permission",
+        "notify",
+        "misfire",
+        "overlap",
+        "budget"
+      ],
+      "type": "object"
+    },
+    "AutomationTarget": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "effort": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EffortLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "standalone",
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ModelRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "worktree": {
+              "type": "boolean"
+            }
+          },
+          "required": ["kind", "worktree"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "thread",
+              "type": "string"
+            },
+            "sessionId": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "sessionId"],
+          "type": "object"
+        }
+      ]
+    },
+    "AutomationTrigger": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "once",
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "interval",
+              "type": "string"
+            },
+            "minutes": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["kind", "minutes"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "calendar",
+              "type": "string"
+            },
+            "rrule": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "rrule"],
+          "type": "object"
+        }
+      ]
+    },
     "AuxiliaryUsage": {
       "description": "Usage of a kind of auxiliary call (WebFetch extraction, native web search, `prompt` hooks).",
       "properties": {
@@ -17966,6 +18646,11 @@
           "type": "string"
         },
         {
+          "const": "automation",
+          "description": "A durable locally scheduled input.",
+          "type": "string"
+        },
+        {
           "const": "browserState",
           "description": "The session's browser changed between the agent's calls (design addendum B2.7.3): the\nuser took a Space over or handed it back, or pages moved on. Environment state, not\ninstructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].",
           "type": "string"
@@ -19568,6 +20253,10 @@
           "description": "The settings' default model when `model` is absent (T31, Claude Code's `model` key):\n`<provider>/<model id>`, or a model id the Agent Host looks up among the configured\nmodels; an alias was already resolved by Core.",
           "type": ["string", "null"]
         },
+        "isolatedAutomation": {
+          "description": "Suppresses project executables when Core opens a scheduled run.",
+          "type": "boolean"
+        },
         "model": {
           "anyOf": [
             {
@@ -20294,6 +20983,10 @@
         "cwd": {
           "description": "Its working directory, as given to `session/create`.",
           "type": "string"
+        },
+        "isolatedAutomation": {
+          "description": "Select the unattended resource profile for a cold resume.",
+          "type": "boolean"
         },
         "lastSeq": {
           "description": "The last `seq` Core received for this session; the session's notifications continue\nfrom the next number, so `seq` keeps increasing across Agent Host restarts.",
@@ -25964,6 +26657,30 @@
     },
     {
       "$ref": "#/$defs/SessionGetContextUsageResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationPermitRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationPermitResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationManageRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationManageResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationAbortRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationAbortResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationExecuteRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationExecuteResponse"
     },
     {
       "$ref": "#/$defs/SessionRemindRequest"

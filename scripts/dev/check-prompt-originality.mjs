@@ -16,6 +16,7 @@ function render() {
   const bundled = buildSync({
     stdin: {
       contents: `
+        import { CREATE_SCHEDULE, MANAGE_SCHEDULE, scheduledReminder } from './agent-host/src/harness/prompts/automations.ts';
         import { MEDIA_DESCRIPTIONS } from './agent-host/src/harness/prompts/tools.ts';
         import { assembleSystem } from './agent-host/src/harness/prompts/system.ts';
         import * as notice from './agent-host/src/harness/prompts/notices.ts';
@@ -44,7 +45,8 @@ function render() {
           [...new Set([DEFAULT_PROFILE[tool].description, conservative[tool].description])]);
         descriptions.push(...Object.values(MEDIA_DESCRIPTIONS));
         const todo = [{ content: '', status: 'pending' }];
-        const notices = [notice.PLAN_ON,
+        const notices = [notice.PLAN_ON, CREATE_SCHEDULE, MANAGE_SCHEDULE,
+          scheduledReminder({title:'',runId:'',scheduledAt:0,prompt:'',skillContext:[''],previous:'',condition:''}),
           ...['default', 'acceptEdits', 'bypassPermissions', 'auto'].map(notice.planOff),
           notice.staleListNotice(todo, 0),
           // T27: reminders, what a compaction gives back, the summary request.

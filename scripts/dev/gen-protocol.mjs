@@ -164,6 +164,8 @@ async function buildFiles() {
       'MarketInstallRequest',
       'MarketEvent',
       'UsageReport',
+      'AutomationRecord',
+      'AutomationRun',
       'UpdateStatus',
       'UpdateInstall',
       'BrowserClientEvent',

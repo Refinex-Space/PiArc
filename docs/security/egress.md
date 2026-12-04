@@ -17,6 +17,7 @@ Core（Rust）在上述普通 mock 会话中不发起连接。原生媒体另有
 |---|---|---|---|---|
 | 原生媒体生成（Runway） | Core，经用户网络代理 | 用户确认的提示、预设音色或所选引用字节；查询与取消带原任务 ID；API 凭据只发送给固定 API 源，临时结果由 Core 无凭据下载 | 用户设置独立预算和密钥并确认生成；重启后按原授权取回 | 见[使用说明](../product/media-generation.md)与[恢复决策](../adr/0140-remote-media-job-recovery.md) |
 | 模型服务商 | Agent Host（pi-ai） | 会话内容 | 每次模型请求 | 用户配置；本页测试中是 mock |
+| 本机定时任务 | Core 裁决，Agent Host 通过现有模型通道发出 | 获准会话的任务指令、限定的项目观察和已有会话上下文 | 用户授权的时间、范围、模型和预算内 | 账户、端点或项目身份变化时停止，未知结果记入本地待阅；调度器不连接外部时钟或遥测服务。[定时任务](../product/scheduled-tasks.md) |
 | 网络代理 | Agent Host（Node 的 `fetch` 与 pi-ai 的 WebSocket） | 模型请求与服务商登录（HTTPS 经 CONNECT 隧道，代理看不到内容） | 用户设置了代理，或设置为自动检测且系统有代理时（ADR-0082） | 用户配置；本机地址直连，测试环境没有系统代理 |
 | MCP server（HTTP 传输）及其 OAuth | Agent Host 的连接池 | 工具调用参数与结果 | 用户配置的 server | 用户配置；stdio server 不经网络 |
 | hooks 的 `http` 类型与命令 | Core | hook 输入 | 用户与受信任项目配置的 hook | 用户配置 |

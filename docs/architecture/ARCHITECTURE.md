@@ -926,6 +926,9 @@ T36 落地（ADR-0053）：
 
 ### 6.11 后台任务、终端、Monitor
 
+本机定时任务（[ADR-0141](../adr/0141-native-automations.md)）在 Core 领取未来的执行机会，通过会话 actor 的空闲边界投递。后台任务继续归 TaskManager。修订、预算、恢复与无人值守权限见[设计增补](addenda/automations.md)。
+
+
 - **Bash 行为**：每条命令独立进程；`cd` 在工作区内跨命令保留（越界则重置并提示）；默认超时 2 分钟、上限 10 分钟；前台命令超时后转为后台任务而不是直接杀掉；成功输出内联约 30,000 字符，超出则写文件并给出约 2,000 字符预览；失败输出给出头尾。数值可配置。
 - **T17 落地（ADR-0028）**，实现在 `piarc-exec`（阈值 `ExecLimits`、输出 `capture`、语义 `semantic`、环境 `env`、shell `shells`、目录 `cwd`）与 `piarc-core::tool_io::exec`，工具在 `agent-host/src/tools/shell.ts`：
   - 终止：所有命令用 `ProcessTreeSpawner`；`exec/kill`、回合中断、连接断开、会话关闭先向进程组发 `SIGTERM`，宽限 2 秒后 `SIGKILL`（Windows 直接终止 Job）；shell 退出后留在后台的进程随之结束；Core 关闭时丢弃任务同样结束整棵树。T32 之前超时即终止；T32 起超时转为后台任务（见下）。

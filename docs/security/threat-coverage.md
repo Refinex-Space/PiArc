@@ -8,7 +8,7 @@
 
 | 编号 | 威胁 | 对策 | 自动化 | 流程 | 已接受风险 | 待补 | 测试 ID |
 |---|---|---|---|---|---|---|---|
-| THR-01 | 提示注入导致破坏性操作 | 7 | 7 | 0 | 0 | 0 | 23 |
+| THR-01 | 提示注入导致破坏性操作 | 8 | 8 | 0 | 0 | 0 | 25 |
 | THR-02 | 恶意项目配置 | 5 | 5 | 0 | 0 | 0 | 25 |
 | THR-03 | 恶意插件 / MCP server / Pi 包 | 6 | 5 | 0 | 1 | 0 | 19 |
 | THR-04 | 凭据泄露 | 5 | 5 | 0 | 0 | 0 | 28 |
@@ -33,6 +33,7 @@
 
 | 对策 | 类型 | 测试与依据 |
 |---|---|---|
+| 对话生成的定时任务须由用户确认，隔离工作树中的定时执行不能修改主工作区 | 自动化 | L2 CAP-AUTOMATION-001：`automation-conversation-proposal`、`automation-openai-proposal`<br>Rust `crates/piarc-testkit/tests/sessions/automations.rs` · scheduled_edits_and_selected_skill_are_isolated_from_the_dirty_checkout |
 | 手动模式下非只读的命令与改动先询问 | 自动化 | Rust `crates/piarc-policy/src/decision/tests.rs` · mode_defaults<br>L2 CAP-PERM-MODE-001：`policy-accept-edits`、`policy-accept-edits-powershell`、`policy-manual`、`policy-manual-powershell`、`policy-mode-restore`、`policy-shell-boundary`、`policy-untrusted`<br>L2 CAP-PERM-READONLY-001：`perm-read-only` |
 | deny 规则优先于 allow 与 hook 的允许 | 自动化 | Rust `crates/piarc-policy/src/decision/tests.rs` · deny_then_ask_then_allow_and_allow_never_beats_deny<br>Rust `crates/piarc-core/src/tool_io/hooks_tests.rs` · a_hook_allow_leaves_deny_rules_ask_rules_and_plan_mode_in_force<br>L2 CAP-PERM-RULE-001：`perm-powershell-whole`（仅 windows）、`perm-rule-match`、`sec-read-deny-search`、`subagent-denied-type`、`webfetch-domain-rules`、`worktree-session-rules` |
 | 复合命令逐个子命令裁决，分析不了的命令询问 | 自动化 | Rust `crates/piarc-policy/tests/bash_cases.rs` · data_driven_cases<br>Rust `crates/piarc-policy/tests/bash_cases.rs` · random_input_does_not_panic<br>L2 CAP-PERM-BASH-001：`perm-bash-compound` |

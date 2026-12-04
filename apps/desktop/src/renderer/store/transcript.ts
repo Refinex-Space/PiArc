@@ -199,6 +199,8 @@ const GROUPED_TYPES = new Set([
  * questions and the next steps. */
 export const OWN_ROW_TOOLS: ReadonlySet<string> = new Set([
   ...mediaToolNames,
+  'AutomationCreate',
+  'AutomationManage',
   'TodoWrite',
   'ExitPlanMode',
   'AskUserQuestion',

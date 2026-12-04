@@ -174,6 +174,7 @@ impl Eq for SessionsConfig {}
 #[doc(hidden)]
 pub(crate) struct Ctx {
     pub handle: Handle,
+    pub automations: crate::automations::Service,
     pub events: EventSender,
     pub storage: Storage,
     pub trust: TrustService,
@@ -396,6 +397,9 @@ impl Hub {
 
     /// Reopens a session from its file, opening its workspace when needed.
     pub async fn resume_session(&self, id: String) -> Result<Value> {
+        self.resume_scoped(id, false).await
+    }
+    pub(crate) async fn resume_scoped(&self, id: String, isolated: bool) -> Result<Value> {
         check_session_id(&id)?;
         if let Some(live) = self.live(&id) {
             return live.info().await;
@@ -405,7 +409,7 @@ impl Hub {
         self.restore_worktree(&id).await?;
         let handle = session::SessionHandle::spawn(&self.ctx, &workspace, id.clone(), cwd)?;
         self.register(handle.clone())?;
-        match handle.resume().await {
+        match handle.resume(isolated).await {
             Ok(opened) => {
                 let owner = id.clone();
                 if self
@@ -776,6 +780,10 @@ impl Hub {
         }
         let archiving = change.archived == Some(true);
         if archiving {
+            self.ctx
+                .automations
+                .retire_thread(&self.ctx, id.clone())
+                .await?;
             // Its background tasks stop before their output is cleared (T32).
             self.ctx.tool_io.tasks().session_removed(&id, false).await;
         }
@@ -837,6 +845,10 @@ impl Hub {
     /// its index rows.
     pub async fn delete_session(&self, id: String) -> Result<()> {
         check_session_id(&id)?;
+        self.ctx
+            .automations
+            .retire_thread(&self.ctx, id.clone())
+            .await?;
         self.ctx.tool_io.tasks().session_removed(&id, true).await;
         let removed = lock(&self.routes).sessions.remove(&id);
         let was_open = removed.is_some();

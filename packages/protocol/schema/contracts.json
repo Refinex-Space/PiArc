@@ -987,6 +987,54 @@
     },
     {
       "kind": "request",
+      "method": "automation/permit",
+      "name": "automation/permit",
+      "schema": "AutomationPermitRequest"
+    },
+    {
+      "kind": "response",
+      "method": "automation/permit",
+      "name": "automation/permit/result",
+      "schema": "AutomationPermitResponse"
+    },
+    {
+      "kind": "request",
+      "method": "automation/manage",
+      "name": "automation/manage",
+      "schema": "AutomationManageRequest"
+    },
+    {
+      "kind": "response",
+      "method": "automation/manage",
+      "name": "automation/manage/result",
+      "schema": "AutomationManageResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/automationAbort",
+      "name": "session/automationAbort",
+      "schema": "AutomationAbortRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/automationAbort",
+      "name": "session/automationAbort/result",
+      "schema": "AutomationAbortResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/automationExecute",
+      "name": "session/automationExecute",
+      "schema": "AutomationExecuteRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/automationExecute",
+      "name": "session/automationExecute/result",
+      "schema": "AutomationExecuteResponse"
+    },
+    {
+      "kind": "request",
       "method": "session/remind",
       "name": "session/remind",
       "schema": "SessionRemindRequest"

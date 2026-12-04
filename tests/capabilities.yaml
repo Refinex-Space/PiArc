@@ -12,6 +12,12 @@
 #   L2. Every FR id of chapter 4 appears in a capability's refs or here.
 version: 1
 capabilities:
+  - id: CAP-AUTOMATION-001
+    title: '通过宿主工具生成定时任务提议、读取真实定义并等待用户确认'
+    milestone: M3
+    refs: [FR-TL-08, ARCH-6.11]
+    task: Automations
+    status: active
   - id: CAP-MEDIA-ARTIFACT-001
     title: '经授权的 MCP 图片与嵌入视频导入会话'
     milestone: M3

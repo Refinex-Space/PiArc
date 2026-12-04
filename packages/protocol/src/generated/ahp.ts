@@ -21,6 +21,8 @@ export type ProtocolValue =
   | MarketInstallRequest
   | MarketEvent
   | UsageReport
+  | AutomationRecord
+  | AutomationRun
   | UpdateStatus
   | UpdateInstall
   | BrowserClientEvent
@@ -235,6 +237,14 @@ export type AhpMessage =
   | SessionUsageNotification
   | SessionGetContextUsageRequest
   | SessionGetContextUsageResponse
+  | AutomationPermitRequest
+  | AutomationPermitResponse
+  | AutomationManageRequest
+  | AutomationManageResponse
+  | AutomationAbortRequest
+  | AutomationAbortResponse
+  | AutomationExecuteRequest
+  | AutomationExecuteResponse
   | SessionRemindRequest
   | SessionRemindResponse
   | ContextSettingsGetRequest
@@ -1181,6 +1191,7 @@ export type ReminderType =
   | 'outputStyle'
   | 'browserVerify'
   | 'preparationResult'
+  | 'automation'
   | 'browserState';
 /**
  * Why a review has no answer (T46).
@@ -1273,6 +1284,33 @@ export type AutoCompactState = 'on' | 'off' | 'stopped';
  * Where the context's total comes from.
  */
 export type UsageSource = 'estimate' | 'provider';
+export type AutomationMisfire = 'skip' | 'latest' | 'lastThree';
+export type AutomationNotify = 'findings' | 'failures' | 'attention' | 'always' | 'silent';
+export type AutomationOverlap = 'skip' | 'coalesce';
+export type AutomationPermission = 'readOnly' | 'worktreeEdits';
+export type AutomationTrigger =
+  | {
+      kind: 'once';
+    }
+  | {
+      kind: 'interval';
+      minutes: number;
+    }
+  | {
+      kind: 'calendar';
+      rrule: string;
+    };
+export type AutomationTarget =
+  | {
+      effort?: EffortLevel | null;
+      kind: 'standalone';
+      model?: ModelRef | null;
+      worktree: boolean;
+    }
+  | {
+      kind: 'thread';
+      sessionId: string;
+    };
 /**
  * How a file changed outside the session.
  */
@@ -3474,6 +3512,10 @@ export interface SessionCreateParams {
    */
   defaultModel?: string | null;
   /**
+   * Suppresses project executables when Core opens a scheduled run.
+   */
+  isolatedAutomation?: boolean;
+  /**
    * Model to start with; the Agent Host's configured default when absent.
    */
   model?: ModelRef | null;
@@ -3527,6 +3569,10 @@ export interface SessionResumeParams {
    * Its working directory, as given to `session/create`.
    */
   cwd: string;
+  /**
+   * Select the unattended resource profile for a cold resume.
+   */
+  isolatedAutomation?: boolean;
   /**
    * The last `seq` Core received for this session; the session's notifications continue
    * from the next number, so `seq` keeps increasing across Agent Host restarts.
@@ -9206,6 +9252,170 @@ export interface SessionGetContextUsageResponse {
   result: ContextUsage;
 }
 /**
+ * Request for `automation/permit`.
+ */
+export interface AutomationPermitRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'automation/permit';
+  params: AutomationPermitParams;
+}
+export interface AutomationPermitParams {
+  model: ModelRef;
+  runId: string;
+  sessionId: string;
+  turnId: string;
+}
+/**
+ * Successful response to `automation/permit`.
+ */
+export interface AutomationPermitResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: boolean;
+}
+/**
+ * Request for `automation/manage`.
+ */
+export interface AutomationManageRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'automation/manage';
+  params: AutomationManageParams;
+}
+export interface AutomationManageParams {
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool?: string | null;
+  toolCallId: string;
+}
+/**
+ * Successful response to `automation/manage`.
+ */
+export interface AutomationManageResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: unknown;
+}
+/**
+ * Request for `session/automationAbort`.
+ */
+export interface AutomationAbortRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/automationAbort';
+  params: AutomationAbortParams;
+}
+export interface AutomationAbortParams {
+  sessionId: SessionId;
+  turnId: string;
+}
+/**
+ * Successful response to `session/automationAbort`.
+ */
+export interface AutomationAbortResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: unknown;
+}
+/**
+ * Request for `session/automationExecute`.
+ */
+export interface AutomationExecuteRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/automationExecute';
+  params: AutomationExecuteParams;
+}
+/**
+ * A single bounded execution on a Core-owned session. The turn ID is reserved before dispatch.
+ */
+export interface AutomationExecuteParams {
+  mcpGrants?: AutomationMcpGrant[];
+  previous?: AutomationAnswer | null;
+  runId: string;
+  scheduledAt: number;
+  sessionId: SessionId;
+  skillContext?: string[];
+  spec: AutomationSpec;
+  turnId: string;
+}
+export interface AutomationMcpGrant {
+  connectionKey: string;
+  server: string;
+  tool: string;
+}
+export interface AutomationAnswer {
+  evidence: string[];
+  outcome: string;
+  summary: string;
+}
+export interface AutomationSpec {
+  budget: AutomationBudget;
+  end: AutomationEnd;
+  misfire: AutomationMisfire;
+  notify: AutomationNotify;
+  overlap: AutomationOverlap;
+  permission: AutomationPermission;
+  prompt: string;
+  resources?: AutomationResources;
+  /**
+   * Safe preparation retries before any model request or uncertain external effect.
+   */
+  retryLimit?: number | null;
+  schedule: AutomationSchedule;
+  target: AutomationTarget;
+  title: string;
+  workspace: string;
+}
+export interface AutomationBudget {
+  dailyRequests?: number | null;
+  maxCostCents?: number | null;
+  monthlyRequests?: number | null;
+  requests: number;
+  timeoutMinutes: number;
+  toolCalls: number;
+}
+/**
+ * Bounds on actual executions, elapsed lifetime and verified observations are independent.
+ */
+export interface AutomationEnd {
+  condition?: string | null;
+  durationMinutes?: number | null;
+  maxRuns?: number | null;
+  throughDate?: string | null;
+}
+export interface AutomationResources {
+  mcp?: AutomationMcpSelection[];
+  skills?: string[];
+}
+export interface AutomationMcpSelection {
+  server: string;
+  tool: string;
+}
+/**
+ * Local date and time in ISO minute precision and its IANA time zone.
+ */
+export interface AutomationSchedule {
+  start: string;
+  timezone: string;
+  trigger: AutomationTrigger;
+}
+/**
+ * Successful response to `session/automationExecute`.
+ */
+export interface AutomationExecuteResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: AutomationAnswer;
+}
+/**
  * Request for `session/remind`.
  */
 export interface SessionRemindRequest {
@@ -12889,6 +13099,35 @@ export interface SubagentUsage {
    * The tokens.
    */
   tokens: UsageTokens;
+}
+export interface AutomationRecord {
+  generation: number;
+  id: string;
+  nextAt?: number | null;
+  revision: number;
+  spec: AutomationSpec;
+  starts: number;
+  status: string;
+}
+export interface AutomationRun {
+  attempts: number;
+  automationId: string;
+  createdAt: number;
+  evidence: string[];
+  finishedAt?: number | null;
+  id: string;
+  model?: ModelRef | null;
+  outcome?: string | null;
+  requests: number;
+  revision: number;
+  scheduledAt: number;
+  sessionId?: string | null;
+  snapshot: AutomationSpec;
+  status: string;
+  summary?: string | null;
+  trigger: string;
+  turnId?: string | null;
+  unread: boolean;
 }
 /**
  * The update flow's snapshot: answered by every `update*` call and sent on `core/updates`
