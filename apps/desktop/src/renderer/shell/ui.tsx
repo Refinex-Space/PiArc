@@ -18,6 +18,7 @@ export type View =
       readonly draft?: string;
       readonly error?: string;
     }
+  | { readonly kind: 'automations'; readonly taskId?: string; readonly workspace?: undefined }
   | { readonly kind: 'session'; readonly id: string };
 
 /** An in-app reminder (shown whether or not a system notification appeared, I43). */

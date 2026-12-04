@@ -1,3 +1,5 @@
+import { GoalTray } from '../composer/GoalTray.js';
+import { useGoal } from '../composer/use-goal.js';
 // A session in the main area (architecture section 8.2): its title and status, the transcript
 // (Core's live notifications and its persisted history through one reducer, T19) and the
 // composer with the queue above it. A session shown before in this window is still in the store
@@ -10,11 +12,14 @@ import { useApp, useT } from '../app/app-context.js';
 import { useWindowFocused } from '../app/window-focus.js';
 import { openLocalLink } from '../browser/local-links.js';
 import type { PaletteCommand } from '../composer/command-plugin.js';
-import { builtin, typedBuiltin, type BuiltinAction } from '../composer/builtins.js';
+import {
+  builtin,
+  directGoalControl,
+  typedBuiltin,
+  type BuiltinAction,
+} from '../composer/builtins.js';
 import { EMPTY_COMMANDS, parseCommandsList, type CommandsList } from '../composer/commands-list.js';
 import { Composer, type ComposerHandlers } from '../composer/Composer.js';
-import type { SnippetData } from '../composer/schema.js';
-import { onSnippet, takeSnippets } from '../composer/snippets.js';
 import { coreMentions, draftOf } from '../composer/session-draft.js';
 import {
   useBranches,
@@ -25,6 +30,8 @@ import {
   useTurnInfo,
 } from '../store/hooks.js';
 import type { SessionTranscript } from '../store/transcript.js';
+import { draftPlan, planSteps, stepDrafts } from '../approvals/plan-steps.js';
+import { ActiveChecklist } from '../transcript/TaskProgress.js';
 import { LiveRegion } from '../transcript/LiveRegion.js';
 import { HISTORY } from '../transcript/constants.js';
 import { BranchTail } from '../changes/BranchSwitcher.js';
@@ -120,13 +127,16 @@ function useLocated(
       // Rows shown live carry the projector's ids, rows from the history carry Pi's entry ids:
       // an idle session is read again from its history when the entry is not found.
       if (find() === undefined && !transcript.isRunning()) {
+        const baseline = transcript.harness.state();
+        const revision = transcript.verificationRevision();
         const window = parseWindow(
           await globalThis.window.piarc.transcriptWindow(id, null, HISTORY.pageItems),
           { root: id, session: id },
         );
-        if (!run.active) return;
+        if (!run.active || transcript.isRunning() || transcript.verificationRevision() !== revision)
+          return;
         transcript.load(window.items, window.start);
-        transcript.harness.load(window.harness);
+        transcript.harness.load(window.harness, baseline);
         transcript.branches.load(window.branches);
       }
       for (let page = 0; page <= LOCATE_PAGES && run.active; page += 1) {
@@ -176,16 +186,23 @@ function useHistory(
     let active = true;
     setLoading(true);
     setFailed(false);
+    const baseline = transcript.harness.state();
+    const revision = transcript.verificationRevision();
     window.piarc.transcriptWindow(id, null, HISTORY.pageItems).then(
       (text) => {
         if (!active) {
+          return;
+        }
+        if (revision !== transcript.verificationRevision()) {
+          setLoading(false);
+          setAttempt((n) => n + 1);
           return;
         }
         setLoading(false);
         const window = parseWindow(text, { root: id, session: id });
         if (!transcript.hasContent() || transcript.needsReload()) {
           transcript.load(window.items, window.start);
-          transcript.harness.load(window.harness);
+          transcript.harness.load(window.harness, baseline);
           transcript.branches.load(window.branches);
         }
       },
@@ -258,6 +275,7 @@ export function Conversation({
   const turn = useTurnInfo(id);
   const queue = useQueue(id);
   const [error, setError] = useState<string | undefined>(undefined);
+  const goalView = useGoal(id, transcript, session?.open === true, setError);
   const input = useMemo(() => new SessionInput(window.piarc, store, id), [store, id]);
   // A queued follow-up being sent now (one at a time, like the reference).
   const [promoting, setPromoting] = useState(false);
@@ -288,16 +306,6 @@ export function Conversation({
   useEffect(() => {
     void refreshCommands();
   }, [refreshCommands]);
-  // T34: terminal selections attached from the dock become chips in the input.
-  const [insert, setInsert] = useState<{ snippets: readonly SnippetData[]; nonce: number }>();
-  useEffect(() => {
-    const take = () => {
-      const snippets = takeSnippets(id);
-      if (snippets.length > 0) setInsert({ snippets, nonce: Date.now() + Math.random() });
-    };
-    take();
-    return onSnippet(id, take);
-  }, [id]);
   // The rewound message goes into the input when the dialog closes: the dialog gives focus back
   // to what had it (the message's button, gone with the message), the input then takes it.
   const rewoundText = useRef<string | undefined>(undefined);
@@ -467,6 +475,9 @@ export function Conversation({
         setError(t('composer.failed', { reason: reason(failure) }));
       };
       switch (action) {
+        case 'goal':
+          goalView.command(args);
+          break;
         case 'newSession':
           ui.show({ kind: 'home', workspace: session?.workspace });
           break;
@@ -510,13 +521,18 @@ export function Conversation({
           break;
       }
     },
-    [ui, session?.workspace, id, t, refreshCommands, workspace],
+    [goalView, ui, session?.workspace, id, t, refreshCommands, workspace],
   );
   // A slash command chosen in the Mod+K palette for this session.
   useEffect(() => {
     const take = () => {
       const name = takeCommand(id);
       if (name === undefined) return;
+      const typed = typedBuiltin('/' + name);
+      if (typed?.action === 'goal') {
+        runBuiltin('goal', typed.args);
+        return;
+      }
       const known = builtin(name);
       if (known === undefined) setFill({ text: `/${name} `, nonce: Date.now() + Math.random() });
       else runBuiltin(known.action, '');
@@ -544,6 +560,11 @@ export function Conversation({
         const draft = draftOf(submission);
         const plain =
           draft.mentions.length === 0 && draft.pending.length === 0 && draft.stored.length === 0;
+        const direct = plain && goalView.goal ? directGoalControl(draft.text) : undefined;
+        if (direct) {
+          runBuiltin('goal', direct);
+          return true;
+        }
         const typed = plain ? typedBuiltin(draft.text) : undefined;
         if (typed !== undefined && typed.action !== 'compact' && typed.action !== 'subtask') {
           runBuiltin(typed.action, typed.args);
@@ -560,7 +581,19 @@ export function Conversation({
         const plan = planRequest.current;
         if (plan !== undefined && intent !== 'queue') {
           // The draft clears only once the message went; a plan that was not sent back says so.
-          return replyToPlan(plan, () => input.add('steer', draft)).then((reply) => {
+          const current = transcript.approvalRequest(plan);
+          const steps = current && stepDrafts.get(current);
+          const section = steps && current.plan ? planSteps(current.plan) : undefined;
+          const revision =
+            steps && section && current.plan ? draftPlan(current.plan, section, steps) : undefined;
+          if (revision === null) {
+            setError(t('plan.step.invalid'));
+            return false;
+          }
+          const message = revision
+            ? { ...draft, text: draft.text + '\n\n' + t('plan.step.feedback', { plan: revision }) }
+            : draft;
+          return replyToPlan(plan, () => input.add('steer', message)).then((reply) => {
             if (reply.kind === 'notSent') {
               setError(t('composer.failed', { reason: reason(reply.error) }));
               return false;
@@ -574,7 +607,7 @@ export function Conversation({
           });
         }
         if (intent === 'send') {
-          void input.send(draft);
+          void input.send(draft, undefined, submission.delivered);
           return true;
         }
         input.add(intent === 'steer' ? 'steer' : 'followUp', draft).catch((failure: unknown) => {
@@ -594,7 +627,7 @@ export function Conversation({
       mentionOpened: () => undefined,
       mentionChosen: () => undefined,
     }),
-    [input, id, t, runCommand, runBuiltin, refreshCommands],
+    [input, id, t, runCommand, runBuiltin, refreshCommands, transcript],
   );
 
   // The transcript's view (T29), remembered per session in this window.
@@ -631,6 +664,14 @@ export function Conversation({
         </TranscriptContext.Provider>
       </DetailContext.Provider>
       <div className="conversation-composer">
+        {turn.running && !history.loading && (
+          <ActiveChecklist
+            key={id + (turn.turnId ?? '')}
+            sessionId={id}
+            transcript={transcript}
+            turnId={turn.turnId}
+          />
+        )}
         <NoticeBar />
         <PreparationCard
           key={id}
@@ -640,6 +681,27 @@ export function Conversation({
           onDecision={refreshVerification}
         />
         <Composer
+          onGoal={() => {
+            goalView.command('');
+          }}
+          predictionTurn={turn.predictionTurn}
+          predictionAllowed={
+            session?.open === true &&
+            !turn.running &&
+            !['active', 'awaitingApproval'].includes(goalView.goal?.status ?? '') &&
+            session.permissionMode !== 'plan' &&
+            !session.approvals.length &&
+            !queue.length &&
+            !turn.compacting &&
+            !turn.openTools.length &&
+            rewinding === undefined
+          }
+          predictionRevision={JSON.stringify([
+            sessionWorkspace,
+            session?.permissionMode,
+            catalog?.model,
+            catalog?.effort,
+          ])}
           sessionId={id}
           fileScope={{ root: fileRoot, directory: fileDirectory }}
           savedDraft={store.editorDraft('session', id)}
@@ -648,7 +710,13 @@ export function Conversation({
             ...(sessionWorkspace === undefined ? {} : { workspace: sessionWorkspace }),
           }}
           running={turn.running}
-          placeholder={pendingPlan === undefined ? undefined : t('composer.placeholder.planReply')}
+          placeholder={
+            pendingPlan !== undefined
+              ? t('composer.placeholder.planReply')
+              : goalView.goal
+                ? t('goal.steerPlaceholder')
+                : undefined
+          }
           handlers={handlers}
           environmentMenu={environment.menu}
           onContextOpen={environment.reload}
@@ -660,23 +728,32 @@ export function Conversation({
             error ?? (catalogFailure ? t('models.failed', { reason: catalogFailure }) : undefined)
           }
           fill={fill}
-          insert={insert}
           tray={
+            !goalView.goal &&
+            !goalView.draft &&
+            !goalView.archive &&
             session?.worktreeName === undefined ? undefined : (
-              <span
-                className="composer-tray-item worktree-tag"
-                data-testid="env-worktree"
-                title={t('env.worktreeTitle', {
-                  path: session.worktreePath ?? '',
-                  branch: session.worktreeBranch ?? '',
-                })}
-              >
-                <GitBranchIcon />
-                <span className="truncate">
-                  {t('env.worktree', { name: session.worktreeName })}
-                  {session.worktreeBranch === undefined ? null : ` · ${session.worktreeBranch}`}
-                </span>
-              </span>
+              <>
+                {session?.worktreeName === undefined ? null : (
+                  <span
+                    className="composer-tray-item worktree-tag"
+                    data-testid="env-worktree"
+                    title={t('env.worktreeTitle', {
+                      path: session.worktreePath ?? '',
+                      branch: session.worktreeBranch ?? '',
+                    })}
+                  >
+                    <GitBranchIcon />
+                    <span className="truncate">
+                      {t('env.worktree', { name: session.worktreeName })}
+                      {session.worktreeBranch === undefined ? null : ` · ${session.worktreeBranch}`}
+                    </span>
+                  </span>
+                )}
+                {goalView.goal || goalView.draft || goalView.archive ? (
+                  <GoalTray v={goalView} />
+                ) : null}
+              </>
             )
           }
           leading={

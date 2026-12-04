@@ -20,7 +20,13 @@ function contrast(a: string, b: string): number {
   return ((high ?? 0) + 0.05) / ((low ?? 0) + 0.05);
 }
 
-const BACKGROUNDS = ['code.background', 'diff.addedBackground', 'diff.removedBackground'] as const;
+const BACKGROUNDS = [
+  'code.background',
+  'workbench.canvas',
+  'workbench.card',
+  'diff.addedBackground',
+  'diff.removedBackground',
+] as const;
 
 describe('highlight themes', () => {
   it('keep every token at 4.5:1 on the code and diff backgrounds', async () => {

@@ -1,0 +1,191 @@
+.schedule-date-field {
+  display: grid;
+  align-content: start;
+  min-inline-size: 0;
+  gap: var(--piarc-space-1);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.schedule-date-trigger {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  min-width: 0;
+  width: 100%;
+  min-height: var(--piarc-c-button-height);
+  padding: 0 var(--piarc-space-2);
+  background: var(--piarc-session-fill);
+  color: var(--piarc-text-primary);
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
+  cursor: pointer;
+  text-align: start;
+}
+.schedule-date-field .schedule-date-trigger {
+  font-weight: var(--piarc-font-weight-regular);
+}
+.schedule-date-trigger:hover,
+.schedule-date-trigger[aria-expanded='true'] {
+  background: var(--piarc-session-fill-hover);
+}
+.schedule-date-trigger svg {
+  inline-size: var(--piarc-space-4);
+  block-size: var(--piarc-space-4);
+  color: var(--piarc-text-secondary);
+}
+.schedule-date-trigger svg:last-child {
+  margin-inline-start: auto;
+  inline-size: var(--piarc-space-3);
+}
+.schedule-calendar {
+  position: fixed;
+  inset: auto;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks:
+    flip-block,
+    flip-inline,
+    flip-block flip-inline;
+  justify-self: end;
+  box-sizing: border-box;
+  width: min(calc(var(--piarc-space-5) * 12), calc(100vw - var(--piarc-space-5)));
+  max-height: calc(100dvh - var(--piarc-space-5));
+  overflow: auto;
+  margin: var(--piarc-space-1) 0;
+  padding: var(--piarc-space-3);
+  border: 1px solid var(--piarc-border-subtle);
+  border-radius: var(--piarc-workbench-composer-radius);
+  background: var(--piarc-surface-raised);
+  color: var(--piarc-text-primary);
+  box-shadow: none;
+  font: var(--piarc-font-size-body)/1.4 var(--piarc-font-ui);
+  user-select: none;
+}
+.schedule-calendar .rdp-month {
+  position: relative;
+}
+.schedule-calendar .rdp-month_caption,
+.schedule-calendar .rdp-dropdowns,
+.schedule-calendar .rdp-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-1);
+}
+.schedule-calendar .rdp-month_caption {
+  height: var(--piarc-c-button-height);
+  padding-inline-end: calc(var(--piarc-c-button-height) * 2);
+  margin-block-end: var(--piarc-space-2);
+}
+.schedule-calendar .rdp-caption_label[aria-hidden='true'] {
+  display: none;
+}
+.schedule-calendar .rdp-dropdown {
+  height: var(--piarc-c-button-height);
+  font-weight: var(--piarc-font-weight-medium);
+  background: transparent;
+  padding-inline: var(--piarc-space-1);
+}
+.schedule-calendar .rdp-dropdown:hover,
+.schedule-calendar .rdp-dropdown:open {
+  background: var(--piarc-session-fill);
+}
+.schedule-calendar .rdp-nav {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-end: 0;
+  z-index: 1;
+}
+.schedule-calendar .rdp-months {
+  position: relative;
+}
+.schedule-calendar :is(.rdp-button_next, .rdp-button_previous) {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
+  background: transparent;
+  width: var(--piarc-c-button-height);
+  height: var(--piarc-c-button-height);
+  cursor: pointer;
+}
+.schedule-calendar .rdp-chevron {
+  width: var(--piarc-space-3);
+  height: var(--piarc-space-3);
+  fill: currentColor;
+  color: var(--piarc-text-secondary);
+}
+.schedule-calendar .rdp-month_grid {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+.schedule-calendar .rdp-weekday {
+  text-align: center;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-small);
+  font-weight: var(--piarc-font-weight-regular);
+  padding-block: var(--piarc-space-1);
+}
+.schedule-calendar .rdp-day {
+  text-align: center;
+  padding: 1px 0;
+}
+.schedule-calendar .rdp-day_button {
+  display: grid;
+  place-items: center;
+  margin: auto;
+  width: 100%;
+  max-width: calc(var(--piarc-c-button-height) + var(--piarc-space-1));
+  height: var(--piarc-c-button-height);
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
+  background: transparent;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-calendar :is(.rdp-day_button, .rdp-button_next, .rdp-button_previous):hover {
+  background: var(--piarc-session-fill);
+}
+.schedule-calendar .rdp-outside .rdp-day_button {
+  color: var(--piarc-text-secondary);
+}
+.schedule-calendar .rdp-today:not(.rdp-selected) .rdp-day_button {
+  text-decoration: underline;
+  text-underline-offset: var(--piarc-space-1);
+  font-weight: var(--piarc-font-weight-semibold);
+}
+.schedule-calendar .rdp-selected .rdp-day_button {
+  background: var(--piarc-text-primary);
+  color: var(--piarc-surface-raised);
+  font-weight: var(--piarc-font-weight-semibold);
+}
+.schedule-clock,
+.schedule-calendar-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  padding-block-start: var(--piarc-space-2);
+  margin-block-start: var(--piarc-space-2);
+  border-block-start: 1px solid var(--piarc-session-line);
+}
+.schedule-clock span {
+  font-size: var(--piarc-font-size-small);
+  color: var(--piarc-text-secondary);
+}
+.schedule-clock input {
+  margin-inline-start: auto;
+  width: calc(var(--piarc-space-5) * 2.7);
+  height: var(--piarc-c-button-height);
+  border: 0;
+  border-radius: var(--piarc-c-button-radius);
+  background: var(--piarc-session-fill);
+  color: inherit;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.schedule-calendar-actions {
+  justify-content: space-between;
+}
+@media (forced-colors: active) {
+  .schedule-calendar .rdp-selected .rdp-day_button {
+    outline: 2px solid Highlight;
+  }
+}

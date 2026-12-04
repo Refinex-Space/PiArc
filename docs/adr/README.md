@@ -149,3 +149,14 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0130](0130-custom-accent-palette.md) | 自定义强调色的应用内调色板 | 已接受（修订 0104 第 5 条） |
 | [0131](0131-harness-network-routes.md) | 模型命令与项目工具链下载的出网路径 | 已接受 |
 | [0132](0132-scoped-environment-preparation.md) | 在会话内授权一项可核验的环境准备操作 | 已接受 |
+| [0133](0133-prompt-predictions.md) | 回合后的智能提示词预测 | 已接受 |
+| [0134](0134-default-prompt-predictions.md) | 智能提示词预测默认启用 | 已接受 |
+| [0135](0135-terminal-context-shortcut.md) | 终端命令片段的上下文快捷键 | 已接受（修订 0051 第 8 条） |
+| [0136](0136-reply-media-previews.md) | 主会话回复中的远程媒体预览 | 已接受（修订 0080 第 3 条） |
+| [0137](0137-session-tool-tabs.md) | 会话工具共用侧面板和标签组 | 已接受（修订 0075） |
+| [0138](0138-normal-tool-disclosure.md) | 普通视图按需展开工具过程 | 已接受（修订 0079） |
+| [0139](0139-interactive-planning.md) | 计划卡内修订与真实执行清单 | 已接受（修订 0103 第 3 条） |
+| [0140](0140-remote-media-job-recovery.md) | 远端媒体生成任务退出后的查询、下载与不确定提交 | 已接受（修订 0049 第 1、3 条） |
+| [0141](0141-native-automations.md) | 本机持久自动化与对话管理 | 已接受 |
+| [0142](0142-connection-media-authorization.md) | 在既有服务商连接上授权媒体操作 | 已接受 |
+| [0143](0143-persistent-session-goals.md) | 会话目标的执行准入与验收 | 已接受 |

@@ -40,8 +40,14 @@ if [ -z "${_PIARC_MARKS-}" ]; then
     _piarc_url="$out"
   }
 
+  _piarc_prompt_status() {
+    _piarc_last_status=$?
+    _piarc_at_prompt=0
+    return "$_piarc_last_status"
+  }
+
   _piarc_prompt() {
-    local status_code=$?
+    local status_code="$_piarc_last_status"
     if [ "$_piarc_busy" = 1 ]; then
       printf '\033]133;D;%s\007' "$status_code"
       _piarc_busy=0
@@ -63,9 +69,10 @@ if [ -z "${_PIARC_MARKS-}" ]; then
   # The DEBUG trap runs before every simple command, prompt commands included; only the first
   # one after a prompt starts what the user typed.
   _piarc_debug() {
+    local previous=$?
     if [ "$_piarc_at_prompt" = 1 ]; then
       case "$BASH_COMMAND" in
-        _piarc_prompt* ) return ;;
+        _piarc_prompt* ) return "$previous" ;;
       esac
       _piarc_at_prompt=0
       _piarc_busy=1
@@ -74,15 +81,39 @@ if [ -z "${_PIARC_MARKS-}" ]; then
       line="${line#"${line%%[![:space:]]*}"}"
       line="${line#*[0-9] }"
       line="${line#"${line%%[![:space:]]*}"}"
-      if [ -n "$line" ]; then
+      # A filtered or disabled history can still return an older entry. In that case
+      # Core reads the visible input between B and C instead of attaching a stale label.
+      if [ -n "$line" ] && [ -z "${HISTIGNORE-}${HISTCONTROL-}" ] && [[ -o history ]]; then
         _piarc_encode "$line"
         printf '\033]133;C;cmdline_url=%s\007' "$_piarc_url"
       else
         printf '\033]133;C\007'
       fi
     fi
+    return "$previous"
   }
 
-  PROMPT_COMMAND="_piarc_prompt${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
-  trap '_piarc_debug' DEBUG
+  # Capture the command's status first. Let the user's prompt hooks finish rebuilding
+  # PS1 before marking it, and arm DEBUG only after all of those hooks have run.
+  case "$(declare -p PROMPT_COMMAND 2>/dev/null)" in
+    'declare -a '*)
+      PROMPT_COMMAND=(_piarc_prompt_status "${PROMPT_COMMAND[@]}" _piarc_prompt)
+      ;;
+    *) PROMPT_COMMAND="_piarc_prompt_status
+${PROMPT_COMMAND-}
+_piarc_prompt" ;;
+  esac
+
+  # trap -p returns Bash's own shell-quoted representation of the installed handler.
+  # Restore the status before invoking that handler; its result controls extdebug as usual.
+  _piarc_previous_debug="$(builtin trap -p DEBUG)"
+  if [[ "$_piarc_previous_debug" = 'trap -- '* ]]; then
+    _piarc_previous_debug="${_piarc_previous_debug#trap -- }"
+    _piarc_previous_debug="${_piarc_previous_debug% DEBUG}"
+    builtin eval "_piarc_previous_debug=$_piarc_previous_debug"
+    builtin trap "_piarc_debug; $_piarc_previous_debug" DEBUG
+  else
+    builtin trap '_piarc_debug; :' DEBUG
+  fi
+  unset _piarc_previous_debug
 fi

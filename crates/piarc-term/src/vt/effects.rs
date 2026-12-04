@@ -33,6 +33,8 @@ pub struct SemanticMark {
     pub exit_code: Option<i32>,
     /// The command line of a [`SemanticKind::OutputStart`], when the shell sent one.
     pub command: Option<String>,
+    /// Directory reported by the terminal when execution began.
+    pub directory: Option<String>,
     /// The cursor cell when the step was reported, following the content as it scrolls.
     /// `None` when it could not be tracked.
     pub at: Option<TrackedPoint>,
@@ -64,6 +66,7 @@ pub(crate) struct Effects {
     pub(crate) bells: u32,
     /// OSC 133 steps since the last collection, in order.
     pub(crate) marks: Vec<SemanticMark>,
+    pub(crate) lost_marks: bool,
     /// Texts the program put on the clipboard (OSC 52), when that is allowed.
     pub(crate) clipboard: Vec<String>,
     /// Clipboard reads that were refused.
@@ -94,6 +97,7 @@ impl Effects {
             pwd: None,
             bells: 0,
             marks: Vec::new(),
+            lost_marks: false,
             clipboard: Vec::new(),
             clipboard_reads_denied: 0,
             reset: false,
@@ -120,6 +124,8 @@ pub struct EffectsOutput {
     pub bells: u32,
     /// OSC 133 steps, in order.
     pub marks: Vec<SemanticMark>,
+    /// More than one command log worth of boundaries arrived in one read.
+    pub lost_marks: bool,
     /// Texts for the system clipboard.
     pub clipboard: Vec<String>,
     /// Refused clipboard reads.
@@ -137,6 +143,7 @@ impl EffectsOutput {
             && self.pwd.is_none()
             && self.bells == 0
             && self.marks.is_empty()
+            && !self.lost_marks
             && self.clipboard.is_empty()
             && self.clipboard_reads_denied == 0
             && !self.reset
@@ -177,6 +184,7 @@ unsafe fn string(text: sys::GhosttyString) -> String {
 unsafe fn terminal_string(
     terminal: sys::GhosttyTerminal,
     data: sys::GhosttyTerminalData,
+    max_bytes: usize,
 ) -> String {
     let mut text = sys::GhosttyString {
         ptr: std::ptr::null(),
@@ -185,7 +193,7 @@ unsafe fn terminal_string(
     // SAFETY: reading the terminal from a callback is allowed (the effects guide reads the
     // title in its example); TITLE and PWD write a borrowed GhosttyString.
     let result = unsafe { sys::ghostty_terminal_get(terminal, data, (&raw mut text).cast()) };
-    if result == sys::GHOSTTY_SUCCESS {
+    if result == sys::GHOSTTY_SUCCESS && text.len <= max_bytes {
         // SAFETY: the string is valid until the next mutating call on the terminal, and it is
         // copied before the callback returns.
         unsafe { string(text) }
@@ -222,7 +230,8 @@ pub(super) unsafe extern "C" fn on_title_changed(
         return;
     };
     // SAFETY: `terminal` is this callback's terminal.
-    effects.title = Some(unsafe { terminal_string(terminal, sys::GHOSTTY_TERMINAL_DATA_TITLE) });
+    effects.title =
+        Some(unsafe { terminal_string(terminal, sys::GHOSTTY_TERMINAL_DATA_TITLE, usize::MAX) });
 }
 
 pub(super) unsafe extern "C" fn on_pwd_changed(
@@ -234,7 +243,8 @@ pub(super) unsafe extern "C" fn on_pwd_changed(
         return;
     };
     // SAFETY: `terminal` is this callback's terminal.
-    effects.pwd = Some(unsafe { terminal_string(terminal, sys::GHOSTTY_TERMINAL_DATA_PWD) });
+    effects.pwd =
+        Some(unsafe { terminal_string(terminal, sys::GHOSTTY_TERMINAL_DATA_PWD, usize::MAX) });
 }
 
 pub(super) unsafe extern "C" fn on_bell(_terminal: sys::GhosttyTerminal, userdata: *mut c_void) {
@@ -254,6 +264,29 @@ pub(super) unsafe extern "C" fn on_semantic_prompt(
     else {
         return;
     };
+    // Each record needs four markers. Drop an overflowing batch as a unit, before
+    // copying more command strings or allocating more tracked grid references.
+    if effects.lost_marks {
+        return;
+    }
+    if effects.marks.len() >= 4 * crate::commands::MAX_COMMANDS {
+        effects.marks.clear();
+        effects.lost_marks = true;
+        return;
+    }
+    let mut screen = sys::GHOSTTY_TERMINAL_SCREEN_PRIMARY;
+    // SAFETY: ACTIVE_SCREEN writes a GhosttyTerminalScreen; the callback holds the terminal.
+    if unsafe {
+        sys::ghostty_terminal_get(
+            terminal,
+            sys::GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN,
+            (&raw mut screen).cast(),
+        )
+    } != sys::GHOSTTY_SUCCESS
+        || screen != sys::GHOSTTY_TERMINAL_SCREEN_PRIMARY
+    {
+        return;
+    }
     let kind = match event.kind {
         sys::GHOSTTY_SEMANTIC_PROMPT_PROMPT_START
             if event.prompt_kind == sys::GHOSTTY_SEMANTIC_PROMPT_PROMPT_PRIMARY =>
@@ -267,10 +300,19 @@ pub(super) unsafe extern "C" fn on_semantic_prompt(
         // ignored as the header asks.
         _ => return,
     };
-    // SAFETY: the command string is valid for this call.
-    let command = unsafe { string(event.command) };
+    let command = if event.command.len <= 4096 {
+        // SAFETY: the command string is valid for this call.
+        unsafe { string(event.command) }
+    } else {
+        String::new()
+    };
+    // SAFETY: the callback owns a live terminal; DATA_PWD returns a borrowed string.
+    let directory = (kind == SemanticKind::OutputStart)
+        .then(|| unsafe { terminal_string(terminal, sys::GHOSTTY_TERMINAL_DATA_PWD, 4096) })
+        .filter(|path| !path.is_empty() && path.len() <= 4096);
     effects.marks.push(SemanticMark {
         kind,
+        directory,
         exit_code: event.has_exit_code.then_some(event.exit_code),
         command: (!command.is_empty()).then_some(command),
         // SAFETY: `terminal` is this callback's terminal, used by this thread only; tracking a

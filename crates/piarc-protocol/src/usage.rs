@@ -156,6 +156,10 @@ pub struct SessionUsage {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageReport {
+    /// Separately billed media jobs in service credits. Never added to token counts or USD.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media: Option<MediaBilling>,
+
     /// All of it.
     pub tokens: UsageTokens,
     /// Estimated USD of everything with a price.
@@ -168,4 +172,16 @@ pub struct UsageReport {
     pub models: Vec<ModelUsage>,
     /// By main session, most recently updated first.
     pub sessions: Vec<SessionUsage>,
+}
+
+/// The provider's final credits and estimates still held for attempts without a final bill.
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MediaBilling {
+    pub attempts: u32,
+    /// Non-Runway API attempts with provider-defined charges. Kept out of credit totals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_attempts: Option<u32>,
+    pub reported_credits: f64,
+    pub unconfirmed_credits: f64,
 }

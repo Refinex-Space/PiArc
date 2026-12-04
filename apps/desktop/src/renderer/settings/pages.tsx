@@ -1,6 +1,7 @@
 // The settings pages: General (language, notifications, memory), Appearance (theme, accent,
 // contrast, density, motion) and Keyboard Shortcuts (every registered command; changes take effect at
 // once in every window and in the menu; conflicts are refused with a message).
+import { PredictionStatistics } from './PredictionStatistics.js';
 import { DataPage } from './DataPage.js';
 import { useEffect, useId, useState, type ReactNode } from 'react';
 
@@ -173,6 +174,11 @@ function GeneralPage() {
   const notifyId = useId();
   const notificationLabel = useId();
   const notificationDescription = useId();
+  const predictionId = useId();
+  const routeId = useId();
+  const managedRoute = useIsManaged('/promptPredictionModel');
+  const predictionHint = useId();
+  const managedPrediction = useIsManaged('/promptPredictions');
   const managedLanguage = useIsManaged('/language');
   const managedNotifications = useIsManaged('/notifications/enabled');
   const managedReadBoth = useIsManaged('/memory/readBoth');
@@ -205,6 +211,52 @@ function GeneralPage() {
             ))}
           </select>
         </SettingsRow>
+        <SettingsRow
+          label={t('settings.predictions')}
+          description={t('settings.predictions.hint')}
+          descriptionId={predictionHint}
+          htmlFor={predictionId}
+          badge={managedPrediction && <ManagedBadge />}
+        >
+          <input
+            type="checkbox"
+            className="preference-switch"
+            id={predictionId}
+            data-testid="setting-predictions"
+            aria-describedby={predictionHint}
+            checked={preferences.promptPredictions}
+            disabled={managedPrediction}
+            onChange={(e) => {
+              save({ key: 'promptPredictions', value: e.currentTarget.checked });
+            }}
+          />
+        </SettingsRow>
+        {preferences.promptPredictions && (
+          <SettingsRow
+            label={t('settings.predictions.model')}
+            htmlFor={routeId}
+            badge={managedRoute && <ManagedBadge />}
+          >
+            <select
+              className="input"
+              id={routeId}
+              value={preferences.promptPredictionModel}
+              disabled={managedRoute}
+              onChange={(e) => {
+                const value = e.currentTarget.value;
+                if (value === 'auto' || value === 'session' || value === 'auxiliary')
+                  save({ key: 'promptPredictionModel', value });
+              }}
+            >
+              {(['auto', 'session', 'auxiliary'] as const).map((route) => (
+                <option key={route} value={route}>
+                  {t(`settings.predictions.model.${route}`)}
+                </option>
+              ))}
+            </select>
+          </SettingsRow>
+        )}
+        <PredictionStatistics />
         <SettingsRow
           label={t('settings.memory')}
           description={t('settings.memory.readBoth')}
@@ -657,7 +709,7 @@ function ShortcutsPage() {
                         {isRecording ? (
                           t('settings.shortcuts.recording')
                         ) : binding ? (
-                          <Keycaps binding={binding} platform={keyPlatform} />
+                          <Keycaps variant="shortcut" binding={binding} platform={keyPlatform} />
                         ) : (
                           t('settings.shortcuts.unbound')
                         )}

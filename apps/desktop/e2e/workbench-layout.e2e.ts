@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // Reference geometry in CSS pixels; a populated session also exercises the two navigation stacks.
 import type { BrowserWindow } from 'electron';
 import { expect, makeWorkspace, openFolder, startSession, test } from './sessions.js';
@@ -32,7 +33,7 @@ test('the composer stays on its reading axis through navigation and panel toggle
   await expect(heading).toBeFocused();
   await expect(page.getByTestId('session-title')).toContainText('Workbench review');
   await page.screenshot({ path: info.outputPath('session-details.png') });
-  await page.getByTestId('tool-rail').click();
+  await chooseTool(page, 'rail');
   await expect(page.getByTestId('panel-area-rail')).toHaveCount(0);
   await expect(page.locator('.composer-box')).toHaveCSS('width', '768px');
   await page.getByTestId('new-session').click();

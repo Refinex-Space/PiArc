@@ -79,6 +79,8 @@ export interface Preferences {
   /** ADR-0109: keep the computer from idle sleep while a session is in a turn (default on). */
   readonly power: { readonly keepAwake: boolean };
   /** ADR-0111: check for a newer release at start and every 24 hours (default on). */
+  readonly promptPredictionModel: 'auto' | 'session' | 'auxiliary';
+  readonly promptPredictions: boolean;
   readonly updates: { readonly autoCheck: boolean };
   /** ADR-0110: the first-run guide was finished or skipped, or the file shows a user who set
    * PiArc up before (a configured provider or a signed-in account). */
@@ -336,6 +338,8 @@ export const DEFAULT_PREFERENCES: Preferences = {
   notifications: { enabled: true },
   memory: { readBoth: false },
   power: { keepAwake: true },
+  promptPredictionModel: 'auto',
+  promptPredictions: true,
   updates: { autoCheck: true },
   onboarding: { completed: false },
   permissions: { enableBypassPermissions: false, enableAutoMode: false },
@@ -470,6 +474,14 @@ export function preferencesFrom(settings: unknown): Preferences {
     },
     memory: { readBoth: isRecord(file.memory) && file.memory.readBoth === true },
     power: { keepAwake: !(isRecord(file.power) && file.power.keepAwake === false) },
+    promptPredictionModel:
+      file.promptPredictionModel === 'session' || file.promptPredictionModel === 'auxiliary'
+        ? file.promptPredictionModel
+        : 'auto',
+    promptPredictions:
+      file.promptPredictions === undefined
+        ? DEFAULT_PREFERENCES.promptPredictions
+        : file.promptPredictions === true,
     updates: { autoCheck: !(isRecord(file.updates) && file.updates.autoCheck === false) },
     onboarding: { completed: onboardingCompleted(file) },
     permissions: {
@@ -622,6 +634,8 @@ export type PreferenceChange =
   | { readonly key: 'notifications.enabled'; readonly value: boolean }
   | { readonly key: 'memory.readBoth'; readonly value: boolean }
   | { readonly key: 'power.keepAwake'; readonly value: boolean }
+  | { readonly key: 'promptPredictionModel'; readonly value: 'auto' | 'session' | 'auxiliary' }
+  | { readonly key: 'promptPredictions'; readonly value: boolean }
   | { readonly key: 'updates.autoCheck'; readonly value: boolean }
   /** ADR-0110: only ever set to `true`. */
   | { readonly key: 'onboarding.completed'; readonly value: true }
@@ -745,6 +759,12 @@ export function pointerOf(change: unknown): { pointer: string; value: unknown } 
       return typeof value === 'boolean' ? { pointer: '/memory/readBoth', value } : undefined;
     case 'power.keepAwake':
       return typeof value === 'boolean' ? { pointer: '/power/keepAwake', value } : undefined;
+    case 'promptPredictionModel':
+      return value === 'auto' || value === 'session' || value === 'auxiliary'
+        ? { pointer: '/promptPredictionModel', value }
+        : undefined;
+    case 'promptPredictions':
+      return typeof value === 'boolean' ? { pointer: '/promptPredictions', value } : undefined;
     case 'updates.autoCheck':
       return typeof value === 'boolean' ? { pointer: '/updates/autoCheck', value } : undefined;
     case 'onboarding.completed':

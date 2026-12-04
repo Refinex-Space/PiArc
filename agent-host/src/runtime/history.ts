@@ -1,3 +1,4 @@
+import { classifyTurnError } from './turn-errors.js';
 // The persisted conversation as items, for Core's `transcript_window` (`session/history`): the
 // entries of the session's current branch, projected with the same builders and status rules
 // as the live notifications (projector.ts, architecture section 5.3).
@@ -55,7 +56,7 @@ interface ToolResult {
 }
 
 interface InputRecord {
-  readonly kind: 'user' | 'compact' | 'wake';
+  readonly kind: 'user' | 'compact' | 'wake' | 'goal';
   readonly turnId: string | undefined;
   readonly input: UserInput | undefined;
 }
@@ -141,6 +142,7 @@ export function projectHistory(
     }
   }
   const items: HistoryItem[] = [];
+  const goalTurns = new Set<string>();
   let pending: InputRecord | undefined;
   let currentTurn: string | undefined;
   let turnText = new TurnText();
@@ -148,9 +150,12 @@ export function projectHistory(
     if (entry.type === 'custom' && entry.customType === INPUT_ENTRY) {
       turnText = new TurnText();
       const data: unknown = entry.data;
+      if (isObject(data) && data.action === 'goal' && typeof data.turnId === 'string')
+        goalTurns.add(data.turnId);
       pending = {
         kind:
-          isObject(data) && (data.action === 'compact' || data.action === 'wake')
+          isObject(data) &&
+          (data.action === 'compact' || data.action === 'wake' || data.action === 'goal')
             ? data.action
             : 'user',
         turnId: isObject(data) && typeof data.turnId === 'string' ? data.turnId : undefined,
@@ -197,7 +202,7 @@ export function projectHistory(
       typeof entry.content === 'string'
     ) {
       // A Monitor's wake (T32): the reminder is the turn's input.
-      if (pending?.kind === 'wake') {
+      if (pending?.kind === 'wake' || pending?.kind === 'goal') {
         currentTurn = pending.turnId ?? entry.id;
         pending = undefined;
       }
@@ -272,6 +277,8 @@ export function projectHistory(
     }
   }
   return items.map((row) => {
+    if (row.failure && row.turnId && goalTurns.has(row.turnId))
+      return { ...row, failure: { ...row.failure, retryable: false } };
     const reference = references.get(row.entryId)?.get(row.item.itemId);
     return reference === undefined ? row : { ...row, verificationId: reference };
   });
@@ -339,6 +346,21 @@ function assistantItems(
       });
     }
   });
+  if (message.stopReason === 'error') {
+    const errorMessage = message.errorMessage ?? '';
+    const failure = classifyTurnError(message, errorMessage);
+    items.push({
+      entryId,
+      turnId,
+      ...time,
+      item: agentMessage('error:' + turnId, 'failed', ''),
+      failure: {
+        kind: failure.kind,
+        retryable: failure.retryable,
+        message: errorMessage.slice(0, 2000),
+      },
+    });
+  }
   return items;
 }
 
@@ -389,4 +411,50 @@ export function historyOf(
     ...(harness === undefined ? {} : { harness }),
     ...(branches.length === 0 ? {} : { branches }),
   };
+}
+
+/** Keep the newest observation per requested command, the receipt IDs already bound to this
+ * contract, and a small tail for semantic checks. Only current-branch items can be selected. */
+export function goalEvidenceWindow(
+  items: readonly HistoryItem[],
+  commands: readonly string[],
+  references: readonly string[],
+): HistoryWindow {
+  const keepCommands = new Set(commands),
+    keepRefs = new Set(references),
+    kept: HistoryItem[] = [];
+  const keepBrowserScripts = new Set<string>();
+  if (keepRefs.size > 0) {
+    // A retained semantic receipt can lack an explicit target in the contract. Include
+    // its newest competing attempt even when both are older than the recent window.
+    for (const { item, verificationId } of items) {
+      if (!verificationId || !keepRefs.has(verificationId)) continue;
+      if (item.type === 'commandExecution') keepCommands.add(item.command);
+      if (item.type === 'browser' && typeof item.arguments.script === 'string')
+        keepBrowserScripts.add(item.arguments.script);
+    }
+  }
+  let children = 0;
+  let recent = 0;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const row = items[i];
+    if (!row) continue;
+    const item = row.item;
+    if (item.type === 'subagent' && item.subagent && children < 120) {
+      kept.push(row);
+      children++;
+      continue;
+    }
+    if (item.type !== 'commandExecution' && item.type !== 'browser') continue;
+    const target =
+      item.type === 'commandExecution'
+        ? keepCommands.delete(item.command)
+        : typeof item.arguments.script === 'string' &&
+          keepBrowserScripts.delete(item.arguments.script);
+    const retained = row.verificationId != null && keepRefs.delete(row.verificationId);
+    if (recent < 32 || target || retained) kept.push(row);
+    recent++;
+  }
+  kept.reverse();
+  return { start: 0, total: kept.length, items: kept };
 }

@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './sessions.js';
@@ -128,14 +129,13 @@ test('the rail slides in and out, and a held card lifts while the others make ro
   await page.screenshot({ path: info.outputPath('rail-light.png') });
 
   // Closing eases the width to nothing, then the rail goes; opening eases it back.
-  const toggle = page.getByTestId('tool-rail');
   const closing = railTransition(page);
-  await toggle.click();
+  await chooseTool(page, 'rail');
   await expect(rail).toHaveAttribute('data-state', 'closed');
   expect(await closing, 'width eases while closing').toBe(true);
   await expect(rail).toHaveCount(0);
   const opening = railTransition(page);
-  await toggle.click();
+  await chooseTool(page, 'rail');
   await expect(rail).toHaveAttribute('data-state', 'open');
   expect(await opening, 'width eases while opening').toBe(true);
   await expect.poll(() => rail.evaluate((el) => el.getBoundingClientRect().width)).toBe(full);
@@ -209,12 +209,12 @@ test('in a narrow window the rail slides over the conversation and back out', as
   await openSession(app, page, workspaces, 'Rail overlay', 't27-usage', 'Measure the window');
   await idle(page);
   // A tool tile beside the conversation leaves it narrow.
-  await page.getByTestId('tool-files').click();
+  await chooseTool(page, 'files');
   const frame = page.locator('.workspace-primary-frame');
   await expect.poll(() => frame.evaluate((el) => el.clientWidth)).toBeLessThan(660);
   const rail = page.getByTestId('panel-area-rail');
-  const toggle = page.getByTestId('tool-rail');
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click();
+  await expect(rail).toHaveCount(0);
+  await chooseTool(page, 'rail');
   await expect(rail).toHaveAttribute('data-state', 'open');
   await expect(rail).toHaveCSS('position', 'absolute');
   // Fully on screen, cards inside the window, nothing scrolls sideways.

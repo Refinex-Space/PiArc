@@ -1,0 +1,40 @@
+{
+  "id": "automation-clock",
+  "steps": [
+    {
+      "text": "I will wait for the scheduled check."
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "observe-project",
+          "name": "Read",
+          "input": {
+            "path": "project.txt"
+          }
+        }
+      ]
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "report-project",
+          "name": "AutomationManage",
+          "input": {
+            "action": "report",
+            "report": {
+              "outcome": "noChange",
+              "summary": "The scheduled review read project.txt.",
+              "evidence": [
+                "file:observe-project"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "text": "Review complete."
+    }
+  ]
+}

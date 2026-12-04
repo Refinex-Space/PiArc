@@ -1,0 +1,19 @@
+{
+  "id": "native-media-speech",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "create-media",
+          "name": "GenerateSpeech",
+          "input": {
+            "prompt": "A kitten in the sun."
+          }
+        }
+      ]
+    },
+    {
+      "text": "The requested media task was submitted."
+    }
+  ]
+}

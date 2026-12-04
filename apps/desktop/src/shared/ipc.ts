@@ -1,3 +1,4 @@
+import type { MediaAdmin } from './media-generation.js';
 // The IPC contract between the preload script and the main process: channel names and the
 // shape of `window.piarc`. Every channel is registered in the main process through
 // `registerHandler` (src/main/ipc/register.ts), which checks the sender's origin first.
@@ -53,6 +54,7 @@ export const IPC_CHANNELS = {
   terminalScroll: 'piarc:terminal.scroll',
   terminalColors: 'piarc:terminal.colors',
   terminalClearSelection: 'piarc:terminal.clearSelection',
+  terminalCommandSnapshot: 'piarc:terminal.commandSnapshot',
   terminalSelectionText: 'piarc:terminal.selectionText',
   terminalLinkAt: 'piarc:terminal.linkAt',
   terminalSearch: 'piarc:terminal.search',
@@ -73,6 +75,7 @@ export const IPC_CHANNELS = {
   sessionSteer: 'piarc:session.steer',
   sessionFollowUp: 'piarc:session.followUp',
   sessionAbort: 'piarc:session.abort',
+  promptPrediction: 'piarc:session.promptPrediction',
   sideChatAsk: 'piarc:session.sideChatAsk',
   sideChatControl: 'piarc:session.sideChatControl',
   sessionPermissionMode: 'piarc:session.permissionMode',
@@ -95,7 +98,9 @@ export const IPC_CHANNELS = {
   attachmentPreview: 'piarc:session.attachmentPreview',
   attachmentStore: 'piarc:session.attachmentStore',
   markdownImage: 'piarc:files.markdownImage',
+  replyMediaPreview: 'piarc:files.replyMediaPreview',
   sessionImage: 'piarc:files.sessionImage',
+  sessionAttachmentAction: 'piarc:files.sessionAttachmentAction',
   markdownImageSettings: 'piarc:files.markdownImageSettings',
   projectFileWatch: 'piarc:files.watch',
   projectFilePreview: 'piarc:files.preview',
@@ -164,6 +169,8 @@ export const IPC_CHANNELS = {
   permissionCheck: 'piarc:permissions.check',
   permissionUpdate: 'piarc:permissions.update',
   auditEvents: 'piarc:permissions.audit',
+  goalRequest: 'piarc:goal.request',
+  automationRequest: 'piarc:automations.request',
   usageReport: 'piarc:usage.report',
   sessionUsage: 'piarc:usage.session',
   modelPriceSet: 'piarc:usage.price.set',
@@ -175,6 +182,7 @@ export const IPC_CHANNELS = {
   marketDetail: 'piarc:market.detail',
   marketRefresh: 'piarc:market.refresh',
   marketInstall: 'piarc:market.install',
+  mediaAdmin: 'piarc:media.admin',
   computerAdmin: 'piarc:computer.admin',
   updateStatus: 'piarc:updates.status',
   updateCheck: 'piarc:updates.check',
@@ -193,6 +201,7 @@ export const IPC_CHANNELS = {
   dataExport: 'piarc:data.export',
   dataExportReveal: 'piarc:data.exportReveal',
   imageSave: 'piarc:image.save',
+  tableSaveCsv: 'piarc:table.saveCsv',
   proxyDetect: 'piarc:proxy.detect',
   worktreeBranches: 'piarc:worktree.branches',
   worktreeIgnore: 'piarc:worktree.ignore',
@@ -247,6 +256,7 @@ export type LaunchTarget =
   | { readonly kind: 'workspace'; readonly path: string }
   | { readonly kind: 'draft'; readonly path: string; readonly text: string }
   | { readonly kind: 'newSession' }
+  | { readonly kind: 'automations' }
   | { readonly kind: 'chooseFolder' }
   | { readonly kind: 'settings'; readonly page?: string }
   | { readonly kind: 'session'; readonly sessionId: string };
@@ -435,6 +445,7 @@ export type AppEvent =
   | { readonly type: 'projectFilesChanged'; readonly sessionId: string }
   | { readonly type: 'preferences'; readonly preferences: Preferences; readonly locale: Locale }
   | { readonly type: 'providersChanged' }
+  | { readonly type: 'modelPricesChanged' }
   | { readonly type: 'command'; readonly command: AppCommand }
   | { readonly type: 'openSession'; readonly sessionId: string }
   /**
@@ -727,6 +738,15 @@ export interface TerminalOpened {
 }
 
 /** An OSC 8 link on a viewport row (`piarc_protocol::terminal::TerminalLink`). */
+export interface TerminalCommandSnapshot {
+  readonly command: string;
+  readonly output: string;
+  readonly directory: string | null;
+  readonly exitCode: number | null;
+  readonly running: boolean;
+  readonly truncated: boolean;
+}
+
 export interface TerminalLinkInfo {
   readonly uri: string;
   readonly row: number;
@@ -777,6 +797,8 @@ export function isRouteKey(value: unknown): value is string {
     /^[A-Za-z0-9._:/-]+$/.test(value)
   );
 }
+
+export type ReplyMediaKind = 'image' | 'audio' | 'video';
 
 /**
  * The API the preload script exposes to the renderer as `window.piarc`. Adding a member
@@ -855,6 +877,11 @@ export interface PiarcApi {
   /** Clears the selection. */
   terminalClearSelection(id: number): Promise<void>;
   /** The selected text, '' when nothing is selected. */
+  terminalCommandSnapshot(
+    id: number,
+    session: string,
+    seq: number,
+  ): Promise<TerminalCommandSnapshot | null>;
   terminalSelectionText(id: number): Promise<string>;
   /** The OSC 8 link at viewport cell (`col`, `row`), or null. */
   terminalLinkAt(id: number, col: number, row: number): Promise<TerminalLinkInfo | null>;
@@ -963,6 +990,12 @@ export interface PiarcApi {
   followUp(id: string, input: string | OutgoingInput): Promise<string>;
   /** Stops the running turn; resolves with the returned queue as JSON. */
   abort(id: string): Promise<string>;
+  promptPrediction(
+    sessionId: string,
+    turnId: string,
+    requestId: string,
+    cancel: boolean,
+  ): Promise<string>;
   askSideChat(sessionId: string, panelId: string, question: string): Promise<string>;
   controlSideChat(sessionId: string, panelId: string, close: boolean): Promise<void>;
   /** Resolves false when the user declined the native confirmation (Bypass permissions). */
@@ -985,6 +1018,8 @@ export interface PiarcApi {
    * Usage by model and by session with estimated costs (JSON `UsageReport`, T41), for every
    * workspace or one.
    */
+  goalRequest(sessionId: string, request: string): Promise<string>;
+  automationRequest(request: string): Promise<string>;
   usageReport(workspace: string | null): Promise<string>;
   /** One session's usage with its subagents and auxiliary calls (JSON `SessionUsage`, T41). */
   sessionUsage(sessionId: string): Promise<string>;
@@ -1014,15 +1049,17 @@ export interface PiarcApi {
    * with `{path, bytes}` (JSON), or null when the user cancelled.
    */
   exportDiagnostics(id: string): Promise<string | null>;
-  /**
-   * Saves an image the window drew (a transcript diagram, ADR-0080) where the user picks in the
-   * main process's save dialog. Resolves true once written, false when the user cancelled.
-   */
+  /** Saves displayed table cells as CSV at a path chosen in the native dialog. */
+  saveTableCsv(rows: readonly (readonly string[])[]): Promise<boolean>;
   /**
    * Resolves the system's proxy again (ADR-0082) and answers it, `null` for direct: what the
    * Agent Hosts use while the proxy choice is `auto`.
    */
   detectProxy(): Promise<string | null>;
+  /**
+   * Saves an image the window drew (a transcript diagram, ADR-0080) where the user picks in the
+   * main process's save dialog. Resolves true once written, false when the user cancelled.
+   */
   saveImage(request: {
     readonly kind: 'svg' | 'png';
     readonly name: string;
@@ -1120,11 +1157,25 @@ export interface PiarcApi {
    * name, positions }], truncated }` as JSON.
    */
   markdownImage(sessionId: string, document: string, request: ImageInput): Promise<string>;
+  /** Acquire or release a passive preview grant for a public HTTPS reply resource. */
+  replyMediaPreview(
+    sessionId: string,
+    source: string,
+    kind: ReplyMediaKind,
+    release?: string,
+  ): Promise<string>;
   /**
    * A short-lived URL of an image a tool returned in the session (ADR-0093: `blob` is its
    * SHA-256 in the session's blobs); with `release`, gives that URL up and resolves `''`.
    */
   sessionImage(sessionId: string, blob: string, release?: string): Promise<string>;
+  /** Acts on the window's live grant for a sent image. Only read returns a data URL. */
+  sessionAttachmentAction(
+    sessionId: string,
+    grant: string,
+    action: 'read' | 'save' | 'reveal',
+    name: string,
+  ): Promise<string>;
   markdownImageSettings(request: ImageSettingsRequest): Promise<string>;
   watchProjectFiles(sessionId: string, paths: readonly string[]): Promise<void>;
   projectFilePreview(
@@ -1248,6 +1299,7 @@ export interface PiarcApi {
    * In-app updates (ADR-0111) as `UpdateStatus` JSON; changes and download progress arrive on
    * `core/updates`.
    */
+  mediaAdmin(request: MediaAdmin): Promise<string>;
   computerAdmin(request: ComputerAdmin): Promise<string>;
   updateStatus(): Promise<string>;
   /** Reads the latest release through the user's proxy; answers `UpdateStatus` JSON. */

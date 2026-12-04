@@ -17,10 +17,12 @@ import type { AgentToolHost } from '../harness/subagents/agent-tool.js';
 import { McpSession } from '../mcp/session.js';
 import type { ToolProfile } from '../tools/profile.js';
 import type { Projector } from './projector.js';
+import { mcpMediaWriter } from './mcp-media.js';
 import type { RegistryOptions } from './session-types.js';
 
 export interface SessionPartsInput {
   readonly options: RegistryOptions;
+  readonly scheduledOnly?: boolean;
   readonly manager: SessionManager;
   readonly cwd: string;
   readonly source: 'startup' | 'resume' | 'fork' | 'branch';
@@ -122,7 +124,17 @@ export function sessionParts(input: SessionPartsInput): SessionParts {
     pool === undefined
       ? undefined
       : new McpSession({
+          ...(input.scheduledOnly ? { scheduledOnly: true } : {}),
           pool,
+          ...(options.mediaArtifacts && tools.kind === 'core'
+            ? {
+                importMedia: mcpMediaWriter(
+                  tools.bridge,
+                  workspace.agentDir,
+                  manager.getSessionId(),
+                ),
+              }
+            : {}),
           sessionId: manager.getSessionId(),
           cwd,
           reminders: harness.reminders,

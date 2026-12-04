@@ -226,7 +226,6 @@ impl SecretsService {
         }
     }
 
-    #[cfg(feature = "testing")]
     pub(crate) fn has_test_key(&self) -> bool {
         self.inner
             .config
@@ -809,6 +808,29 @@ fn to_value<T: Serialize>(result: &T) -> Result<Value, ErrorObject> {
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// An isolated integration test can supply its random in-memory key to both application
+/// processes in a restart test. The production build has no such entry point.
+#[cfg(feature = "testing")]
+pub fn media_restart_fixture_store(bytes: &[u8]) -> crate::Result<crate::SecretStoreSetup> {
+    if bytes.len() != 32 {
+        return Err(crate::Error::InvalidArgument {
+            field: "media fixture",
+            reason: "expected 32 random fixture bytes".into(),
+        });
+    }
+    let store = MemorySecretStore::new();
+    let master_key = test_master_key_name("media-restart");
+    store
+        .write(&master_key, bytes)
+        .map_err(|_| crate::Error::Internal {
+            reason: "cannot seed test vault".into(),
+        })?;
+    Ok(crate::SecretStoreSetup {
+        master_key,
+        store: Arc::new(store),
+    })
 }
 
 #[cfg(test)]

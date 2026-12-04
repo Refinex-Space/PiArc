@@ -1,0 +1,30 @@
+id: media-sent-attachment
+description: A delivered, decodable image attachment becomes a session-scoped editing source. Reading its reference does not submit a generation task.
+capabilities: [CAP-MEDIA-ARTIFACT-001]
+workspace:
+  trusted: true
+  run_files:
+    'data 数据/settings.json': '{"permissions":{"allow":["MediaArtifact"]},"mediaGeneration":{"runwayDailyCredits":5}}'
+providers:
+  main:
+    wire: anthropic
+    vision: true
+    steps:
+      - text: Original received.
+      - tool_calls: [{ id: references, name: MediaArtifact, input: { action: list } }]
+      - text: The sent original is available for editing.
+actions:
+  - prompt:
+      {
+        text: Keep this image in this session.,
+        turn: original,
+        attachments: [{ fixture: media/gradient.png, mime_type: image/png }],
+      }
+  - wait: { method: turn/completed, turn: original }
+  - prompt: { text: List the available image references., turn: inspect }
+expect:
+  request_counts: { main: 3 }
+  requests:
+    - { index: 1, tools_include: [MediaArtifact], tools_exclude: [GenerateImage] }
+    - index: 2
+      tool_results: [{ id: references, is_error: false, contains: '"source":"attachment"' }]

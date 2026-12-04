@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { exportName, IMAGE_EXPORT_LIMIT, imageExport } from './image-export-ipc.js';
+import { csvExport, exportName, IMAGE_EXPORT_LIMIT, imageExport } from './image-export-ipc.js';
 
 const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
 const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
@@ -37,5 +37,23 @@ describe('image export requests', () => {
     expect(exportName('Flow.SVG', 'svg')).toBe('Flow.svg');
     expect(() => exportName('', 'svg')).toThrow(TypeError);
     expect(() => exportName('x'.repeat(121), 'svg')).toThrow(TypeError);
+  });
+});
+
+describe('table CSV export', () => {
+  it('encodes a spreadsheet as literal UTF-8 cells with quotes and line breaks preserved', () => {
+    expect(
+      Buffer.from(
+        csvExport([
+          ['名称', '值'],
+          ['a,"b"', 'line\n2'],
+          [' =1+2', '-1.5'],
+        ]),
+      ).toString(),
+    ).toBe(`\uFEFF名称,值\r\n"a,""b""","line\n2"\r\n' =1+2,-1.5\r\n`);
+  });
+  it('rejects malformed, ragged or oversized requests before asking for a destination', () => {
+    for (const request of [null, [], [[]], [['a'], []], [[1]], [['x'.repeat(16 * 1024 * 1024)]]])
+      expect(() => csvExport(request)).toThrow(TypeError);
   });
 });

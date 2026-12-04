@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "goal/tool",
+  "params": {
+    "sessionId": "one",
+    "toolCallId": "call-1",
+    "tool": "GoalGet",
+    "input": {}
+  }
+}

@@ -1,3 +1,5 @@
+import { typedBuiltin } from '../composer/builtins.js';
+import { requestCommand } from './command-requests.js';
 // Before the first turn the environment card owns the workspace. The first prompt shares the
 // conversation's editor, with trust and any explicitly selected session options applied first.
 import { useSessionEnvironment } from './SessionEnvironment.js';
@@ -15,7 +17,8 @@ import { useStore, useWorkspaces } from '../store/hooks.js';
 import { ComputerIcon, FolderIcon, GitBranchIcon } from './icons.js';
 import { Mascot } from './Mascot.js';
 import { ChoiceButton, type MenuItem } from './Menu.js';
-import { keyOf, modelChoiceItems, useModelCatalog, type Effort } from './model-catalog.js';
+import { ComposerModelPicker } from './ComposerModelPicker.js';
+import { keyOf, useModelCatalog, type Effort } from './model-catalog.js';
 import { permissionChoices } from './PermissionModeMenu.js';
 import { reason } from './errors.js';
 import { StartDeclined, startSession } from './start-session.js';
@@ -172,7 +175,18 @@ function HomeForm({
     try {
       if (!(await ui.ensureTrust(workspace, 'decide'))) return false;
       const message = draftOf(submission);
+      const goal =
+        message.mentions.length === 0 && message.pending.length === 0 && message.stored.length === 0
+          ? typedBuiltin(message.text)
+          : undefined;
       const id = await startSession({
+        ...(goal?.action === 'goal'
+          ? {
+              openGoal: (id: string) => {
+                requestCommand(id, 'goal ' + goal.args);
+              },
+            }
+          : {}),
         api: window.piarc,
         store,
         workspace,
@@ -250,7 +264,7 @@ function HomeForm({
         if (seq === commandsRequest.current)
           setCommands(
             parseCommandsList(json).commands.filter(
-              (cmd) => cmd.kind !== 'builtIn' || ['model', 'help'].includes(cmd.name),
+              (cmd) => cmd.kind !== 'builtIn' || ['model', 'help', 'goal'].includes(cmd.name),
             ),
           );
       })
@@ -258,47 +272,7 @@ function HomeForm({
         if (seq === commandsRequest.current) setError(reason(cause));
       });
   };
-  const shownEffort = effort ?? catalog?.effort;
-  const effortLabel = shownEffort ? t(`models.effort.${shownEffort}`) : t('models.effort');
   const modeLabel = mode ? t(`approval.mode.${mode}`) : t('home.modeDefault');
-  const modelLabel = resolved?.name ?? t('workbench.modelAuto');
-  const effortItems = (resolved?.efforts ?? []).map((level) => ({
-    id: `effort-${level}`,
-    label: t(`models.effort.${level}`),
-    selected: level === (effort ?? catalog?.effort),
-    run: () => {
-      setEffort(level);
-    },
-  }));
-  const modelItems: MenuItem[] = [
-    {
-      id: 'auto-model',
-      label: t('models.default'),
-      selected: !model,
-      run: () => {
-        setModelKey('');
-        setEffort(undefined);
-      },
-    },
-    ...modelChoiceItems(
-      catalog,
-      (m) => keyOf(m) === modelKey,
-      (m) => {
-        setModelKey(keyOf(m));
-        setEffort(undefined);
-      },
-    ),
-    ...(effortItems.length > 1
-      ? [{ id: 'effort', label: t('models.effort'), submenu: effortItems }]
-      : []),
-    {
-      id: 'manage-models',
-      label: t('models.manage'),
-      run: () => {
-        void window.piarc.openSettings('providers');
-      },
-    },
-  ];
   return (
     <section className="home workbench-home" data-testid="home" data-starting={echo !== undefined}>
       <div className="environment-stage">
@@ -358,6 +332,7 @@ function HomeForm({
           savedDraft={
             workspace && draft === undefined ? store.editorDraft('workspace', workspace) : undefined
           }
+          onGoal={() => void start({ text: '/goal', spans: [], attachments: [], mentions: [] })}
           firstTurn
           dictation={
             workspace === undefined ? undefined : { composer: `workspace:${workspace}`, workspace }
@@ -378,6 +353,10 @@ function HomeForm({
             mentionOpened: () => undefined,
             mentionChosen: () => undefined,
             runCommand: (cmd) => {
+              if (cmd.name === 'goal') {
+                void start({ text: '/goal', spans: [], attachments: [], mentions: [] });
+                return;
+              }
               if (cmd.name === 'help') ui.openShortcuts();
               else if (cmd.name === 'model') modelButton.current?.click();
             },
@@ -433,51 +412,44 @@ function HomeForm({
             </ChoiceButton>
           }
           trailing={
-            <>
-              {catalog?.models.length === 0 ? (
-                // ADR-0110: no model anywhere yet; this opens the guide's "Connect a model".
-                <button
-                  type="button"
-                  className="choice-button composer-model home-connect-model"
-                  data-testid="home-connect-model"
-                  disabled={busy}
-                  onClick={() => {
-                    ui.openOnboarding('home');
-                  }}
-                >
-                  {t('home.connectModel')}
-                </button>
-              ) : (
-                <ChoiceButton
-                  label={t('models.label')}
-                  className="composer-model"
-                  items={modelItems}
-                  heading={t('models.label')}
-                  filterLabel={t('models.search')}
-                  buttonRef={modelButton}
-                  valueLabel={modelLabel}
-                  disabled={!workspace || busy}
-                  onOpen={() => {
-                    setCatalogRequested(workspace);
-                  }}
-                  testId="home-model"
-                >
-                  {modelLabel}
-                </ChoiceButton>
-              )}
-              {resolved && resolved.efforts.length > 1 && (
-                <ChoiceButton
-                  label={t('models.effort')}
-                  className="composer-effort"
-                  disabled={busy}
-                  heading={t('models.effort')}
-                  items={effortItems}
-                  valueLabel={effortLabel}
-                >
-                  {effortLabel}
-                </ChoiceButton>
-              )}
-            </>
+            catalog?.models.length === 0 ? (
+              // ADR-0110: no model anywhere yet; this opens the guide's "Connect a model".
+              <button
+                type="button"
+                className="choice-button composer-model home-connect-model"
+                data-testid="home-connect-model"
+                disabled={busy}
+                onClick={() => {
+                  ui.openOnboarding('home');
+                }}
+              >
+                {t('home.connectModel')}
+              </button>
+            ) : (
+              <ComposerModelPicker
+                catalog={catalog}
+                current={resolved}
+                selected={model}
+                effort={effort ?? catalog?.effort}
+                disabled={!workspace || busy}
+                modelButton={modelButton}
+                onOpen={() => {
+                  setCatalogRequested(workspace);
+                }}
+                onDefault={() => {
+                  setModelKey('');
+                  setEffort(undefined);
+                }}
+                onModel={(choice) => {
+                  setModelKey(keyOf(choice));
+                  setEffort(undefined);
+                }}
+                onEffort={(level) => {
+                  setEffort(level);
+                  return true;
+                }}
+              />
+            )
           }
           above={
             (error ?? catalogFailure) && (

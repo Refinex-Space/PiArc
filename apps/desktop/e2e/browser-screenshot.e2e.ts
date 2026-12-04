@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // B3.4 of the built-in browser (design addendum section 3.3): the screenshot menu takes the
 // visible area, the full page, a region the user drags on the frozen page, or one element picked
 // with a real click; each result can be copied (the main process writes the PNG to the
@@ -191,7 +192,7 @@ test('visible, full page, region and element screenshots; copy, save and add', a
     // A region with a comment: Enter in its card adds both.
     // Adding moved the focus to the conversation; the preview may still be on screen.
     if (!(await page.getByTestId('browser-screenshot').isVisible())) {
-      await page.getByTestId('tool-preview').click();
+      await chooseTool(page, 'preview');
     }
     await shotMenu(page, 'region');
     await expect(surface).toHaveAttribute('data-mode', 'region');

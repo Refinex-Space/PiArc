@@ -1,3 +1,4 @@
+import { goalScope } from '../runtime/goal.js';
 // Pi 1.5.2 calls tool_call after validating arguments and before any tool executes.
 // A blocked call's reason is the error tool result in Pi's next model request.
 import {
@@ -19,6 +20,7 @@ import type { CoreBridge } from '../runtime/core-bridge.js';
 import { isObject, parseReview } from '../runtime/items.js';
 import { readPathCandidates, resolveToolPath } from '../tools/paths.js';
 import { reminderMessage } from './reminders.js';
+import { MEDIA_TOOLS, mediaRestriction, type MediaToolName } from './media-generation.js';
 import { environmentNotice } from './prompts/environments.js';
 import type { HookNote } from './hooks.js';
 
@@ -320,34 +322,55 @@ export function policyGate(
     const removed = new Set<string>();
     let environmentRegistered = false;
     let computerRegistered = false;
+    const registeredMedia = new Map<MediaToolName, string>();
     let environmentContext: string | undefined;
+    let mediaContext: string | undefined;
     // This selection belongs to this run only. Rebuild it on resume or change,
     // without persisting old availability or resource details in the conversation.
     pi.on('context', ({ messages }) => {
-      if (!environmentContext) return;
+      if (!environmentContext && !mediaContext) return;
       const user = messages.findLastIndex((message) => message.role === 'user');
       const entry = {
         role: 'custom' as const,
         timestamp: Date.now(),
         ...reminderMessage([
-          {
-            key: 'environment:selection',
-            type: 'inputReferences',
-            source: 'session environment',
-            text: environmentContext,
-          },
+          ...(environmentContext
+            ? [
+                {
+                  key: 'environment:selection',
+                  type: 'inputReferences' as const,
+                  source: 'session environment',
+                  text: environmentContext,
+                },
+              ]
+            : []),
+          ...(mediaContext
+            ? [
+                {
+                  key: 'media:availability',
+                  type: 'inputReferences' as const,
+                  source: 'media settings',
+                  text: mediaContext,
+                },
+              ]
+            : []),
         ]),
       };
       return { messages: [...messages.slice(0, user + 1), entry, ...messages.slice(user + 1)] };
     });
-    pi.on('before_agent_start', async () => {
+    pi.on('before_agent_start', async (_event, ctx) => {
       environmentContext = undefined;
+      mediaContext = undefined;
       const active = pi.getActiveTools();
       const names = [...new Set([...active, ...removed])];
       try {
         const result = await bridge.requestTyped(
           'policy/tools',
-          { sessionId, tools: names.map(canonical) },
+          {
+            sessionId,
+            tools: names.map(canonical),
+            ...(ctx.model?.provider ? { chatProvider: ctx.model.provider } : {}),
+          },
           (value) =>
             isObject(value) &&
             Array.isArray(value.denied) &&
@@ -360,9 +383,23 @@ export function policyGate(
                       ? value.selectedEnvironment
                       : undefined,
                   computer: value.computerAvailable === true,
+                  restriction: mediaRestriction(value.mediaRestriction),
+                  sources: isObject(value.mediaSources) ? value.mediaSources : {},
+                  media: MEDIA_TOOLS.filter(
+                    (name) => Array.isArray(value.mediaTools) && value.mediaTools.includes(name),
+                  ),
                 }
               : undefined,
         );
+        mediaContext = result.restriction;
+        for (const name of result.media) {
+          const source = typeof result.sources[name] === 'string' ? result.sources[name] : '';
+          if (registeredMedia.get(name) !== source) {
+            const { mediaTool } = await import('./media-generation.js');
+            pi.registerTool(mediaTool(name, bridge, sessionId, source));
+            registeredMedia.set(name, source);
+          }
+        }
         if (result.environment && !environmentRegistered) {
           const { environmentTool } = await import('./environments.js');
           pi.registerTool(environmentTool(bridge, sessionId));
@@ -376,9 +413,11 @@ export function policyGate(
         const original = nextActiveTools(active, removed, result.denied, canonical) ?? active;
         const next = original.filter(
           (t) =>
+            !MEDIA_TOOLS.some((name) => name === t) &&
             (!environmentRegistered || t !== 'Environment') &&
             (!computerRegistered || t !== 'Computer'),
         );
+        next.push(...result.media.filter((name) => !result.denied.has(name)));
         if (result.computer && !result.denied.has('Computer')) next.push('Computer');
         if (result.environment && !result.denied.has('Environment')) next.push('Environment');
         if (next.length !== active.length || next.some((v, i) => active[i] !== v))
@@ -386,10 +425,11 @@ export function policyGate(
         if (result.selection)
           environmentContext = environmentNotice(result.selection, next.includes('Environment'));
       } catch (error) {
-        if (environmentRegistered || computerRegistered)
+        if (environmentRegistered || computerRegistered || registeredMedia.size > 0)
           pi.setActiveTools(
             active.filter(
               (t) =>
+                !MEDIA_TOOLS.some((name) => name === t) &&
                 (!environmentRegistered || t !== 'Environment') &&
                 (!computerRegistered || t !== 'Computer'),
             ),
@@ -399,6 +439,21 @@ export function policyGate(
       return undefined;
     });
     pi.on('tool_call', async (event, ctx) => {
+      const goal = goalScope(sessionId);
+      if (goal) {
+        const allowed = await bridge.request('goal/request', {
+          caller: sessionId,
+          ticket: goal.params.ticket,
+          requestId: event.toolCallId,
+          reserved: 0,
+          tool: canonical(event.toolName),
+        });
+        if (allowed !== true)
+          return {
+            block: true,
+            reason: 'The current goal cannot authorize another tool operation.',
+          };
+      }
       const level = effort?.();
       const decided = await preflight(
         bridge,

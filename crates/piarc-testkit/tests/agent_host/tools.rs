@@ -102,7 +102,7 @@ steps:
 }
 
 /// The Harness Kit's host tools after them (T26): no file or command I/O of their own.
-const HOST_TOOLS: [&str; 9] = [
+const HOST_TOOLS: [&str; 11] = [
     "EnterPlanMode",
     "ExitPlanMode",
     "TodoWrite",
@@ -115,6 +115,9 @@ const HOST_TOOLS: [&str; 9] = [
     "Monitor",
     // T31: registered after them when Core enables `subagents`.
     "Agent",
+    // These direct tools are negotiated by the existing automations capability. Goal tools remain deferred.
+    "AutomationCreate",
+    "AutomationManage",
 ];
 
 /// The tools a session offers on this platform: Windows adds PowerShell after Bash (T17).

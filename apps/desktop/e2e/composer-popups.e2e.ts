@@ -2,6 +2,8 @@
 // pointer over their rows, descriptions beside the list or above/below the row, and `/`
 // palette groups that read as groups (a sticky heading, a hairline between them).
 // Screenshots go to tmp/evidence/<task>/ with PIARC_EVIDENCE_TASK set.
+import { readFile, writeFile } from 'node:fs/promises';
+import path from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 
 import { expect, makeWorkspace, openFolder, test } from './sessions.js';
@@ -141,14 +143,14 @@ test('the + panel is a single grouped list anchored to the composer, with inline
   await trigger.click();
   const panel = page.getByTestId('composer-add-panel');
   await expect(panel).toBeVisible();
-  const row = panel.getByRole('menuitem', { name: 'skill-03', exact: true });
+  const row = panel.getByRole('menuitem', { name: /^skill-03 .+项目（.claude）$/u });
   await expect(row).toBeVisible();
   await expect(row).toHaveCSS('cursor', 'pointer');
   await expect(row).toHaveAccessibleDescription(/Does task number 3/u);
   await expect(row.locator('.composer-add-source')).toHaveText('项目（.claude）');
   await expect(
     panel
-      .getByRole('menuitem', { name: 'piarc-word', exact: true })
+      .getByRole('menuitem', { name: /^piarc-word .+PiArc 内置技能$/u })
       .locator('.composer-add-source'),
   ).toHaveText('PiArc 内置技能');
   await expect(row).toHaveAccessibleDescription(/skill-03[/\\]SKILL\.md/u);
@@ -226,7 +228,9 @@ test('the add panel covers the location tray and gives names priority over descr
       ),
     )
     .toBe(true);
-  const row = panel.getByRole('menuitem', { name, exact: true });
+  const row = panel.getByTestId('menu-skill-' + name);
+  const source = await row.locator('.composer-add-source').innerText();
+  await expect(row).toHaveAccessibleName([name, description, source].join(' '));
   await row.hover();
   const label = row.locator('.composer-add-name'),
     hint = row.locator('.composer-add-hint');
@@ -295,4 +299,41 @@ test('file and command suggestions align with the input card and keep the editor
   await expect(page.getByRole('listbox')).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(editor).toHaveText('/@');
+});
+
+test('changing effort keeps the slider open for another choice until an outside click', async ({
+  app,
+  page,
+  workspaces,
+  userDataDir,
+}) => {
+  const file = path.join(userDataDir, 'pi', 'models.json');
+  const directory = JSON.parse(await readFile(file, 'utf8')) as {
+    providers: Record<string, { models: { reasoning: boolean }[] }>;
+  };
+  for (const provider of Object.values(directory.providers))
+    for (const model of provider.models) model.reasoning = true;
+  await writeFile(file, JSON.stringify(directory));
+  await openSession(app, page, workspaces, 'reasoning levels', 't19-chat', 'Hello');
+  await idle(page);
+  const trigger = page.getByTestId('session-effort');
+  await trigger.click();
+  const slider = page.getByRole('slider', { name: 'Effort' });
+  await expect(slider).toBeEnabled();
+  const box = await slider.boundingBox();
+  if (!box) throw new Error('Missing effort slider');
+  await page.mouse.click(box.x + box.width - 2, box.y + box.height / 2);
+  await expect(slider).toBeVisible();
+  const highest = await slider.getAttribute('aria-valuetext');
+  if (!highest) throw new Error('Missing effort name');
+  await expect(trigger).toHaveText(highest);
+  await slider.press('Home');
+  await expect(trigger).toHaveText('Off');
+  await expect(slider).toBeFocused();
+  await page.getByTestId('user-message').first().click();
+  await expect(slider).toBeHidden();
+  await trigger.click();
+  await expect(slider).toHaveAttribute('aria-valuetext', 'Off');
+  await slider.press('Escape');
+  await expect(slider).toBeHidden();
 });

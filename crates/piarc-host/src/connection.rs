@@ -59,6 +59,7 @@ pub(crate) struct Shared {
 /// What a restart needs to reopen a session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TrackedSession {
+    pub isolated: bool,
     pub cwd: String,
     /// The highest `seq` received for the session, on any connection.
     pub last_seq: u64,
@@ -144,9 +145,12 @@ pub(crate) struct Link {
 pub(crate) struct Enabled {
     pub models: bool,
     pub side_chat: bool,
+    pub automations: bool,
+    pub goals: bool,
     pub commit_message: bool,
     pub git_assist: bool,
     pub session_title: bool,
+    pub predictions: bool,
 }
 
 impl Link {
@@ -156,9 +160,12 @@ impl Link {
         self.enabled = Enabled {
             models: on("models"),
             side_chat: on("sideChat"),
+            automations: on("automations"),
+            goals: on("goals"),
             commit_message: on("commitMessage"),
             git_assist: on("gitAssist"),
             session_title: on("sessionTitle"),
+            predictions: on("promptPredictions"),
         };
     }
 }

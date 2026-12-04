@@ -6,13 +6,15 @@ import { displayKeyParts, type KeyPlatform } from '../../shared/keybindings.js';
 export function Keycaps({
   binding,
   platform,
+  variant,
 }: {
+  readonly variant?: 'shortcut';
   readonly binding: string;
   readonly platform: KeyPlatform;
 }) {
   const parts = displayKeyParts(binding, platform);
   return (
-    <span className="keycaps">
+    <span className={variant === 'shortcut' ? 'keycaps shortcut-keycaps' : 'keycaps'}>
       <span className="visually-hidden">
         {binding.replace(/\bMod\b/gu, platform === 'mac' ? 'Command' : 'Ctrl')}
       </span>

@@ -1,0 +1,18 @@
+{
+  "jsonrpc": "2.0",
+  "method": "harness/todo",
+  "params": {
+    "sessionId": "019a8f3e-5b2c-7d41-9e60-3f1a2b4c5d6e",
+    "seq": 44,
+    "ts": 1763200000001,
+    "itemId": "update-checks",
+    "todoTurnId": "turn-checks",
+    "todoPlanEntryId": "approved-plan",
+    "todos": [
+      { "id": "build", "content": "Build the package", "status": "failed" },
+      { "id": "install", "content": "Install the package", "status": "blocked" },
+      { "id": "publish", "content": "Publish the package", "status": "cancelled" },
+      { "id": "index", "content": "Rebuild the optional index", "status": "skipped" }
+    ]
+  }
+}

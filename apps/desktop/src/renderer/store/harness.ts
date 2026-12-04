@@ -1,32 +1,13 @@
 // A session's plan and task list (T26, architecture section 6.5): the branch's state as the
 // history window reports it (`harness`), then each `harness/todo` and `harness/plan`
 // notification. The rail's task card, the plan panel and the panel availability read it.
-import { isPermissionMode, type PlanRecord, type TodoItem, type TodoStatus } from '@piarc/protocol';
+import { isPermissionMode, type PlanRecord, type TodoItem, readTodos } from '@piarc/protocol';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isStatus(value: unknown): value is TodoStatus {
-  return value === 'pending' || value === 'inProgress' || value === 'completed';
-}
-
-/** A task list in the protocol shape, or undefined when `value` is not one. */
-export function todosOf(value: unknown): TodoItem[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const todos: TodoItem[] = [];
-  for (const todo of value) {
-    if (!isRecord(todo) || typeof todo.content !== 'string' || !isStatus(todo.status)) {
-      return undefined;
-    }
-    todos.push({
-      content: todo.content,
-      status: todo.status,
-      ...(typeof todo.activeForm === 'string' ? { activeForm: todo.activeForm } : {}),
-    });
-  }
-  return todos;
-}
+export const todosOf = readTodos;
 
 /** An approved plan, or undefined when `value` is not one. */
 export function planOf(value: unknown): PlanRecord | undefined {
@@ -51,6 +32,8 @@ export function planOf(value: unknown): PlanRecord | undefined {
 
 export interface HarnessSnapshot {
   readonly todos: readonly TodoItem[];
+  readonly todoTurnId?: string | undefined;
+  readonly todoPlanEntryId?: string | undefined;
   readonly plan: PlanRecord | undefined;
 }
 
@@ -65,16 +48,40 @@ export class SessionHarness {
   }
 
   /** The state of a freshly loaded history window (`harness`, absent when it has neither). */
-  load(value: unknown): void {
+  load(value: unknown, baseline: HarnessSnapshot = this.snapshot): void {
     const harness = isRecord(value) ? value : {};
-    this.set({ todos: todosOf(harness.todos) ?? [], plan: planOf(harness.plan) });
+    const listChanged = baseline.todos !== this.snapshot.todos;
+    this.set({
+      todoTurnId: listChanged
+        ? this.snapshot.todoTurnId
+        : typeof harness.todoTurnId === 'string'
+          ? harness.todoTurnId
+          : undefined,
+      todoPlanEntryId: listChanged
+        ? this.snapshot.todoPlanEntryId
+        : typeof harness.todoPlanEntryId === 'string'
+          ? harness.todoPlanEntryId
+          : undefined,
+      todos:
+        baseline.todos === this.snapshot.todos
+          ? (todosOf(harness.todos) ?? [])
+          : this.snapshot.todos,
+      plan: baseline.plan === this.snapshot.plan ? planOf(harness.plan) : this.snapshot.plan,
+    });
   }
 
   /** Applies a session notification; false when it is not one of the harness's. */
   apply(method: string, params: Record<string, unknown>): boolean {
     if (method === 'harness/todo') {
       const todos = todosOf(params.todos);
-      if (todos !== undefined) this.set({ ...this.snapshot, todos });
+      if (todos !== undefined)
+        this.set({
+          ...this.snapshot,
+          todos,
+          todoTurnId: typeof params.todoTurnId === 'string' ? params.todoTurnId : undefined,
+          todoPlanEntryId:
+            typeof params.todoPlanEntryId === 'string' ? params.todoPlanEntryId : undefined,
+        });
       return true;
     }
     if (method === 'harness/plan') {

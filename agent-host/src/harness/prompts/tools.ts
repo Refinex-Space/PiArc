@@ -101,7 +101,9 @@ export const TOOL_GUIDANCE = {
   },
   TodoWrite: {
     snippet: 'TodoWrite: record and update the task list of multi-step work',
-    guidelines: ['Update the list as each task starts and finishes, not in one batch at the end.'],
+    guidelines: [
+      'For multi-stage work, name verifiable outcomes in the user’s language and keep their IDs across updates. Skip a checklist for a single action. Before reporting back, reconcile open work with the result, including blockers or checks still outstanding.',
+    ],
   },
   AskUserQuestion: {
     snippet: 'AskUserQuestion: ask the user structured questions',
@@ -127,3 +129,18 @@ export const TOOL_GUIDANCE = {
   },
   Memory: MEMORY_GUIDANCE,
 } satisfies Record<CanonicalTool, Pick<ToolPresentation, 'snippet' | 'guidelines'>>;
+
+export const MEDIA_DESCRIPTIONS = {
+  MediaArtifact:
+    'List accessible results and sent image attachments, inspect an existing session generation ID, or prepare a verified scratch copy after completion for a requested project integration. Use the ordinary authorized file or shell tools for the destination. Poll sparingly; never submit a second paid task to check a result.',
+  GenerateSpeech:
+    'Generate an audio narration of the exact supplied text using a preset voice. Up to 1000 UTF-16 units per request. Send only the requested narration.',
+  GenerateImage:
+    'Create an actual image with the configured media provider. Use square, landscape, or portrait framing. The result has a generation ID.',
+  EditImage:
+    'Create a new image from an existing image generation ID and the requested changes. The original is preserved.',
+  GenerateVideo:
+    'Generate a real 2–10 second video from text or animate a source image generation ID. Set ratio to 1280:720 or 720:1280.',
+  EditVideo:
+    'Apply a visual edit to an existing short video generation ID. Return a new media task.',
+};

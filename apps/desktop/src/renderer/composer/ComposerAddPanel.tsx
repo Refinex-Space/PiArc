@@ -126,7 +126,11 @@ export function ComposerAddPanel({
                   tabIndex={-1}
                   role={action.selected === undefined ? 'menuitem' : 'menuitemradio'}
                   aria-checked={action.selected}
-                  aria-label={action.label}
+                  aria-label={
+                    action.origin
+                      ? [action.label, action.hint, action.origin.label].filter(Boolean).join(' ')
+                      : action.label
+                  }
                   aria-describedby={describedBy || undefined}
                   data-tooltip={action.origin?.detail}
                   className="composer-add-option"
@@ -143,11 +147,13 @@ export function ComposerAddPanel({
                 >
                   {action.icon}
                   <span className="composer-add-name">{action.label}</span>
+                  {' '}
                   {action.hint && (
                     <span className="composer-add-hint" id={detailId}>
                       {action.hint}
                     </span>
                   )}
+                  {' '}
                   {action.origin && (
                     <>
                       <span className="composer-add-source" aria-hidden="true">

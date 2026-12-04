@@ -1,7 +1,7 @@
 // Images in a session's transcript (ADR-0080). A local image of the session's project shows
 // inline through the same short-lived preview address Files uses (Core checks the path; the
-// page never reads the file), and opens in the media viewer. Remote images are not loaded: they
-// show as a card with their host that opens in the browser after the native confirmation.
+// page never reads the file), and opens in the media viewer. Surfaces without a reply-media grant use a source card
+// that opens in the browser after native confirmation.
 import { useContext, useEffect, useState } from 'react';
 
 import { useT } from '../../app/app-context.js';
@@ -17,7 +17,7 @@ export function useProjectImage(reference: string | undefined): string | undefin
   if (reference === undefined || files?.root === undefined || !isImagePath(reference)) {
     return undefined;
   }
-  return projectPath(decodeURI(reference), files.root, files.directory);
+  return projectPath(reference, files.root, files.directory);
 }
 
 /** A project image, loaded through Files' preview address while it is shown. */
@@ -93,7 +93,7 @@ export function ProjectImage({
   );
 }
 
-/** A remote image: not loaded; a card with its host that opens in the browser. */
+/** The external-link fallback for surfaces and addresses without an inline preview. */
 export function RemoteImage({ href, alt }: { readonly href: string; readonly alt: string }) {
   const t = useT();
   let host = href;

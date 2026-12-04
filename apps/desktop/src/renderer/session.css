@@ -51,6 +51,24 @@
   transform: none;
 }
 
+.tooltip[data-has-title] {
+  flex-direction: column;
+  gap: 0;
+  max-width: min(22rem, calc(100vw - 2 * var(--piarc-space-2)));
+  padding: var(--piarc-session-pad-xs) var(--piarc-session-pad-md);
+  border-radius: var(--piarc-session-radius-card);
+  text-align: center;
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-body-line);
+  white-space: pre-line;
+  box-shadow: var(--piarc-session-popover-shadow);
+}
+.tooltip-title {
+  color: color-mix(in srgb, currentColor 74%, var(--piarc-session-tooltip));
+  font-size: var(--piarc-session-caption);
+  font-weight: var(--piarc-font-weight-medium);
+}
+
 :root[data-app] .tooltip .keycaps-visual kbd {
   height: 18px;
   min-width: 18px;

@@ -30,6 +30,13 @@ describe('i18n', () => {
     expect(chinese.t('command.session.new')).toBe('新建会话');
   });
 
+  it('formats a single priced goal request without an empty unknown-price counter', () => {
+    const english = new Translator('en');
+    expect(english.t('goal.spend', { count: 1, cost: '$0.10', unknown: 0 })).toBe(
+      '1 request · Estimated $0.10',
+    );
+  });
+
   it('returns the same text as ICU for every catalog entry with a literal result', () => {
     const literalType = new IntlMessageFormat('Literal text', 'en').getAst()[0]?.type;
     expect(literalType).toBeDefined();
@@ -38,7 +45,10 @@ describe('i18n', () => {
       const catalog = locale === 'en' ? en : zhCN;
       for (const [id, message] of Object.entries(catalog)) {
         const formatter = new IntlMessageFormat(message, locale);
-        if (isMessageId(id) && formatter.getAst().every((element) => element.type === literalType)) {
+        if (
+          isMessageId(id) &&
+          formatter.getAst().every((element) => element.type === literalType)
+        ) {
           expect(translator.t(id), id).toBe(formatter.format());
         }
       }
@@ -56,7 +66,9 @@ describe('i18n', () => {
         // Every placeholder gets a value, so a malformed message or a missing one fails here.
         expect(() =>
           translator.t(id, {
+            reserved: 12,
             title: 't',
+            plan: '# Plan\n\n1. Run the tests',
             summary: 'npm test',
             cost: '$1.00',
             n: 1,
@@ -112,6 +124,7 @@ describe('i18n', () => {
             max: 3,
             profile: 'Default',
             site: 'example.test',
+            tab: 'tab-1',
             time: 'today',
             min: 10,
             queue: 'Mod+Enter',
@@ -135,6 +148,8 @@ describe('i18n', () => {
             error: 'ERR_CERT_DATE_INVALID',
             fingerprint: 'sha256/AAAA',
             row: 2,
+            rows: 5,
+            columns: 2,
             col: 3,
             effective: 1,
             overridden: 0,
@@ -143,6 +158,8 @@ describe('i18n', () => {
             limit: '5 MiB',
             event: 'Stop',
             percent: 75,
+            used: 75,
+            remaining: 25,
             tokens: 150_000,
             window: 200_000,
             threshold: 182_904,
@@ -234,6 +251,18 @@ describe('i18n', () => {
             hex: '#5f3dc4',
             outcome: 'Failed',
             skipped: 0,
+            requested: 1,
+            rate: '50%',
+            page: 1,
+            provider: 'test-provider',
+            revision: 1,
+            turns: 2,
+            credits: 1,
+            accounts: 1,
+            connection: 'Primary',
+            amount: 1,
+            quota: 2,
+            unknown: 0,
             cancelled: 0,
           }),
         ).not.toThrow();

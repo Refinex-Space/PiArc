@@ -1,11 +1,11 @@
 import { useId, useRef, useState, type Ref } from 'react';
 import { useApp } from '../app/app-context.js';
+import { ProviderMark } from './icons.js';
 import { Dialog } from './Dialog.js';
-import { choiceName, MenuPopup, useMenu } from './Menu.js';
+import { ComposerModelPicker } from './ComposerModelPicker.js';
 import {
   keyOf,
   isEffort,
-  modelChoiceItems,
   parsePreview,
   type Catalog,
   type ModelChoice,
@@ -32,25 +32,16 @@ export function ModelMenus({
 }) {
   const { t, locale } = useApp();
   const title = useId();
-  const picker = useMenu();
   const [chosen, setChosen] = useState<{ model: ModelChoice; preview: SwitchPreview }>();
   const [level, setLevel] = useState<Effort | ''>('');
   const [busy, setBusy] = useState(false);
   const nextRequest = useRef(0);
-  const menu = useMenu();
+  // Core excludes concurrent session model changes. Keep rapid slider commits in input order.
+  const effortWrite = useRef(Promise.resolve(true));
   const current = catalog?.models.find((m) => catalog.model && keyOf(m) === keyOf(catalog.model));
-  const modelLabel = current?.name ?? catalog?.model?.id ?? t('models.label');
-  const effortLabel = catalog?.effort ? t(`models.effort.${catalog.effort}`) : t('models.effort');
-  // The model's highest level stands out, like the reference's top tier (the rest stay grey).
-  const topEffort =
-    catalog?.effort !== undefined &&
-    current !== undefined &&
-    current.efforts.length > 1 &&
-    current.efforts.at(-1) === catalog.effort;
   const close = () => {
     nextRequest.current++;
     setChosen(undefined);
-    picker.close();
     setBusy(false);
   };
   const edit = async (model: ModelChoice) => {
@@ -84,7 +75,6 @@ export function ModelMenus({
     try {
       // A PreModelSwitch hook may ask a question in the session's approval ledger. Release
       // this modal's focus trap before waiting for the confirmed operation.
-      picker.close();
       setChosen(undefined);
       await window.piarc.setSessionModel(id, chosen.model.provider, chosen.model.id, level);
       onChange();
@@ -94,95 +84,59 @@ export function ModelMenus({
       onError(e);
     }
   };
-  const effortItems =
-    current?.efforts.map((e) => ({
-      id: `effort-${e}`,
-      selected: e === catalog?.effort,
-      label: t(`models.effort.${e}`),
-      run: () => {
-        if (e !== catalog?.effort) window.piarc.setSessionEffort(id, e).then(onChange, onError);
-      },
-    })) ?? [];
   return (
     <>
-      <button
-        type="button"
-        className="choice-button composer-model"
-        ref={modelButton}
+      <ComposerModelPicker
+        catalog={catalog}
+        current={current}
+        selected={catalog?.model}
+        effort={catalog?.effort}
         disabled={running || busy}
-        data-testid="session-model"
-        aria-label={choiceName(modelLabel, t('models.label'))}
-        aria-haspopup="dialog"
-        title={catalog?.model ? keyOf(catalog.model) : t('models.label')}
-        aria-expanded={picker.open !== null}
-        onClick={(event) => {
-          picker.openAbove(event.currentTarget);
+        modelButton={modelButton}
+        effortButton={effortButton}
+        onModel={(model) => {
+          if (!current || keyOf(model) !== keyOf(current)) void edit(model);
         }}
-      >
-        {modelLabel}
-      </button>
-      <button
-        type="button"
-        className="choice-button composer-effort"
-        ref={effortButton}
-        disabled={running || busy || !current?.efforts.length}
-        data-testid="session-effort"
-        data-top-tier={topEffort ? '' : undefined}
-        aria-label={choiceName(effortLabel, t('models.effort'))}
-        aria-haspopup="menu"
-        aria-expanded={Boolean(menu.open)}
-        onClick={(e) => {
-          menu.openAbove(e.currentTarget);
+        onEffort={(effort) => {
+          effortWrite.current = effortWrite.current.then(async () => {
+            try {
+              await window.piarc.setSessionEffort(id, effort);
+              onChange();
+              return true;
+            } catch (error) {
+              onError(error);
+              return false;
+            }
+          });
+          return effortWrite.current;
         }}
-      >
-        {effortLabel}
-      </button>
-      {menu.open && current && (
-        <MenuPopup
-          label={t('models.effort')}
-          heading={t('models.effort')}
-          at={menu.open}
-          onClose={menu.close}
-          items={effortItems}
-        />
-      )}
-      {picker.open !== null && (
-        <MenuPopup
-          label={t('models.label')}
-          testId="model-menu"
-          filterLabel={t('models.search')}
-          at={picker.open}
-          onClose={picker.close}
-          items={[
-            ...modelChoiceItems(
-              catalog,
-              (m) => current !== undefined && keyOf(m) === keyOf(current),
-              (m) => {
-                if (current === undefined || keyOf(m) !== keyOf(current)) void edit(m);
-              },
-            ),
-            ...(effortItems.length
-              ? [{ id: 'effort', label: t('models.effort'), submenu: effortItems }]
-              : []),
-            {
-              id: 'manage-models',
-              label: t('models.manage'),
-              run: () => {
-                void window.piarc.openSettings('providers');
-              },
-            },
-          ]}
-        />
-      )}
+      />
       {chosen && (
         <Dialog
           labelledBy={title}
           onCancel={() => {
             if (!busy) close();
           }}
+          className="model-switch-dialog"
           testId="model-switch-dialog"
         >
-          <h2 id={title}>{t('models.switchTo', { model: keyOf(chosen.model) })}</h2>
+          <div className="model-switch-heading">
+            <span className="model-switch-mark">
+              <ProviderMark
+                size={20}
+                provider={{
+                  id: chosen.model.provider,
+                  name: catalog?.providerNames?.[chosen.model.provider],
+                }}
+              />
+            </span>
+            <div>
+              <h2 id={title} className="dialog-title">
+                {t('models.switchTo', { model: chosen.model.name })}
+              </h2>
+              <small>{keyOf(chosen.model)}</small>
+            </div>
+          </div>
           <dl className="model-preview">
             <dt>{t('models.context')}</dt>
             <dd data-testid="model-context">
@@ -205,10 +159,9 @@ export function ModelMenus({
             <dt>{t('models.thinking')}</dt>
             <dd>{t(chosen.preview.dropsThinking ? 'models.dropped' : 'models.retained')}</dd>
           </dl>
-          <label className="setting">
+          <label className="model-switch-level">
             {t('models.effort')}
             <select
-              className="input"
               value={level}
               data-testid="model-switch-effort"
               onChange={(e) => {
@@ -225,7 +178,7 @@ export function ModelMenus({
             </select>
           </label>
           <div className="dialog-actions">
-            <button type="button" className="button" disabled={busy} onClick={close}>
+            <button type="button" className="button button-ghost" disabled={busy} onClick={close}>
               {t('dialog.cancel')}
             </button>
             <button

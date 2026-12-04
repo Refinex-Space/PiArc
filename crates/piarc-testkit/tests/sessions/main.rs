@@ -3,9 +3,11 @@
 //! are in `scenarios/`.
 
 mod accounts;
+mod automations;
 mod drafts;
 mod environments;
 mod git;
+mod goals;
 mod input;
 mod lifecycle;
 mod login;

@@ -100,7 +100,7 @@ impl Fixture {
             CancellationToken::new(),
         );
         tokio::spawn(coalescer.run());
-        let snapshots = Snapshots::spawn(&Handle::current(), events.clone(), storage.clone());
+        let snapshots = Snapshots::spawn(&Handle::current(), events.clone(), storage.clone(), None);
         let hooks = hooks.then(|| {
             crate::hooks::HooksService::new(
                 storage.clone(),
@@ -247,6 +247,33 @@ fn answer(r: &ApprovalRequest, decision: ApprovalDecision) -> ApprovalAnswer {
         comments: Vec::new(),
         answers: Vec::new(),
         via: None,
+    }
+}
+
+#[tokio::test]
+async fn predictions_default_on_but_respect_user_opt_out_and_invalid_values() {
+    let f = Fixture::new().await;
+    assert!(
+        f.io.prediction_route(SESSION)
+            .expect("default route")
+            .is_some()
+    );
+    let settings = f.root.join("data").join("settings.json");
+    for value in [
+        serde_json::json!(false),
+        serde_json::Value::Null,
+        serde_json::json!("true"),
+    ] {
+        std::fs::write(
+            &settings,
+            serde_json::json!({"promptPredictions": value}).to_string(),
+        )
+        .expect("user preference");
+        assert!(
+            f.io.prediction_route(SESSION)
+                .expect("disabled route")
+                .is_none()
+        );
     }
 }
 
@@ -684,6 +711,7 @@ mod browser_import;
 mod browser_site;
 mod browser_state;
 mod dev_servers;
+mod media_routing;
 mod t23;
 mod t26;
 mod t27;

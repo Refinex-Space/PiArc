@@ -268,3 +268,18 @@ it.each([true, false])(
     });
   },
 );
+
+it('keeps goal-owned network errors in the transcript without a user-message replay action', () => {
+  const events: Record<string, unknown>[] = [];
+  const projector = new Projector({
+    event: (method, payload) => {
+      if (method === 'turn/completed') events.push(payload);
+    },
+    delta: () => undefined,
+    replaceable: () => undefined,
+  });
+  projector.beginTurn('goal-turn', true);
+  projector.finishTurn('goal-turn', 'failed', 'fetch failed');
+  expect(events).toHaveLength(1);
+  expect(events[0]).toMatchObject({ status: 'failed', errorKind: 'network', retryable: false });
+});

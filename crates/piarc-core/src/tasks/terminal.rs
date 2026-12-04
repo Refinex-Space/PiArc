@@ -9,7 +9,9 @@ use std::sync::Arc;
 use piarc_ports::BoxFuture;
 use piarc_protocol::ErrorObject;
 use piarc_protocol::context::ReminderType;
-use piarc_protocol::tasks::{BackgroundTask, TaskKind, TaskStatus, TerminalOrigin, TerminalTask};
+use piarc_protocol::tasks::{
+    BackgroundTask, TaskKind, TaskStatus, TerminalCommandEnd, TerminalOrigin, TerminalTask,
+};
 use tokio::sync::watch;
 use tokio_util::sync::CancellationToken;
 
@@ -110,6 +112,7 @@ impl TaskManager {
                 terminal_id: Some(new.terminal_id),
                 origin: new.origin,
                 shared,
+                command_end: None,
             }),
         };
         let (done, _) = watch::channel(false);
@@ -216,10 +219,16 @@ impl TaskManager {
             let Some(entry) = state.tasks.get_mut(task_id) else {
                 return;
             };
-            if entry.task.status != TaskStatus::Running {
+            let Some(terminal) = entry.task.terminal.as_mut() else {
                 return;
+            };
+            terminal.command_end.get_or_insert(TerminalCommandEnd {
+                at: record::now_ms(),
+                exit_code,
+            });
+            if entry.task.status == TaskStatus::Running {
+                entry.task.exit_code = exit_code;
             }
-            entry.task.exit_code = exit_code;
             entry.task.clone()
         };
         self.changed(Some(task));

@@ -2,7 +2,7 @@
 // Core notifications and approval requests that puts the production transcript rows into the
 // states a reviewer compares (finished, streaming, running, failed, waiting for approval...).
 // Test-only: no product feature reads it.
-import type { ApprovalRequest, Item } from '@piarc/protocol';
+import { readTodos, type ApprovalRequest, type Item } from '@piarc/protocol';
 
 import type { QueuedInput } from '../../store/transcript.js';
 import { encodeIpcError } from '../../../shared/ipc-error.js';
@@ -81,6 +81,17 @@ function tool(
     status,
     tool: name,
     arguments: args,
+    ...(name === 'TodoWrite' && Array.isArray(args.todos)
+      ? {
+          todos:
+            readTodos(
+              args.todos.map((t: { content: string; status: string }) => ({
+                ...t,
+                status: t.status === 'in_progress' ? 'inProgress' : t.status,
+              })),
+            ) ?? [],
+        }
+      : {}),
     ...(output === undefined ? {} : { output }),
   };
 }

@@ -28,11 +28,12 @@ use crate::master_key::MasterKey;
 
 /// Key prefixes the vault accepts: provider API keys, OAuth tokens, MCP tokens, search
 /// services' API keys, inactive model accounts, and Core-owned environment credentials.
-pub const KEY_PREFIXES: [&str; 6] = [
+pub const KEY_PREFIXES: [&str; 7] = [
     "provider/",
     "oauth/",
     "mcp/",
     "websearch/",
+    "media/",
     "account/",
     "environment/",
 ];

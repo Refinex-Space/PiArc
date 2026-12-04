@@ -16,6 +16,8 @@ function render() {
   const bundled = buildSync({
     stdin: {
       contents: `
+        import { CREATE_SCHEDULE, MANAGE_SCHEDULE, scheduledReminder } from './agent-host/src/harness/prompts/automations.ts';
+        import { MEDIA_DESCRIPTIONS } from './agent-host/src/harness/prompts/tools.ts';
         import { assembleSystem } from './agent-host/src/harness/prompts/system.ts';
         import * as notice from './agent-host/src/harness/prompts/notices.ts';
         import { LEGACY_FILE_HISTORY, SUMMARY_SYSTEM, summaryPrompt, fileLists } from './agent-host/src/harness/prompts/compaction.ts';
@@ -33,6 +35,7 @@ function render() {
         import * as commit from './agent-host/src/harness/prompts/commit-message.ts';
         import * as assist from './agent-host/src/harness/prompts/git-assist.ts';
         import * as browserNotices from './agent-host/src/harness/prompts/browser-notices.ts';
+        import { PREDICTION_SYSTEM, PREDICTION_EXAMPLES } from './agent-host/src/harness/prompts/prompt-prediction.ts';
         import { SESSION_TITLE_SYSTEM } from './agent-host/src/harness/prompts/session-title.ts';
         const system = assembleSystem(CANONICAL_TOOLS, DEFAULT_PROFILE, [],
           {cwd: '', platform: '', date: '', gitStatus: ''}).text;
@@ -40,8 +43,10 @@ function render() {
         const descriptions = CANONICAL_TOOLS.flatMap((tool) =>
           // T29: the conservative profile's own descriptions too.
           [...new Set([DEFAULT_PROFILE[tool].description, conservative[tool].description])]);
+        descriptions.push(...Object.values(MEDIA_DESCRIPTIONS));
         const todo = [{ content: '', status: 'pending' }];
-        const notices = [notice.PLAN_ON,
+        const notices = [notice.PLAN_ON, CREATE_SCHEDULE, MANAGE_SCHEDULE,
+          scheduledReminder({title:'',runId:'',scheduledAt:0,prompt:'',skillContext:[''],previous:'',condition:''}),
           ...['default', 'acceptEdits', 'bypassPermissions', 'auto'].map(notice.planOff),
           notice.staleListNotice(todo, 0),
           // T27: reminders, what a compaction gives back, the summary request.
@@ -97,7 +102,7 @@ function render() {
           commit.COMMIT_MESSAGE_SYSTEM, ...Object.values(commit.LANGUAGE_REQUIREMENT), commit.AMEND_NOTE,
           assist.PR_DESCRIPTION_SYSTEM, assist.REVIEW_SYSTEM, ...Object.values(assist.ASSIST_LANGUAGE),
           // ADR-0106: the request that names a new session from its first message.
-          SESSION_TITLE_SYSTEM,
+          SESSION_TITLE_SYSTEM, PREDICTION_SYSTEM, ...Object.values(PREDICTION_EXAMPLES),
           // ADR-0092: the reminder after the agent changed a running dev server's front end.
           browserNotices.browserVerifyNotice(' ' + String.fromCharCode(10) + ' ')];
         process.stdout.write([system, ...descriptions, ...notices].join(String.fromCharCode(10)));`,

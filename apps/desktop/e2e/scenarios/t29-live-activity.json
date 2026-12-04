@@ -1,0 +1,18 @@
+{
+  "id": "t29-live-activity",
+  "steps": [
+    { "tool_calls": [{ "id": "inspect", "name": "Skill", "input": { "skill": "inspect-notes" } }] },
+    {
+      "tool_calls": [
+        {
+          "id": "check",
+          "name": "Bash",
+          "input": {
+            "command": "echo activity-marker; while [ ! -f finish.flag ]; do sleep 0.1; done"
+          }
+        }
+      ]
+    },
+    { "text": "The check finished." }
+  ]
+}

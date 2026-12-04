@@ -507,3 +507,54 @@ async fn browser_socks_routes_connect_to_literal_addresses_and_leave_the_payload
         peer.await.unwrap();
     }
 }
+
+#[tokio::test]
+async fn public_reply_media_validates_https_hops_mime_and_player_ranges() {
+    use piarc_web::MediaKind;
+    let server = support::serve(Box::new(|seen,port| Some(match seen.path.as_str() {
+        "/redirect" => support::redirect(&format!("https://cdn.models.test:{port}/clip")),
+        "/downgrade" => support::redirect("http://cdn.models.test/clip"),
+        "/private" => support::redirect("https://127.0.0.1/secret"),
+        "/html" => b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 4\r\n\r\npage".to_vec(),
+        "/bad-range" => b"HTTP/1.1 206 Partial Content\r\nContent-Type: audio/mpeg\r\nContent-Range: bytes 0-3/99\r\nContent-Length: 4\r\n\r\nclip".to_vec(),
+        _ => b"HTTP/1.1 206 Partial Content\r\nContent-Type: audio/mpeg\r\nContent-Range: bytes 5-8/99\r\nContent-Length: 4\r\n\r\nclip".to_vec(),
+    }))).await;
+    let names = support::Names::loopback(&["models.test", "cdn.models.test"]);
+    let f = Fetcher::with_parts(
+        Default::default(),
+        Allowlist::new(&["models.test".into(), "cdn.models.test".into()]).unwrap(),
+        names,
+        support::tls(),
+    );
+    let base = format!("https://models.test:{}", server.port);
+    let token = CancellationToken::new();
+    let fetch = |path: &str| format!("{base}{path}");
+    let out = f
+        .reply_media(
+            &fetch("/redirect"),
+            MediaKind::Audio,
+            Some((5, 8)),
+            None,
+            &token,
+        )
+        .await
+        .unwrap();
+    assert_eq!(out.bytes, b"clip");
+    assert_eq!(out.content_range.as_deref(), Some("bytes 5-8/99"));
+    assert!(
+        server
+            .seen
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|r| r.range.as_deref() == Some("bytes=5-8"))
+    );
+    for path in ["/downgrade", "/private", "/html", "/bad-range"] {
+        assert!(
+            f.reply_media(&fetch(path), MediaKind::Audio, Some((5, 8)), None, &token)
+                .await
+                .is_err(),
+            "{path}"
+        );
+    }
+}

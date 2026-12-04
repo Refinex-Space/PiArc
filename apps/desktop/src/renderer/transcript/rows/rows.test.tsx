@@ -236,7 +236,7 @@ describe('P0 row types', () => {
       c.querySelector('.visually-hidden')?.textContent,
     ]);
     expect(chips).toEqual([
-      ['shot.png2.0 KB', 'Image shot.png, 2.0 KB'],
+      [undefined, 'Image shot.png, 2.0 KB'],
       ['spec.pdf3 pages', 'PDF spec.pdf, 3 pages'],
     ]);
   });
@@ -378,6 +378,79 @@ describe('P0 row types', () => {
     ).toEqual(['Removed', 'Added']);
   });
 
+  it('normal view keeps live skill content folded through updates and respects a manual expansion', async () => {
+    const transcript = new SessionTranscript();
+    const skill: Item = {
+      type: 'dynamicToolCall',
+      itemId: 'skill',
+      tool: 'Skill',
+      arguments: { skill: 'browser-review' },
+      status: 'inProgress',
+      output: 'Long skill instructions',
+    };
+    transcript.apply([
+      note('turn/started', { turnId: 't1' }),
+      note('item/started', { turnId: 't1', item: skill }),
+    ]);
+    const root = await render(transcript, ['group:skill']);
+    const toggle = byTestId(root, 'tool-group-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('browser-review');
+    expect(root.textContent).not.toContain('Long skill instructions');
+    act(() => {
+      toggle.click();
+    });
+    act(() => {
+      transcript.apply([
+        note('item/completed', {
+          turnId: 't1',
+          item: { ...skill, status: 'completed', output: 'Final skill instructions' },
+        }),
+      ]);
+    });
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(root.textContent).toContain('Final skill instructions');
+    act(() => {
+      transcript.apply([
+        note('item/started', {
+          turnId: 't1',
+          item: {
+            type: 'commandExecution',
+            itemId: 'next',
+            tool: 'Bash',
+            arguments: {},
+            status: 'inProgress',
+            command: 'node -e "long_script_here()"',
+            output: 'New command output',
+          },
+        }),
+      ]);
+    });
+    expect(byTestId(root, 'tool-calls').textContent).toContain('Final skill instructions');
+    expect(root.textContent).not.toContain('long_script_here');
+    expect(root.textContent).not.toContain('New command output');
+  });
+
+  it('normal view keeps command arguments and live stdout behind the command disclosure', async () => {
+    const item: Item = {
+      type: 'commandExecution',
+      itemId: 'cmd',
+      status: 'inProgress',
+      tool: 'Bash',
+      arguments: {},
+      command: 'node -e "process.stdout.write(payload)"',
+      output: 'Long command output',
+    };
+    const root = await render(transcriptOf([{ item }]), ['group:cmd']);
+    expect(root.textContent).not.toContain('process.stdout');
+    expect(root.textContent).not.toContain('Long command output');
+    act(() => {
+      byTestId(root, 'bash-output-toggle').click();
+    });
+    expect(byTestId(root, 'bash-command').textContent).toContain(item.command);
+    expect(byTestId(root, 'bash-output').textContent).toBe(item.output);
+  });
+
   it('bash card: command, directory, semantic status, exit code and the saved output', async () => {
     const item: Item = {
       type: 'commandExecution',
@@ -486,6 +559,132 @@ describe('P0 row types', () => {
     expect(root.textContent).toContain('Data');
   });
 
+  it('displays reply media using session previews and leaves URLs out of media elements', async () => {
+    const grant = vi.fn((_session: string, _url: string, kind: string, release?: string) =>
+      Promise.resolve(release ? '' : 'piarc-document://reply-media/' + kind),
+    );
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(private callback: IntersectionObserverCallback) {}
+        observe(target: Element) {
+          this.callback(
+            [{ isIntersecting: true, target } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          );
+        }
+        disconnect = vi.fn();
+      },
+    );
+    Object.assign(window.piarc, { replyMediaPreview: grant });
+    try {
+      const item: Item = {
+        type: 'agentMessage',
+        itemId: 'media',
+        status: 'completed',
+        text: '![Photo](https://images.example.org/photo)\n\nListen to [Podcast](https://media.example.org/clip.mp3) for the interview.\n\nhttps://media.example.org/movie.mp4',
+      };
+      const root = await render(transcriptOf([{ item }]), ['media'], services(), actions, {
+        sessionId: 's',
+        root: '/work',
+        directory: '',
+      });
+      expect(
+        [...root.querySelectorAll('img, audio, video')].map((el) => el.getAttribute('src')),
+      ).toEqual([
+        'piarc-document://reply-media/image',
+        'piarc-document://reply-media/audio',
+        'piarc-document://reply-media/video',
+      ]);
+      expect(root.querySelector('audio, video')?.hasAttribute('autoplay')).toBe(false);
+    } finally {
+      unmount?.();
+      unmount = undefined;
+      expect(grant.mock.calls.flatMap((args) => args[3] ?? [])).toEqual([
+        'piarc-document://reply-media/image',
+        'piarc-document://reply-media/audio',
+        'piarc-document://reply-media/video',
+      ]);
+      vi.unstubAllGlobals();
+      Reflect.deleteProperty(window.piarc, 'replyMediaPreview');
+    }
+  });
+
+  it('keeps Commons file descriptions as source links alongside the two actual pictures', async () => {
+    const source = 'https://commons.wikimedia.org/wiki/File:Example_(cropped).jpg';
+    const second = 'https://commons.wikimedia.org/wiki/File%3ASecond.jpg';
+    const item: Item = {
+      type: 'agentMessage',
+      itemId: 'wiki',
+      status: 'completed',
+      text:
+        '![A](https://upload.wikimedia.org/wikipedia/commons/a/a9/Example.jpg)\n\n![B](https://upload.wikimedia.org/wikipedia/commons/0/01/Second.jpg)\n\n来源：维基共享资源（[照片一](' +
+        source +
+        ') · [照片二](' +
+        second +
+        ')）。',
+    };
+    const search: Item = {
+      type: 'webSearch',
+      itemId: 'search',
+      status: 'completed',
+      tool: 'WebSearch',
+      arguments: {},
+      query: 'source',
+      sources: [{ url: source, title: 'Photo credit' }],
+    };
+    const root = await render(
+      transcriptOf([{ item }, { item: search }]),
+      ['wiki', 'search'],
+      services(),
+      actions,
+      { sessionId: 'scope', root: '/work', directory: '' },
+    );
+    expect(root.querySelectorAll('.reply-gallery [data-testid="remote-image"]')).toHaveLength(2);
+    expect(root.querySelectorAll('[data-testid="remote-image"]')).toHaveLength(2);
+    expect(
+      [...root.querySelectorAll<HTMLAnchorElement>('.reply-citations a')].map((a) => a.href),
+    ).toEqual([source, second]);
+    expect(root.querySelector('.web-search-sources')?.getAttribute('data-kind')).toBe('web');
+  });
+
+  it('shows a standalone reference and search excerpt without fetching a cover or favicon', async () => {
+    const reply: Item = {
+      type: 'agentMessage',
+      itemId: 'references',
+      status: 'completed',
+      text: '[Release guide](https://docs.example.org/manual.pdf#page=14)\n\nRead [the announcement](https://example.org/) for details.',
+    };
+    const search: Item = {
+      type: 'webSearch',
+      itemId: 'results',
+      status: 'completed',
+      tool: 'WebSearch',
+      arguments: {},
+      query: 'release',
+      sources: [
+        {
+          title: 'Release notes',
+          url: 'https://docs.example.org/news',
+          snippet: 'Changes in this release.',
+        },
+      ],
+    };
+    const root = await render(transcriptOf([{ item: reply }, { item: search }]), [
+      'references',
+      'results',
+    ]);
+    const reference = root.querySelector('.reply-reference');
+    expect(reference?.textContent).toContain('Release guide');
+    expect(reference?.textContent).toContain('docs.example.org');
+    expect(reference?.textContent).toContain('14');
+    expect(root.querySelectorAll('.reply-reference')).toHaveLength(1);
+    expect(root.querySelector('[data-testid="web-search-source"]')?.textContent).toContain(
+      'Changes in this release.',
+    );
+    expect(root.querySelector('img, audio, video, iframe')).toBeNull();
+  });
+
   it('compaction notice: reason and tokens before and after', async () => {
     const item: Item = {
       type: 'contextCompaction',
@@ -535,6 +734,24 @@ describe('P0 row types', () => {
     expect(byTestId(root, 'uncertain-card').textContent).toContain(
       'Connection interrupted, the turn’s outcome is unknown',
     );
+  });
+
+  it('distinguishes exhausted provider credit from a temporary rate limit in the transcript', async () => {
+    const transcript = new SessionTranscript();
+    transcript.apply([
+      note('turn/completed', {
+        turnId: 'quota',
+        status: 'failed',
+        errorKind: 'quota',
+        retryable: false,
+        errorMessage: 'insufficient_quota',
+      }),
+    ]);
+    const root = await render(transcript, ['error:quota']);
+    expect(byTestId(root, 'error-title').textContent).toBe('Provider quota exhausted');
+    expect(root.querySelector('[data-testid="error-retry"]')).toBeNull();
+    expect(byTestId(root, 'provider-settings').textContent).toBe('Provider settings');
+    expect(root.textContent).not.toContain('insufficient_quota');
   });
 
   it('working row: current tool, elapsed time, tokens, retry n / max, compaction', async () => {
@@ -682,10 +899,10 @@ it('renders the five ledger card kinds, keeps approvals through a history reload
   expect(form?.textContent).toContain('Which database?');
   expect(form?.querySelectorAll('input[type="radio"]')).toHaveLength(3);
   expect(form?.textContent).toContain('Other');
-  // ADR-0103: the plan card is a decision bar (the plan itself is in its row and the panel): stop
-  // and the two approvals; changes are asked for in the composer. It does not name the tool.
+  // The review lists the steps; editable fields appear only on request.
   const planCard = root.querySelector('[data-approval-card="plan"]');
-  expect(planCard?.textContent).not.toContain('Fix it');
+  expect(planCard?.querySelector('.plan-steps')?.textContent).toBe('Fix it');
+  expect(planCard?.querySelector('textarea')).toBeNull();
   expect(planCard?.textContent).not.toContain('ExitPlanMode');
   for (const id of ['plan-stop', 'plan-approve-manual', 'plan-approve-auto']) {
     expect(planCard?.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
@@ -719,6 +936,15 @@ it('gives host tools rows of their own: task list, plan, answers and next steps 
       status: 'completed' as const,
       tool,
       arguments: args,
+      ...(tool === 'TodoWrite'
+        ? {
+            todos: [
+              { content: 'Read', status: 'completed' },
+              { content: 'Fix', status: 'inProgress', activeForm: 'Fixing' },
+              { content: 'Docs', status: 'pending' },
+            ],
+          }
+        : {}),
       ...(output === undefined ? {} : { output }),
     },
   });
@@ -1090,12 +1316,19 @@ it('opens a reply’s local markdown and Read call in the session Files panel, w
 });
 
 describe('host tool rows after the session pane review', () => {
-  const todoWrite = (itemId: string, todos: readonly [string, string][]): Item => ({
+  const todoWrite = (
+    itemId: string,
+    todos: readonly [string, 'pending' | 'completed' | 'in_progress'][],
+  ): Item => ({
     type: 'dynamicToolCall',
     itemId,
     status: 'completed',
     tool: 'TodoWrite',
     arguments: { todos: todos.map(([content, status]) => ({ content, status })) },
+    todos: todos.map(([content, status]) => ({
+      content,
+      status: status === 'in_progress' ? 'inProgress' : status,
+    })),
   });
 
   it('TodoWrite: the latest list is a card, earlier ones are a line naming the change', async () => {
@@ -1124,6 +1357,32 @@ describe('host tool rows after the session pane review', () => {
       lines[0]?.querySelector('button')?.click();
     });
     expect(lines[0]?.querySelectorAll('[data-testid="task"]')).toHaveLength(2);
+  });
+
+  it('only a successful TodoWrite can replace committed progress', async () => {
+    const saved = todoWrite('saved', [['Verify the build', 'pending']]);
+    const attempted = todoWrite('attempt', [['Verify the build', 'completed']]);
+    const tx = transcriptOf([{ item: saved }, { item: { ...attempted, status: 'inProgress' } }]);
+    const root = await render(tx, ['saved', 'attempt']);
+    const count = () =>
+      root.querySelector('[data-testid="task-card"] [data-testid="task-count"]')?.textContent;
+    expect(count()).toBe('0/1 done');
+    act(() => {
+      tx.apply([
+        note('item/completed', { turnId: 't1', item: { ...attempted, status: 'declined' } }),
+      ]);
+    });
+    expect(count()).toBe('0/1 done');
+    expect(root.querySelector('[data-testid="task-update"]')).toBeNull();
+  });
+
+  it('an empty or missing committed result never promotes the proposed arguments', async () => {
+    const proposed = todoWrite('ghost', [['Not actually performed', 'completed']]);
+    const raw = { ...proposed };
+    if (raw.type === 'dynamicToolCall') delete raw.todos;
+    const root = await render(transcriptOf([{ item: raw }]), ['ghost']);
+    expect(root.textContent).not.toContain('1/1 done');
+    expect(root.textContent).not.toContain('Not actually performed');
   });
 
   it('task change: finished work first, then started, then added', () => {
@@ -1186,4 +1445,19 @@ describe('host tool rows after the session pane review', () => {
       command.split(' '),
     );
   });
+});
+
+it('qualifies an unfinished checklist as the last report after the turn ends', async () => {
+  const item: Item = {
+    type: 'dynamicToolCall',
+    itemId: 'todo',
+    tool: 'TodoWrite',
+    status: 'completed',
+    arguments: {},
+    todos: [{ id: 'build', content: 'Build', activeForm: 'Building', status: 'inProgress' }],
+  };
+  const root = await render(transcriptOf([{ item }]), ['todo']);
+  expect(root.querySelector('[data-testid="task-card"]')?.textContent).toContain(
+    'Last reported progress',
+  );
 });

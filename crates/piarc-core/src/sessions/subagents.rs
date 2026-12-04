@@ -63,7 +63,7 @@ impl Hub {
                 reason: format!("must be between 1 and {MAX_WINDOW}"),
             });
         }
-        let root = self.transcript_owner(&parent, &child).await?;
+        let root = self.ctx.transcript_owner(&parent, &child).await?;
         let (workspace, cwd) = self.location(&root).await?;
         let handle = self.workspace(workspace).await?;
         let supervisor = handle.acquire().await?;
@@ -81,19 +81,21 @@ impl Hub {
             .verified_window(&root, &child, window)
             .await
     }
+}
 
+impl super::Ctx {
     /// Follow the same live registration or indexed Pi worker relationship used by its card.
     /// Missing rows, cycles and malformed imported chains confer no read access.
-    async fn transcript_owner(&self, parent: &str, child: &str) -> Result<String> {
+    pub(crate) async fn transcript_owner(&self, parent: &str, child: &str) -> Result<String> {
         let mut cursor = child.to_owned();
         let mut seen = std::collections::HashSet::new();
         let mut contains_parent = false;
         while seen.insert(cursor.clone()) {
-            let next = if let Some(next) = self.ctx.tool_io.registered_parent(&cursor) {
+            let next = if let Some(next) = self.tool_io.registered_parent(&cursor) {
                 next
             } else {
                 let key = cursor.clone();
-                let row = self.ctx.storage.run(move |s| s.session(&key)).await??;
+                let row = self.storage.run(move |s| s.session(&key)).await??;
                 let Some(row) = row else { break };
                 row.meta.subagent_parent
             };
@@ -112,7 +114,9 @@ impl Hub {
             false,
         )))
     }
+}
 
+impl Hub {
     /// The workspace and working directory of an open or indexed session.
     async fn location(&self, id: &str) -> Result<(PathBuf, PathBuf)> {
         match self.live(id) {

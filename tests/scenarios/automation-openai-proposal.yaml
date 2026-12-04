@@ -1,0 +1,50 @@
+id: automation-openai-proposal
+description: Proposing a local scheduled job over an OpenAI-compatible connection in conversation returns a Core proposal. Nothing runs or becomes active before the native user confirms it.
+capabilities: [CAP-AUTOMATION-001]
+workspace:
+  trusted: true
+  files: { notes.txt: 'unchanged' }
+providers:
+  main:
+    wire: openai
+    steps:
+      - tool_calls:
+          - id: propose-schedule
+            name: AutomationCreate
+            input:
+              {
+                title: 'Weekly review',
+                prompt: 'Read the notes',
+                cadence: weekdays,
+                date: '2099-01-05',
+                time: '09:00',
+                timezone: 'Asia/Shanghai',
+              }
+      - tool_calls:
+          - id: list-schedules
+            name: AutomationManage
+            input: { action: list }
+      - text: The proposal is waiting for your confirmation.
+actions:
+  - prompt: { text: Propose a weekday review at nine in Shanghai., turn: proposal }
+  - wait: { turn: proposal, method: turn/completed }
+expect:
+  files: { notes.txt: 'unchanged' }
+  events:
+    - {
+        method: item/completed,
+        params: { item: { itemId: propose-schedule, tool: AutomationCreate, status: completed } },
+      }
+    - {
+        method: item/completed,
+        params: { item: { itemId: list-schedules, tool: AutomationManage, status: completed } },
+      }
+  requests:
+    - index: 0
+      tools_include: [AutomationCreate, AutomationManage]
+    - index: 1
+      tool_results: [{ id: propose-schedule, contains: requiresConfirmation }]
+    - index: 2
+      tool_results:
+        - { id: propose-schedule, contains: requiresConfirmation }
+        - { id: list-schedules, contains: '[]' }

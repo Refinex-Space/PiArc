@@ -11,7 +11,7 @@ import { useCallback, useEffect, useId, useState } from 'react';
 
 import { useApp } from '../app/app-context.js';
 import { parseWorkspaces } from '../settings/AgentsPage.js';
-import { Cost, TokenList, purposeLabel } from './UsageViews.js';
+import { Cost, ModelCosts, TokenList, purposeLabel } from './UsageViews.js';
 import { parseUsageReport, totalTokens } from './usage.js';
 import { Button } from '../app/Button.js';
 import { reason } from '../shell/errors.js';
@@ -134,13 +134,7 @@ function folderName(path: string): string {
 }
 
 /** One row per model: its share of the tokens, the tokens, the cost and its price. */
-function ModelTable({
-  models,
-  onChanged,
-}: {
-  readonly models: readonly ModelUsage[];
-  readonly onChanged: () => void;
-}) {
+function ModelTable({ models }: { readonly models: readonly ModelUsage[] }) {
   const { t, format } = useApp();
   const [editing, setEditing] = useState<string | undefined>(undefined);
   const total = models.reduce((sum, m) => sum + totalTokens(m.tokens), 0);
@@ -198,7 +192,6 @@ function ModelTable({
                 model={m}
                 onDone={() => {
                   setEditing(undefined);
-                  onChanged();
                 }}
               />
             ) : null}
@@ -328,61 +321,31 @@ function UsageOverview({ report }: { readonly report: UsageReport }) {
   return (
     <section className="usage-overview" data-testid="usage-summary">
       <h2 className="settings-heading">{t('usage.overview')}</h2>
-      <dl className="usage-metrics">
-        <div>
-          <dt>{t('usage.tokensColumn')}</dt>
-          <dd>{format.number(total)}</dd>
-        </div>
-        <div>
-          <dt>{t('usage.requestsColumn')}</dt>
-          <dd>{format.number(report.tokens.requests)}</dd>
-        </div>
-        <div>
-          <dt>{t('usage.costColumn')}</dt>
-          <dd>
-            <Cost cost={report.cost} partial={report.partial} testId="usage-total-cost" bare />
-          </dd>
-        </div>
-      </dl>
-      {(total > 0 || report.tokens.reasoning > 0) && (
-        <div className="usage-distribution">
-          <section>
-            <h3>{t('usage.breakdown')}</h3>
-            <div className="usage-stack" aria-hidden="true">
-              {RATES.filter((rate) => report.tokens[rate] > 0).map((rate) => (
-                <span
-                  key={rate}
-                  data-rate={RATE_LABELS[rate]}
-                  style={{ flexGrow: report.tokens[rate] }}
-                />
-              ))}
-            </div>
-            <TokenList tokens={report.tokens} />
-          </section>
-          {total > 0 && report.models.length > 0 && (
-            <section>
-              <h3>{t('usage.models')}</h3>
-              <ul className="usage-model-shares">
-                {report.models.map((model) => {
-                  const key = `${model.provider}/${model.model}`;
-                  const tokens = totalTokens(model.tokens);
-                  return (
-                    <li key={key}>
-                      <span className="usage-share-model" title={key}>
-                        {model.model}
-                      </span>
-                      <span className="usage-share-meter" aria-hidden="true">
-                        <span style={{ width: `${String((tokens / total) * 100)}%` }} />
-                      </span>
-                      <span>{format.number(tokens)}</span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </section>
+      <div className="usage-distribution">
+        <section>
+          <h3>{t('usage.breakdown')}</h3>
+          <div className="usage-headline">
+            <strong>{format.number(total)}</strong>
+            <span>{t('usage.tokensColumn')}</span>
+          </div>
+          {(total > 0 || report.tokens.reasoning > 0) && <TokenList tokens={report.tokens} />}
+        </section>
+        <section>
+          <h3>{t('usage.costByModel')}</h3>
+          <div className="usage-headline">
+            <strong>
+              <Cost cost={report.cost} partial={report.partial} testId="usage-total-cost" bare />
+            </strong>
+            <span>{t('usage.requests', { count: report.tokens.requests })}</span>
+          </div>
+          {report.partial && report.cost != null && (
+            <p className="usage-price-note">{t('usage.pricedOnly')}</p>
           )}
-        </div>
-      )}
+          {report.models.length > 0 && (
+            <ModelCosts models={report.models} cost={report.cost} detailed />
+          )}
+        </section>
+      </div>
     </section>
   );
 }
@@ -404,18 +367,33 @@ export function UsagePage() {
         // The list of workspaces only narrows the report; all of them are still shown.
       });
   }, []);
-  const load = useCallback(() => {
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => {
+    setRevision((previous) => previous + 1);
+  }, []);
+  useEffect(
+    () =>
+      window.piarc.onAppEvent((event) => {
+        if (event.type === 'modelPricesChanged') refresh();
+      }),
+    [refresh],
+  );
+  useEffect(() => {
+    let current = true;
     window.piarc
       .usageReport(chosen === '' ? null : chosen)
       .then((raw) => {
+        if (!current) return;
         setError('');
         setReport(parseUsageReport(raw));
       })
       .catch((e: unknown) => {
-        setError(t('usage.failed', { reason: reason(e) }));
+        if (current) setError(t('usage.failed', { reason: reason(e) }));
       });
-  }, [chosen, t]);
-  useEffect(load, [load]);
+    return () => {
+      current = false;
+    };
+  }, [chosen, t, revision]);
   return (
     <div className="settings-detail-page usage-page" data-testid="usage-page">
       <PageHeadActions>
@@ -445,7 +423,7 @@ export function UsagePage() {
             <WorkspaceOptions workspaces={workspaces} />
           </select>
         </ScopePicker>
-        <Button size="small" data-testid="usage-refresh" onClick={load}>
+        <Button size="small" data-testid="usage-refresh" onClick={refresh}>
           {t('usage.refresh')}
         </Button>
       </PageHeadActions>
@@ -464,9 +442,24 @@ export function UsagePage() {
             {report.models.length === 0 ? (
               <p className="settings-row-note">{t('usage.empty')}</p>
             ) : (
-              <ModelTable models={report.models} onChanged={load} />
+              <ModelTable models={report.models} />
             )}
           </SettingsSection>
+          {report.media && (
+            <SettingsSection title={t('media.title')}>
+              <p>
+                {report.media.attempts > (report.media.apiAttempts ?? 0) &&
+                  t('media.usageTotal', {
+                    count: report.media.attempts - (report.media.apiAttempts ?? 0),
+                    actual: report.media.reportedCredits,
+                    reserved: report.media.unconfirmedCredits,
+                  })}
+              </p>
+              {report.media.apiAttempts && (
+                <p>{t('media.route.apiUsage', { count: report.media.apiAttempts })}</p>
+              )}
+            </SettingsSection>
+          )}
           <SettingsSection title={t('usage.sessions')}>
             {report.sessions.length === 0 ? (
               <p className="settings-row-note">{t('usage.empty')}</p>

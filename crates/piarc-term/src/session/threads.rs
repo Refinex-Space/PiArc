@@ -209,13 +209,18 @@ fn apply(shared: &Shared, chunk: &[u8]) -> (EffectsOutput, Vec<CommandChange>) {
     terminal.stamp_hold((shared.now)());
     let mut effects = terminal.take_effects();
     let mut changes = Vec::new();
-    if effects.reset || !effects.marks.is_empty() {
+    if effects.reset || effects.lost_marks || !effects.marks.is_empty() {
         let mut commands = lock(&shared.commands);
-        if effects.reset {
+        if effects.reset || effects.lost_marks {
             commands.reset();
         }
         for mark in std::mem::take(&mut effects.marks) {
             changes.extend(commands.apply(mark));
+        }
+        for change in &changes {
+            if let CommandChange::Finished { seq, .. } = change {
+                commands.seal(*seq, &mut terminal);
+            }
         }
     }
     drop(terminal);

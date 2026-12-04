@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // B5 of the built-in browser (ADR-0090, design addendum B5.1–B5.5): importing sign-ins from
 // Chrome. The development build's Core reads a fixture Chrome folder (`PIARC_TEST_CHROME_ROOT`)
 // with the fixed test key instead of the keychain or DPAPI (`createForTests`; release builds
@@ -117,7 +118,7 @@ async function confirmations(
 
 async function openPreviewAt(page: Page, url: string): Promise<void> {
   if (!(await page.getByTestId('tile-preview').isVisible())) {
-    await page.getByTestId('tool-preview').click();
+    await chooseTool(page, 'preview');
   }
   const input = page.getByTestId('browser-address');
   await input.click();

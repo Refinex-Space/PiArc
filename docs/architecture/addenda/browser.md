@@ -394,7 +394,7 @@ testkit 的假客户端实现 `BrowserClient`：订阅 `core/browser`，按场�
 | B1.3.2 | 智能体控制的标签拒绝权限并写进工具结果 | 智能体控制（`agent`）的 Space 在两次调用之间同样拒绝，用户此前在该标签允许过的权限对它不再生效；运行中被拒的请求（权限与来源，至多 20 条）接在本次输出末尾的 `[PiArc]` 说明里 | 补充：输出说明不改结果结构 |
 | B1.4.2 | 智能体设置的模拟显示徽标 | 智能体经 `page.cdp()` 发的 `Emulation.setDeviceMetricsOverride`、`clearDeviceMetricsOverride` 不转给页面，而是作为面板的模拟施加（`by: "agent"`，宽高 200–4,000 的整数、DPR 1–3，`deviceScaleFactor: 0` 按 1，其他值答 `PIARC_EMULATION`）；徽标旁有"恢复" | 面板、`browserState().emulation` 与页面只认一份模拟 |
 | B1.6.1 | deny 规则的文件返回 403 | 工作区协议读文件时带 `browser: true`，Core 按会话的 `Read(…)` deny 规则拒绝（`permissionDenied` → 403），对所有标签生效；会话未打开时不查（没有智能体在驱动它的页面） | 协议处理器分不出请求来自哪个页面，且智能体的页面与用户的页面同源 |
-| B2.3.4 | 共享给智能体需审批卡确认 | 标签右键"共享给智能体"把用户的标签移进新的 Space（名为 `Shared: <标题>`，`ownership: user`，`createdBy: user`），智能体 `claimTaskSpace(id)` 后才能操作，闸门随之生效；共享本身就是用户的确认，不另出审批卡；"我的标签"仍不能被认领。标签保持 `openedBy: "user"`，SDK 的 `finish` 不关闭它 | 补充 |
+| B2.3.4 | 共享给智能体需审批卡确认 | 标签右键"共享给智能体"把用户的标签移进新的 Space（名为 `Shared: <标题>`，`ownership: user`，`createdBy: user`），智能体 `claimTaskSpace(id)` 后才能操作，闸门随之生效；标签页使用 PiArc 工作台菜单；选择共享后，主进程在原生对话框中确认该标签及站点，并在页面身份仍匹配时共享；"我的标签"仍不能被认领。标签保持 `openedBy: "user"`，SDK 的 `finish` 不关闭它 | 补充 |
 | B2.5.2 | — | `takeOverTaskSpace` 只能取回智能体自己 `handOff()` 的 Space；用户手动接管的 Space 答 `EGO_TASK_SPACE_USER_IN_CONTROL`（`manual_takeover`），等用户交还 | 补充 |
 | B2.6.7 | 长边 ≤ 1,568 px、单张 ≤ 3.75 MB、超出降质 | 主进程用 `nativeImage` 解码附件、按解码后的尺寸缩放（不信脚本报的宽高），按原类型重新编码，超过 3.75 MiB 依次降为 JPEG 85、70、55、40；请求里的 base64 至多 16 MiB，解码不了或降质后仍超限即拒绝 | 脚本能绕过 SDK 直接调用绑定 |
 | B2.7.2、§4.2 | 审计与脚本上限 | 审计行另记被拒的 CDP 方法与本次调用到过的主机（各至多 100 条、每条 256 字符，不进模型的结果）；脚本上限由 Core 按 UTF-8 字节检查（256 KiB），Agent Host 的参数 schema 以 262,144 个字符写明上限 | schema 只能数字符 |

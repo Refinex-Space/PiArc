@@ -13,6 +13,7 @@ import { preloadSettings, SettingsLayer } from '../settings/SettingsLayer.js';
 import { useOnboarding } from '../onboarding/use-onboarding.js';
 import { AppStore } from '../store/app-store.js';
 import { StoreConnection } from '../store/connection.js';
+import { isBackgroundRun } from '../store/tasks.js';
 import { StoreContext, useHarnessOf, useSessionOf, useTasksOf } from '../store/hooks.js';
 import { createTranscriptServices } from '../transcript/services.js';
 import { Conversation } from './Conversation.js';
@@ -44,6 +45,7 @@ import { claimPanelCommand } from '../changes/git/focus.js';
 import { showPanel, togglePanel } from './registry.js';
 import { GlobalSearch, type SearchTab } from './GlobalSearch.js';
 import { requestCommand } from './command-requests.js';
+import { AutomationsPage } from '../automations/AutomationsPage.js';
 import { Sidebar } from './Sidebar.js';
 import { WorkbenchHeader } from './WorkbenchHeader.js';
 import { useViewHistory } from './view-history.js';
@@ -76,7 +78,8 @@ function usePanelContext(
   const pendingPlan = session?.approvals.some((r) => r.kind === 'plan');
   const tasks = useTasksOf(store);
   const backgroundTasks =
-    sessionId !== undefined && tasks.some((t) => t.ownerSessionId === sessionId);
+    sessionId !== undefined &&
+    tasks.some((t) => t.ownerSessionId === sessionId && isBackgroundRun(t));
   // The new-session view without a draft yet opens one for the tool asked for (ADR-0099).
   const openTool = sessionId === undefined ? home?.open : undefined;
   const prepare = sessionId === undefined ? home?.prepare : undefined;
@@ -160,7 +163,7 @@ export function Shell() {
     );
   }, []);
   const history = useViewHistory(
-    (entry) => entry.kind === 'home' || store.session(entry.id) !== undefined,
+    (entry) => entry.kind !== 'session' || store.session(entry.id) !== undefined,
   );
   const { view, visit: setView } = history;
   const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 699px)').matches);
@@ -296,8 +299,11 @@ export function Shell() {
     [store, setView],
   );
 
+  // Completing a slow workspace open must respect any newer explicit navigation.
+  const latestOpen = useRef(0);
   const show = useCallback(
     (next: View) => {
+      latestOpen.current++;
       setView(next);
       setSidebarPeek(false);
       setViewNonce((n) => n + 1);
@@ -317,9 +323,6 @@ export function Shell() {
     });
   }, []);
 
-  // The latest folder the user opened: an earlier open that finishes later (its Agent Host
-  // took long to start) must not take the page back from it.
-  const latestOpen = useRef(0);
   /** Opens `path` as a workspace and shows its home view; resolves Core's spelling of it. */
   const openPath = useCallback(
     async (path: string): Promise<string> => {
@@ -364,6 +367,10 @@ export function Shell() {
         return;
       }
       closeSettings();
+      if (target.kind === 'automations') {
+        show({ kind: 'automations' });
+        return;
+      }
       if (target.kind === 'session') {
         show({ kind: 'session', id: target.sessionId });
         return;
@@ -679,46 +686,59 @@ export function Shell() {
             />
           )}
           <div className="workspace-area" inert={narrow && sidebarPeek}>
-            <WorkbenchPanels context={context} scope={selected ?? 'home'}>
-              <SessionTileWorkspace context={context}>
-                <WorkbenchHeader sessionId={selected} collapsed={collapsed} history={history}>
-                  <SessionTools context={context} />
+            {view.kind === 'automations' ? (
+              <>
+                <WorkbenchHeader sessionId={undefined} collapsed={collapsed} history={history}>
+                  {null}
                 </WorkbenchHeader>
-                <div className="main-row">
-                  <main className="main" data-testid="shell-main">
-                    <WorktreeCleanupNotices />
-                    <PageBoundary
-                      key={view.kind === 'home' ? `home:${String(viewNonce)}` : view.id}
-                      message={t('shell.pageFailed')}
-                    >
-                      {view.kind === 'home' ? (
-                        <Home workspace={view.workspace} draft={view.draft} failure={view.error} />
-                      ) : (
-                        <Conversation
-                          covered={settingsOpen}
-                          id={view.id}
-                          modeButton={modeButton}
-                          modelButton={modelButton}
-                          effortButton={effortButton}
-                        />
-                      )}
-                    </PageBoundary>
-                  </main>
-                  <RailArea
-                    context={context}
-                    size={layout.railWidth}
-                    min={RAIL_WIDTH.min}
-                    max={RAIL_WIDTH.max}
-                    onResize={(size) => {
-                      setLayout((current) => ({
-                        ...current,
-                        railWidth: Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, size)),
-                      }));
-                    }}
-                  />
-                </div>
-              </SessionTileWorkspace>
-            </WorkbenchPanels>
+                <AutomationsPage initialId={view.taskId} />
+              </>
+            ) : (
+              <WorkbenchPanels context={context} scope={selected ?? 'home'}>
+                <SessionTileWorkspace context={context}>
+                  <WorkbenchHeader sessionId={selected} collapsed={collapsed} history={history}>
+                    <SessionTools context={context} />
+                  </WorkbenchHeader>
+                  <div className="main-row">
+                    <main className="main" data-testid="shell-main">
+                      <WorktreeCleanupNotices />
+                      <PageBoundary
+                        key={view.kind === 'home' ? `home:${String(viewNonce)}` : view.id}
+                        message={t('shell.pageFailed')}
+                      >
+                        {view.kind === 'home' ? (
+                          <Home
+                            workspace={view.workspace}
+                            draft={view.draft}
+                            failure={view.error}
+                          />
+                        ) : (
+                          <Conversation
+                            covered={settingsOpen}
+                            id={view.id}
+                            modeButton={modeButton}
+                            modelButton={modelButton}
+                            effortButton={effortButton}
+                          />
+                        )}
+                      </PageBoundary>
+                    </main>
+                    <RailArea
+                      context={context}
+                      size={layout.railWidth}
+                      min={RAIL_WIDTH.min}
+                      max={RAIL_WIDTH.max}
+                      onResize={(size) => {
+                        setLayout((current) => ({
+                          ...current,
+                          railWidth: Math.min(RAIL_WIDTH.max, Math.max(RAIL_WIDTH.min, size)),
+                        }));
+                      }}
+                    />
+                  </div>
+                </SessionTileWorkspace>
+              </WorkbenchPanels>
+            )}
           </div>
         </div>
         <SettingsLayer

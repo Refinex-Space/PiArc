@@ -273,6 +273,7 @@ export async function measure(options) {
     await page.getByTestId('agent-message').filter({ hasText: 'Ready.' }).waitFor();
     const sessionId = await page.getByTestId('conversation').getAttribute('data-session-id');
     if (sessionId === null) throw new Error('the conversation has no session id');
+    await page.getByTestId('tool-panel').click();
     await page.getByTestId('tool-preview').click();
     await page.getByTestId('browser-start').waitFor();
     // The user opens the fixture's port: the agent's pages may use it (B2.6.2).

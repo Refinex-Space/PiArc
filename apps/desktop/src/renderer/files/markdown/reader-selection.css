@@ -8,11 +8,7 @@
   gap: 2px;
   padding: var(--piarc-space-1);
   max-width: calc(100vw - 2 * var(--piarc-space-2));
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-radius-button);
-  background: var(--piarc-surface-raised);
   color: var(--piarc-workbench-ink);
-  box-shadow: var(--piarc-shadow-overlay);
   font: var(--piarc-font-size-small) var(--piarc-font-ui);
 }
 .md-reader-selection button {

@@ -1,3 +1,5 @@
+import type { GoalRunParams } from '@piarc/protocol';
+import type { McpSession } from '../mcp/session.js';
 // Types of the session registry (session-registry.ts): its options, the tool backends and what
 // it keeps per hosted session.
 import type { ToolProfileKind } from '@piarc/protocol';
@@ -47,7 +49,10 @@ export interface RegistryOptions {
   readonly workspaceCapabilities?: boolean;
   readonly workspacePreparation?: boolean;
   readonly checkoutNodePreparation?: boolean;
+  readonly automations?: boolean;
+  readonly goals?: boolean;
   readonly projectToolchains?: boolean;
+  readonly mediaArtifacts?: boolean;
   readonly sinkFor: SessionSinkFactory;
   /**
    * Asks Core whether `cwd` is a trusted project (`askCoreTrust`); must resolve `false` on any
@@ -78,6 +83,7 @@ export type Job =
   | { readonly kind: 'prompt'; readonly prepared: PreparedInput }
   | { readonly kind: 'compact'; readonly instructions: string | undefined }
   /** A Monitor woke the idle session (T32): the queued reminder is the turn's input. */
+  | { readonly kind: 'goal'; readonly params: GoalRunParams }
   | { readonly kind: 'wake' };
 
 /** A registry step in a recording (`onPiEvent`). */
@@ -88,6 +94,9 @@ export type RecordedControl =
   | { readonly control: 'steer' | 'followUp'; readonly text: string };
 
 export interface HostedSession {
+  readonly mcp?: McpSession;
+  readonly isolatedAutomation?: boolean;
+  automation?: { turn: string; controller: AbortController };
   readonly runtime: AgentSessionRuntime;
   readonly projector: Projector;
   readonly memory: SessionMemory;

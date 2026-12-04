@@ -1,3 +1,4 @@
+import { mediaToolNames } from '../../shared/media-generation.js';
 // One session's conversation in the renderer (architecture sections 8.2–8.4): Core's session
 // notifications and history windows reduced into rows by one reducer, so the live stream and a
 // reopened session show the same rows (T19). Every row has its own subscribers: a streaming
@@ -83,6 +84,7 @@ export interface TranscriptEntry {
   /** When the entry was written (ms since the epoch), when the session file says. */
   readonly at?: number;
   readonly work?: unknown;
+  readonly failure?: unknown;
   readonly receipt?: VerificationReceipt;
   readonly item: unknown;
 }
@@ -124,6 +126,7 @@ export type TranscriptRow =
       readonly errorKind: TurnErrorKind;
       readonly message: string;
       readonly retryable: boolean;
+      readonly retries?: readonly RetryObservation[];
     }
   | { readonly kind: 'uncertain'; readonly id: string; readonly turnId: string }
   | {
@@ -134,14 +137,24 @@ export type TranscriptRow =
     }
   | { readonly kind: 'working'; readonly id: string };
 
+/** A bounded, content-free record of a backoff reported by the Agent Host. */
+export interface RetryObservation {
+  readonly attempt: number;
+  readonly max: number;
+  readonly at?: number;
+  readonly delayMs?: number;
+}
+
 /** The running turn as the working row shows it. */
 export interface TurnInfo {
+  readonly predictionTurn?: string;
   readonly running: boolean;
   readonly turnId: string | undefined;
   /** Core's time of `turn/started`. */
   readonly startedAt: number | undefined;
   /** The automatic retry in progress (`turn/retrying`), until the next response arrives. */
-  readonly retry: { readonly attempt: number; readonly max: number } | undefined;
+  readonly retry: RetryObservation | undefined;
+  readonly retries?: readonly RetryObservation[];
   /** The turn's usage so far (`turn/usage`). */
   readonly usage: TurnUsage | undefined;
   /** Tool items in progress, in the order they started. */
@@ -196,6 +209,9 @@ const GROUPED_TYPES = new Set([
 /** Host tools with rows of their own (T26): the task card, the plan card, the answered
  * questions and the next steps. */
 export const OWN_ROW_TOOLS: ReadonlySet<string> = new Set([
+  ...mediaToolNames,
+  'AutomationCreate',
+  'AutomationManage',
   'TodoWrite',
   'ExitPlanMode',
   'AskUserQuestion',
@@ -241,6 +257,7 @@ function keepFinishedRun(previous: Item, next: Item): Item {
 export function isGrouped(item: Item): boolean {
   return (
     GROUPED_TYPES.has(item.type) &&
+    !(item.type === 'mcpToolCall' && item.media?.length) &&
     !(item.type === 'dynamicToolCall' && OWN_ROW_TOOLS.has(item.tool))
   );
 }
@@ -281,6 +298,8 @@ function numberOr(value: unknown): number | undefined {
 
 const ERROR_KINDS: readonly TurnErrorKind[] = [
   'auth',
+  'quota',
+  'goalStopped',
   'rateLimit',
   'provider',
   'network',
@@ -428,6 +447,7 @@ export class SessionTranscript {
   private readonly rows = new Map<string, TranscriptRow>();
   private approvalIds: string[] = [];
   /** The branch's plan and task list (T26). */
+  goalRevision = 0;
   readonly harness = new SessionHarness();
   readonly usage = new SessionContextUsage();
   /** Where other branches start (T28). */
@@ -452,10 +472,26 @@ export class SessionTranscript {
   private readonly withVerification = new Set<string>();
   private readonly editedTurns = new Set<string>();
   private readonly rowListeners = new Map<string, Set<() => void>>();
+  private todoWrites: readonly string[] = [];
+  private readonly todoListeners = new Set<() => void>();
+
+  taskWrites = (): readonly string[] => this.todoWrites;
+  subscribeTaskWrites = (listener: () => void): (() => void) =>
+    subscribe(this.todoListeners, listener);
+
   private readonly listListeners = new Set<() => void>();
   private readonly stateListeners = new Set<() => void>();
   private readonly queueListeners = new Set<() => void>();
   private readonly changeListeners = new Set<(ids: readonly string[]) => void>();
+
+  approvalRequest(request: ApprovalRequest): ApprovalRequest | undefined {
+    const row = this.rows.get(
+      `${APPROVAL_ROW}${String(request.connectionEpoch)}:${request.requestId}:${String(request.revision)}`,
+    );
+    return row?.kind === 'approval' && row.request.sessionId === request.sessionId
+      ? row.request
+      : undefined;
+  }
 
   /** Replaces the live approval rows from a revision-checked entity snapshot. */
   setApprovals(requests: readonly ApprovalRequest[]): void {
@@ -646,8 +682,26 @@ export class SessionTranscript {
       }
     }
     this.order = [];
-    for (const { turnId, item, at, work, receipt } of items) {
+    for (const { turnId, item, at, work, receipt, failure } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        if (
+          isRecord(failure) &&
+          turnId &&
+          item.itemId === 'error:' + turnId &&
+          typeof failure.message === 'string' &&
+          typeof failure.retryable === 'boolean'
+        ) {
+          this.rows.set(item.itemId, {
+            kind: 'error',
+            id: item.itemId,
+            turnId,
+            errorKind: errorKindOf(failure.kind),
+            message: failure.message,
+            retryable: failure.retryable,
+          });
+          this.order.push(item.itemId);
+          continue;
+        }
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
@@ -679,8 +733,26 @@ export class SessionTranscript {
     this.loadedFrom = start;
     const batch = new Batch();
     const earlier: string[] = [];
-    for (const { turnId, item, at, work, receipt } of items) {
+    for (const { turnId, item, at, work, receipt, failure } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        if (
+          isRecord(failure) &&
+          turnId &&
+          item.itemId === 'error:' + turnId &&
+          typeof failure.message === 'string' &&
+          typeof failure.retryable === 'boolean'
+        ) {
+          this.rows.set(item.itemId, {
+            kind: 'error',
+            id: item.itemId,
+            turnId,
+            errorKind: errorKindOf(failure.kind),
+            message: failure.message,
+            retryable: failure.retryable,
+          });
+          earlier.push(item.itemId);
+          continue;
+        }
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
@@ -952,8 +1024,19 @@ export class SessionTranscript {
       case 'turn/retrying': {
         const attempt = numberOr(params.attempt);
         const max = numberOr(params.maxAttempts);
-        if (attempt !== undefined && max !== undefined) {
-          this.turn = { ...this.turn, retry: { attempt, max } };
+        if (turnId === this.turn.turnId && attempt !== undefined && max !== undefined) {
+          const delay = numberOr(params.delayMs);
+          const retry = {
+            attempt,
+            max,
+            ...(ts === undefined ? {} : { at: ts }),
+            ...(delay === undefined || delay < 0 ? {} : { delayMs: delay }),
+          };
+          this.turn = {
+            ...this.turn,
+            retry,
+            retries: [...(this.turn.retries ?? []), retry].slice(-8),
+          };
           batch.state = true;
         }
         break;
@@ -983,6 +1066,10 @@ export class SessionTranscript {
       case 'subagent/completed':
         this.onSubagent(params, batch);
         break;
+      case 'session/goalChanged':
+        this.goalRevision++;
+        batch.state = true;
+        break;
       case 'session/queueChanged':
         this.queueItems = Array.isArray(params.items) ? params.items.flatMap(queueItemOf) : [];
         batch.queue = true;
@@ -994,6 +1081,7 @@ export class SessionTranscript {
       // task list and branch points are loaded again.
       case 'session/resync':
       case 'session/branchChanged':
+        if (this.turn.predictionTurn) this.turn = IDLE;
         this.historyRevision++;
         this.reload = true;
         batch.state = true;
@@ -1018,11 +1106,13 @@ export class SessionTranscript {
   }
 
   private onTurnCompleted(turnId: string, params: Record<string, unknown>, batch: Batch): void {
+    const retries = this.turn.turnId === turnId ? this.turn.retries : undefined;
     if (
       this.turn.running &&
       (this.turn.turnId === turnId || turnId === '' || this.turn.turnId === undefined)
     ) {
-      this.turn = IDLE;
+      this.turn =
+        params.status === 'completed' && turnId ? { ...IDLE, predictionTurn: turnId } : IDLE;
       this.adopted = false;
       this.turnEndedAt = performance.now();
       batch.state = true;
@@ -1050,7 +1140,11 @@ export class SessionTranscript {
           kind: 'error',
           id,
           turnId,
-          errorKind: errorKindOf(params.errorKind),
+          errorKind:
+            params.errorKind === 'rateLimit' && params.retryable === false
+              ? 'quota'
+              : errorKindOf(params.errorKind),
+          ...(retries?.length ? { retries } : {}),
           message: typeof params.errorMessage === 'string' ? params.errorMessage : '',
           retryable: params.retryable !== false,
         });
@@ -1089,6 +1183,12 @@ export class SessionTranscript {
     if (completed) this.noteEdit(item, turnId);
     const existing = this.rows.get(item.itemId);
     if (existing?.kind === 'item') {
+      if (
+        item.type === 'dynamicToolCall' &&
+        item.tool === 'TodoWrite' &&
+        existing.item.status !== item.status
+      )
+        batch.list = true;
       this.rows.set(item.itemId, {
         ...existing,
         item: keepFinishedRun(existing.item, item),
@@ -1208,6 +1308,7 @@ export class SessionTranscript {
   /** Recomputes the shown rows (groups, working row) after the order changed. */
   private relist(batch: Batch): void {
     const next: string[] = [];
+    const todos: string[] = [];
     const groups = new Set<string>();
     let members: string[] = [];
     let groupTurn: string | undefined;
@@ -1253,6 +1354,14 @@ export class SessionTranscript {
     for (const id of this.order) {
       const row = this.rows.get(id);
       if (!row || row.kind === 'group' || row.kind === 'working') continue;
+      if (
+        row.kind === 'item' &&
+        row.item.type === 'dynamicToolCall' &&
+        row.item.tool === 'TodoWrite' &&
+        row.item.todos != null &&
+        row.item.status === 'completed'
+      )
+        todos.push(id);
       const starts =
         row.kind === 'optimistic' || (row.kind === 'item' && row.item.type === 'userMessage');
       const turnId: string | undefined = row.turnId ?? (starts ? id : exchange);
@@ -1276,6 +1385,10 @@ export class SessionTranscript {
         flush();
         next.push(id);
       }
+    }
+    if (!sameList(todos, this.todoWrites)) {
+      this.todoWrites = todos;
+      batch.todos = true;
     }
     finishExchange(true);
     next.push(...this.approvalIds);
@@ -1303,6 +1416,7 @@ export class SessionTranscript {
       this.relist(batch);
       this.turnStarts = undefined;
     }
+    if (batch.todos) emit(this.todoListeners);
     if (batch.listChanged) {
       emit(this.listListeners);
     }
@@ -1327,6 +1441,7 @@ export class SessionTranscript {
 
 /** What one change touched. */
 class Batch {
+  todos = false;
   readonly changed = new Set<string>();
   /** The order may have changed: recompute the shown rows. */
   list = false;

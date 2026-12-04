@@ -217,6 +217,13 @@ async fn agent_hosts_cannot_reach_search_keys() {
     let all = ask("secrets/getAll", json!({})).await.expect("getAll");
     assert!(!all.to_string().contains("brave-key-1"), "{all}");
     for (method, params) in [
+        ("secrets/get", json!({"key": "media/runway"})),
+        (
+            "secrets/set",
+            json!({"key":"media/runway","value":{"key":"invalid"}}),
+        ),
+        ("secrets/delete", json!({"key":"media/runway"})),
+        ("secrets/lock", json!({"keys":["media/runway"]})),
         ("secrets/get", json!({"key": "websearch/brave"})),
         (
             "secrets/set",

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { trackFocusOrigin } from '../app/focus-origin.js';
 import { adoptCustomAccent } from '../app/accent.js';
 import { IconButton } from '../app/IconButton.js';
 import { useT } from '../app/app-context.js';
@@ -16,6 +17,7 @@ import { SurfaceDocument } from '../app/surface-document.js';
 import { TooltipLayer } from '../app/Tooltip.js';
 import { PinIcon } from './icons.js';
 import { useUi } from './ui.js';
+import { onPanelRequest } from './registry.js';
 import { reason } from './errors.js';
 
 interface NativeTool {
@@ -88,18 +90,10 @@ function mirrorAppearance(doc: Document): () => void {
   doc.body.dataset.toolWindow = '';
   const observer = new MutationObserver(sync);
   observer.observe(source, { attributes: true });
-  const markPointer = () => {
-    target.setAttribute('data-pointer-focus', '');
-  };
-  const markKeyboard = () => {
-    target.removeAttribute('data-pointer-focus');
-  };
-  doc.addEventListener('pointerdown', markPointer, true);
-  doc.addEventListener('keydown', markKeyboard, true);
+  const stopFocus = trackFocusOrigin(doc);
   return () => {
     observer.disconnect();
-    doc.removeEventListener('pointerdown', markPointer, true);
-    doc.removeEventListener('keydown', markKeyboard, true);
+    stopFocus();
   };
 }
 
@@ -128,6 +122,12 @@ export function PopoutSurface({
     return node;
   });
   const [native, setNative] = useState<NativeTool | null>(null);
+  useEffect(() => {
+    if (!native) return;
+    return onPanelRequest((request) => {
+      if (request.id === panelId && request.action === 'show') native.popup.focus();
+    });
+  }, [native, panelId]);
   const [pinned, setPinned] = useState(false);
   const callbacks = useRef({ ui, t, onDock, title });
   callbacks.current = { ui, t, onDock, title };

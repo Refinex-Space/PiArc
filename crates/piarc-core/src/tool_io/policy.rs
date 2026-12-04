@@ -301,6 +301,13 @@ impl ToolIo {
         self
     }
 
+    pub(super) fn allows_prediction(&self, id: &str) -> bool {
+        self.session(id).is_ok_and(|s| {
+            let p = lock(&s.policy);
+            p.mode() != PermissionMode::Plan && p.ledger.pending().next().is_none()
+        })
+    }
+
     pub(crate) fn clear_approvals(&self, id: &str, cause: Cleanup<'_>) {
         // An interrupt also reaches the subagents the session waits for (T31).
         let children = match cause {
@@ -366,6 +373,8 @@ impl ToolIo {
     /// `policy/tools`: tools a deny rule without a specifier removes from the model's list.
     pub(super) async fn denied_tools(&self, p: PolicyToolsParams) -> Result<Value, ErrorObject> {
         let s = self.session(&p.session_id)?;
+        // This value only ranks connections whose independently verified IDs match exactly.
+        *lock(&s.chat_provider) = p.chat_provider.filter(|id| id.len() <= 96);
         let services = self.services()?;
         let settings = session_settings(services, &s).await?;
         let rules = rules_of(&s, &settings);
@@ -395,8 +404,38 @@ impl ToolIo {
             && rules
                 .whole_tool(piarc_policy::rules::Behavior::Deny, "Environment")
                 .is_none();
+        let mut media_restriction = None;
+        let mut media_sources = std::collections::BTreeMap::new();
+        let mut media_tools = Vec::new();
+        if settings.trust().is_trusted()
+            && s.subagent.is_none()
+            && lock(&s.policy).mode() != PermissionMode::Plan
+        {
+            media_sources = self.offered_media_tools(&p.session_id).await?;
+            if media_sources.is_empty() {
+                media_restriction = self.media_restriction().await?;
+            }
+            let has_media = !media_sources.is_empty()
+                || media_history_available(&services.storage, &p.session_id).await?;
+            media_sources.retain(|tool, _| {
+                rules
+                    .whole_tool(piarc_policy::rules::Behavior::Deny, tool)
+                    .is_none()
+            });
+            media_tools.extend(media_sources.keys().cloned());
+            if has_media
+                && rules
+                    .whole_tool(piarc_policy::rules::Behavior::Deny, "MediaArtifact")
+                    .is_none()
+            {
+                media_tools.push("MediaArtifact".into());
+            }
+        }
         to_value(&PolicyToolsResult {
             denied,
+            media_sources,
+            media_restriction,
+            media_tools,
             environment_available,
             selected_environment: selection
                 .filter(|_| s.subagent.is_none())
@@ -1142,3 +1181,15 @@ impl ToolIo {
 }
 #[cfg(test)]
 mod tests;
+
+async fn media_history_available(
+    storage: &crate::storage::Storage,
+    id: &str,
+) -> Result<bool, ErrorObject> {
+    let id = id.to_owned();
+    storage
+        .run(move |s| s.has_session_media(&id))
+        .await
+        .map_err(|e| e.to_error_object())?
+        .map_err(|e| e.to_error_object())
+}

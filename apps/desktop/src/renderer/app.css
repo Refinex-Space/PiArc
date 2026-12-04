@@ -1,3 +1,6 @@
+@import './automations/automations.css';
+@import './automations/calendar.css';
+@import './transcript/rows/media-generation.css';
 @import './files/markdown/reader-selection.css';
 @import './files/markdown/workspace.css';
 @import './files/markdown/outline.css';
@@ -10,6 +13,7 @@
 @import './files/tree-style.css';
 @import './changes/git/git.css';
 @import './browser/browser.css';
+@import './usage/breakdown.css';
 @import './settings/browser-page.css';
 @import './settings/voice-page.css';
 @import './settings/about.css';
@@ -67,30 +71,7 @@ body,
   transition-duration: 0s !important;
 }
 
-/* Scrollbars (docs/engineering/visual-design.md section 5): a thumb only, no track, corner or
-   border; clear until the pointer is over the scroller, darker on the thumb itself. `:where`
-   keeps this the floor, so a surface's own scrollbar rules still win. A styled scrollbar is
-   never an overlay one, so it looks the same with "always show scroll bars" on. */
-:where(:root[data-app]) ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
-  background: transparent;
-}
-:where(:root[data-app]) ::-webkit-scrollbar-track,
-:where(:root[data-app]) ::-webkit-scrollbar-corner {
-  background: transparent;
-}
-:where(:root[data-app]) ::-webkit-scrollbar-thumb {
-  border: 3px solid transparent;
-  border-radius: var(--piarc-radius-pill);
-  background: transparent padding-box;
-}
-:where(:root[data-app] :hover)::-webkit-scrollbar-thumb {
-  background-color: color-mix(in srgb, var(--piarc-text-primary) 16%, transparent);
-}
-:where(:root[data-app]) ::-webkit-scrollbar-thumb:hover {
-  background-color: color-mix(in srgb, var(--piarc-text-primary) 30%, transparent);
-}
+/* Workbench scroll surfaces, including top-layer select lists: public/workbench-scrollbars.css. */
 
 /* A search field's native clear button looks different on each platform (and sits beside the
    field's own close or clear control): it is not shown (visual-design.md section 6). */
@@ -107,7 +88,9 @@ body,
 :root[data-app] .browser-address:has(> input:focus-visible),
 .segment:has(> input:focus-visible),
 .composer-attach:has(> input:focus-visible),
-:root[data-app] .terminal-surface:has(textarea:focus-visible) {
+:root[data-app]:not([data-pointer-focus])
+  :is(.tool-tile, .workbench-terminal):has(.terminal-host > textarea:focus-visible)
+  .terminal-tab[aria-selected='true'] {
   outline: var(--piarc-c-focus-width) solid var(--piarc-c-focus-ring);
   outline-offset: calc(-1 * var(--piarc-c-focus-width));
 }
@@ -145,11 +128,6 @@ body,
 }
 :root[data-app][data-pointer-focus] select:focus:not(:where([data-focus-proxy])),
 :root[data-app][data-pointer-focus] .settings-scope-project:has(select:focus) {
-  outline: none;
-}
-
-/* The focused terminal draws its own cursor on the canvas. */
-:root[data-app][data-pointer-focus] .terminal-surface:focus-within {
   outline: none;
 }
 
@@ -238,13 +216,7 @@ body,
     padding: var(--piarc-space-1);
     overflow-y: auto;
     overscroll-behavior: contain;
-    border: 0;
-    border-radius: calc(var(--piarc-c-button-radius) + var(--piarc-space-1));
-    background: var(--piarc-surface-raised);
     color: var(--piarc-text-primary);
-    box-shadow:
-      0 0 0 1px var(--piarc-segment-edge),
-      var(--piarc-shadow-overlay);
     font: inherit;
   }
 
@@ -1240,11 +1212,7 @@ textarea.input {
   max-height: 100%;
   overflow: auto;
   overflow-wrap: anywhere;
-  padding: var(--piarc-space-1);
-  border: 1px solid var(--piarc-c-dialog-border);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-shadow-overlay);
+  padding: var(--piarc-session-pad-xs);
   /* Its own ink: a menu opened from the environment bar does not take the bar's grey. */
   color: var(--piarc-text-primary);
   outline: none;
@@ -1540,6 +1508,20 @@ textarea.input {
   font-weight: var(--piarc-font-weight-medium);
   line-height: 1;
   white-space: nowrap;
+}
+:root[data-app] .shortcut-keycaps .keycaps-visual {
+  gap: 4px;
+}
+:root[data-app] .shortcut-keycaps .keycaps-visual kbd {
+  height: 20px;
+  min-width: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--piarc-session-fill);
+  box-shadow: inset 0 -1px 0 var(--piarc-session-line);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-caption);
 }
 .keycap-joiner {
   font-size: var(--piarc-font-size-caption);
@@ -2012,14 +1994,75 @@ textarea.input {
   border-radius: var(--piarc-radius-sm);
   background-color: transparent;
 }
+.dialog.model-switch-dialog {
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 2 * var(--piarc-space-4)));
+  padding: var(--piarc-session-pad-lg);
+  border-color: var(--piarc-border-subtle);
+  border-radius: var(--piarc-workbench-composer-radius);
+  color: var(--piarc-text-primary);
+}
+.model-switch-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-3);
+  overflow-wrap: anywhere;
+}
+.model-switch-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: calc(var(--piarc-session-row) + var(--piarc-space-2));
+  aspect-ratio: 1;
+  border-radius: var(--piarc-session-radius-card);
+  background: var(--piarc-session-fill);
+}
+.model-switch-heading .dialog-title {
+  margin: 0;
+  line-height: var(--piarc-session-prose-line);
+}
+.model-switch-heading small {
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-caption);
+}
 .model-preview {
   display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--piarc-space-2) var(--piarc-space-4);
-  margin-block: var(--piarc-space-3);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--piarc-space-2) var(--piarc-space-3);
+  margin-block: var(--piarc-session-pad-lg) var(--piarc-space-3);
+  font-size: var(--piarc-session-footnote);
+  line-height: var(--piarc-session-body-line);
+  overflow-wrap: anywhere;
+}
+.model-preview dt,
+.model-switch-level {
+  color: var(--piarc-text-secondary);
 }
 .model-preview dd {
   margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.model-switch-level {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--piarc-space-2);
+  border-block-start: 1px solid var(--piarc-session-line);
+  padding-block-start: var(--piarc-space-3);
+  font-size: var(--piarc-session-footnote);
+}
+.model-switch-level select {
+  height: var(--piarc-c-button-height);
+  field-sizing: content;
+  padding-inline: var(--piarc-session-pad-md) var(--piarc-space-2);
+}
+:root[data-app] .model-switch-level select {
+  color: var(--piarc-text-primary);
+}
+.model-switch-level select:is(:hover, :open) {
+  background: var(--piarc-session-fill-hover);
 }
 /* Permissions settings page (T23). */
 .permission-rules {
@@ -2410,15 +2453,29 @@ textarea.input {
   gap: var(--piarc-space-2);
   padding: var(--piarc-space-3);
 }
-:root[data-app] .context-summary {
+.context-summary {
   display: flex;
-  align-items: center;
-  gap: var(--piarc-space-2);
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--piarc-space-1) var(--piarc-space-2);
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-font-size-small);
+  font-variant-numeric: tabular-nums;
 }
-:root[data-app] .context-tokens,
+.context-window {
+  color: var(--piarc-text-primary);
+  font-size: var(--piarc-font-size-heading);
+  font-weight: var(--piarc-font-weight-medium);
+}
+.context-window > span {
+  color: var(--piarc-text-secondary);
+  font-weight: var(--piarc-font-weight-regular);
+  font-size: var(--piarc-font-size-title);
+}
 :root[data-app] .context-auto {
   margin: 0;
-  font-size: var(--piarc-font-size-small);
+  font-size: inherit;
 }
 :root[data-app] .context-auto.is-stopped,
 :root[data-app] .context-error {
@@ -2426,45 +2483,6 @@ textarea.input {
   color: var(--piarc-text-warning);
   font-size: var(--piarc-font-size-small);
 }
-:root[data-app] .context-categories {
-  display: grid;
-  gap: var(--piarc-space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--piarc-font-size-small);
-}
-:root[data-app] .context-category {
-  display: grid;
-  grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) 5.5em;
-  align-items: center;
-  gap: var(--piarc-space-2);
-}
-:root[data-app] .context-category-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:root[data-app] .context-category-bar {
-  block-size: 6px;
-  border-radius: var(--piarc-radius-pill);
-  background: var(--piarc-surface-active);
-  overflow: hidden;
-}
-:root[data-app] .context-category-bar > span {
-  display: block;
-  block-size: 100%;
-  background: var(--piarc-text-accent);
-}
-:root[data-app] .context-category-tokens {
-  text-align: end;
-  font-variant-numeric: tabular-nums;
-  color: var(--piarc-text-secondary);
-}
-:root[data-app] .context-panel > .button {
-  justify-self: start;
-}
-
 /* T28: the Changes panel and the rail's changes card, the rewind dialog, the branch switcher. */
 :root[data-app] .changes-panel,
 :root[data-app] .changes-card {
@@ -2734,100 +2752,6 @@ textarea.input {
   flex: 1;
 }
 
-/* Background tasks (T32): the rail card and the dock panel. */
-:root[data-app] .bg-tasks-card,
-:root[data-app] .bg-tasks-panel {
-  display: grid;
-  gap: var(--piarc-space-2);
-  padding: var(--piarc-space-3);
-}
-:root[data-app] .bg-task-list {
-  display: grid;
-  gap: var(--piarc-space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-:root[data-app] .bg-task {
-  display: grid;
-  gap: var(--piarc-space-1);
-  padding: var(--piarc-space-2);
-  border: 1px solid var(--piarc-border-subtle);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-raised);
-}
-:root[data-app] .bg-task-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: baseline;
-  gap: var(--piarc-space-2);
-  font-size: var(--piarc-font-size-small);
-}
-:root[data-app] .bg-task-kind,
-:root[data-app] .bg-task-duration {
-  color: var(--piarc-text-secondary);
-}
-:root[data-app] .bg-task-title {
-  overflow: hidden;
-  font-family: var(--piarc-font-mono);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-:root[data-app] .bg-task-status[data-status='running'] {
-  color: var(--piarc-text-accent);
-}
-:root[data-app] .bg-task-status[data-status='completed'] {
-  color: var(--piarc-text-success);
-}
-:root[data-app] .bg-task-status[data-status='failed'] {
-  color: var(--piarc-text-danger);
-}
-:root[data-app] .bg-task-status[data-status='killed'],
-:root[data-app] .bg-task-status[data-status='interrupted'] {
-  color: var(--piarc-text-warning);
-}
-:root[data-app] .bg-task-tail,
-:root[data-app] .bg-task-log {
-  overflow: auto;
-  margin: 0;
-  padding: var(--piarc-space-2);
-  border-radius: var(--piarc-radius-sm);
-  background: var(--piarc-surface-input);
-  font-family: var(--piarc-font-mono);
-  font-size: var(--piarc-font-size-caption);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-:root[data-app] .bg-task-log {
-  max-height: 24em;
-}
-:root[data-app] .bg-task-actions {
-  display: flex;
-  gap: var(--piarc-space-2);
-}
-:root[data-app] .bg-task-stop {
-  justify-self: start;
-}
-:root[data-app] .bg-task-error {
-  margin: 0;
-  color: var(--piarc-text-danger);
-  font-size: var(--piarc-font-size-small);
-}
-:root[data-app] .bg-task-group {
-  display: grid;
-  gap: var(--piarc-space-2);
-}
-:root[data-app] .bg-task-group-title {
-  margin: 0;
-  color: var(--piarc-text-secondary);
-  font-size: var(--piarc-font-size-small);
-  font-weight: var(--piarc-font-weight-semibold);
-}
-:root[data-app] .bg-task-output {
-  display: grid;
-  gap: var(--piarc-space-1);
-}
-
 /* Terminal panel (T34): tabs, toolbar, find bar and the canvas that fills the rest. */
 :root[data-app] .terminal-panel {
   display: flex;
@@ -3080,19 +3004,13 @@ textarea.input {
   color: var(--piarc-text-secondary);
   font-weight: var(--piarc-font-weight-medium);
 }
-.usage-tokens {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(7.5em, 1fr));
-  gap: var(--piarc-space-1) var(--piarc-space-3);
-  flex-basis: 100%;
-  margin: 0;
+.usage-total > .usage-cost {
+  font-size: var(--piarc-font-size-title);
+  font-weight: var(--piarc-font-weight-medium);
 }
-.usage-token dt {
-  color: var(--piarc-text-secondary);
-}
-.usage-token dd {
-  margin: 0;
-  font-variant-numeric: tabular-nums;
+.usage-card .usage-breakdown-heading {
+  padding-block-start: var(--piarc-space-3);
+  border-block-start: 1px solid var(--piarc-border-subtle);
 }
 .usage-lines {
   display: grid;
@@ -3425,12 +3343,8 @@ body[data-tool-window] {
   inset: anchor(bottom) auto auto anchor(left);
   position-try-fallbacks: flip-inline;
   margin: var(--piarc-space-1) 0;
-  background: var(--piarc-surface-raised);
   color: var(--piarc-text-primary);
-  border: 1px solid var(--piarc-action-edge);
-  border-radius: var(--piarc-workbench-menu-radius);
   padding: var(--piarc-space-2);
-  box-shadow: var(--piarc-shadow-overlay);
 }
 .view-caption {
   color: var(--piarc-text-secondary);

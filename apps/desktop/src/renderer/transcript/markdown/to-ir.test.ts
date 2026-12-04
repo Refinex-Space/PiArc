@@ -159,9 +159,25 @@ describe('model output to blocks', () => {
     ]);
   });
 
-  it('takes the first word of the info string as the language', () => {
+  it('keeps the language and the filename from a fence', () => {
     expect(parseMarkdown('```ts title="a.ts"\nx\n```')).toEqual([
-      { kind: 'code', lang: 'ts', text: 'x', complete: true },
+      { kind: 'code', lang: 'ts', filename: 'a.ts', text: 'x', complete: true },
     ]);
+  });
+  it('keeps explicit line ranges bounded in the IR and preserves code verbatim', () => {
+    const [code] = parseMarkdown('~~~tsx{2-4, 6, 8-99999999} filename="ui/a b.tsx"\n  x\n~~~');
+    expect(code).toEqual({
+      kind: 'code',
+      lang: 'tsx',
+      filename: 'ui/a b.tsx',
+      emphasis: [
+        [2, 4],
+        [6, 6],
+        [8, 99999999],
+      ],
+      text: '  x',
+      complete: true,
+    });
+    expect(parseMarkdown('~~~js {0,8-2}\nx\n~~~')[0]).not.toHaveProperty('emphasis');
   });
 });

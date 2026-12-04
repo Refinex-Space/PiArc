@@ -4,6 +4,7 @@ import { Readable } from 'node:stream';
 import { projectChunk, readProjectRange } from './project-file-stream.js';
 import { DIAGRAM_PAGE } from './markdown-diagram.js';
 import { markdownImageResponse } from './markdown-images.js';
+import { generatedMediaResponse } from './media-generation.js';
 import { sessionImageResponse } from './session-images.js';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
@@ -71,6 +72,7 @@ export class ProjectPreviews {
       'projectFiles' | 'projectTrust' | 'sessionDeletionTarget'
     >,
     private readonly diagram?: (req: Request) => Promise<Response>,
+    private readonly remoteMedia?: (req: Request) => Promise<Response>,
   ) {}
   private entry(url: string) {
     try {
@@ -185,6 +187,8 @@ export class ProjectPreviews {
   }
   async serve(req: Request): Promise<Response> {
     if (new URL(req.url).host === 'markdown-diagram' && this.diagram) return this.diagram(req);
+    if (new URL(req.url).host === 'reply-media' && this.remoteMedia) return this.remoteMedia(req);
+    if (new URL(req.url).hostname === 'generated-media') return generatedMediaResponse(req);
     const picture = markdownImageResponse(req) ?? sessionImageResponse(req);
     if (picture) return picture;
     const entry = this.entry(req.url);

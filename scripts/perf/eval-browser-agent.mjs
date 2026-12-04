@@ -117,6 +117,7 @@ try {
       await page.getByTestId('agent-message').filter({ hasText: 'Ready.' }).waitFor();
       const id = await page.getByTestId('conversation').getAttribute('data-session-id');
       if (!id) throw new Error('Missing session');
+      await page.getByTestId('tool-panel').click();
       await page.getByTestId('tool-preview').click();
       const field = page.getByTestId('browser-address');
       await field.fill(url);

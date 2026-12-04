@@ -27,6 +27,7 @@ import { electronExternalLinkPort } from '../external-link-port.js';
 import { LinkConfirmations, parseExternalUrl } from '../external-links.js';
 import type { RegisterHandler } from '../ipc/register.js';
 import type { CoreRuntime } from './native/piarc-core.js';
+import { registerPrediction } from './prediction-ipc.js';
 import { registerSideChatHandlers } from './side-chat-ipc.js';
 import { DraftSessions } from './draft-sessions.js';
 import { removeWorkspace } from './workspace-removal.js';
@@ -50,6 +51,7 @@ export type SessionCore = Pick<
   | 'followUp'
   | 'followUpInput'
   | 'abort'
+  | 'promptPrediction'
   | 'askSideChat'
   | 'controlSideChat'
   | 'answerApproval'
@@ -574,6 +576,7 @@ export function registerSessionHandlers(
       : core.followUpInput(sessionId(id), input(message)),
   );
   registerHandler(IPC_CHANNELS.sessionAbort, (_event, [id]) => core.abort(sessionId(id)));
+  registerPrediction(registerHandler, core);
   registerSideChatHandlers(registerHandler, core);
   registerHandler(IPC_CHANNELS.sessionPermissionMode, async (event, [id, mode]) => {
     if (!isPermissionMode(mode)) throw new TypeError('unknown permission mode');

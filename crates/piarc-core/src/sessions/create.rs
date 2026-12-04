@@ -33,11 +33,29 @@ impl Hub {
         worktree: Option<WorktreeRequest>,
         draft: bool,
     ) -> Result<Value> {
-        let started = std::time::Instant::now();
-        let workspace = self.workspace_opened_by_user(workspace).await?;
-        tracing::debug!(target: "piarc_core::sessions", draft,
-            workspace_ms = started.elapsed().as_millis(), "workspace ready for a new session");
-        let id = new_session_id()?;
+        self.create_with_id(workspace, cwd, model, mode, worktree, (draft, None))
+            .await
+    }
+
+    pub(crate) async fn create_with_id(
+        &self,
+        workspace: PathBuf,
+        cwd: Option<PathBuf>,
+        model: Option<ModelRef>,
+        mode: Option<piarc_protocol::policy::PermissionMode>,
+        worktree: Option<WorktreeRequest>,
+        (draft, reserved): (bool, Option<String>),
+    ) -> Result<Value> {
+        let automatic = reserved.is_some();
+        let workspace = if automatic {
+            self.workspace(workspace).await?
+        } else {
+            self.workspace_opened_by_user(workspace).await?
+        };
+        let id = match reserved {
+            Some(id) => id,
+            None => new_session_id()?,
+        };
         let (cwd, created) = match (cwd, worktree) {
             (Some(_), Some(_)) => {
                 return Err(Error::InvalidArgument {
@@ -62,7 +80,7 @@ impl Hub {
             session::SessionHandle::spawn_as(&self.ctx, &workspace, id.clone(), cwd, draft, true);
         let opened = match spawned {
             Ok(handle) => match self.register(handle.clone()) {
-                Ok(()) => match handle.create(model, mode).await {
+                Ok(()) => match handle.create(model, mode, automatic).await {
                     Ok(opened) => Ok(opened),
                     Err(error) => {
                         lock(&self.routes).sessions.remove(&id);

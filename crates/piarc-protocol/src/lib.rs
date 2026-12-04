@@ -54,6 +54,7 @@
 //! - Removing or renaming a member, method or enum value, or making an optional member
 //!   required, needs a new major version.
 
+pub mod automation;
 pub mod browser;
 pub mod checkpoint;
 pub mod computer;
@@ -68,6 +69,7 @@ pub mod exec;
 pub mod framing;
 pub mod fs;
 pub mod git;
+pub mod goal;
 pub mod handshake;
 pub mod harness;
 pub mod history;
@@ -77,6 +79,7 @@ pub mod input;
 pub mod jsonrpc;
 pub mod market;
 pub mod mcp;
+pub mod media;
 pub mod memory;
 pub mod method;
 pub mod models;

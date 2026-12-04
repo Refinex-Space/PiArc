@@ -4,10 +4,12 @@
 // belong to the asking page and end with it; raster images from blobs and stored attachments are recognised by
 // their content, under the same sandboxed headers as the Markdown image previews.
 import { createHash, randomUUID } from 'node:crypto';
-import { open } from 'node:fs/promises';
+import { access, open } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { WebContents } from 'electron';
+import { shell, type WebContents } from 'electron';
+import { electronExportSavePort, writeAtomically } from './image-export-ipc.js';
+import type { Translator } from '../../shared/i18n/index.js';
 
 import { IPC_CHANNELS, isSessionId } from '../../shared/ipc.js';
 import type { RegisterHandler } from '../ipc/register.js';
@@ -24,6 +26,7 @@ interface Shot {
   readonly mime: string;
   readonly bytes: Buffer;
   readonly computer?: boolean;
+  readonly attachment?: { readonly sessionId: string; readonly file: string };
 }
 
 const shots = new Map<string, Shot>();
@@ -100,7 +103,11 @@ export function sessionImageResponse(req: Request): Response | undefined {
  * `sessionImage(sessionId, blob)` answers a URL of the session's blob for the asking page;
  * `sessionImage(sessionId, blob, url)` releases that URL. `dataDir` is Core's data directory.
  */
-export function registerSessionImageHandlers(register: RegisterHandler, dataDir: string): void {
+export function registerSessionImageHandlers(
+  register: RegisterHandler,
+  dataDir: string,
+  translator: () => Translator,
+): void {
   register(IPC_CHANNELS.sessionImage, async ({ sender, senderFrame }, [id, blob, release]) => {
     const attachment =
       typeof blob === 'string' && /^[a-f0-9]{64}\.(?:png|jpg|gif|webp)$/u.test(blob);
@@ -116,17 +123,66 @@ export function registerSessionImageHandlers(register: RegisterHandler, dataDir:
       if (shots.get(release)?.owner === sender) shots.delete(release);
       return '';
     }
-    const bytes = await readBlob(
-      path.join(dataDir, 'sessions', id, attachment ? 'attachments' : 'blobs', blob),
-    );
+    const file = path.join(dataDir, 'sessions', id, attachment ? 'attachments' : 'blobs', blob);
+    const bytes = await readBlob(file);
     if (attachment && createHash('sha256').update(bytes).digest('hex') !== blob.slice(0, 64)) {
       throw new Error('Invalid attachment digest');
     }
     const mime = imageType(bytes);
     if (!mime || (!attachment && mime !== 'image/png' && mime !== 'image/jpeg'))
       throw new Error('Not an image');
-    return holdSessionImage(sender, mime, bytes);
+    return hold({
+      owner: sender,
+      mime,
+      bytes,
+      ...(attachment ? { attachment: { sessionId: id, file } } : {}),
+    });
   });
+  register(
+    IPC_CHANNELS.sessionAttachmentAction,
+    async ({ sender, senderFrame }, [id, grant, action, name]) => {
+      const shot = typeof grant === 'string' ? shots.get(grant) : undefined;
+      if (
+        senderFrame !== sender.mainFrame ||
+        !isSessionId(id) ||
+        shot?.owner !== sender ||
+        shot.attachment?.sessionId !== id ||
+        typeof name !== 'string' ||
+        name.length > 4096
+      )
+        throw new TypeError('Invalid attachment grant');
+      if (action === 'read')
+        return 'data:' + shot.mime + ';base64,' + shot.bytes.toString('base64');
+      if (action === 'reveal') {
+        await access(shot.attachment.file);
+        shell.showItemInFolder(shot.attachment.file);
+        return '';
+      }
+      if (action !== 'save') throw new TypeError('Invalid attachment action');
+      const extensions: Readonly<Record<string, 'png' | 'jpg' | 'gif' | 'webp'>> = {
+        'image/png': 'png',
+        'image/jpeg': 'jpg',
+        'image/gif': 'gif',
+        'image/webp': 'webp',
+      };
+      const ext = extensions[shot.mime];
+      if (!ext) throw new TypeError('Invalid attachment type');
+      const stem = path.win32
+        .basename(name)
+        .replace(/\.(?:png|jpe?g|gif|webp)$/iu, '')
+        .replace(/[\p{Cc}\p{Cf}<>:"/\\|?*]/gu, '-')
+        .slice(0, 110)
+        .replace(/^[.\s]+|[.\s]+$/gu, '');
+      const target = await electronExportSavePort.choosePath(
+        sender,
+        translator().t('image.saveTitle'),
+        (stem || 'image') + '.' + ext,
+        ext,
+      );
+      if (target) await writeAtomically(target, shot.bytes);
+      return '';
+    },
+  );
 }
 
 /** Use the existing owner-bound preview URL pool for short-lived local desktop pixels. */
@@ -136,6 +192,10 @@ export function holdSessionImage(
   bytes: Buffer,
   computer = false,
 ): string {
+  return hold({ owner, mime, bytes, computer });
+}
+function hold(shot: Shot): string {
+  const { owner, bytes, computer } = shot;
   watch(owner);
   let held = bytes.byteLength;
   let count = 0;
@@ -146,7 +206,7 @@ export function holdSessionImage(
   }
   if (held > POOL_BYTES || count >= POOL_COUNT) throw new Error('Too many active image previews');
   const url = `piarc-document://${HOST}/${randomUUID()}`;
-  shots.set(url, { owner, mime, bytes, computer });
+  shots.set(url, shot);
   if (computer) setTimeout(() => shots.delete(url), 60000).unref();
   return url;
 }

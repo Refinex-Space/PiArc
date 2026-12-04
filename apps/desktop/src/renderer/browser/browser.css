@@ -593,10 +593,6 @@
   margin: 0;
   padding: var(--piarc-space-1);
   list-style: none;
-  border: 1px solid var(--piarc-border-default);
-  border-radius: var(--piarc-radius-md);
-  background: var(--piarc-surface-raised);
-  box-shadow: var(--piarc-shadow-overlay);
 }
 .browser-suggestion {
   display: grid;

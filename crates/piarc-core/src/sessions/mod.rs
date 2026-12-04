@@ -56,6 +56,7 @@ mod plugins;
 mod project_files;
 mod provider_settings;
 mod removal;
+mod reply_media;
 mod session;
 mod skills;
 mod snapshot;
@@ -173,6 +174,7 @@ impl Eq for SessionsConfig {}
 #[doc(hidden)]
 pub(crate) struct Ctx {
     pub handle: Handle,
+    pub automations: crate::automations::Service,
     pub events: EventSender,
     pub storage: Storage,
     pub trust: TrustService,
@@ -203,6 +205,8 @@ pub(crate) struct Ctx {
     pub updates: crate::updates::Updates,
     /// The Git panel's locks and operations (ADR-0085).
     pub git: Arc<crate::git::GitState>,
+    /// Foreground session operations preempt speculative model traffic across workspaces.
+    pub foreground: tokio::sync::watch::Sender<bool>,
     /// The built-in browser's partition proxies (ADR-0088).
     pub browser: Arc<crate::browser::BrowserProxies>,
     /// Chrome sign-in import (ADR-0090).
@@ -393,6 +397,9 @@ impl Hub {
 
     /// Reopens a session from its file, opening its workspace when needed.
     pub async fn resume_session(&self, id: String) -> Result<Value> {
+        self.resume_scoped(id, false).await
+    }
+    pub(crate) async fn resume_scoped(&self, id: String, isolated: bool) -> Result<Value> {
         check_session_id(&id)?;
         if let Some(live) = self.live(&id) {
             return live.info().await;
@@ -402,8 +409,22 @@ impl Hub {
         self.restore_worktree(&id).await?;
         let handle = session::SessionHandle::spawn(&self.ctx, &workspace, id.clone(), cwd)?;
         self.register(handle.clone())?;
-        match handle.resume().await {
-            Ok(opened) => Ok(opened),
+        match handle.resume(isolated).await {
+            Ok(opened) => {
+                let owner = id.clone();
+                if self
+                    .ctx
+                    .storage
+                    .run(move |s| s.pending_media_branch(&owner))
+                    .await??
+                {
+                    self.ctx
+                        .tool_io
+                        .reconcile_branch_media(&id, &id, &handle.cwd, &workspace.acquire().await?)
+                        .await?;
+                }
+                Ok(opened)
+            }
             Err(error) => {
                 lock(&self.routes).sessions.remove(&id);
                 let _ = handle.close().await;
@@ -422,6 +443,10 @@ impl Hub {
         let workspace = self.workspace(workspace).await?;
         let opened = workspace.fork(&id, &cwd, at).await?;
         let new_id = opened.session_id.0;
+        self.ctx
+            .tool_io
+            .reconcile_branch_media(&id, &new_id, &cwd, &workspace.acquire().await?)
+            .await?;
         let handle = session::SessionHandle::spawn(&self.ctx, &workspace, new_id, cwd)?;
         self.register(handle.clone())?;
         handle.adopt(opened.permission_mode).await
@@ -469,6 +494,80 @@ impl Hub {
             Some(session) => session.op(op).await,
             None => Err(session_not_found(&id)),
         }
+    }
+
+    pub(crate) async fn media_admin(&self, raw: &str) -> Result<Value> {
+        #[derive(serde::Deserialize)]
+        #[serde(
+            tag = "op",
+            rename_all = "camelCase",
+            rename_all_fields = "camelCase",
+            deny_unknown_fields
+        )]
+        enum Command {
+            Settings,
+            Routing {
+                selection: String,
+                provider: Option<String>,
+                endpoint: Option<String>,
+                models: Option<crate::tool_io::media::MediaModels>,
+            },
+            Configure {
+                daily_credits: u32,
+                key: Option<String>,
+            },
+            Detail {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+            Retry {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+            Cancel {
+                session_id: String,
+                turn: String,
+                call: String,
+            },
+        }
+        let command: Command = serde_json::from_str(raw).map_err(|_| Error::InvalidArgument {
+            field: "media",
+            reason: "invalid command".into(),
+        })?;
+        let io = &self.ctx.tool_io;
+        match command {
+            Command::Settings => io.media_settings().await,
+            Command::Routing {
+                selection,
+                provider,
+                endpoint,
+                models,
+            } => {
+                io.set_media_routing(selection, provider, endpoint, models)
+                    .await
+            }
+            Command::Configure { daily_credits, key } => {
+                io.configure_media(daily_credits, key).await
+            }
+            Command::Detail {
+                session_id,
+                turn,
+                call,
+            } => io.media_detail(&session_id, &turn, &call).await,
+            Command::Retry {
+                session_id,
+                turn,
+                call,
+            } => io.media_control(&session_id, &turn, &call, true).await,
+            Command::Cancel {
+                session_id,
+                turn,
+                call,
+            } => io.media_control(&session_id, &turn, &call, false).await,
+        }
+        .map_err(|e| Error::feature(&e))
     }
 
     pub(crate) async fn computer_admin(&self, raw: &str) -> Result<Value> {
@@ -696,6 +795,10 @@ impl Hub {
         }
         let archiving = change.archived == Some(true);
         if archiving {
+            self.ctx
+                .automations
+                .retire_thread(&self.ctx, id.clone())
+                .await?;
             // Its background tasks stop before their output is cleared (T32).
             self.ctx.tool_io.tasks().session_removed(&id, false).await;
         }
@@ -757,6 +860,10 @@ impl Hub {
     /// its index rows.
     pub async fn delete_session(&self, id: String) -> Result<()> {
         check_session_id(&id)?;
+        self.ctx
+            .automations
+            .retire_thread(&self.ctx, id.clone())
+            .await?;
         self.ctx.tool_io.tasks().session_removed(&id, true).await;
         let removed = lock(&self.routes).sessions.remove(&id);
         let was_open = removed.is_some();

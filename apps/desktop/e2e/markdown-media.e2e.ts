@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // Full-window image and diagram inspection in the real workbench and detached Files window.
 import type { BrowserWindow } from 'electron';
 import { readFile } from 'node:fs/promises';
@@ -13,8 +14,8 @@ const files = {
     '<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1000" viewBox="0 0 1800 1000"><rect width="1800" height="1000" fill="#deeaf3"/><circle cx="900" cy="500" r="168" fill="#385f72"/><path d="M0 1000 540 320 1040 790 1510 270 1800 700" fill="none" stroke="#92ad81" stroke-width="40"/></svg>',
 };
 async function openDocument(page: Page) {
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'atlas.md', exact: true }).click();
 }
 test('local image fits the owning window, zooms at the pointer, pans and rotates with keyboard and mouse', async ({
@@ -44,6 +45,8 @@ test('local image fits the owning window, zooms at the pointer, pans and rotates
     canvas = dialog.getByTestId('media-canvas'),
     stage = dialog.getByTestId('media-stage');
   await expect(dialog).toBeVisible();
+  await expect(dialog.locator('.md-media-toolbar')).toHaveCSS('box-shadow', 'none');
+  await expect(dialog.locator('.md-media-toolbar')).toHaveCSS('border-top-width', '1px');
   await expect(canvas).toBeFocused();
   await expect
     .poll(() => stage.evaluate((el) => Number((el as HTMLElement).dataset.zoom)))
@@ -124,7 +127,7 @@ test('Mermaid opens the passive drawing from reading, live and split panes and r
     await expect(trigger).toBeFocused();
   }
   const opened = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-files').click();
+  await layoutAction(page, 'files', 'popout');
   const child = await opened;
   const trigger = button(child);
   await trigger.click();

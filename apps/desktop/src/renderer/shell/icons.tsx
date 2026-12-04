@@ -3,6 +3,12 @@
 // lacks, drawn here on the same grid. Toolbars may thin the stroke to 1 in CSS. Model providers
 // show their brand marks (`ProviderMark`, ADR-0107), generated from design/brand/providers/.
 import {
+  CalendarClock,
+  AudioLines,
+  Film,
+  Pause,
+  Volume2,
+  VolumeX,
   AppWindow,
   Archive,
   ArrowDown,
@@ -64,6 +70,7 @@ import {
   Split,
   SquareSlash,
   SquareTerminal,
+  Table2,
   Terminal,
   TextSelect,
   Type,
@@ -141,10 +148,12 @@ function glyph(Shape: LucideIcon) {
 
 // ---- Workbench and session icons ----
 
+export const ClockIcon = glyph(CalendarClock);
 export const PlusIcon = glyph(Plus);
 export const GearIcon = glyph(Settings);
 export const FolderIcon = glyph(Folder);
 export const DatabaseIcon = glyph(Database);
+export const TableIcon = glyph(Table2);
 export const LayersIcon = glyph(Layers);
 export const PinIcon = glyph(Pin);
 export const ArrowUpIcon = glyph(ArrowUp);
@@ -344,6 +353,42 @@ export const CloseGlyph = CloseIcon;
 export const TerminalGlyph = glyph(SquareTerminal);
 export const FileGlyph = glyph(FileText);
 export const ImageGlyph = glyph(Image);
+export const AudioGlyph = glyph(AudioLines);
+export const VideoGlyph = glyph(Film);
+export const PauseGlyph = glyph(Pause);
+export const VolumeGlyph = glyph(Volume2);
+export const MutedGlyph = glyph(VolumeX);
+/** A ten-second seek, distinguished from a track change or a reset. */
+export function SeekTenGlyph({ forward = false }: { forward?: boolean }) {
+  return (
+    <svg
+      className="icon seek-ten"
+      viewBox="0 0 24 24"
+      width="20"
+      height="20"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        transform={forward ? 'translate(24 0) scale(-1 1)' : undefined}
+        d="M9 2.5 5.5 6 9 8.7 M5.9 6.1 A8.8 8.8 0 1 1 3.3 13"
+        stroke="currentColor"
+        strokeWidth="1.55"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      />
+      <path
+        d="m8.1 12.2 1.6-1.1v5.6m3.8-5.6c-1.25 0-1.85 1.15-1.85 2.8s.6 2.8 1.85 2.8 1.85-1.15 1.85-2.8-.6-2.8-1.85-2.8z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.1"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 export const SearchGlyph = SearchIcon;
 export const GlobeGlyph = GlobeIcon;
 export const PlugGlyph = glyph(Plug);
@@ -464,4 +509,22 @@ export function ProviderMark({
 
 function rule(value: string | undefined): 'evenodd' | 'nonzero' | undefined {
   return value === 'evenodd' || value === 'nonzero' ? value : undefined;
+}
+
+export function GoalIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+    >
+      <circle cx="10" cy="10" r="7.4" />
+      <circle cx="10" cy="10" r="4.5" />
+      <circle cx="10" cy="10" r="1.5" />
+    </svg>
+  );
 }

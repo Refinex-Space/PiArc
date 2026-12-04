@@ -1,0 +1,17 @@
+{
+  "id": "prompt-prediction-timeout",
+  "steps": [
+    {
+      "text": "Unit tests passed. Integration tests have not run yet.",
+      "chunk_delay_ms": 100,
+      "account_headroom_usd": 10
+    },
+    {
+      "text": "Run the integration tests.",
+      "stall_after_events": 1
+    },
+    {
+      "text": "Integration tests passed."
+    }
+  ]
+}

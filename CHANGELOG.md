@@ -6,13 +6,33 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-04
+
 ### Added
 
+- Set a persistent session goal with acceptance criteria and a spending limit. Review the evidence, pause or resume work, and keep progress across restarts.
+- Revise individual plan steps before approving a plan, and follow the agent’s live task checklist as it works.
+- Get context-aware suggestions for your next message. Press Tab to put a suggestion into the composer as an editable draft.
+- Export Markdown tables to CSV and open public media linked in replies as previews when available.
+- Use a supported API connection for image generation, image editing or speech after authorizing the receiving provider. The confirmation shows the destination, model and billing source.
+- Schedule recurring project work from a conversation or the Scheduled tasks page. Review upcoming runs in the task’s time zone and open each run’s results and conversation.
+- Generate and edit images and short videos or synthesize preset-voice narration using a separately authorized Runway account. Media appears in the conversation, and PiArc can retrieve acknowledged tasks after a restart.
+- Open files, Git, the browser, and the terminal as tabs beside a conversation. Use the layout picker to preview a split, tile groups, or open a tool in its own window.
+- Hover a terminal command to add its output to the current draft. Click its chip to preview or copy the snapshot, or remove it inline.
 - Sessions can check a project's Git setup and toolchains, request approval to initialize Git or install Node for that checkout, then run the project's original check.
 - Open a command or browser check in the conversation to see its evidence. Results show when an input changed after the check ran.
 
+### Changed
+
+- Hover a context or usage row to highlight its matching chart segment, or hover the segment to find its row. Usage settings show token composition and estimated cost by model.
+- Read completed tool activity in a compact view and expand individual details when needed.
+- Project and session actions, the conversation view picker, and the sidebar account and theme menus now match the composer menus with a thin border, rounded corners, and no drop shadow.
+- Settings dropdowns, action menus, and the custom accent palette use the same thin border and shadow-free surface.
+- Tool panels use the conversation menu outline for dropdowns and actions, including Files and Git submenus, in both docked and detached windows.
+
 ### Fixed
 
+- The session usage card refreshes as soon as you save or reset a model price.
 - After compaction or an interruption, sessions use confirmed file changes and execution receipts to continue within the current model's context window and avoid repeating an uncertain write.
 - Supported Node and npm commands and managed toolchain downloads follow the configured proxy.
 
@@ -84,7 +104,8 @@ Each version's entries are also the release notes shown in the app. How to write
 - English and Simplified Chinese, light and dark themes, keyboard-first and screen-reader friendly.
 - A first-run guide that connects a model in a minute.
 
-[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/Refinex-Space/PiArc/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/Refinex-Space/PiArc/compare/v1.2.2...v1.3.0
 [1.2.2]: https://github.com/Refinex-Space/PiArc/compare/v1.1.0...v1.2.2
 [1.1.0]: https://github.com/Refinex-Space/PiArc/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/Refinex-Space/PiArc/releases/tag/v1.0.0

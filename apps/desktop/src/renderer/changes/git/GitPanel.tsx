@@ -31,7 +31,8 @@ import {
   ChevronDownIcon,
   FileListIcon,
   GitBranchIcon,
-  MoreVerticalIcon,
+  GearIcon,
+  ReloadIcon,
   SearchIcon,
   SpinnerGlyph,
 } from '../../shell/icons.js';
@@ -367,6 +368,17 @@ export function GitPanel({ sessionId }: { readonly sessionId: string }) {
               className="git-view-switch"
             />
           )}
+          {view !== 'changes' && (
+            <IconButton
+              data-testid="git-refresh"
+              label={t('git.menu.refresh')}
+              onClick={() => {
+                gitSession(sessionId).changed();
+              }}
+            >
+              <ReloadIcon />
+            </IconButton>
+          )}
           {view === 'changes' && !notRepo && !compact ? (
             <IconButton
               label={t(display.showFiles ? 'git.files.hide' : 'git.files.show')}
@@ -416,18 +428,19 @@ export function GitPanel({ sessionId }: { readonly sessionId: string }) {
               <SearchIcon />
             </IconButton>
           ) : null}
-          <DisplayMenu
-            sessionId={sessionId}
-            view={view}
-            display={display}
-            setDisplay={setDisplay}
-            compact={compact}
-            filesFit={width === 0 || width >= FILES_FIT_WIDTH}
-            splitFits={width === 0 || width >= SPLIT_FIT_WIDTH}
-            onGoto={() => {
-              setGoto(true);
-            }}
-          />
+          {view === 'changes' && (
+            <DisplayMenu
+              sessionId={sessionId}
+              display={display}
+              setDisplay={setDisplay}
+              compact={compact}
+              filesFit={width === 0 || width >= FILES_FIT_WIDTH}
+              splitFits={width === 0 || width >= SPLIT_FIT_WIDTH}
+              onGoto={() => {
+                setGoto(true);
+              }}
+            />
+          )}
         </div>
       </ToolHeaderContent>
       {body}
@@ -601,7 +614,6 @@ function ScopeButton({
 /** The display menu: file list, folding, layout, refresh. */
 function DisplayMenu({
   sessionId,
-  view,
   display,
   setDisplay,
   compact,
@@ -610,7 +622,6 @@ function DisplayMenu({
   onGoto,
 }: {
   readonly sessionId: string;
-  readonly view: View;
   readonly display: DisplayPrefs;
   readonly setDisplay: (change: Partial<DisplayPrefs>) => void;
   readonly compact: boolean;
@@ -628,81 +639,78 @@ function DisplayMenu({
       gitSession(sessionId).changed();
     },
   };
-  const items: MenuItem[] =
-    view !== 'changes'
-      ? [refresh]
-      : [
-          ...(compact
-            ? [
-                { id: 'goto', label: t('git.goto.open'), shortcut: 'Mod+P', run: onGoto },
-                {
-                  id: 'files',
-                  label: t('git.menu.showFiles'),
-                  selected: display.showFiles,
-                  disabled: !filesFit,
-                  run: () => {
-                    setDisplay({ showFiles: !display.showFiles });
-                  },
-                },
-              ]
-            : []),
+  const items: MenuItem[] = [
+    ...(compact
+      ? [
+          { id: 'goto', label: t('git.goto.open'), shortcut: 'Mod+P', run: onGoto },
           {
-            id: 'tree',
-            label: t('git.menu.tree'),
-            selected: display.tree,
-            testId: 'git-menu-tree',
+            id: 'files',
+            label: t('git.menu.showFiles'),
+            selected: display.showFiles,
+            disabled: !filesFit,
             run: () => {
-              setDisplay({ tree: !display.tree });
+              setDisplay({ showFiles: !display.showFiles });
             },
           },
-          {
-            id: 'kinds',
-            label: t('git.menu.byKind'),
-            selected: display.groupByKind,
-            testId: 'git-menu-kinds',
-            run: () => {
-              setDisplay({ groupByKind: !display.groupByKind });
-            },
-          },
-          {
-            id: 'split',
-            label: t('git.menu.split'),
-            selected: display.layout === 'split',
-            ...(splitFits ? {} : { hint: t('git.menu.splitNarrow') }),
-            testId: 'git-menu-split',
-            run: () => {
-              setDisplay({ layout: display.layout === 'split' ? 'unified' : 'split' });
-            },
-          },
-          {
-            id: 'wrap',
-            label: t('git.menu.wrap'),
-            selected: display.wrap,
-            testId: 'git-menu-wrap',
-            run: () => {
-              setDisplay({ wrap: !display.wrap });
-            },
-          },
-          {
-            id: 'words',
-            label: t('git.menu.words'),
-            selected: display.wordDiff,
-            testId: 'git-menu-words',
-            run: () => {
-              setDisplay({ wordDiff: !display.wordDiff });
-            },
-          },
-          {
-            id: 'whitespace',
-            label: t('git.menu.whitespace'),
-            selected: display.hideWhitespace,
-            testId: 'git-menu-whitespace',
-            run: () => {
-              setDisplay({ hideWhitespace: !display.hideWhitespace });
-            },
-          },
-          refresh,
-        ];
+        ]
+      : []),
+    {
+      id: 'tree',
+      label: t('git.menu.tree'),
+      selected: display.tree,
+      testId: 'git-menu-tree',
+      run: () => {
+        setDisplay({ tree: !display.tree });
+      },
+    },
+    {
+      id: 'kinds',
+      label: t('git.menu.byKind'),
+      selected: display.groupByKind,
+      testId: 'git-menu-kinds',
+      run: () => {
+        setDisplay({ groupByKind: !display.groupByKind });
+      },
+    },
+    {
+      id: 'split',
+      label: t('git.menu.split'),
+      selected: display.layout === 'split',
+      ...(splitFits ? {} : { hint: t('git.menu.splitNarrow') }),
+      testId: 'git-menu-split',
+      run: () => {
+        setDisplay({ layout: display.layout === 'split' ? 'unified' : 'split' });
+      },
+    },
+    {
+      id: 'wrap',
+      label: t('git.menu.wrap'),
+      selected: display.wrap,
+      testId: 'git-menu-wrap',
+      run: () => {
+        setDisplay({ wrap: !display.wrap });
+      },
+    },
+    {
+      id: 'words',
+      label: t('git.menu.words'),
+      selected: display.wordDiff,
+      testId: 'git-menu-words',
+      run: () => {
+        setDisplay({ wordDiff: !display.wordDiff });
+      },
+    },
+    {
+      id: 'whitespace',
+      label: t('git.menu.whitespace'),
+      selected: display.hideWhitespace,
+      testId: 'git-menu-whitespace',
+      run: () => {
+        setDisplay({ hideWhitespace: !display.hideWhitespace });
+      },
+    },
+    refresh,
+  ];
   return (
     <>
       <IconButton
@@ -714,7 +722,7 @@ function DisplayMenu({
           menu.openBelowEnd(event.currentTarget);
         }}
       >
-        <MoreVerticalIcon />
+        <GearIcon />
       </IconButton>
       {menu.open === null ? null : (
         <MenuPopup

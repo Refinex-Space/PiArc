@@ -46,7 +46,6 @@ export function installTestHooks(options: {
   readonly mainWindows: () => number[];
   readonly browser: (sessionId: string) => Promise<BrowserObservation>;
   readonly browserScript: PiarcTestHooks['browserScript'];
-  readonly browserShare: PiarcTestHooks['browserShare'];
   readonly setMicrophone: PiarcTestHooks['setMicrophone'];
   readonly microphoneRequests: PiarcTestHooks['microphoneRequests'];
 }): void {
@@ -57,7 +56,6 @@ export function installTestHooks(options: {
     modulePath: options.modulePath,
     browser: options.browser,
     browserScript: options.browserScript,
-    browserShare: options.browserShare,
     core: options.core,
     routerStats: () => router.stats(),
     routesOf: (id) => router.routesOf(id),

@@ -2,6 +2,8 @@
 
 /** PiArc Core, loaded once in the Electron main process (ADR-0014). */
 export declare class CoreRuntime {
+  /** User media settings and session-scoped generation receipts. */
+  mediaAdmin(requestJson: string): Promise<string>;
   /** Main-window computer settings and local catalog. Never accepts a native input command. */
   computerAdmin(requestJson: string): Promise<string>;
   /** Installs the main-process route resolver. Guest pages cannot call this export. */
@@ -253,6 +255,10 @@ export declare class CoreRuntime {
    * denyRead? }`; answers the new view of `workspace`.
    */
   setSandboxSettings(workspace: string | null, changeJson: string): Promise<string>;
+  /** A desktop goal query or user-authorized change on an open session. */
+  goalRequest(session: string, request: string): Promise<string>;
+  /** A bounded local automation command. Results are JSON from Core. */
+  automationRequest(request: string): Promise<string>;
   /**
    * Opens a workspace (an absolute directory): starts its Agent Host at once and resolves
    * when it is ready, with the workspace as `core/workspaces` lists it (JSON).
@@ -403,6 +409,8 @@ export declare class CoreRuntime {
    * what the summary should focus on. Resolves with `{ turnId }`.
    */
   compact(id: string, instructions?: string | null): Promise<string>;
+  /** Request or cancel an ephemeral next-message prediction. */
+  promptPrediction(id: string, turn: string, request: string, cancel: boolean): Promise<string>;
   /** Asks a question in a panel's in-memory session. Resolves with `{text, stopped}`. */
   askSideChat(id: string, panelId: string, text: string): Promise<string>;
   /** Stops the panel's model request; closing also discards its history. */
@@ -444,6 +452,8 @@ export declare class CoreRuntime {
    * are copied; the caller's buffer is not kept.
    */
   storeAttachment(id: string, name: string, mimeType: string, data: Uint8Array): Promise<string>;
+  /** Reads passive public media for a transcript's short-lived preview address. */
+  replyMedia(id: string, url: string, kind: string, range?: string | null): Promise<string>;
   /** Performs one bounded Files panel operation in the named session's project. */
   projectFiles(sessionId: string, requestJson: string): Promise<string>;
   /** Local Markdown image storage choices and native directory grants. */
@@ -657,6 +667,8 @@ export declare class CoreRuntime {
    * viewport when absent); `unwrap` joins rows the terminal wrapped.
    */
   terminalText(id: number, range?: string | null, unwrap?: boolean | null): Promise<string>;
+  /** A command snapshot for an explicit attachment, or null if the anchors expired. */
+  terminalCommandSnapshot(id: number, session: string, seq: number): Promise<string>;
   /**
    * Finds `query` in the terminal's screen and scrollback; resolves with JSON text of the
    * matches (`TerminalMatch[]`), newest first.

@@ -10,9 +10,9 @@
 |---|---|---|---|---|
 | M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
-| M3 | 47 | 47 | 0 | 0 |
+| M3 | 51 | 51 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
-| M5 | 30 | 30 | 0 | 0 |
+| M5 | 31 | 31 | 0 | 0 |
 
 ## M1
 
@@ -147,6 +147,7 @@
 | CAP-AGENT-INTERRUPT-001 | 中断主会话时进行中的子 agent 一并中止，未完成的工具调用补齐已中断结果 | FR-HN-04、ARCH-6.15 | T31 | `subagent-interrupt`<br>`subagent-interrupt-starting` | 已实现 |
 | CAP-AGENT-LIMIT-001 | 子 agent 深度上限移除 Agent 工具，并发上限立即返回说明上限的错误 | FR-HN-04、ARCH-6.4 | T31 | `subagent-concurrency`<br>`subagent-depth` | 已实现 |
 | CAP-AGENT-RUN-001 | 子 agent 使用任意服务商模型、可后台运行、最多 3 层、默认不继承父会话历史 | FR-HN-04、ARCH-6.4、ARCH-6.15 | T31 | `subagent-background`<br>`subagent-compaction`<br>`subagent-explore-fast`<br>`subagent-general-purpose`<br>`subagent-max-turns`<br>`subagent-worktree` | 已实现 |
+| CAP-AUTOMATION-001 | 通过宿主工具生成定时任务提议、读取真实定义并等待用户确认 | FR-TL-08、ARCH-6.11 | Automations | `automation-conversation-proposal`<br>`automation-openai-proposal` | 已实现 |
 | CAP-BG-COMMAND-001 | run_in_background 启动的命令立即返回任务 id 与输出文件，模型用 Read 读取输出 | FR-TL-04、ARCH-6.11 | T32 | `bg-run-in-background` | 已实现 |
 | CAP-BG-KILL-001 | KillShell 终止整棵进程树并保留输出，只能停止本会话（含子 agent）的任务 | FR-TL-04、ARCH-6.11 | T32 | `exec-timeout-kills-tree` | 已实现 |
 | CAP-BG-MONITOR-001 | Monitor 后台运行命令，把新增输出按行回灌给模型 | FR-TL-04、ARCH-6.11 | T32 | `monitor-wake-idle` | 已实现 |
@@ -155,6 +156,7 @@
 | CAP-BG-TIMEOUT-001 | 前台命令超时后转为后台任务，同一进程继续运行，工具结果说明已转后台 | FR-TL-04、ARCH-6.11 | T32 | `bg-timeout-to-background` | 已实现 |
 | CAP-CMD-001 | 自定义斜杠命令（`.claude/commands`、Pi prompt templates） | FR-EX-02、ARCH-6.7 | T37 | `command-expand` | 已实现 |
 | CAP-CMD-EXPAND-001 | `/名称 参数` 由 Core 在 UserPromptSubmit 之前展开（`$ARGUMENTS`、位置参数与命名参数），转录显示用户输入的原文，可由用户调用的 skill 同样展开 | FR-EX-02、ARCH-6.7 | T37 | `command-expand` | 已实现 |
+| CAP-GOAL-001 | 会话目标草稿由 Core 持久保存，对话工具只能提出意图，待用户确认 | FR-TL-09、ARCH-6.11 | Goals | `goal-conversation-draft`<br>`goal-openai-draft` | 已实现 |
 | CAP-HOOK-HANDLER-001 | http 与 prompt 类型的 hook handler（prompt 经辅助模型单轮判定） | FR-HN-05、ARCH-6.3.2 | T38 | `hooks-m3-prompt` | 已实现 |
 | CAP-HOOK-SUBAGENT-001 | SubagentStart、SubagentStop 与 PostToolBatch hooks；子 agent 内的 hooks 输入带 agent_id、agent_type | FR-HN-05、ARCH-6.3.2 | T38 | `hooks-m3-post-tool-batch`<br>`hooks-m3-subagent` | 已实现 |
 | CAP-MCP-CHANGES-001 | server instructions 进入 system prompt 第 6 段；工具集因 `list_changed` 或连接变化而改变时以追加消息送达，system prompt 不变 | FR-EX-03、ARCH-6.6.1、ARCH-6.8 | T36 | `mcp-tools-changed` | 已实现 |
@@ -166,6 +168,8 @@
 | CAP-MCP-SUBAGENT-001 | 子 agent 定义的 `mcpServers`：按名称引用的 server 复用连接池，内联 server 只在该子 agent 运行期间连接 | FR-HN-04、FR-EX-03、ARCH-6.4、ARCH-6.8 | T36 | `mcp-subagent-servers`<br>`mcp-subagent-untrusted` | 已实现 |
 | CAP-MCP-TRANSPORT-001 | MCP 的 stdio 与 Streamable HTTP 传输 | FR-EX-03、ARCH-6.8 | T36 | `mcp-http-oauth`<br>`mcp-pool-shared` | 已实现 |
 | CAP-MCP-TRUST-001 | 未信任项目的 MCP server（`.mcp.json`、`.piarc/` 设置、项目级子 agent 的内联定义）不连接、不启动进程 | FR-EX-03、ARCH-6.8、ARCH-10.2 | T36 | `mcp-subagent-untrusted`<br>`mcp-untrusted-project` | 已实现 |
+| CAP-MEDIA-ARTIFACT-001 | 经授权的 MCP 图片与嵌入视频导入会话 | FR-EX-03、ARCH-6.8 | NativeMedia | `media-mcp-artifacts`<br>`media-sent-attachment` | 已实现 |
+| CAP-MEDIA-ROUTING-001 | 原生媒体工具按独立账户与权限提供 | FR-MD-07、ARCH-6.8 | NativeMedia | `media-unconfigured` | 已实现 |
 | CAP-MODEL-ALIAS-001 | 模型别名表供子 agent 与 skills 引用 | FR-MD-05 | T31 | `model-default-setting`<br>`subagent-degrade`<br>`subagent-explore-fast`<br>`subagent-model-aliases` | 已实现 |
 | CAP-MODEL-DEGRADE-001 | 按模型能力降级（例如不支持图片输入时的处理） | ARCH-6.13 | T31 | `subagent-degrade` | 已实现 |
 | CAP-MONITOR-PERM-001 | Monitor 的命令受 Bash 规则、Bash 分析与 Bash matcher 的 PreToolUse hooks 约束，Manual 模式下需要审批 | FR-TL-04、FR-PM-03、ARCH-6.2、ARCH-6.3 | T32 | `monitor-hooks-bash-matcher`<br>`monitor-permissions` | 已实现 |
@@ -232,6 +236,7 @@
 | CAP-BROWSER-RUN-001 | Browser 调用交给客户端运行：输出在 nonce 边界内、截图附在结果后、超长输出落盘、超时与中断有结果、同一回复的调用依次运行、每次一行审计 | ARCH-8.1、ARCH-10.1 | T51 | `browser-cancel-while-asking`<br>`browser-client-hang`<br>`browser-output-spill`<br>`browser-run-basic`<br>`browser-serial-batch` | 已实现 |
 | CAP-BROWSER-SITE-001 | 智能体的页面访问新站点经 Core 站点卡：本次、本会话、总是允许（规则）、plan 只放行本机、Auto 交给用户、导入站点总是询问 | ARCH-10.1 | T51 | `browser-auto-review`<br>`browser-bypass`<br>`browser-cancel-while-asking`<br>`browser-imported-site-always-asks`<br>`browser-plan-local-only`<br>`browser-site-always-rule`<br>`browser-site-ask-once`<br>`browser-site-session` | 已实现 |
 | CAP-BROWSER-TOOL-001 | 有桌面客户端且设置开启时模型请求里有 Browser 工具；没有客户端时没有 | ARCH-8.1、ARCH-10.1 | T51 | `browser-client-absent`<br>`browser-run-basic` | 已实现 |
+| CAP-CHAT-PREDICTION-001 | 智能提示词预测在完成回合后生成一条独立的可编辑草稿候选 | FR-CH-09、ARCH-8.2 | PromptPredictions | `prompt-prediction` | 已实现 |
 | CAP-CHAT-SIDE-001 | 侧边对话基于当前上下文提问，不写入主对话 | FR-CH-08 | T49 | `side-chat-isolation` | 已实现 |
 | CAP-COMPUTER-OPTIN-001 | 未显式启用并连接本机运行时的会话不向模型声明 Computer 工具 | ARCH-8.1、ARCH-10.1 | ADR-0127 | `computer-disabled` | 已实现 |
 | CAP-CONFIG-MANAGED-001 | 企业托管配置是最高层：托管 deny 在裁决第 1 步生效，列表与其他层合并，标量覆盖其他层 | ARCH-6.14、ARCH-6.2.3 | T47 | `managed-precedence` | 已实现 |

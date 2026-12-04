@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // B2 of the built-in browser (ADR-0089, ADR-0091, design addendum B2.2â€“B2.6): an agent's script
 // runs in the sandboxed script host with the browser SDK, drives tabs of its own task space
 // through the CDP proxy, reads the main process's snapshot and attaches screenshots. The host
@@ -97,7 +98,7 @@ async function observe(app: ElectronApplication, sessionId: string): Promise<Bro
 
 /** The user opens `address` in their own tab of the preview panel. */
 async function userOpens(page: Page, address: string): Promise<void> {
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   const input = page.getByTestId('browser-address');
   await input.click();
@@ -205,7 +206,7 @@ test('B2.5: the user stops a call, takes the space over and hands it back', asyn
   test.setTimeout(120_000);
   const { id } = await openSession(app, page, workspaces, 'Browser control', 't18-chat', 'Hello');
   await idle(page);
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
   // A call that waits: the panel shows the agent at work, and Stop ends the call.
   const waiting = run(
@@ -344,16 +345,26 @@ test('B2.3.4: a tab the user shares is claimed by the agent and stays the userâ€
   expect(before.output).not.toContain('Agent fixture');
   const own = (await observe(app, id)).tabs.find((t) => t.space === 'user');
   expect(own).toBeDefined();
-  // The tab menu's "Share with agent" (a native menu; the hook does what it does).
-  const shared = await app.evaluate(
-    async (_electron, args) => {
-      const hooks = globalThis.__piarcTestHooks;
-      if (hooks === undefined) throw new Error('No test hooks: build the development flavor');
-      return hooks.browserShare(args.sessionId, args.tabId);
-    },
-    { sessionId: id, tabId: own?.id ?? '' },
-  );
-  expect(shared).not.toBeNull();
+  const source = page.getByTestId('browser-tab').first();
+  for (const allow of [false, true]) {
+    await source.click({ button: 'right' });
+    const menu = page.getByTestId('browser-tab-menu');
+    await expect(menu).toBeVisible();
+    await app.evaluate(
+      (_electron, answer) => globalThis.__piarcTestHooks?.answerConfirm(answer),
+      allow,
+    );
+    await menu.getByRole('menuitem', { name: 'Share with Agent' }).click();
+    await expect
+      .poll(
+        async () =>
+          (await observe(app, id)).tabs.find((tab) => tab.id === own?.id)?.space === 'user',
+      )
+      .toBe(!allow);
+  }
+  const sharedTab = (await observe(app, id)).tabs.find((tab) => tab.id === own?.id);
+  const shared = Number(sharedTab?.space.slice('agent-'.length));
+  expect(shared).toBeGreaterThan(0);
   const claimed = await run(
     app,
     id,

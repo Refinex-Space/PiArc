@@ -9,12 +9,13 @@
 import type { Item } from '@piarc/protocol';
 
 import type { MessageId } from '../../shared/i18n/index.js';
+import { isMediaTool } from '../../shared/media-generation.js';
 import { ROW_KINDS, type RowKind } from '../../shared/row-kinds.js';
 import type { TranscriptRow } from '../store/transcript.js';
 import { OWN_ROW_TOOLS } from '../store/transcript.js';
-import { planStatus, taskListOf } from './rows/harness.js';
+import { planStatus, committedTodos } from './rows/harness.js';
 import { ERROR_TITLE } from './rows/status.js';
-import { STATUS_MESSAGE, summarize, partText } from './rows/summary.js';
+import { STATUS_MESSAGE, summarize, partText, activityTarget } from './rows/summary.js';
 
 export { ROW_KINDS, type RowKind };
 
@@ -52,9 +53,11 @@ export function rowKind(row: TranscriptRow): RowKind | undefined {
     case 'browser':
       return item.type;
     case 'dynamicToolCall':
+      if (isMediaTool(item.tool)) return 'mediaGeneration';
       if (OWN_ROW_TOOLS.has(item.tool)) return HOST_TOOL_KIND[item.tool] ?? 'group';
       return 'group';
     case 'mcpToolCall':
+      return item.media?.length ? 'mediaGeneration' : 'group';
     case 'webFetch':
       return 'group';
   }
@@ -70,7 +73,7 @@ function excerpt(text: string): string {
 
 type ItemOf<T extends Item['type']> = Extract<Item, { type: T }>;
 
-function itemLabel(item: Item, t: Translate, members: readonly Item[]): string {
+function itemLabel(item: Item, t: Translate, members: readonly Item[], compact: boolean): string {
   const status = t(STATUS_MESSAGE[item.status]);
   switch (item.type) {
     case 'userMessage':
@@ -82,7 +85,10 @@ function itemLabel(item: Item, t: Translate, members: readonly Item[]): string {
     case 'reasoning':
       return t(item.status === 'inProgress' ? 'a11y.row.reasoningActive' : 'a11y.row.reasoning');
     case 'commandExecution':
-      return t('a11y.row.command', { command: excerpt(item.command), status });
+      return t('a11y.row.command', {
+        command: excerpt(compact ? activityTarget(item, true) : item.command),
+        status,
+      });
     case 'fileChange':
       return t('a11y.row.fileChange', {
         path: item.path,
@@ -125,17 +131,26 @@ function itemLabel(item: Item, t: Translate, members: readonly Item[]): string {
         status,
       });
     case 'dynamicToolCall':
-      return hostToolLabel(item, t, members);
+      if (isMediaTool(item.tool)) return t('media.title');
+      return hostToolLabel(item, t, members, compact);
     case 'mcpToolCall':
+      if (item.media?.length) return t('media.title');
+      return groupLabel(members.length > 0 ? members : [item], t, compact);
     case 'webFetch':
-      return groupLabel(members.length > 0 ? members : [item], t);
+      return groupLabel(members.length > 0 ? members : [item], t, compact);
   }
 }
 
-function hostToolLabel(item: ItemOf<'dynamicToolCall'>, t: Translate, members: readonly Item[]) {
+function hostToolLabel(
+  item: ItemOf<'dynamicToolCall'>,
+  t: Translate,
+  members: readonly Item[],
+  compact: boolean,
+) {
   switch (item.tool) {
     case 'TodoWrite': {
-      const todos = taskListOf(item.arguments) ?? [];
+      const todos = committedTodos(item);
+      if (!todos) return t('tasks.updating');
       const done = todos.filter((todo) => todo.status === 'completed').length;
       return t('a11y.row.todo', { done, total: todos.length });
     }
@@ -146,12 +161,12 @@ function hostToolLabel(item: ItemOf<'dynamicToolCall'>, t: Translate, members: r
     case 'SuggestNextSteps':
       return t('next.title');
     default:
-      return groupLabel(members.length > 0 ? members : [item], t);
+      return groupLabel(members.length > 0 ? members : [item], t, compact);
   }
 }
 
-function groupLabel(items: readonly Item[], t: Translate): string {
-  const summary = summarize(items);
+function groupLabel(items: readonly Item[], t: Translate, compact: boolean): string {
+  const summary = summarize(items, compact);
   const text = summary.parts.map((part) => partText(part, t)).join(' · ');
   return t('a11y.row.group', { summary: text, status: t(STATUS_MESSAGE[summary.status]) });
 }
@@ -164,16 +179,17 @@ export function rowLabel(
   row: TranscriptRow,
   t: Translate,
   member: (id: string) => Item | undefined,
+  compact = false,
 ): string | undefined {
   switch (row.kind) {
     case 'item':
-      return itemLabel(row.item, t, []);
+      return itemLabel(row.item, t, [], compact);
     case 'group': {
       const items = row.members.flatMap((id) => {
         const item = member(id);
         return item === undefined ? [] : [item];
       });
-      return groupLabel(items, t);
+      return groupLabel(items, t, compact);
     }
     case 'optimistic':
       return t(row.state === 'undelivered' ? 'a11y.row.undelivered' : 'a11y.row.sending', {

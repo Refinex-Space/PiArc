@@ -1,0 +1,29 @@
+{
+  "id": "goal-stalled-ui",
+  "steps": [
+    {
+      "text": "The workspace is ready."
+    },
+    {
+      "text": "All checks passed.",
+      "usage": {
+        "input_tokens": 90,
+        "output_tokens": 8
+      }
+    },
+    {
+      "text": "All checks passed.",
+      "usage": {
+        "input_tokens": 90,
+        "output_tokens": 8
+      }
+    },
+    {
+      "text": "All checks passed.",
+      "usage": {
+        "input_tokens": 90,
+        "output_tokens": 8
+      }
+    }
+  ]
+}

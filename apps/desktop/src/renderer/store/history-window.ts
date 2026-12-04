@@ -51,6 +51,7 @@ export function parseWindow(
         entryId: entry.entryId,
         ...(turnId === undefined ? {} : { turnId }),
         ...(typeof entry.at === 'number' && Number.isFinite(entry.at) ? { at: entry.at } : {}),
+        ...(entry.failure === undefined ? {} : { failure: entry.failure }),
         ...(entry.work === undefined ? {} : { work: entry.work }),
         ...(receipt === undefined ? {} : { receipt }),
         item,

@@ -9,7 +9,7 @@
 | 视图 | `controller.ts` | 一块画布加一个隐藏 textarea：拉帧循环、停拉与唤醒、按宿主尺寸适配网格、设备像素比变化、光标闪烁、主题颜色、L4 探针 `probe()` |
 | 输入 | `input.ts`、`keys.ts` | 键盘归属、复制粘贴、输入法守卫与预编辑；按键以事件原样交给 Core 编码 |
 | 指针 | `pointer.ts`、`links.ts` | 鼠标事件交给 Core（选区或程序的鼠标跟踪），滚轮按行步进；Mod+点击打开链接（OSC 8 问 Core，普通 URL 在行文本中识别） |
-| 帧 | `frame/` | 帧格式第 2 版的 TS 解码器与 `Screen`，与 Rust 跑同一组样本 |
+| 帧 | `frame/` | 帧格式第 3 版（仍接收第 2 版）的 TS 解码器与 `Screen`，与 Rust 跑同一组样本 |
 | 渲染 | `remote-renderable.ts`、`vendor/ghostty-web/` | fork 的 `CanvasRenderer`（MIT，改动清单在其 README，登记在 `third-party/sources.json`） |
 | 面板 | `TerminalPanel.tsx`、`TerminalSurface.tsx`、`panel-state.ts`、`events.ts`、`panels.tsx` | 停靠区的标签、共享开关、查找、以文本查看屏幕、附加到消息；`term/<id>` 事件经 `events.ts` 统一订阅 |
 | 纯函数 | `search.ts`、`links.ts`、`theme.ts` | 查找高亮与跳转、URL 识别、令牌颜色解析 |
@@ -24,7 +24,7 @@
 
 ## 输入、快捷键与输入法
 
-- 终端获得焦点时按键都交给终端，只有 `shared/keybindings.ts` 中 `global: true` 的命令（Ctrl+\`、Ctrl+Tab、Mod+,）不处理、留给窗口；macOS 的 ⌘ 组合键不进终端。`keyIntent` 是唯一的判定。
+- 终端获得焦点时按键都交给终端，只有 `shared/keybindings.ts` 中 `global: true` 的命令（Ctrl+\`、Ctrl+Tab、Mod+,）不处理、留给窗口；macOS 的 ⌘ 组合键不进终端。`keyIntent` 判断其余按键的归属。ADR-0135 的终端作用域快捷键在普通主屏有语义目标时由输入器消费。
 - 复制：macOS ⌘C；Windows Ctrl+Shift+C，或有选区时的 Ctrl+C（无选区时发给程序）。文字来自 Core 的选区（`terminalSelectionText`）。粘贴走浏览器的 paste 事件，Core 包装；`unsafe` 结果先由面板确认。
 - 只有被发给终端的按键才发松开事件；合成中的按键（`isImeComposing`）不发。预编辑由渲染器画在光标处，`compositionend` 只写一次上屏文本；其后的 input 事件不重复写入。
 - textarea 每次绘制后移到光标格（CSS 像素 = 设备像素 / 比例），系统的候选框据此定位。

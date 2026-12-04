@@ -443,6 +443,10 @@ pub(super) fn other_call(
     };
     let mut ladder = plain(rules, tool, subject, &places.context());
     match tool {
+        "MediaArtifact" if matches!(field("action"),Some("list"|"status"))=>{
+            ladder.read_only=true;
+            return Assessment::new(ladder,Vec::new());
+        }
         // The Harness Kit's host tools (T26) change no file and run no command. The question
         // form of AskUserQuestion is shown by the tool itself (`ui/ask`) in every mode. `Agent`
         // (T31) only starts a subagent, whose own calls are each decided here; `Agent(<type>)`
@@ -453,7 +457,7 @@ pub(super) fn other_call(
         // Core, audited; `Memory` deny and ask rules still apply. `Browser` (ADR-0089) runs a
         // script that can only drive the browser: the hosts, ports and files it reaches are
         // decided while it runs; `Browser` deny and ask rules still apply.
-        "TodoWrite"
+        "AutomationCreate" | "AutomationManage" | "GoalGet" | "GoalManage" | "GoalReport" | "TodoWrite"
         | "EnterPlanMode"
         | "SuggestNextSteps"
         | "AskUserQuestion"
@@ -464,6 +468,7 @@ pub(super) fn other_call(
         | "Memory"
         | "Browser"
         | "Environment"
+        | "GenerateImage" | "EditImage" | "GenerateVideo" | "EditVideo" | "GenerateSpeech" // Execution requires separate native consent.
         | "Computer"
         | "PrepareWorkspace"
         | "WorkspaceCapabilities" => {

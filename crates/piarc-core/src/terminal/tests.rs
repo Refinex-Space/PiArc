@@ -375,6 +375,11 @@ async fn the_model_reads_its_terminal_task_and_hears_when_the_command_ends() {
     // The command's exit code shows on the task, which runs on: the terminal stays open.
     assert_eq!(task["status"], "running");
     assert_eq!(task["exitCode"], 3);
+    let end = &task["terminal"]["commandEnd"];
+    assert_eq!(end["exitCode"], 3);
+    assert!(
+        end["at"].as_u64().expect("command ended") >= task["startedAt"].as_u64().expect("start")
+    );
     let read = f
         .call("s", "exec/background/read", json!({ "taskId": task_id }))
         .await
@@ -445,6 +450,20 @@ async fn the_model_cannot_read_a_terminal_the_user_did_not_share() {
         .root
         .join("data/sessions/s/tasks")
         .join(format!("{task_id}.log"));
+    let wrong = f
+        .terminals
+        .command_snapshot(id, "other-session", 1, |_| {})
+        .unwrap_err();
+    assert!(matches!(wrong, crate::Error::UnknownTerminal { .. }));
+    let seq = u32::try_from(f.terminals.info(id).unwrap().last_command).unwrap();
+    let (send, receive) = tokio::sync::oneshot::channel();
+    f.terminals
+        .command_snapshot(id, "s", seq, move |result| {
+            send.send(result).expect("snapshot receiver");
+        })
+        .expect("owner");
+    let snapshot = receive.await.unwrap().unwrap().unwrap();
+    assert_eq!(snapshot.output, "private-output");
     assert_hidden(&f, &task_id).await;
     assert!(!view.exists(), "no screen file for an unshared terminal");
     let kill = f

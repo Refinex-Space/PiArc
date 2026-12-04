@@ -26,6 +26,7 @@
 //! The authoritative rules are in `crates/deps-rules.json`, enforced by
 //! `scripts/ci/check-crate-deps.mjs` (architecture section 7.1).
 
+pub mod automations;
 mod background_tasks;
 mod browser_imports;
 mod checkpoints;
@@ -34,10 +35,12 @@ pub mod environment_resources;
 pub mod environment_sessions;
 pub mod environments;
 mod error;
+pub mod goals;
 pub mod index;
 pub mod jsonl;
 pub mod market;
 mod mcp;
+pub mod media_jobs;
 mod memory_imports;
 pub mod migrate;
 mod packages;

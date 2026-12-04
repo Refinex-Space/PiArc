@@ -29,6 +29,7 @@ mod record;
 mod terminal;
 mod trees;
 
+use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
@@ -317,17 +318,23 @@ impl TaskManager {
         let limits = *self.limits();
         let mut state = lock(&self.inner.state);
         state.revision += 1;
-        let mut tasks: Vec<BackgroundTask> = state
-            .tasks
-            .values()
+        let mut entries: Vec<_> = state.tasks.values().collect();
+        // Keep live handles ahead of history when selecting the bounded snapshot. Clients
+        // still receive the selected entries newest first, including terminal tabs.
+        if entries.len() > limits.snapshot_tasks {
+            entries.select_nth_unstable_by_key(limits.snapshot_tasks, |entry| {
+                (
+                    entry.task.status != TaskStatus::Running,
+                    Reverse((entry.task.started_at, &entry.task.task_id)),
+                )
+            });
+            entries.truncate(limits.snapshot_tasks);
+        }
+        entries.sort_unstable_by_key(|entry| Reverse((entry.task.started_at, &entry.task.task_id)));
+        let tasks = entries
+            .into_iter()
             .map(|entry| entry.view(limits.snapshot_tail_lines, limits.snapshot_line_chars))
             .collect();
-        tasks.sort_by(|a, b| {
-            b.started_at
-                .cmp(&a.started_at)
-                .then(b.task_id.cmp(&a.task_id))
-        });
-        tasks.truncate(limits.snapshot_tasks);
         TasksSnapshot {
             revision: state.revision,
             tasks,

@@ -160,7 +160,7 @@ export function createExitPlanModeTool(
       planMode.acknowledge();
       const text =
         `The user approved the plan. ${planOff(record.mode)} ` +
-        'Carry out the plan now, keeping the user informed of progress.';
+        `For an implementation with several stages, track the agreed steps with TodoWrite using planEntryId ${record.entryId}. Report progress as the work happens.`;
       return Promise.resolve({ content: [{ type: 'text', text }], details: record });
     },
   });

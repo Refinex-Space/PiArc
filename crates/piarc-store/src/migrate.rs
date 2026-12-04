@@ -150,6 +150,26 @@ pub const MIGRATIONS: &[Migration] = &[
         name: "checkout_nodes",
         sql: include_str!("sql/0025_checkout_nodes.sql"),
     },
+    Migration {
+        version: 26,
+        name: "media_jobs",
+        sql: include_str!("sql/0026_media_jobs.sql"),
+    },
+    Migration {
+        version: 27,
+        name: "automations",
+        sql: include_str!("sql/0027_automations.sql"),
+    },
+    Migration {
+        version: 28,
+        name: "automation_delivery",
+        sql: include_str!("sql/0028_automation_delivery.sql"),
+    },
+    Migration {
+        version: 29,
+        name: "session_goals",
+        sql: include_str!("sql/0029_session_goals.sql"),
+    },
 ];
 
 /// The highest version in `migrations`.
@@ -229,6 +249,9 @@ fn apply_one(conn: &mut Connection, migration: &Migration, now_ms: i64) -> Resul
     if is_recorded(&tx, migration.version)? {
         return Ok(());
     }
+    if migration.version == 28 && migration.name == "automation_delivery" {
+        automation_columns(&tx).map_err(failed)?;
+    }
     tx.execute_batch(migration.sql).map_err(failed)?;
     tx.execute(
         "INSERT INTO schema_migrations (version, name, applied_at) VALUES (?1, ?2, ?3)",
@@ -237,6 +260,39 @@ fn apply_one(conn: &mut Connection, migration: &Migration, now_ms: i64) -> Resul
     .map_err(failed)?;
     // Dropping the transaction on any error above rolls it back.
     tx.commit().map_err(failed)
+}
+
+/// Local review builds of version 27 existed with both the initial and extended layout.
+fn automation_columns(tx: &Connection) -> rusqlite::Result<()> {
+    let fields = tx
+        .prepare("SELECT name FROM pragma_table_info('automation_runs')")?
+        .query_map([], |r| r.get::<_, String>(0))?
+        .collect::<rusqlite::Result<std::collections::BTreeSet<_>>>()?;
+    for (name, ty) in [
+        ("started_at", "INTEGER"),
+        ("heartbeat_at", "INTEGER"),
+        ("notification_key", "TEXT"),
+        ("notice_sent", "INTEGER NOT NULL DEFAULT 0"),
+        ("actual_provider", "TEXT"),
+        ("actual_model", "TEXT"),
+    ] {
+        if !fields.contains(name) {
+            tx.execute_batch(&format!(
+                "ALTER TABLE automation_runs ADD COLUMN {name} {ty}"
+            ))?;
+            if name == "notice_sent" {
+                tx.execute(
+                    "UPDATE automation_runs SET notice_sent=1 WHERE finished_at IS NOT NULL",
+                    [],
+                )?;
+            }
+        }
+    }
+    let legacy:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table' AND name='automation_proposals') AND NOT EXISTS(SELECT 1 FROM pragma_table_info('automation_proposals') WHERE name='call_id')",[],|r|r.get(0))?;
+    if legacy {
+        tx.execute_batch("ALTER TABLE automation_proposals ADD COLUMN call_id TEXT; UPDATE automation_proposals SET expires=0")?;
+    }
+    Ok(())
 }
 
 /// The recorded versions with their names, oldest first.

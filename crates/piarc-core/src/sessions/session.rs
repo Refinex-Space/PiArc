@@ -40,7 +40,9 @@ use crate::events::Event;
 use crate::route::RouteKey;
 
 mod changes;
+mod goal;
 pub(crate) mod notices;
+mod prediction;
 pub(crate) mod presence;
 mod recovery;
 mod rewind;
@@ -56,6 +58,11 @@ const MAILBOX: usize = 1024;
 /// A client request on an open session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
+    /// A trusted desktop goal command, serialized with session operations.
+    Goal(Value),
+    /// A scheduled invocation with an exclusive idle-turn reservation.
+    AbortAutomation(String),
+    Automation(Box<piarc_protocol::automation::AutomationExecuteParams>),
     /// Change the environment of an idle session at the exact selection revision.
     Environment {
         fingerprint: String,
@@ -72,6 +79,15 @@ pub enum Op {
     /// Compacts the conversation as a turn of its own (`/compact [focus]`; the session must be
     /// idle), with what the summary should focus on.
     Compact(Option<String>),
+    /// A transient request from the active composer.
+    Prediction {
+        /// Source turn.
+        turn: String,
+        /// Window-owned request.
+        request: String,
+        /// Cancel flag.
+        cancel: bool,
+    },
     /// Ask independently of the parent turn and queue.
     SideChatAsk {
         /// UI panel lifetime.
@@ -141,6 +157,13 @@ pub enum QueueOp {
 }
 
 pub(crate) enum SessionMsg {
+    GoalAssessed((String, u32), Result<Box<goal::Assessment>>),
+    GoalAdmission(String, Result<bool>),
+    GoalDeadline(String, u32),
+    GoalAudited(
+        Box<piarc_protocol::goal::GoalAuditParams>,
+        Result<piarc_protocol::goal::GoalAudit>,
+    ),
     Notification(SessionEventNotification),
     Filled(Result<SessionEntries>),
     Op(Op, oneshot::Sender<Result<Value>>),
@@ -173,7 +196,7 @@ impl OpKind {
     fn of(op: &Op) -> Self {
         match op {
             Op::Prompt(_) | Op::Steer(_) | Op::FollowUp(_) | Op::Compact(_) => Self::Starting,
-            Op::Environment { .. } => Self::Exclusive,
+            Op::Automation(_) | Op::Environment { .. } => Self::Exclusive,
             Op::Checkpoint(checkpoint) if checkpoint.needs_idle() => Self::Exclusive,
             Op::Model(ModelOp::Set(_, _) | ModelOp::Effort(_)) => Self::Exclusive,
             _ => Self::Other,
@@ -253,7 +276,9 @@ impl SessionHandle {
             last_seq,
             pending: BTreeMap::new(),
             filling: false,
+            prediction_turn: None,
             active_turn: None,
+            automated: false,
             status: SessionStatus::Idle,
             error: None,
             unread: false,
@@ -268,6 +293,12 @@ impl SessionHandle {
             starting: 0,
             exclusive: false,
             busy: false,
+            goal_active: false,
+            goal_checking: false,
+            goal_deferred: None,
+            goal_turn: None,
+            goal_notice_generation: 0,
+            goal_deadline: None,
             notifying: false,
             notify_again: false,
             cancel: ctx.cancel.child_token(),
@@ -298,6 +329,7 @@ impl SessionHandle {
         &self,
         model: Option<ModelRef>,
         mode: Option<piarc_protocol::policy::PermissionMode>,
+        isolated_automation: bool,
     ) -> Result<Value> {
         let started = std::time::Instant::now();
         self.io
@@ -313,6 +345,7 @@ impl SessionHandle {
             .await?;
         let mut params = SessionCreateParams::new(path_text(&self.cwd)).with_model(model);
         params.session_id = Some(SessionId(self.id.clone()));
+        params.isolated_automation = isolated_automation;
         if params.model.is_none() {
             params.default_model = default_model;
         }
@@ -321,7 +354,12 @@ impl SessionHandle {
             Ok(opened) => opened,
             // The create may have happened: converge on the id Core chose (R1-A3).
             Err(error) if error.outcome_unknown() => supervisor
-                .resume_session(&SessionId(self.id.clone()), &path_text(&self.cwd), None)
+                .resume_scoped(
+                    &SessionId(self.id.clone()),
+                    &path_text(&self.cwd),
+                    None,
+                    isolated_automation,
+                )
                 .await
                 .map_err(host_error)?,
             Err(error) => return Err(host_error(error)),
@@ -346,10 +384,15 @@ impl SessionHandle {
     }
 
     /// Reopens the session from its file.
-    pub async fn resume(&self) -> Result<Value> {
+    pub async fn resume(&self, isolated: bool) -> Result<Value> {
         let supervisor = self.ws.acquire().await?;
         let opened = supervisor
-            .resume_session(&SessionId(self.id.clone()), &path_text(&self.cwd), None)
+            .resume_scoped(
+                &SessionId(self.id.clone()),
+                &path_text(&self.cwd),
+                None,
+                isolated,
+            )
             .await
             .map_err(host_error)?;
         self.in_host.set();
@@ -428,7 +471,9 @@ struct SessionActor {
     /// Notifications that arrived after a gap, waiting for the gap to be filled.
     pending: BTreeMap<u64, SessionEventNotification>,
     filling: bool,
+    prediction_turn: Option<String>,
     active_turn: Option<String>,
+    automated: bool,
     status: SessionStatus,
     error: Option<String>,
     unread: bool,
@@ -450,6 +495,12 @@ struct SessionActor {
     exclusive: bool,
     busy: bool,
     /// Background-task notices are being sent; another round follows when more arrived.
+    goal_active: bool,
+    goal_checking: bool,
+    goal_deferred: Option<u64>,
+    goal_turn: Option<String>,
+    goal_notice_generation: u64,
+    goal_deadline: Option<(String, u32, CancellationToken)>,
     notifying: bool,
     notify_again: bool,
     /// Cancelled when the session closes: its requests in flight stop waiting.
@@ -465,22 +516,13 @@ impl SessionActor {
             match msg {
                 SessionMsg::Notification(notification) => self.on_notification(notification).await,
                 SessionMsg::Filled(entries) => self.on_filled(entries).await,
-                SessionMsg::Op(op, reply) => self.start_op(op, reply),
+                control @ (SessionMsg::Op(..)
+                | SessionMsg::GoalAudited(..)
+                | SessionMsg::GoalAssessed(..)
+                | SessionMsg::GoalAdmission(..)
+                | SessionMsg::GoalDeadline(..)) => self.control_message(control).await,
                 SessionMsg::OpDone(kind, took_input) => {
-                    if kind == OpKind::Starting {
-                        self.ask_title(took_input);
-                    }
-                    if took_input && self.draft.swap(false, Ordering::SeqCst) {
-                        // Its first message went out: it is an ordinary session from now on.
-                        self.publish();
-                    }
-                    self.ops = self.ops.saturating_sub(1);
-                    match kind {
-                        OpKind::Starting => self.starting = self.starting.saturating_sub(1),
-                        OpKind::Exclusive => self.exclusive = false,
-                        OpKind::Other => {}
-                    }
-                    self.report_busy();
+                    self.finished_op(kind, took_input);
                 }
                 SessionMsg::Info(reply) => {
                     let _ = reply.send(self.info());
@@ -492,7 +534,11 @@ impl SessionActor {
                     }
                     self.send_notices();
                 }
-                SessionMsg::Notices => self.send_notices(),
+                SessionMsg::Notices => {
+                    self.goal_notice_generation = self.goal_notice_generation.wrapping_add(1);
+                    self.goal_deferred = None;
+                    self.send_notices();
+                }
                 SessionMsg::NoticesSent => {
                     self.notifying = false;
                     if std::mem::take(&mut self.notify_again) {
@@ -503,23 +549,151 @@ impl SessionActor {
                 SessionMsg::RestoreFailed(error) => self.fail(error.to_string()),
                 SessionMsg::Uncertain(call) => self.on_uncertain(&call).await,
                 SessionMsg::HostLost(message) => {
+                    if let Err(e) = self
+                        .stop_goal(piarc_protocol::goal::GoalStatus::Interrupted, "hostLost")
+                        .await
+                    {
+                        tracing::error!(%e,"cannot retain goal interruption");
+                    }
                     self.active_turn = None;
                     self.fail(message);
                 }
                 SessionMsg::Close(reply) => {
-                    self.ctx
-                        .git
-                        .active
-                        .lock()
-                        .unwrap_or_else(std::sync::PoisonError::into_inner)
-                        .remove(&self.id);
+                    if let Err(e) = self
+                        .stop_goal(
+                            piarc_protocol::goal::GoalStatus::Interrupted,
+                            "sessionClosed",
+                        )
+                        .await
+                    {
+                        tracing::error!(%e,"cannot retain goal interruption");
+                    }
+                    self.update_foreground(false);
                     self.close(reply);
                     return;
+                }
+            }
+            if self.goal_active
+                && rx.is_empty()
+                && let Err(error) = self.goal_idle().await
+            {
+                tracing::error!(%error,"cannot schedule goal");
+                if let Err(e) = self
+                    .stop_goal(
+                        piarc_protocol::goal::GoalStatus::Interrupted,
+                        "scheduleFailed",
+                    )
+                    .await
+                {
+                    tracing::error!(%e,"cannot retain goal failure");
                 }
             }
         }
     }
 
+    fn finished_op(&mut self, kind: OpKind, took_input: bool) {
+        if kind == OpKind::Starting {
+            self.ask_title(took_input);
+        }
+        if took_input && self.draft.swap(false, Ordering::SeqCst) {
+            // Its first message went out: it is an ordinary session from now on.
+            self.publish();
+        }
+        self.ops = self.ops.saturating_sub(1);
+        match kind {
+            OpKind::Starting => self.starting = self.starting.saturating_sub(1),
+            OpKind::Exclusive => self.exclusive = false,
+            OpKind::Other => {}
+        }
+        self.report_busy();
+    }
+    async fn expire_goal(&mut self, id: String, revision: u32) {
+        if self
+            .goal_deadline
+            .as_ref()
+            .is_some_and(|(key, rev, _)| key == &id && *rev == revision)
+            && self.goal_active
+        {
+            self.goal_deadline = None;
+            let owned = self.active_turn.is_some() && self.active_turn == self.goal_turn;
+            if let Err(e) = self
+                .stop_goal(
+                    piarc_protocol::goal::GoalStatus::BudgetLimited,
+                    "budgetExhausted",
+                )
+                .await
+            {
+                tracing::error!(%e,"cannot record goal deadline");
+            }
+            if owned {
+                let (tx, _) = oneshot::channel();
+                self.start_op(Op::Abort, tx);
+            }
+        }
+    }
+    async fn control_message(&mut self, msg: SessionMsg) {
+        match msg {
+            SessionMsg::Op(
+                Op::Prediction {
+                    turn,
+                    request,
+                    cancel,
+                },
+                reply,
+            ) => self.start_prediction(turn, request, cancel, reply),
+            SessionMsg::Op(Op::Goal(input), reply) => {
+                let result = self.goal_command(input).await;
+                let _ = reply.send(result);
+            }
+            SessionMsg::GoalAudited(p, result) => {
+                if let Err(e) = self.goal_audited(*p, result).await {
+                    tracing::error!(%e,"failed to record goal audit");
+                }
+            }
+            SessionMsg::GoalAssessed(expected, result) => {
+                if let Err(error) = self.goal_assessed(expected, result).await {
+                    tracing::warn!(%error,"goal assessment failed");
+                }
+            }
+            SessionMsg::GoalDeadline(id, revision) => {
+                self.expire_goal(id, revision).await;
+            }
+            SessionMsg::GoalAdmission(turn, answer) => {
+                if let Err(error) = self.goal_admission(&turn, answer).await {
+                    tracing::error!(%error,"cannot record goal delivery");
+                }
+            }
+            SessionMsg::Op(op, reply) => {
+                if self.goal_active && matches!(op, Op::Automation(_)) {
+                    let _ = reply.send(Err(Error::feature(&piarc_protocol::ErrorObject::new(
+                        piarc_protocol::ErrorKind::SessionBusy,
+                        "The session is pursuing a goal",
+                        true,
+                    ))));
+                    return;
+                }
+                if matches!(&op,Op::Checkpoint(checkpoint) if checkpoint.needs_idle()) {
+                    if self.active_turn.is_none()
+                        && self.starting == 0
+                        && let Err(e) = self.invalidate_goal_branch().await
+                    {
+                        let _ = reply.send(Err(e));
+                        return;
+                    }
+                } else if self.goal_active
+                    && (matches!(op, Op::Abort) || matches!(OpKind::of(&op), OpKind::Exclusive))
+                    && let Err(e) = self
+                        .stop_goal(piarc_protocol::goal::GoalStatus::Paused, "userOperation")
+                        .await
+                {
+                    let _ = reply.send(Err(e));
+                    return;
+                }
+                self.start_op(op, reply);
+            }
+            _ => unreachable!("non-control message sent to control handler"),
+        }
+    }
     fn info(&self) -> Value {
         json!({
             "sessionId": self.id,
@@ -644,12 +818,24 @@ impl SessionActor {
                 .and_then(Value::as_str)
         {
             self.end_recovery_tracking(turn).await;
+            if let Err(e) = self.goal_settled(&notification.params.payload).await {
+                tracing::error!(%e,"cannot reconcile goal turn");
+            }
         }
         if notification.method == "item/completed"
             && notification.params.payload["item"]["type"] == "userMessage"
             && let Some(turn) = notification.params.payload["turnId"].as_str()
             && self.active_turn.as_deref() == Some(turn)
         {
+            if let Some(attachments) = notification.params.payload["item"].get("attachments")
+                && let Err(e) = self
+                    .ctx
+                    .tool_io
+                    .remember_media_attachments(&self.id, turn, attachments)
+                    .await
+            {
+                tracing::warn!(reason=?e.data.kind,"could not register media references from delivered attachments");
+            }
             let (id, turn) = (self.id.clone(), turn.to_owned());
             if let Err(error) = self
                 .ctx
@@ -682,6 +868,7 @@ impl SessionActor {
                     self.ctx.tool_io.turn_started(&self.id, turn);
                 }
                 self.ctx.tool_io.tasks().turn_started(&self.id);
+                self.automated = self.ctx.automations.unattended(&self.id);
                 self.active_turn = turn;
                 self.status = SessionStatus::Running;
                 self.error = None;
@@ -713,6 +900,11 @@ impl SessionActor {
                 self.ctx.tool_io.turn_completed(&self.id);
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
                 self.send_notices();
+                self.prediction_turn = turn.clone().filter(|_| {
+                    !self.automated
+                        && !self.goal_active
+                        && notification.params.payload["status"] == "completed"
+                });
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
                     SessionStatus::Error
@@ -764,6 +956,38 @@ impl SessionActor {
 
     // ---- requests ----
 
+    fn note_user_input(&mut self, text: &str) {
+        self.titling.offer(text);
+        if self.first_message.is_none() && !text.trim().is_empty() {
+            self.first_message = Some(
+                text.chars()
+                    .take(piarc_store::pi_session::FIRST_MESSAGE_CHARS)
+                    .collect(),
+            );
+            self.publish();
+        }
+    }
+    fn reserve_automation(
+        &self,
+        params: &piarc_protocol::automation::AutomationExecuteParams,
+    ) -> Result<()> {
+        let mut runs = self
+            .ctx
+            .automations
+            .active
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let Some(run) = runs.get_mut(&params.run_id).filter(|r| {
+            r.session == self.id && r.turn == params.turn_id && !r.cancel.is_cancelled()
+        }) else {
+            return Err(Error::InvalidArgument {
+                field: "runId",
+                reason: "automation is no longer active".into(),
+            });
+        };
+        run.engaged = true;
+        Ok(())
+    }
     fn start_op(&mut self, op: Op, reply: oneshot::Sender<Result<Value>>) {
         match op {
             Op::MarkRead => {
@@ -783,6 +1007,11 @@ impl SessionActor {
             _ => {}
         }
         let kind = OpKind::of(&op);
+        if matches!(kind, OpKind::Starting | OpKind::Exclusive)
+            || matches!(op, Op::SetPermissionMode(_) | Op::Abort)
+        {
+            self.prediction_turn = None;
+        }
         let refusal = match kind {
             OpKind::Exclusive if self.active_turn.is_some() || self.starting > 0 => Some(
                 "Stop the running turn before rewinding, switching branches or changing the model",
@@ -800,26 +1029,19 @@ impl SessionActor {
             ))));
             return;
         }
+        if let Op::Automation(params) = &op
+            && let Err(e) = self.reserve_automation(params)
+        {
+            let _ = reply.send(Err(e));
+            return;
+        }
         match kind {
             OpKind::Starting => self.starting += 1,
             OpKind::Exclusive => self.exclusive = true,
             OpKind::Other => {}
         }
         if let Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) = &op {
-            self.titling.offer(&input.text);
-        }
-        if let Op::Prompt(input) | Op::Steer(input) | Op::FollowUp(input) = &op
-            && self.first_message.is_none()
-            && !input.text.trim().is_empty()
-        {
-            self.first_message = Some(
-                input
-                    .text
-                    .chars()
-                    .take(piarc_store::pi_session::FIRST_MESSAGE_CHARS)
-                    .collect(),
-            );
-            self.publish();
+            self.note_user_input(&input.text);
         }
         self.ops += 1;
         self.report_busy();
@@ -895,6 +1117,7 @@ impl SessionActor {
     /// A request of this session, to run outside the actor.
     fn request(&self) -> Request {
         Request {
+            ctx: self.ctx.clone(),
             storage: self.ctx.storage.clone(),
             id: SessionId(self.id.clone()),
             ws: self.ws.clone(),
@@ -914,6 +1137,7 @@ impl SessionActor {
             cwd: path_text(&self.cwd),
             status: self.status,
             unread: self.unread,
+            automated: self.automated,
             error: self.error.clone(),
             prefs: self.prefs.clone(),
             first_message: self.first_message.clone(),
@@ -927,23 +1151,28 @@ impl SessionActor {
 
     fn report_busy(&mut self) {
         let busy = self.ops > 0 || self.active_turn.is_some();
-        {
-            let mut active = self
-                .ctx
-                .git
-                .active
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            if self.starting > 0 || self.exclusive || self.active_turn.is_some() {
-                active.insert(self.id.clone(), self.cwd.clone());
-            } else {
-                active.remove(&self.id);
-            }
-        }
+        self.update_foreground(self.starting > 0 || self.exclusive || self.active_turn.is_some());
         if busy != self.busy {
             self.busy = busy;
             self.ws.busy(&self.id, busy);
         }
+    }
+
+    fn update_foreground(&self, running: bool) {
+        let mut active = super::lock(&self.ctx.git.active);
+        if running {
+            active.insert(self.id.clone(), self.cwd.clone());
+        } else {
+            active.remove(&self.id);
+        }
+        let occupied = !active.is_empty();
+        self.ctx.foreground.send_if_modified(|prior| {
+            if *prior == occupied {
+                return false;
+            }
+            *prior = occupied;
+            true
+        });
     }
 
     /// Syncs the index with the session file and stores Core's state of the session.
@@ -978,6 +1207,7 @@ impl SessionActor {
 
 /// One request on its way to the Agent Host.
 struct Request {
+    ctx: Arc<Ctx>,
     storage: crate::storage::Storage,
     id: SessionId,
     ws: WorkspaceHandle,
@@ -1111,6 +1341,38 @@ impl Request {
         self.ws.acquire().await
     }
 
+    async fn abort_automation(
+        &self,
+        supervisor: &HostSupervisor,
+        turn_id: String,
+    ) -> Result<Value> {
+        self.call::<piarc_protocol::automation::AutomationAbort>(
+            supervisor,
+            None,
+            piarc_protocol::automation::AutomationAbortParams {
+                session_id: self.id.clone(),
+                turn_id,
+            },
+        )
+        .await
+    }
+    async fn run_automation(
+        &self,
+        supervisor: &HostSupervisor,
+        params: piarc_protocol::automation::AutomationExecuteParams,
+    ) -> Result<Value> {
+        let deadline =
+            std::time::Duration::from_secs(u64::from(params.spec.budget.timeout_minutes) * 60 + 5);
+        let answer = supervisor
+            .session_call_within::<piarc_protocol::automation::AutomationExecute>(
+                &self.id, params, deadline,
+            )
+            .await
+            .map_err(host_error)?;
+        serde_json::to_value(answer).map_err(|e| Error::Internal {
+            reason: e.to_string(),
+        })
+    }
     async fn send(
         &self,
         op: Op,
@@ -1158,6 +1420,7 @@ impl Request {
                 self.call::<SessionCompact>(&supervisor, Some(&request_id), params)
                     .await
             }
+            Op::Goal(_) | Op::Prediction { .. } => unreachable!("handled before opening a host"),
             Op::SideChatAsk { panel_id, text } => {
                 self.ask_side_chat(&supervisor, panel_id, text).await
             }
@@ -1166,6 +1429,8 @@ impl Request {
             }
             Op::CommitMessage(params) => self.commit_message(&supervisor, *params).await,
             Op::GitAssist(params) => self.git_assist(&supervisor, *params).await,
+            Op::AbortAutomation(turn) => self.abort_automation(&supervisor, turn).await,
+            Op::Automation(params) => self.run_automation(&supervisor, *params).await,
             Op::ContextUsage => {
                 let params = SessionTarget {
                     session_id: self.id.clone(),

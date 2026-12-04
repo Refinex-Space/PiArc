@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { SentImageMenu } from './SentImageMenu.js';
 import { MediaTrigger } from '../files/markdown/MediaTrigger.js';
 import { ImageGlyph } from '../shell/icons.js';
 import { useSessionImage } from '../transcript/use-session-image.js';
@@ -29,20 +30,25 @@ export function AttachmentImage({
   const [broken, setBroken] = useState<string>();
   if (!src || src === broken)
     return (
-      <span className="attachment-chip-icon" aria-hidden="true">
+      <span className="attachment-chip-icon" role="img" aria-label={name}>
         <ImageGlyph size={20} />
       </span>
     );
-  return (
-    <span className="attachment-preview">
-      <MediaTrigger
-        src={src}
-        label={name}
-        kind="image"
-        onError={() => {
-          setBroken(src);
-        }}
-      />
-    </span>
+  const picture = (
+    <MediaTrigger
+      src={src}
+      label={name}
+      kind="image"
+      onError={() => {
+        setBroken(src);
+      }}
+    />
   );
+  if (sessionId && imageKey && url && !file)
+    return (
+      <SentImageMenu sessionId={sessionId} imageKey={imageKey} name={name} grant={url}>
+        {picture}
+      </SentImageMenu>
+    );
+  return <span className="attachment-preview">{picture}</span>;
 }

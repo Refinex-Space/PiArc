@@ -249,3 +249,50 @@ describe('Core sessions over NAPI (T14)', () => {
     }
   }, 120_000);
 });
+
+it('reports only locally eligible media operations for the saved account and remaining budget', async () => {
+  const dataDir = mkdtempSync(path.join(tmpdir(), 'piarc-media-catalog-'));
+  const core = createForTests()(
+    {
+      dataDir,
+      cacheDir: path.join(dataDir, 'cache'),
+      agentHost: {
+        node: process.execPath,
+        bundle: path.join(bundleDir, 'agent-host.mjs'),
+        piPackageDir: path.join(bundleDir, 'pi-assets'),
+      },
+    },
+    () => undefined,
+  );
+  try {
+    expect(json(await core.mediaAdmin('{"op":"settings"}'))).toMatchObject({
+      capabilities: { imageGeneration: false, textToVideo: false, textToSpeech: false },
+    });
+    expect(
+      json(
+        await core.mediaAdmin(
+          JSON.stringify({
+            op: 'configure',
+            key: 'local-media-catalog-test',
+            dailyCredits: 5,
+          }),
+        ),
+      ),
+    ).toMatchObject({
+      capabilities: {
+        imageGeneration: true,
+        imageEditing: true,
+        textToVideo: false,
+        videoEditing: false,
+        textToSpeech: true,
+      },
+    });
+    expect(json(await core.mediaAdmin('{"op":"configure","dailyCredits":0}'))).toMatchObject({
+      hasKey: true,
+      capabilities: { imageGeneration: false, textToVideo: false, textToSpeech: false },
+    });
+  } finally {
+    await core.shutdown();
+    rmSync(dataDir, { recursive: true, force: true });
+  }
+});

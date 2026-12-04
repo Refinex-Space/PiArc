@@ -151,6 +151,21 @@ it('rechecks only bounded, paired Core deliveries and binds reused call IDs to t
 });
 
 describe('repairInterruptedTurn', () => {
+  it('records an interrupted worker with unknown delivery when its receipt was lost', () => {
+    const manager = SessionManager.inMemory('/w');
+    manager.appendMessage(user('Run the worker.'));
+    manager.appendMessage(
+      assistant([{ type: 'toolCall', id: 'worker', name: 'Agent', arguments: {} }], 'toolUse'),
+    );
+    repairInterruptedTurn(session(manager), new Map());
+    const message = manager.buildSessionProjection().messages.find((m) => m.role === 'toolResult');
+    expect(message).toMatchObject({ toolCallId: 'worker', isError: true });
+    expect(JSON.stringify(message)).toContain('Interrupted before the tool reply was recorded');
+    expect(message?.role === 'toolResult' && message.details).toMatchObject({
+      recovery: { delivery: 'unknown', action: 'verifyWithUser', reason: 'receiptLost' },
+    });
+  });
+
   it('answers the tool calls the abort cut off and closes the turn with the marker', () => {
     const manager = SessionManager.inMemory('/w');
     manager.appendMessage(user('Read three files.'));

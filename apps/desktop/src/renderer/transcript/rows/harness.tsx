@@ -3,18 +3,18 @@
 // next-step suggestions (SuggestNextSteps). They read the call's arguments and result as the
 // transcript holds them, live and in history alike; the rail's task card and the plan panel read
 // the session's harness state instead.
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useMemo, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Item, TodoItem } from '@piarc/protocol';
 
 import { useT } from '../../app/app-context.js';
-import { DoneGlyph, PendingGlyph, SpinnerGlyph } from '../../shell/icons.js';
+import { planSteps } from '../../approvals/plan-steps.js';
+import { Checklist, TaskList, checklistTitle, taskKeys } from '../TaskProgress.js';
 import { useUi, UiContext } from '../../shell/ui.js';
 import { showPanel } from '../../shell/registry.js';
 import { reason } from '../../shell/errors.js';
 import { startSession } from '../../shell/start-session.js';
 import { SessionInput } from '../../shell/session-input.js';
 import { StoreContext } from '../../store/hooks.js';
-import { todosOf } from '../../store/harness.js';
 import { MarkdownView } from '../markdown/MarkdownView.js';
 import { useExpanded, useParsedDoc, useTaskPlace, useTranscriptView } from '../services.js';
 import { Segments, StepRow } from './parts.js';
@@ -25,59 +25,9 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The list a TodoWrite call wrote, from its arguments (Claude Code's status spelling). */
-export function taskListOf(args: Record<string, unknown>): TodoItem[] | undefined {
-  if (!Array.isArray(args.todos)) return undefined;
-  return todosOf(
-    args.todos.map((todo: unknown) =>
-      isRecord(todo) && todo.status === 'in_progress' ? { ...todo, status: 'inProgress' } : todo,
-    ),
-  );
-}
-
-/** A task list with its progress: the task in progress stands out, done ones are struck. */
-export function TaskList({
-  todos,
-  counted = true,
-}: {
-  readonly todos: readonly TodoItem[];
-  /** Shows "n/m done" above the list (not when the line above already says it). */
-  readonly counted?: boolean;
-}) {
-  const t = useT();
-  const done = todos.filter((todo) => todo.status === 'completed').length;
-  return (
-    <div className="task-list">
-      {counted && (
-        <div className="task-count muted" data-testid="task-count">
-          {t('tasks.count', { done, total: todos.length })}
-        </div>
-      )}
-      <ol>
-        {todos.map((todo, i) => (
-          <li
-            key={String(i)}
-            className={`task task-${todo.status}`}
-            data-status={todo.status}
-            data-testid="task"
-          >
-            <span className="task-mark" role="img" aria-label={t(`tasks.status.${todo.status}`)}>
-              {todo.status === 'completed' ? (
-                <DoneGlyph />
-              ) : todo.status === 'inProgress' ? (
-                <SpinnerGlyph />
-              ) : (
-                <PendingGlyph />
-              )}
-            </span>
-            <span className="task-text">
-              {todo.status === 'inProgress' ? (todo.activeForm ?? todo.content) : todo.content}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+/** Only a successful, recorded tool result can change the user's progress. */
+export function committedTodos(item: ToolItem): TodoItem[] | undefined {
+  return item.status === 'completed' ? (item.todos ?? undefined) : undefined;
 }
 
 /** What one TodoWrite call changed, against the call before it. */
@@ -95,46 +45,63 @@ export function taskChange(
   after: readonly TodoItem[],
 ): TaskChange {
   if (before === undefined) return { kind: 'listed', more: 0 };
-  const was = new Map(before.map((todo) => [todo.content, todo.status]));
+  const was = new Map(taskKeys(before).map((key, i) => [key, before[i]?.status]));
+  const keys = taskKeys(after);
   const pick = (kind: TaskChange['kind'], tasks: readonly TodoItem[]): TaskChange | undefined =>
     tasks[0] === undefined ? undefined : { kind, task: tasks[0].content, more: tasks.length - 1 };
   return (
     pick(
       'completed',
-      after.filter((todo) => todo.status === 'completed' && was.get(todo.content) !== 'completed'),
+      after.filter(
+        (todo, i) => todo.status === 'completed' && was.get(keys[i] ?? '') !== 'completed',
+      ),
     ) ??
     pick(
       'started',
       after.filter(
-        (todo) => todo.status === 'inProgress' && was.get(todo.content) !== 'inProgress',
+        (todo, i) => todo.status === 'inProgress' && was.get(keys[i] ?? '') !== 'inProgress',
       ),
     ) ??
     pick(
       'added',
-      after.filter((todo) => !was.has(todo.content)),
+      after.filter((_, i) => !was.has(keys[i] ?? '')),
     ) ?? { kind: 'updated', more: 0 }
   );
 }
 
 function TaskCard({ id, item }: { readonly id: string; readonly item: ToolItem }) {
   const t = useT();
-  const todos = taskListOf(item.arguments);
+  const todos = committedTodos(item);
+  const { transcript } = useTranscriptView();
+  const planTitle = useSyncExternalStore(
+    (listener) => transcript.harness.subscribe(listener),
+    () => checklistTitle(transcript.harness.state().plan, item.arguments.planEntryId),
+  );
+  const row = transcript.row(id);
+  const live = useSyncExternalStore(
+    (listener) => transcript.subscribeState(listener),
+    () =>
+      row?.kind === 'item' && transcript.isRunning() && row.turnId === transcript.turnInfo().turnId,
+  );
   const place = useTaskPlace(id);
-  if (todos === undefined) return null;
+  if (todos === undefined)
+    return (
+      <StepRow
+        verb={t('tasks.updating')}
+        state={item.status === 'inProgress' ? 'busy' : 'done'}
+        outcome={item.status === 'inProgress' ? undefined : t(`tasks.write.${item.status}`)}
+      />
+    );
+
   // A later call replaced this list: one line names what changed, the list opens below it.
-  if (!place.latest) return <TaskUpdate id={id} todos={todos} previous={place.previous} />;
+  if (!place.latest || live) return <TaskUpdate id={id} todos={todos} previous={place.previous} />;
   return (
     <section
       className="row harness-card task-card"
       data-testid="task-card"
       data-status={item.status}
     >
-      <div className="harness-box">
-        <header className="harness-title">
-          <strong>{t('tasks.title')}</strong>
-        </header>
-        <TaskList todos={todos} />
-      </div>
+      <Checklist title={planTitle ?? t('tasks.title')} todos={todos} />
     </section>
   );
 }
@@ -155,7 +122,7 @@ function TaskUpdate({
   const before = previous === undefined ? undefined : transcript.row(previous);
   const change = taskChange(
     before?.kind === 'item' && before.item.type === 'dynamicToolCall'
-      ? taskListOf(before.item.arguments)
+      ? committedTodos(before.item)
       : undefined,
     todos,
   );
@@ -263,6 +230,19 @@ function PlanCard({ item }: { readonly item: ToolItem }) {
   const status = planStatus(item);
   const [expanded, setExpanded] = useExpanded(`plan:${item.itemId}`, false);
   const [cut, setCut] = useState(false);
+  const outline = useMemo(
+    () => (status === 'pending' ? planSteps(plan) : undefined),
+    [status, plan],
+  );
+  if (outline)
+    return (
+      <section className="row plan-source-row" data-testid="plan-row" data-status={status}>
+        <details className="pending-plan-source">
+          <summary>{t('plan.expand')}</summary>
+          <PlanMarkdown id={item.itemId} plan={plan} expanded onOverflow={setCut} />
+        </details>
+      </section>
+    );
   return (
     <section className="row harness-card plan-row" data-testid="plan-row" data-status={status}>
       <div className="harness-box">

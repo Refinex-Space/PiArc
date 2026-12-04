@@ -17,7 +17,28 @@ function required<T>(value: T | undefined): T {
 
 describe('session tool tile geometry', () => {
   const ids = ['terminal', 'changes', 'preview'];
-  const layout = withOpenTools({}, ids);
+  // An existing window restores its original split positions after the upgrade.
+  const layout = readTileLayout(
+    JSON.stringify({
+      tree: {
+        key: 2,
+        axis: 'x',
+        ratio: 0.5,
+        first: { key: 1, axis: 'y', ratio: 0.5, first: 'terminal', second: 'changes' },
+        second: 'preview',
+      },
+    }),
+  );
+  it('opens tools as tabs, splits across the bottom of the workbench and rejoins the group', () => {
+    const tabs = withOpenTools({}, ids);
+    const geometry = (tree: typeof tabs.tree) => tileGeometry({ tree }, ids, 1600, 900, undefined);
+    expect([...geometry(tabs.tree).panes.keys()]).toEqual(['preview']);
+    const bottom = moveTile(required(tabs.tree), 'terminal', '@workbench', 'below');
+    expect(geometry(bottom).panes.get('terminal')).toMatchObject({ x: 0, width: 1600 });
+    expect(required(geometry(bottom).main).height).toBeLessThan(900);
+    const joined = moveTile(bottom, 'terminal', 'preview', 'center');
+    expect([...geometry(joined).panes.keys()]).toEqual(['terminal']);
+  });
   it('stacks the second pane below the first and opens the third in a new column', () => {
     const g = tileGeometry(layout, ids, 1600, 900, undefined);
     const terminal = required(g.panes.get('terminal')),
@@ -71,6 +92,19 @@ describe('session tool tile geometry', () => {
     expect(dropEdge(box, 500, 215)).toBe('above');
     expect(dropEdge(box, 500, 395)).toBe('below');
     expect(readTileLayout(JSON.stringify(layout))).toEqual(layout);
+    expect(
+      readTileLayout(
+        JSON.stringify({
+          tree: {
+            key: 1,
+            ratio: 0.5,
+            axis: 'x',
+            first: '@conversation',
+            second: { tabs: ['terminal', 'files'], active: 'files', axis: 'x' },
+          },
+        }),
+      ),
+    ).toEqual({});
     expect(
       readTileLayout('{"tree":{"key":1,"axis":"x","ratio":0.4,"first":"a","second":"a"}}'),
     ).toEqual({});

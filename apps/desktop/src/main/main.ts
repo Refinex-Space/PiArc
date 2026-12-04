@@ -1,5 +1,6 @@
 // Main-process entry: app lifecycle and the security baseline of architecture section 10.3.
 // Business logic does not belong here (ADR-0013); this file only wires modules together.
+import { IPC_CHANNELS } from '../shared/ipc.js';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { diagramAssets } from './core/markdown-diagram.js';
@@ -18,19 +19,22 @@ import {
 import { DOCUMENT_SCHEME, ProjectPreviews } from './core/project-preview.js';
 import { registerProjectWatch } from './core/project-file-watch.js';
 import { registerMarkdownImageHandlers } from './core/markdown-images.js';
+import { registerReplyMedia, replyMediaResponse } from './core/reply-media.js';
 import { registerSessionImageHandlers } from './core/session-images.js';
 import { registerProjectFileHandlers } from './core/project-files-ipc.js';
 import { registerEventHandlers } from './core/event-ipc.js';
 import { hasTestingExports } from './core/load.js';
 import { EventRouter } from './core/router.js';
 import { registerTerminalHandlers, TerminalOwners } from './core/terminal-ipc.js';
+import { registerMediaGeneration } from './core/media-generation.js';
 import { registerComputerHandlers } from './core/computer-ipc.js';
 import { registerPermissionHandlers } from './core/permissions-ipc.js';
 import { registerSandboxHandlers } from './core/sandbox-ipc.js';
+import { registerAutomationHandlers } from './core/automations-ipc.js';
 import { registerUsageHandlers } from './core/usage-ipc.js';
 import { registerDiagnosticsHandlers } from './core/diagnostics-ipc.js';
 import { registerDataHandlers } from './core/data-ipc.js';
-import { registerImageExportHandlers } from './core/image-export-ipc.js';
+import { registerTranscriptExportHandlers } from './core/image-export-ipc.js';
 import { systemProxyRoutes, registerProxyHandlers, SystemProxy } from './core/proxy-ipc.js';
 import { FaultInjector, registerSessionHandlers } from './core/session-ipc.js';
 import { startupFailure } from './core/startup-error.js';
@@ -223,10 +227,6 @@ function startTestHooks(core: CoreHost, terminalOwners: TerminalOwners, app: App
         ...(answer.blockedHosts == null ? {} : { blockedHosts: answer.blockedHosts }),
       };
     },
-    browserShare: async (sessionId, tabId) => {
-      if (browserAgent === undefined) throw new Error('The browser agent has not started');
-      return (await browserAgent.spaces.share(sessionId, tabId)) ?? null;
-    },
     attention: () => app.attention.observed(),
     notificationAction: (index, body) => app.attention.pressAction(index, body),
     failNext: (channel, message) => {
@@ -285,6 +285,17 @@ function startBrowser(
     core: core.runtime,
     windows: () => appShell.mainWindows(),
     translator: () => appShell.t(),
+    confirmShare: (owner, tab, site) => {
+      const t = appShell.t();
+      return nativeConfirm.ask(
+        owner,
+        {
+          message: t.t('browser.share.confirm'),
+          detail: t.t('browser.share.detail', { tab, site }),
+        },
+        [t.t('browser.menu.shareWithAgent'), t.t('dialog.cancel')],
+      );
+    },
     openExternal: (window, url) => {
       void links.open(window?.id ?? 0, url, electronExternalLinkPort(window, appShell.t()));
     },
@@ -515,10 +526,23 @@ function start(dirs: DataDirs): void {
     // T42: notification buttons answer through the same ledger as the card.
     appShell.attention.connect({ answer: (json) => core.runtime.answerApproval(json) });
     registerSandboxHandlers(registerHandler, core.runtime, () => appShell.t());
-    registerUsageHandlers(registerHandler, core.runtime);
+    eventRouter.listen('core/automations', (batch) => {
+      const events: unknown = JSON.parse(new TextDecoder().decode(batch.payload));
+      if (
+        Array.isArray(events) &&
+        events.some(
+          (e: unknown) => typeof e === 'object' && e !== null && 'notice' in e && e.notice === true,
+        )
+      )
+        appShell.notifyAutomation();
+    });
+    registerAutomationHandlers(registerHandler, core.runtime, () => appShell.t(), nativeConfirm);
+    registerUsageHandlers(registerHandler, core.runtime, () => {
+      appShell.modelPricesChanged();
+    });
     registerDiagnosticsHandlers(registerHandler, core.runtime, () => appShell.t());
     registerDataHandlers(registerHandler, core.runtime, () => appShell.t());
-    registerImageExportHandlers(registerHandler, () => appShell.t());
+    registerTranscriptExportHandlers(registerHandler, () => appShell.t());
     // ADR-0082: the system's proxy for the Agent Hosts, resolved now and as windows come forward.
     const systemProxy = new SystemProxy(core.runtime, session.defaultSession);
     systemProxy.detect().catch((error: unknown) => {
@@ -564,6 +588,65 @@ function start(dirs: DataDirs): void {
       },
     );
     const terminalOwners = new TerminalOwners(core.runtime);
+    const goalGestures = new WeakMap<
+      Electron.WebContents,
+      { stamp: number; page: number; session: string; raw: string }
+    >();
+    registerHandler(IPC_CHANNELS.goalRequest, async (event, [session, raw]) => {
+      if (typeof session !== 'string' || typeof raw !== 'string' || raw.length > 65536)
+        throw new TypeError('Invalid goal request');
+      const command: unknown = JSON.parse(raw);
+      if (
+        !command ||
+        typeof command !== 'object' ||
+        !('action' in command) ||
+        typeof command.action !== 'string' ||
+        ![
+          'get',
+          'history',
+          'draft',
+          'edit',
+          'start',
+          'pause',
+          'resume',
+          'review',
+          'cancel',
+          'clear',
+          'acceptProposal',
+          'dismissProposal',
+          'acknowledgeUsage',
+        ].includes(command.action)
+      )
+        throw new TypeError('Invalid goal operation');
+      if (
+        event.senderFrame !== event.sender.mainFrame ||
+        !appShell.mainWindows().some((w) => w.webContents === event.sender)
+      )
+        throw new Error('Goal controls require a workbench window');
+      if (command.action !== 'get' && command.action !== 'history') {
+        const stamp = terminalOwners.recentInputStamp(event.sender.id),
+          page = terminalOwners.page(event.sender);
+        const previous = goalGestures.get(event.sender);
+        if (
+          stamp === undefined ||
+          !eventRouter.isSubscribed(event.sender.id, 'session/' + session) ||
+          (previous?.stamp === stamp &&
+            previous.page === page &&
+            (previous.raw !== raw || previous.session !== session))
+        )
+          throw new Error('Goal change requires input in its session');
+        goalGestures.set(event.sender, { stamp, page, session, raw });
+      }
+      return core.runtime.goalRequest(session, raw);
+    });
+    registerMediaGeneration(
+      registerHandler,
+      core.runtime,
+      dirs.data,
+      () => appShell.t(),
+      (id) => appShell.mainWindows().some((w) => w.webContents.id === id),
+      (id) => terminalOwners.hasRecentInput(id),
+    );
     registerComputerHandlers(
       registerHandler,
       core.runtime,
@@ -580,13 +663,18 @@ function start(dirs: DataDirs): void {
           'mermaid/dist/mermaid.min.js',
         )
       : path.join(diagramFolder, 'engine.js');
-    previews = new ProjectPreviews(core.runtime, diagramAssets(diagramFolder, diagramEngine));
+    previews = new ProjectPreviews(
+      core.runtime,
+      diagramAssets(diagramFolder, diagramEngine),
+      (req) => replyMediaResponse(req, core.runtime),
+    );
     previews.register(registerHandler, terminalOwners);
     registerProjectWatch(registerHandler, core.runtime);
     registerMarkdownImageHandlers(registerHandler, core.runtime, terminalOwners, () =>
       appShell.t(),
     );
-    registerSessionImageHandlers(registerHandler, dirs.data);
+    registerReplyMedia(registerHandler);
+    registerSessionImageHandlers(registerHandler, dirs.data, () => appShell.t());
     registerProjectFileHandlers(registerHandler, core.runtime, terminalOwners, (child) =>
       toolWindows?.fileOwner(child),
     );

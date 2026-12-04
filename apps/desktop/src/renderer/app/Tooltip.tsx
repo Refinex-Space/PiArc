@@ -24,6 +24,7 @@ const EDGE = 8;
 
 interface Tip {
   readonly text: string;
+  readonly title: string | undefined;
   readonly keys: string | undefined;
   readonly anchor: DOMRect;
   readonly side: 'above' | 'below' | 'end';
@@ -56,7 +57,9 @@ export function TooltipLayer() {
     let timer: number | undefined;
     let warmUntil = 0;
     let pointer: { x: number; y: number } | undefined;
+    let observer: MutationObserver | undefined;
     const hide = () => {
+      observer?.disconnect();
       view.clearTimeout(timer);
       if (current !== null) warmUntil = performance.now() + WARM_MS;
       current = null;
@@ -69,6 +72,7 @@ export function TooltipLayer() {
       const side = sided?.dataset.tooltipSide;
       setTip({
         text,
+        title: element.dataset.tooltipTitle,
         keys: element.dataset.tooltipKeys,
         anchor: element.getBoundingClientRect(),
         side: side === 'below' || side === 'end' ? side : 'above',
@@ -83,6 +87,15 @@ export function TooltipLayer() {
       const delay = immediate || performance.now() < warmUntil ? 0 : OPEN_DELAY_MS;
       timer = view.setTimeout(() => {
         show(element);
+        if (element.dataset.tooltipTitle) {
+          observer = new view.MutationObserver(() => {
+            show(element);
+          });
+          observer.observe(element, {
+            attributes: true,
+            attributeFilter: ['data-tooltip', 'data-tooltip-title'],
+          });
+        }
       }, delay);
     };
     const over = (event: PointerEvent) => {
@@ -145,6 +158,7 @@ export function TooltipLayer() {
     doc.documentElement.addEventListener('pointerleave', leave);
     view.addEventListener('blur', leave);
     return () => {
+      observer?.disconnect();
       view.clearTimeout(timer);
       doc.removeEventListener('pointerover', over, true);
       doc.removeEventListener('pointermove', move, true);
@@ -206,11 +220,13 @@ export function TooltipLayer() {
     <div
       ref={bubble}
       className="tooltip"
+      data-has-title={tip.title ? true : undefined}
       popover={tip.overlay ? 'manual' : undefined}
       aria-hidden="true"
       data-placed={place !== undefined}
       style={place === undefined ? undefined : { left: place.left, top: place.top }}
     >
+      {tip.title && <span className="tooltip-title">{tip.title}</span>}
       <span className="tooltip-text">{tip.text}</span>
       {tip.keys === undefined ? null : <Keycaps binding={tip.keys} platform={keyPlatform} />}
     </div>,

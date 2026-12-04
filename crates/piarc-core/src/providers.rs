@@ -619,6 +619,25 @@ impl Settings {
             .map(|s| s.provider.id.clone())
     }
 
+    /// API-key connections with a supported chat protocol. Media opt-in is stored separately.
+    pub(crate) fn media_connections(&self) -> impl Iterator<Item = (&str, &str, &str, bool)> {
+        self.providers.iter().filter_map(|stored| {
+            let p = &stored.provider;
+            let (base, protocol) = if p.kind == "builtin" && p.id == "openai" {
+                ("https://api.openai.com/v1", "openai-responses")
+            } else if p.custom() {
+                let api = p.api.as_deref()?;
+                if !matches!(api, "openai-completions" | "openai-responses") {
+                    return None;
+                }
+                (p.base_url.as_deref()?, api)
+            } else {
+                return None;
+            };
+            Some((p.id.as_str(), base, protocol, p.kind == "builtin"))
+        })
+    }
+
     /// Whether `id` is a configured provider.
     pub(crate) fn configured(&self, id: &str) -> bool {
         self.providers.iter().any(|s| s.provider.id == id)

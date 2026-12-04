@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
 import { useT } from '../app/app-context.js';
 import { CloseIcon } from '../shell/icons.js';
-import type { FileTabs as Tabs } from './file-tabs.js';
+import { fileTabLabel, imageTabOf, type FileTabs as Tabs } from './file-tabs.js';
 import type { FileMenuPoint } from './FileActionsMenu.js';
 export function FileTabStrip({
   tabs,
@@ -63,8 +63,9 @@ export function FileTabStrip({
       >
         <div ref={strip} className="files-tabs" role="tablist" aria-label={t('files.tabs')}>
           {tabs.paths.map((p, i) => {
-            const name = p.split('/').at(-1) ?? p,
-              duplicate = tabs.paths.some((q) => q !== p && q.endsWith('/' + name));
+            const name = fileTabLabel(p),
+              duplicate =
+                !imageTabOf(p) && tabs.paths.some((q) => q !== p && q.endsWith('/' + name));
             return (
               <div
                 key={p}
@@ -113,7 +114,7 @@ export function FileTabStrip({
                   type="button"
                   aria-selected={tabs.active === p}
                   tabIndex={tabs.active === p ? 0 : -1}
-                  title={p}
+                  title={imageTabOf(p)?.name ?? p}
                   onKeyDown={(e) => {
                     navigate(e, i, p);
                   }}
@@ -136,7 +137,7 @@ export function FileTabStrip({
             key={p}
             className="files-tab-close"
             type="button"
-            aria-label={t('files.closeFile', { name: p.split('/').at(-1) ?? p })}
+            aria-label={t('files.closeFile', { name: fileTabLabel(p) })}
             data-shown={tabs.active === p || hovered === p}
             onPointerEnter={() => {
               setHovered(p);

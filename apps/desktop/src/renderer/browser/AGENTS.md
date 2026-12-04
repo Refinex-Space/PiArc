@@ -7,7 +7,7 @@
 | 部分 | 位置 | 说明 |
 |---|---|---|
 | 面板 | `BrowserPanel.tsx`、`panels.tsx` | 注册为右侧工具 `preview`；组合标签条、导航行、提示条、视口、console、下载与菜单 |
-| 标签与导航 | `chrome.tsx`、`suggest.tsx` | 标签条（Space 分组、拖动排序）、地址栏（单层焦点环：输入框 `data-focus-proxy`，见 `docs/engineering/accessibility.md`）、建议列表、站点信息菜单 |
+| 标签与导航 | `chrome.tsx`、`suggest.tsx` | 标签条（Space 分组、拖动排序、工作台右键菜单，按右击标签执行；共享在主进程确认目标）、地址栏（单层焦点环：输入框 `data-focus-proxy`，见 `docs/engineering/accessibility.md`）、建议列表、站点信息菜单 |
 | 视口 | `Viewport.tsx`、`occlusion.ts` | 把占位元素的矩形报给主进程（原生视图跟随它）；浮层盖住时先经 `still` 取静止帧画在页面下面，再报 `occluded` 让主进程隐藏页面（隐藏时页面若有键盘焦点，主进程把焦点还给工作台）；拼贴之间的分隔条（`role="separator"`）不算遮挡 |
 | 提示条 | `bars.tsx`、`notices.tsx` | 权限、认证、证书、查找、设备工具栏、下载、智能体控制条（接管、交还、停止，脚本痕迹提示） |
 | 起始页 | `start.tsx`、`start-model.ts` | 最近访问、启动配置与本地服务、"打开 HTML 文件…"（B1.1.1、B4） |

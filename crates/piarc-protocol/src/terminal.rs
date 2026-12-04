@@ -273,3 +273,21 @@ mod tests {
         assert_eq!(range, TerminalTextRange::LastLines { count: 5 });
     }
 }
+
+/// One explicitly requested command snippet as of a single terminal read.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalCommandSnapshot {
+    /// Shell input.
+    pub command: String,
+    /// At most 16 KiB of formatted output.
+    pub output: String,
+    /// Directory at command execution.
+    pub directory: Option<String>,
+    /// Shell-reported status.
+    pub exit_code: Option<i32>,
+    /// The shell has not reported the end.
+    pub running: bool,
+    /// The output exceeded the snapshot budget.
+    pub truncated: bool,
+}

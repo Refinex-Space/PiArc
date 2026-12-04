@@ -20,6 +20,7 @@ export const ROW_KINDS = [
   'subagent',
   'webSearch',
   'browser',
+  'mediaGeneration',
   'todo',
   'plan',
   'question',

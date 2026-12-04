@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { IconButton } from '../app/IconButton.js';
+import { Keycaps } from '../app/Keycaps.js';
 import { effectiveBindings } from '../../shared/keybindings.js';
 import { useApp, useT } from '../app/app-context.js';
 import { requestTerminalFocus } from '../terminal/panel-state.js';
@@ -18,7 +19,8 @@ import {
   ChangesIcon,
   GitBranchIcon,
   FolderIcon,
-  MoreIcon,
+  PlusIcon,
+  RailIcon,
   GlobeIcon,
   LayoutListIcon,
   SideChatIcon,
@@ -30,7 +32,7 @@ import { MenuPopup, useMenu, type MenuItem } from './Menu.js';
 import {
   onPanelRequest,
   panelsFor,
-  togglePanel,
+  showPanel,
   usePanels,
   type PanelContext,
   type PanelSpec,
@@ -39,10 +41,14 @@ import { ToolTiles } from './ToolTiles.js';
 import './planned-panels.js';
 
 interface Presentation {
+  toolsOpen: boolean;
+  setToolsOpen: (open: boolean) => void;
+  toggleDetails: () => void;
   railOpen: boolean;
   setRailOpen: (open: boolean) => void;
   setCompact: (compact: boolean) => void;
   openIds: readonly string[];
+  reportVisible: (ids: ReadonlySet<string>) => void;
   closePanel: (id: string) => void;
   guardClose: (id: string, guard: (proceed: () => void) => void) => () => void;
 }
@@ -73,6 +79,16 @@ function restoreOpenIds(session: string | undefined): string[] {
   }
 }
 
+function restoredVisibility(session: string | undefined, ids: readonly string[]): boolean {
+  if (!session) return false;
+  try {
+    const saved = sessionStorage.getItem('piarc.tools.visible.' + session);
+    return saved === null ? ids.length > 0 : saved === 'true';
+  } catch {
+    return ids.length > 0;
+  }
+}
+
 interface PanelProps {
   readonly context: PanelContext;
   readonly children: ReactNode;
@@ -89,9 +105,14 @@ export function WorkbenchPanels(props: PanelProps & { readonly scope: string }) 
 function SessionPanels({ context, children }: PanelProps) {
   const registered = usePanels();
   const [ids, setIds] = useState(() => restoreOpenIds(context.sessionId));
+  const [toolsOpen, setToolsOpen] = useState(() => restoredVisibility(context.sessionId, ids));
   const open = useRef(ids);
   const owner = useRef(context.sessionId);
   const origins = useRef(new Map<string, WeakRef<HTMLElement>>());
+  const visibleIds = useRef<ReadonlySet<string>>(new Set());
+  const reportVisible = useCallback((ids: ReadonlySet<string>) => {
+    visibleIds.current = ids;
+  }, []);
   const [compact, setCompactMode] = useState(false);
   // The new-session view keeps its layout: the rail opens on request once a draft exists.
   const [wideRail, setWideRail] = useState(context.sessionId !== undefined);
@@ -101,6 +122,20 @@ function SessionPanels({ context, children }: PanelProps) {
     setOverlayRail(false);
   }, []);
   const setRailOpen = compact ? setOverlayRail : setWideRail;
+  const railOpen = compact ? overlayRail : wideRail;
+  const toggleDetails = () => {
+    if (context.toolsWaiting) return;
+    if (context.sessionId) setRailOpen(!railOpen);
+    else
+      void context
+        .prepare?.()
+        .then((session) => {
+          if (session) setRailOpen(true);
+        })
+        .catch((error: unknown) => {
+          console.error('[tools] cannot prepare session details', error);
+        });
+  };
   const update = (next: string[]) => {
     open.current = next;
     setIds(next);
@@ -115,13 +150,25 @@ function SessionPanels({ context, children }: PanelProps) {
   const closePanel = useCallback((id: string) => {
     const proceed = () => {
       if (!open.current.includes(id)) return;
+      const closingTab = document.getElementById('workspace-tab-' + id);
+      const neighbors = Array.from(
+        closingTab?.parentElement?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [],
+      );
+      const index = neighbors.findIndex((tab) => tab === closingTab);
+      const nextId = (neighbors[index + 1] ?? neighbors[index - 1])?.id;
       update(open.current.filter((p) => p !== id));
+      if (!open.current.length) setToolsOpen(false);
       const source = origins.current.get(id)?.deref();
       origins.current.delete(id);
       requestAnimationFrame(() => {
-        const button = document.querySelector<HTMLElement>('[data-testid="tool-' + id + '"]');
-        const fallback = button ?? document.querySelector<HTMLElement>('[data-testid="tool-more"]');
-        const target = source?.isConnected && source.getClientRects().length ? source : fallback;
+        const adjacent =
+          (nextId ? document.getElementById(nextId) : null) ??
+          document.querySelector<HTMLElement>(
+            '.tool-tile-slot:not([hidden]) .workspace-tabs [aria-selected="true"]',
+          );
+        const fallback = document.querySelector<HTMLElement>('[data-testid="tool-panel"]');
+        const target =
+          adjacent ?? (source?.isConnected && source.getClientRects().length ? source : fallback);
         (target ?? document.querySelector<HTMLElement>('.composer-editor'))?.focus();
       });
     };
@@ -145,10 +192,11 @@ function SessionPanels({ context, children }: PanelProps) {
         sessionStorage.setItem(storageKey(context.sessionId), JSON.stringify(persistent));
       else sessionStorage.removeItem(storageKey(context.sessionId));
       sessionStorage.removeItem('piarc.terminal.open');
+      sessionStorage.setItem('piarc.tools.visible.' + context.sessionId, String(toolsOpen));
     } catch {
       // Storage is a convenience; the window still owns its open tools.
     }
-  }, [context.sessionId, ids]);
+  }, [context.sessionId, ids, toolsOpen]);
   useLayoutEffect(
     () =>
       onPanelRequest((request) => {
@@ -160,13 +208,13 @@ function SessionPanels({ context, children }: PanelProps) {
           return;
         }
         const already = open.current.includes(spec.id);
-        if (request.action === 'toggle' && already) {
+        if (request.action === 'toggle' && already && visibleIds.current.has(spec.id)) {
           closePanel(spec.id);
           return;
         }
+        setToolsOpen(true);
         if (request.opener) origins.current.set(spec.id, request.opener);
-        if (spec.id === 'terminal')
-          requestTerminalFocus(context.sessionId, request.action === 'toggle' && !already);
+        if (spec.id === 'terminal') requestTerminalFocus(context.sessionId, !already);
         if (!already) update([...open.current, spec.id]);
       }),
     [context.sessionId, registered, closePanel, setRailOpen],
@@ -174,6 +222,10 @@ function SessionPanels({ context, children }: PanelProps) {
   return (
     <PresentationContext.Provider
       value={{
+        toolsOpen,
+        setToolsOpen,
+        reportVisible,
+        toggleDetails,
         railOpen: compact ? overlayRail : wideRail,
         setRailOpen,
         setCompact,
@@ -208,7 +260,8 @@ function PreparingTool() {
 
 export function SessionTileWorkspace({ context, children }: PanelProps) {
   const t = useT();
-  const { openIds, closePanel, setCompact } = usePanelPresentation();
+  const { openIds, closePanel, setCompact, toolsOpen, setToolsOpen, reportVisible } =
+    usePanelPresentation();
   const all = usePanels();
   const specs = panelsFor(all, 'tool', context);
   const preparing = preparingTools(context, all);
@@ -240,6 +293,12 @@ export function SessionTileWorkspace({ context, children }: PanelProps) {
     <ToolTiles
       sessionId={context.sessionId}
       openIds={visible}
+      panelOpen={toolsOpen || preparing.length > 0}
+      reportVisible={reportVisible}
+      chooser={(inMenu) => <ToolChoices context={context} inMenu={inMenu} />}
+      onHide={() => {
+        setToolsOpen(false);
+      }}
       titleOf={(id) => t(titleOf(id) ?? 'tiles.chat')}
       onClose={(id) => {
         if (preparing.includes(id)) context.cancelTool?.(id);
@@ -273,109 +332,111 @@ export function SessionTileWorkspace({ context, children }: PanelProps) {
 
 export function SessionTools({ context }: { context: PanelContext }) {
   const t = useT();
-  const menu = useMenu();
-  const { railOpen, setRailOpen, openIds } = usePanelPresentation();
-  const { preferences } = useApp();
-  // B4.4: a local service started, or a server failed, while the preview was not shown.
-  const previewDot = usePreviewDot(context.sessionId);
-  const { openTool, prepare, toolsWaiting } = context;
-  const preparing = preparingTools(context, usePanels());
-  // The new-session view shows its tools before the first message (ADR-0099): they open a
-  // draft session, or wait for the message in a worktree.
-  if (!context.sessionId && !openTool && !toolsWaiting) return null;
-  const waitingHint = toolsWaiting ? t('tools.worktreeWaits') : undefined;
-  const toggle = (id: string) => {
-    if (toolsWaiting) return;
-    if (context.sessionId) togglePanel(id);
-    else if (preparing.includes(id)) context.cancelTool?.(id);
-    else openTool?.(id);
-  };
-  const shown = (id: string) => openIds.includes(id) || preparing.includes(id);
-  const bindings = effectiveBindings(preferences.keybindings);
-  const controls = [
-    ['terminal', 'panel.terminal', <TerminalIcon />, bindings['terminal.toggle']],
-    ['changes', 'panel.changes', <GitBranchIcon />, bindings['changes.toggle']],
-    ['preview', 'tiles.preview', <GlobeIcon />, bindings['preview.toggle']],
-    ['files', 'tiles.files', <FolderIcon />, bindings['files.toggle']],
-  ] as const;
-  const names = [
-    ['side-chat', 'sideChat.title', <SideChatIcon />],
-    ['background-tasks', 'panel.backgroundTasks', <TasksIcon />],
-    ...(context.plan ? [['plan', 'panel.plan', <ChangesIcon />] as const] : []),
-  ] as const;
-  const items: MenuItem[] = names.map(([id, label, icon]) => ({
-    id,
-    testId: 'tool-' + id,
-    label: t(label),
-    icon,
-    selected: shown(id),
-    run: () => {
-      toggle(id);
-    },
-  }));
+  const { toolsOpen, setToolsOpen, railOpen, toggleDetails } = usePanelPresentation();
+  const marked = usePreviewDot(context.sessionId);
+  if (!context.sessionId && !context.openTool && !context.toolsWaiting) return null;
   return (
     <div className="session-tools" role="group" aria-label={t('panels.tools')}>
       <IconButton
-        label={t('panels.rail')}
+        label={t('tiles.details')}
         data-testid="tool-rail"
         aria-pressed={railOpen}
         aria-controls={railOpen ? 'session-rail' : undefined}
-        {...(waitingHint ? { 'aria-disabled': true, 'data-tooltip': waitingHint } : {})}
-        onClick={() => {
-          if (toolsWaiting) return;
-          if (context.sessionId) {
-            setRailOpen(!railOpen);
-            return;
-          }
-          prepare?.().then(
-            (id) => {
-              if (id !== undefined) setRailOpen(true);
-            },
-            (error: unknown) => {
-              console.error('[tools] cannot open a draft session for the rail', error);
-            },
-          );
-        }}
+        aria-disabled={context.toolsWaiting}
+        data-tooltip={context.toolsWaiting ? t('tools.worktreeWaits') : t('tiles.details')}
+        onClick={toggleDetails}
       >
         <LayoutListIcon />
       </IconButton>
-      {controls.map(([id, label, icon, keys]) => (
-        <IconButton
-          key={id}
-          label={t(label)}
-          {...(keys === '' ? {} : { keys })}
-          data-testid={'tool-' + id}
-          aria-pressed={shown(id)}
-          {...(preparing.includes(id) ? { 'aria-busy': true } : {})}
-          {...(id === 'preview' && previewDot ? { 'data-attention': true } : {})}
-          {...(waitingHint ? { 'aria-disabled': true, 'data-tooltip': waitingHint } : {})}
-          onClick={() => {
-            toggle(id);
-          }}
-        >
-          {icon}
-          {id === 'preview' && previewDot && (
-            <span className="tool-dot" data-testid="tool-preview-dot" aria-hidden="true" />
-          )}
-        </IconButton>
-      ))}
       <IconButton
-        data-testid="tool-more"
-        label={t('nav.more')}
-        aria-haspopup="menu"
-        aria-expanded={menu.open !== null}
-        {...(waitingHint ? { 'aria-disabled': true, 'data-tooltip': waitingHint } : {})}
-        onClick={(e) => {
-          if (toolsWaiting) return;
-          const b = e.currentTarget.getBoundingClientRect();
-          menu.openAt(b.left, b.bottom + 4);
+        label={t('tiles.panel')}
+        data-testid="tool-panel"
+        aria-expanded={toolsOpen}
+        aria-controls="session-tool-workspace"
+        data-attention={marked || undefined}
+        onClick={() => {
+          setToolsOpen(!toolsOpen);
         }}
       >
-        <MoreIcon />
+        <RailIcon />
+        {marked && <span className="tool-dot" data-testid="tool-preview-dot" aria-hidden="true" />}
       </IconButton>
-      {menu.open && (
-        <MenuPopup at={menu.open} items={items} label={t('panels.tools')} onClose={menu.close} />
-      )}
+    </div>
+  );
+}
+
+function ToolChoices({ context, inMenu }: { context: PanelContext; inMenu: boolean }) {
+  const t = useT();
+  const menu = useMenu();
+  const { openIds } = usePanelPresentation();
+  const { preferences, keyPlatform } = useApp();
+  const bindings = effectiveBindings(preferences.keybindings);
+  const items: MenuItem[] = [];
+  const choices = [
+    ['files', 'tiles.files', <FolderIcon />, bindings['files.toggle']],
+    ['changes', 'panel.changes', <GitBranchIcon />, bindings['changes.toggle']],
+    ['preview', 'tiles.preview', <GlobeIcon />, bindings['preview.toggle']],
+    ['terminal', 'panel.terminal', <TerminalIcon />, bindings['terminal.toggle']],
+    ['side-chat', 'sideChat.title', <SideChatIcon />, bindings['session.sideChat']],
+    ['background-tasks', 'panel.backgroundTasks', <TasksIcon />, ''],
+    ...(context.plan ? [['plan', 'panel.plan', <ChangesIcon />, ''] as const] : []),
+  ] as const;
+  for (const [id, label, icon, keys] of choices) {
+    items.push({
+      id,
+      label: t(label),
+      icon,
+      testId: 'tool-' + id,
+      selected: openIds.includes(id),
+      disabled: context.toolsWaiting === true,
+      ...(context.toolsWaiting ? { tooltip: t('tools.worktreeWaits') } : {}),
+      ...(keys
+        ? { shortcut: <Keycaps binding={keys} platform={keyPlatform} variant="shortcut" /> }
+        : {}),
+      run: () => {
+        if (context.toolsWaiting) return;
+        if (context.sessionId) showPanel(id);
+        else context.openTool?.(id);
+      },
+    });
+  }
+  if (inMenu)
+    return (
+      <>
+        <IconButton
+          data-testid="tool-add"
+          size="xs"
+          label={t('tiles.add')}
+          aria-haspopup="menu"
+          aria-expanded={!!menu.open}
+          onClick={(event) => {
+            menu.openBelowEnd(event.currentTarget);
+          }}
+        >
+          <PlusIcon />
+        </IconButton>
+        {menu.open && (
+          <MenuPopup at={menu.open} items={items} label={t('panels.tools')} onClose={menu.close} />
+        )}
+      </>
+    );
+  return (
+    <div className="tool-choices" aria-label={t('panels.tools')} role="group">
+      {items.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          data-testid={item.testId}
+          aria-pressed={item.selected}
+          aria-disabled={item.disabled}
+          data-tooltip={item.tooltip}
+          onClick={item.run}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+          {item.shortcut}
+        </button>
+      ))}
     </div>
   );
 }

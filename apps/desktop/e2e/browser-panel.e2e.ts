@@ -1,3 +1,4 @@
+import { chooseTool } from './session-tools.js';
 // The preview panel's B1 leftovers (design addendum B1.3.1, B1.3.9, B1.4.3, B1.6.1): a refused
 // local server is retried until it starts, the zoom of a site follows its tabs, the console
 // drawer lists, filters, clears and adds messages to the conversation, and a workspace page
@@ -59,7 +60,7 @@ async function observe(app: ElectronApplication, sessionId: string): Promise<Bro
 }
 
 async function openPreview(page: Page): Promise<void> {
-  await page.getByTestId('tool-preview').click();
+  await chooseTool(page, 'preview');
   await expect(page.getByTestId('tile-preview')).toBeVisible();
 }
 

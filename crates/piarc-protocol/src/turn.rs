@@ -62,7 +62,11 @@ pub enum TurnStatus {
 pub enum TurnErrorKind {
     /// The provider refused the credentials, or none are configured.
     Auth,
-    /// The provider's rate limit, still hit after the automatic retries; or a usage quota.
+    /// The account or this provider connection has exhausted its allowance.
+    Quota,
+    /// A persistent goal lost its execution or budget permit.
+    GoalStopped,
+    /// The provider temporarily limited request throughput.
     RateLimit,
     /// The provider was overloaded or failed on its side, after the automatic retries.
     Provider,
@@ -207,6 +211,9 @@ pub enum Item {
         server: String,
         /// The tool's name on the server.
         server_tool: String,
+        /// Session-owned, validated passive media from the authorized MCP result.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        media: Vec<crate::media::McpMediaRef>,
         /// The text the tool returned, in `item/completed`.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         output: Option<String>,
@@ -326,6 +333,9 @@ pub enum Item {
         tool: String,
         /// The arguments the tool was called with.
         arguments: Map<String, Value>,
+        /// Committed checklist from a successful TodoWrite result.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        todos: Option<Vec<crate::harness::TodoItem>>,
         /// The reviewer model decided the call in Auto mode (T46).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         review: Option<crate::policy::ToolReview>,

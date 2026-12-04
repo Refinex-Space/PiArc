@@ -1,10 +1,11 @@
 // The pieces the rail card and the settings page share (T41): a cost (estimate, unknown, or
 // partial), the token breakdown, and labels for subagents and auxiliary calls.
-import type { UsageTokens } from '@piarc/protocol';
+import type { ModelUsage, UsageTokens } from '@piarc/protocol';
 
 import type { MessageId } from '../../shared/i18n/index.js';
 import { useApp } from '../app/app-context.js';
-import { formatCost } from './usage.js';
+import { formatCost, totalTokens } from './usage.js';
+import { Breakdown } from './Breakdown.js';
 
 type Translate = (id: MessageId, values?: Record<string, string | number>) => string;
 
@@ -14,6 +15,7 @@ const PURPOSES: Readonly<Record<string, MessageId>> = {
   hookPrompt: 'usage.purpose.hookPrompt',
   autoReview: 'usage.purpose.autoReview',
   commitMessage: 'usage.purpose.commitMessage',
+  promptPrediction: 'usage.purpose.promptPrediction',
   sessionTitle: 'usage.purpose.sessionTitle',
   prDescription: 'usage.purpose.prDescription',
   review: 'usage.purpose.review',
@@ -61,24 +63,68 @@ export function Cost({
   );
 }
 
-/** Input, output, cache reads and writes (and reasoning when reported). */
+const RATES = ['input', 'output', 'cacheRead', 'cacheWrite'] as const;
+const RATE_COLORS = { input: 'indigo', output: 'violet', cacheRead: 'mint', cacheWrite: 'amber' };
+const MODEL_COLORS = [
+  'violet',
+  'indigo',
+  'amber',
+  'mint',
+  'rose',
+  'green',
+  'red',
+  'slate',
+] as const;
+
+/** Reasoning is a reported subset of output, so it shares the output segment. */
 export function TokenList({ tokens }: { readonly tokens: UsageTokens }) {
   const { t, format } = useApp();
-  const rows: [MessageId, number][] = [
-    ['usage.tokens.input', tokens.input],
-    ['usage.tokens.output', tokens.output],
-    ['usage.tokens.cacheRead', tokens.cacheRead],
-    ['usage.tokens.cacheWrite', tokens.cacheWrite],
-  ];
-  if (tokens.reasoning > 0) rows.push(['usage.tokens.reasoning', tokens.reasoning]);
+  const rows = RATES.map((rate) => ({
+    id: rate,
+    label: t(`usage.tokens.${rate}`),
+    color: `var(--piarc-chart-${RATE_COLORS[rate]})`,
+    amount: tokens[rate],
+    value: format.number(tokens[rate]),
+    ...(rate === 'output' && tokens.reasoning > 0
+      ? { note: t('usage.includesReasoning', { count: tokens.reasoning }) }
+      : {}),
+  }));
   return (
-    <dl className="usage-tokens" data-testid="usage-tokens">
-      {rows.map(([label, value]) => (
-        <div key={label} className="usage-token" data-rate={label}>
-          <dt>{t(label)}</dt>
-          <dd>{format.number(value)}</dd>
-        </div>
-      ))}
-    </dl>
+    <Breakdown
+      rows={rows}
+      total={totalTokens(tokens)}
+      label={t('usage.breakdown')}
+      testId="usage-tokens"
+    />
+  );
+}
+
+/** Core prices each request before aggregating. Keep unpriced models in the legend. */
+export function ModelCosts({
+  models,
+  cost,
+  detailed = false,
+}: {
+  readonly models: readonly ModelUsage[];
+  readonly cost: number | null | undefined;
+  readonly detailed?: boolean;
+}) {
+  const { t } = useApp();
+  const rows = models.map((model, index) => ({
+    id: `${model.provider}/${model.model}`,
+    label: model.model,
+    tooltip: `${model.provider}/${model.model}`,
+    color: `var(--piarc-chart-${MODEL_COLORS[index % MODEL_COLORS.length] ?? MODEL_COLORS[0]})`,
+    amount: model.cost ?? null,
+    value: <Cost cost={model.cost} bare />,
+    ...(detailed ? { note: t('usage.tokenCount', { count: totalTokens(model.tokens) }) } : {}),
+  }));
+  return (
+    <Breakdown
+      rows={rows}
+      total={cost ?? 0}
+      label={t('usage.costByModel')}
+      testId="usage-card-models"
+    />
   );
 }

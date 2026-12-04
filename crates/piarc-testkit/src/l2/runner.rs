@@ -426,6 +426,34 @@ impl Driver<'_> {
                 self.compact_session(session.as_deref(), instructions.clone())
                     .await
             }
+            Action::Predict {
+                session,
+                turn,
+                answer,
+            } => {
+                let turn = self
+                    .turns
+                    .get(turn)
+                    .ok_or_else(|| "no such prediction turn".to_owned())?
+                    .clone();
+                let value = self
+                    .op(
+                        session.as_deref(),
+                        Op::Prediction {
+                            turn,
+                            request: "scenario-prediction".into(),
+                            cancel: false,
+                        },
+                    )
+                    .await?;
+                if value["text"].as_str() != Some(answer) {
+                    return Err(format!(
+                        "unexpected prediction outcome: {}",
+                        value["outcome"]
+                    ));
+                }
+                Ok(())
+            }
             Action::SideChat {
                 session,
                 panel,

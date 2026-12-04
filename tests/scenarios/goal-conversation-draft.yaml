@@ -1,0 +1,42 @@
+id: goal-conversation-draft
+description: Natural-language goal management writes an inactive session contract. Subsequent inspection returns the same Core revision without autonomous dispatch.
+capabilities: [CAP-GOAL-001]
+workspace:
+  trusted: true
+  files: { notes.txt: 'unchanged' }
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - id: goal-draft
+            name: GoalManage
+            input:
+              {
+                action: draft,
+                contract:
+                  {
+                    objective: 'Review the release notes',
+                    constraints: 'Do not publish',
+                    criteria: [{ id: review, text: 'User approves the notes', method: human }],
+                    budget: { turns: 12, tokens: 40000, minutes: 45 },
+                  },
+              }
+      - tool_calls: [{ id: goal-state, name: GoalGet, input: {} }]
+      - text: The draft is ready for your review.
+actions:
+  - prompt: { text: 'Create a persistent goal to review the release notes.', turn: proposal }
+  - wait: { turn: proposal, method: turn/completed }
+expect:
+  files: { notes.txt: 'unchanged' }
+  requests:
+    - index: 0
+      tools_include: [GoalManage, GoalGet, GoalReport]
+    - index: 1
+      tool_results: [{ id: goal-draft, is_error: false, contains: requiresConfirmation }]
+    - index: 2
+      tool_results:
+        [
+          { id: goal-draft, is_error: false, contains: requiresConfirmation },
+          { id: goal-state, is_error: false, contains: 'Do not publish' },
+        ]

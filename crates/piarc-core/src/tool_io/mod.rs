@@ -47,6 +47,7 @@ mod memory;
 mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
+pub(crate) mod media;
 pub(crate) mod policy;
 pub(crate) mod preparation;
 mod recovery;
@@ -237,6 +238,8 @@ struct SessionIo {
     sandbox: sandbox::SessionState,
     /// The running (or last) turn: writes without a `turnId` go to its checkpoint (T28).
     turn: Mutex<Option<String>>,
+    /// Provider of the active Pi turn, before the session index is refreshed.
+    chat_provider: Mutex<Option<String>>,
     /// Set for a subagent's session (T31): its main session and how it was started.
     subagent: Option<subagents::Link>,
     /// The directories of the skills the session sees (T37): read-only for its file tools.
@@ -282,6 +285,10 @@ pub struct SandboxSettings {
 /// Answers `fs/*` and `exec/*` for the registered sessions. Cheap to clone.
 #[derive(Clone)]
 pub struct ToolIo {
+    media_test_client: Arc<std::sync::OnceLock<Result<Arc<piarc_web::Fetcher>, ErrorObject>>>,
+    media_imports: Arc<Mutex<HashMap<String, media::import::Stage>>>,
+    media_wake: Arc<tokio::sync::Notify>,
+    media_config_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) computer: Arc<crate::computer::Desktop>,
     verification_binaries: verification::node::BinaryCache,
     preparations: Arc<Mutex<HashMap<String, preparation::Live>>>,
@@ -339,6 +346,10 @@ impl ToolIo {
             notices.clone(),
         );
         Self {
+            media_test_client: Arc::default(),
+            media_imports: Arc::default(),
+            media_wake: Arc::default(),
+            media_config_lock: Arc::default(),
             verification_binaries: Default::default(),
             preparations: Arc::default(),
             sessions: Arc::default(),
@@ -423,6 +434,8 @@ impl ToolIo {
                     | "mcp/cancelElicitation"
                     | "context/settings"
                     | "web/fetch"
+                    | "media/import"
+                    | "media/run"
                     | "computer/run"
                     | "browser/run"
                     | "web/search"
@@ -640,6 +653,7 @@ impl ToolIo {
                 shell_cwd,
                 sandbox,
                 turn: Mutex::default(),
+                chat_provider: Mutex::default(),
                 skill_dirs: Mutex::default(),
                 fork_skills: Mutex::default(),
                 subagent,
@@ -685,6 +699,43 @@ impl ToolIo {
             self.config.home.as_deref(),
             &self.config.managed,
         )
+    }
+
+    pub(crate) fn prediction_prices(&self) -> crate::error::Result<Option<serde_json::Value>> {
+        Ok(crate::client_settings::read(&self.config.data_dir)?
+            .get("modelPrices")
+            .cloned())
+    }
+
+    pub(crate) fn prediction_route(
+        &self,
+        id: &str,
+    ) -> crate::error::Result<Option<piarc_protocol::session::PredictionRoute>> {
+        let user = crate::client_settings::read(&self.config.data_dir)?;
+        let policy = self.config.managed.snapshot();
+        let managed = &policy.managed.value;
+        if managed
+            .get("promptPredictions")
+            .is_some_and(|v| v.as_bool() != Some(true))
+            || user
+                .get("promptPredictions")
+                .is_some_and(|v| v.as_bool() != Some(true))
+            || !self.allows_prediction(id)
+        {
+            return Ok(None);
+        }
+        use piarc_protocol::session::PredictionRoute;
+        let route = match managed
+            .get("promptPredictionModel")
+            .or_else(|| user.get("promptPredictionModel"))
+            .and_then(serde_json::Value::as_str)
+        {
+            None | Some("auto") => PredictionRoute::Auto,
+            Some("session") => PredictionRoute::Session,
+            Some("auxiliary") => PredictionRoute::Auxiliary,
+            _ => return Ok(None),
+        };
+        Ok(Some(route))
     }
 
     /// Core's managed settings (T47).
@@ -899,6 +950,8 @@ impl ToolIo {
             "mcp/elicit" => return self.elicit(parse(method, params)?, peer).await,
             "ui/ask" => return self.ask(parse(method, params)?, peer).await,
             "web/fetch" => return self.web_fetch(parse(method, params)?, peer).await,
+            "media/import" => return self.import_media(parse(method, params)?, peer).await,
+            "media/run" => return self.media_run(parse(method, params)?, peer).await,
             "computer/run" => return self.computer_run(Value::Object(params), peer, None).await,
             "browser/run" => return self.browser_run(parse(method, params)?, peer).await,
             "web/search" => return self.web_search(parse(method, params)?, peer).await,

@@ -82,12 +82,13 @@ export async function startSession(options: {
   readonly effort?: EffortLevel;
   readonly mode?: PermissionMode;
   readonly clientId: string;
+  readonly openGoal?: (id: string) => void;
   readonly bindEnvironment?: (id: string) => Promise<boolean>;
   readonly watch: (sessionId: string) => () => void;
   readonly onStep: (step: StartStep) => void;
 }): Promise<string> {
   const { api, store, workspace, text, clientId } = options;
-  options.onStep({ kind: 'echo', clientId, text });
+  if (!options.openGoal) options.onStep({ kind: 'echo', clientId, text });
   const existing = options.sessionId;
   const created =
     existing === undefined
@@ -122,11 +123,12 @@ export async function startSession(options: {
   }
   const transcript = store.transcript(sessionId);
   const draft = options.draft ?? { text, mentions: [], pending: [], stored: [] };
-  transcript.addOptimistic(clientId, {
-    text,
-    mentions: draft.mentions,
-    attachments: chipsOf(draft),
-  });
+  if (!options.openGoal)
+    transcript.addOptimistic(clientId, {
+      text,
+      mentions: draft.mentions,
+      attachments: chipsOf(draft),
+    });
   const unwatch = options.watch(sessionId);
   options.onStep({
     kind: 'created',
@@ -139,6 +141,10 @@ export async function startSession(options: {
       await api.setSessionModel(sessionId, options.model.provider, options.model.id);
     }
     if (options.effort !== undefined) await api.setSessionEffort(sessionId, options.effort);
+    if (options.openGoal) {
+      options.openGoal(sessionId);
+      return sessionId;
+    }
     const input = await prepareOutgoing(api, sessionId, clientId, draft);
     const turnId = field(await api.prompt(sessionId, input), 'turnId');
     if (turnId !== undefined) {

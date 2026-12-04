@@ -21,6 +21,7 @@ import type { Preferences } from '../shared/preferences.js';
 import {
   isPasteOutcome,
   terminalInfoOf,
+  terminalCommandOf,
   terminalLinkOf,
   terminalMatchesOf,
   terminalOpenedOf,
@@ -312,6 +313,12 @@ const api: PiarcApi = {
   terminalClearSelection: async (id) => {
     await ipcRenderer.invoke(IPC_CHANNELS.terminalClearSelection, id);
   },
+  terminalCommandSnapshot: (id, session, seq) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.terminalCommandSnapshot, id, session, seq)
+      .then((value: unknown) =>
+        expectShape(value, terminalCommandOf, 'a terminal command snapshot'),
+      ),
   terminalSelectionText: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.terminalSelectionText, id).then(expectString),
   terminalLinkAt: (id, col, row) =>
@@ -403,6 +410,10 @@ const api: PiarcApi = {
       .then((value: unknown) => expectString(value)),
   abort: (id) =>
     ipcRenderer.invoke(IPC_CHANNELS.sessionAbort, id).then((value: unknown) => expectString(value)),
+  promptPrediction: (id, turn, request, cancel) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.promptPrediction, id, turn, request, cancel)
+      .then((value: unknown) => expectString(value)),
   askSideChat: (session, panel, question) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.sideChatAsk, session, panel, question)
@@ -509,6 +520,14 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.markdownImage, id, document, request)
       .then((s: unknown) => expectString(s)),
+  sessionAttachmentAction: (id, grant, action, name) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.sessionAttachmentAction, id, grant, action, name)
+      .then((s: unknown) => expectString(s)),
+  replyMediaPreview: (id, source, kind, release) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.replyMediaPreview, id, source, kind, release)
+      .then((s: unknown) => expectString(s)),
   sessionImage: (id, blob, release) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.sessionImage, id, blob, ...(release === undefined ? [] : [release]))
@@ -574,6 +593,8 @@ const api: PiarcApi = {
   detectProxy: () =>
     ipcRenderer.invoke(IPC_CHANNELS.proxyDetect).then((v: unknown) => expectStringOrNull(v)),
   // Passed as given: the main process checks the request (a malformed one is its TypeError).
+  saveTableCsv: (rows) =>
+    ipcRenderer.invoke(IPC_CHANNELS.tableSaveCsv, rows).then((v: unknown) => expectBoolean(v)),
   saveImage: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.imageSave, request).then((v: unknown) => expectBoolean(v)),
   providerSettings: () =>
@@ -765,6 +786,8 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.marketInstall, input)
       .then((value: unknown) => expectString(value)),
+  mediaAdmin: (request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.mediaAdmin, request).then((v: unknown) => expectString(v)),
   computerAdmin: (request) =>
     ipcRenderer.invoke(IPC_CHANNELS.computerAdmin, request).then((v: unknown) => expectString(v)),
   updateStatus: () =>
@@ -788,6 +811,12 @@ const api: PiarcApi = {
   setOutputStyle: async (workspace, name) => {
     await ipcRenderer.invoke(IPC_CHANNELS.outputStyleSet, workspace, name);
   },
+  goalRequest: (sessionId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.goalRequest, sessionId, request) as Promise<string>,
+  automationRequest: (request) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.automationRequest, request)
+      .then((value: unknown) => expectString(value)),
   usageReport: (workspace) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.usageReport, workspace)

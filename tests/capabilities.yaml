@@ -12,6 +12,30 @@
 #   L2. Every FR id of chapter 4 appears in a capability's refs or here.
 version: 1
 capabilities:
+  - id: CAP-GOAL-001
+    title: '会话目标草稿由 Core 持久保存，对话工具只能提出意图，待用户确认'
+    milestone: M3
+    refs: [FR-TL-09, ARCH-6.11]
+    task: Goals
+    status: active
+  - id: CAP-AUTOMATION-001
+    title: '通过宿主工具生成定时任务提议、读取真实定义并等待用户确认'
+    milestone: M3
+    refs: [FR-TL-08, ARCH-6.11]
+    task: Automations
+    status: active
+  - id: CAP-MEDIA-ARTIFACT-001
+    title: '经授权的 MCP 图片与嵌入视频导入会话'
+    milestone: M3
+    refs: [FR-EX-03, ARCH-6.8]
+    task: NativeMedia
+    status: active
+  - id: CAP-MEDIA-ROUTING-001
+    title: '原生媒体工具按独立账户与权限提供'
+    milestone: M3
+    refs: [FR-MD-07, ARCH-6.8]
+    task: NativeMedia
+    status: active
   # Workspaces, trust and sessions
   - id: CAP-TRUST-PROJECT-001
     title: '未信任的工作区不加载项目级可执行配置（Pi 扩展等）；信任后加载'
@@ -158,6 +182,13 @@ capabilities:
     milestone: M5
     refs: [FR-CH-08]
     task: T49
+    status: active
+
+  - id: CAP-CHAT-PREDICTION-001
+    title: '智能提示词预测在完成回合后生成一条独立的可编辑草稿候选'
+    milestone: M5
+    refs: [FR-CH-09, ARCH-8.2]
+    task: PromptPredictions
     status: active
 
   # Models and providers

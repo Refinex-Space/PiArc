@@ -52,6 +52,41 @@ pub struct CreateSessionOptions {
 
 #[napi]
 impl CoreRuntime {
+    /// A desktop goal query or user-authorized change on an open session.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn goal_request<'env>(
+        &self,
+        env: &'env Env,
+        session: String,
+        request: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.goalRequest", |core, done| {
+            if request.len() > 65536 {
+                return Err(piarc_core::Error::InvalidArgument {
+                    field: "goal",
+                    reason: "requestTooLarge".into(),
+                });
+            }
+            let value =
+                serde_json::from_str(&request).map_err(|_| piarc_core::Error::InvalidArgument {
+                    field: "goal",
+                    reason: "invalidJson".into(),
+                })?;
+            core.session_op(session, Op::Goal(value), done)
+        })
+    }
+    /// A bounded local automation command. Results are JSON from Core.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn automation_request<'env>(
+        &self,
+        env: &'env Env,
+        request: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.automationRequest", |core, done| {
+            core.automation_request(request, done)
+        })
+    }
+
     /// Opens a workspace (an absolute directory): starts its Agent Host at once and resolves
     /// when it is ready, with the workspace as `core/workspaces` lists it (JSON).
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
@@ -649,6 +684,28 @@ impl CoreRuntime {
         self.op(env, "CoreRuntime.compact", id, Op::Compact(instructions))
     }
 
+    /// Request or cancel an ephemeral next-message prediction.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn prompt_prediction<'env>(
+        &self,
+        env: &'env Env,
+        id: String,
+        turn: String,
+        request: String,
+        cancel: bool,
+    ) -> napi::Result<Object<'env>> {
+        self.op(
+            env,
+            "CoreRuntime.promptPrediction",
+            id,
+            Op::Prediction {
+                turn,
+                request,
+                cancel,
+            },
+        )
+    }
+
     /// Asks a question in a panel's in-memory session. Resolves with `{text, stopped}`.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
     pub fn ask_side_chat<'env>(
@@ -807,6 +864,25 @@ impl CoreRuntime {
         let bytes = data.to_vec();
         self.queue(env, "CoreRuntime.storeAttachment", |core, done| {
             core.store_attachment(id, name, mime_type, bytes, done)
+        })
+    }
+
+    /// Reads passive public media for a transcript's short-lived preview address.
+    #[napi(
+        ts_return_type = "Promise<string>",
+        ts_args_type = "id: string, url: string, kind: string, range?: string | null",
+        catch_unwind
+    )]
+    pub fn reply_media<'env>(
+        &self,
+        env: &'env Env,
+        id: String,
+        url: String,
+        kind: String,
+        range: Option<String>,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.replyMedia", |core, done| {
+            core.reply_media(id, url, kind, range, done)
         })
     }
 

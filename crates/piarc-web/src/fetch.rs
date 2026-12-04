@@ -5,6 +5,8 @@
 //! [`Fetcher::call`] sends one request of another kind (`http` hooks, search services) through
 //! the same connection code: to an address the user configured it skips the address check
 //! ([`Reach::Configured`]), and it never follows a redirect.
+pub mod media;
+
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -93,6 +95,8 @@ pub enum Reach {
     Public,
     /// Any address: one the user configured (an `http` hook, a search service's endpoint).
     Configured,
+    /// An explicitly configured local service, including every resolved address.
+    Loopback,
 }
 
 /// A request method of [`Fetcher::call`].
@@ -100,6 +104,7 @@ pub enum Reach {
 pub enum Method {
     Get,
     Post,
+    Delete,
 }
 
 /// One request of [`Fetcher::call`].
@@ -140,6 +145,7 @@ const PAGE_HEADERS: &[(&str, &str)] = &[(
 
 /// Fetches with fixed limits, allowlist, resolver and TLS configuration.
 pub struct Fetcher {
+    loopback_only: bool,
     limits: FetchLimits,
     connector: Connector,
 }
@@ -147,6 +153,7 @@ pub struct Fetcher {
 struct Response {
     status: StatusCode,
     location: Option<String>,
+    content_range: Option<String>,
     content_type: Option<String>,
     body: Vec<u8>,
     truncated: bool,
@@ -204,6 +211,20 @@ impl Fetcher {
         ))
     }
 
+    /// A loopback test server with an isolated certificate authority.
+    pub fn fixture(ca: &[u8]) -> Result<Self, FetchError> {
+        let allow = Allowlist::new(&["localhost".into(), "127.0.0.1".into(), "::1".into()])
+            .map_err(FetchError::InvalidUrl)?;
+        let mut fetcher = Self::with_parts(
+            FetchLimits::default(),
+            allow,
+            Arc::new(SystemResolver),
+            crate::connect::trusting_tls(ca).map_err(FetchError::Tls)?,
+        );
+        fetcher.loopback_only = true;
+        Ok(fetcher)
+    }
+
     pub fn with_parts(
         limits: FetchLimits,
         allow: Allowlist,
@@ -211,6 +232,7 @@ impl Fetcher {
         tls: Arc<rustls::ClientConfig>,
     ) -> Self {
         Self {
+            loopback_only: false,
             limits,
             connector: Connector {
                 allow,
@@ -259,7 +281,30 @@ impl Fetcher {
         reach: Reach,
         cancel: &CancellationToken,
     ) -> Result<Reply, FetchError> {
-        let timeout = self.limits.timeout;
+        self.call_with_proxy(call, reach, None, cancel).await
+    }
+
+    /// One non-redirecting API call, optionally through the application's configured proxy.
+    pub async fn call_with_proxy(
+        &self,
+        call: &Call,
+        reach: Reach,
+        proxy: Option<&str>,
+        cancel: &CancellationToken,
+    ) -> Result<Reply, FetchError> {
+        self.call_with_proxy_deadline(call, reach, proxy, cancel, self.limits.timeout)
+            .await
+    }
+
+    /// Single-hop call with a caller-owned deadline, for synchronous generation APIs.
+    pub async fn call_with_proxy_deadline(
+        &self,
+        call: &Call,
+        reach: Reach,
+        proxy: Option<&str>,
+        cancel: &CancellationToken,
+        timeout: std::time::Duration,
+    ) -> Result<Reply, FetchError> {
         let run = async {
             let url = parse_target(&call.url)?;
             let headers: Vec<(String, String)> = call.headers.clone();
@@ -267,12 +312,13 @@ impl Fetcher {
                 method: match call.method {
                     Method::Get => http::Method::GET,
                     Method::Post => http::Method::POST,
+                    Method::Delete => http::Method::DELETE,
                 },
                 headers: &headers,
                 body: &call.body,
                 max_body_bytes: call.max_body_bytes,
             };
-            let response = self.request(&url, reach, None, &outgoing).await?;
+            let response = self.request(&url, reach, proxy, &outgoing).await?;
             Ok(Reply {
                 status: response.status.as_u16(),
                 content_type: response.content_type,
@@ -367,6 +413,16 @@ impl Fetcher {
                 reason: "no addresses".into(),
             });
         }
+        if reach == Reach::Loopback {
+            if !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+                || !resolved.iter().all(|ip| ip.to_canonical().is_loopback())
+            {
+                return Err(FetchError::InvalidUrl(
+                    "local media endpoint requires loopback addresses".into(),
+                ));
+            }
+            return Ok((resolved, port));
+        }
         if reach == Reach::Configured {
             return Ok((resolved, port));
         }
@@ -381,7 +437,19 @@ impl Fetcher {
         reach: Reach,
         proxy: Option<&str>,
     ) -> Result<Stream, FetchError> {
+        if self.loopback_only
+            && !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+        {
+            return Err(FetchError::InvalidUrl(
+                "isolated media accepts only loopback destinations".into(),
+            ));
+        }
         let (addresses, port) = self.addresses(url, reach).await?;
+        if self.loopback_only && !addresses.iter().all(|ip| ip.to_canonical().is_loopback()) {
+            return Err(FetchError::InvalidUrl(
+                "isolated fixture resolved outside loopback".into(),
+            ));
+        }
         let proxy = proxy.filter(|_| !addresses.iter().all(|ip| ip.to_canonical().is_loopback()));
         let mut last = None;
         for ip in addresses {
@@ -491,6 +559,7 @@ impl Fetcher {
             }
             let status = response.status();
             let location = header(LOCATION);
+            let content_range = header(http::header::CONTENT_RANGE);
             let content_type = header(CONTENT_TYPE);
             let mut body = response.into_body();
             let mut bytes = Vec::new();
@@ -513,6 +582,7 @@ impl Fetcher {
             Ok(Response {
                 status,
                 location,
+                content_range,
                 content_type,
                 body: bytes,
                 truncated,

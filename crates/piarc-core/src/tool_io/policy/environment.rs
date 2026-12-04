@@ -14,7 +14,7 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) const TOOL: &str = "EnvironmentChange";
 pub(super) fn native_card(tool: &str) -> bool {
-    matches!(tool, TOOL | "ComputerControl")
+    matches!(tool, TOOL | "ComputerControl" | "MediaGeneration")
 }
 impl ToolIo {
     pub(crate) async fn initialize_environment_binding(

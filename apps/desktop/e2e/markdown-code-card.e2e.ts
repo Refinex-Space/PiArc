@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // Code blocks retain editable source in the Files tile. Only live mode decorates the fences.
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,8 +22,8 @@ test('a live code card hides both fences, copies only its body and searches the 
     { 'card.md': original },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'card.md' }).click();
   await page.getByTestId('md-mode-edit').check();
   const footer = page.locator('.md-code-footer');

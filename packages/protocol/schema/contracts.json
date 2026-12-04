@@ -339,6 +339,18 @@
     },
     {
       "kind": "request",
+      "method": "session/prediction",
+      "name": "session/prediction",
+      "schema": "SessionPredictionRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/prediction",
+      "name": "session/prediction/result",
+      "schema": "SessionPredictionResponse"
+    },
+    {
+      "kind": "request",
       "method": "session/title",
       "name": "session/title",
       "schema": "SessionTitleRequest"
@@ -975,6 +987,126 @@
     },
     {
       "kind": "request",
+      "method": "session/goalEvidence",
+      "name": "session/goalEvidence",
+      "schema": "SessionGoalEvidenceRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalEvidence",
+      "name": "session/goalEvidence/result",
+      "schema": "SessionGoalEvidenceResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalDraft",
+      "name": "session/goalDraft",
+      "schema": "SessionGoalDraftRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalDraft",
+      "name": "session/goalDraft/result",
+      "schema": "SessionGoalDraftResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalAudit",
+      "name": "session/goalAudit",
+      "schema": "SessionGoalAuditRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalAudit",
+      "name": "session/goalAudit/result",
+      "schema": "SessionGoalAuditResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalRun",
+      "name": "session/goalRun",
+      "schema": "SessionGoalRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalRun",
+      "name": "session/goalRun/result",
+      "schema": "SessionGoalRunResponse"
+    },
+    {
+      "kind": "request",
+      "method": "goal/request",
+      "name": "goal/request",
+      "schema": "GoalRequestRequest"
+    },
+    {
+      "kind": "response",
+      "method": "goal/request",
+      "name": "goal/request/result",
+      "schema": "GoalRequestResponse"
+    },
+    {
+      "kind": "request",
+      "method": "goal/tool",
+      "name": "goal/tool",
+      "schema": "GoalToolRequest"
+    },
+    {
+      "kind": "response",
+      "method": "goal/tool",
+      "name": "goal/tool/result",
+      "schema": "GoalToolResponse"
+    },
+    {
+      "kind": "request",
+      "method": "automation/permit",
+      "name": "automation/permit",
+      "schema": "AutomationPermitRequest"
+    },
+    {
+      "kind": "response",
+      "method": "automation/permit",
+      "name": "automation/permit/result",
+      "schema": "AutomationPermitResponse"
+    },
+    {
+      "kind": "request",
+      "method": "automation/manage",
+      "name": "automation/manage",
+      "schema": "AutomationManageRequest"
+    },
+    {
+      "kind": "response",
+      "method": "automation/manage",
+      "name": "automation/manage/result",
+      "schema": "AutomationManageResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/automationAbort",
+      "name": "session/automationAbort",
+      "schema": "AutomationAbortRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/automationAbort",
+      "name": "session/automationAbort/result",
+      "schema": "AutomationAbortResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/automationExecute",
+      "name": "session/automationExecute",
+      "schema": "AutomationExecuteRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/automationExecute",
+      "name": "session/automationExecute/result",
+      "schema": "AutomationExecuteResponse"
+    },
+    {
+      "kind": "request",
       "method": "session/remind",
       "name": "session/remind",
       "schema": "SessionRemindRequest"
@@ -1068,6 +1200,30 @@
       "method": "models/computerLocate",
       "name": "models/computerLocate/result",
       "schema": "ModelsComputerLocateResponse"
+    },
+    {
+      "kind": "request",
+      "method": "media/import",
+      "name": "media/import",
+      "schema": "MediaImportRequest"
+    },
+    {
+      "kind": "response",
+      "method": "media/import",
+      "name": "media/import/result",
+      "schema": "MediaImportResponse"
+    },
+    {
+      "kind": "request",
+      "method": "media/run",
+      "name": "media/run",
+      "schema": "MediaRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "media/run",
+      "name": "media/run/result",
+      "schema": "MediaRunResponse"
     },
     {
       "kind": "request",

@@ -1,3 +1,5 @@
+import type { GoalRunParams } from '@piarc/protocol';
+import type { GoalAuditParams } from '@piarc/protocol';
 // The Agent Host program, independent of the real process: wires the AHP connection, the
 // handshake, the request handlers and the orderly shutdown. start.ts runs it on stdio.
 import { locateComputer } from './providers/computer-locate.js';
@@ -53,7 +55,10 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'workspaceCapabilities',
   'workspacePreparation',
   'checkoutNodePreparation',
+  'automations',
+  'goals',
   'projectToolchains',
+  'mediaArtifacts',
   'hooks',
   'planMode',
   'todo',
@@ -75,6 +80,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'commitMessage',
   'gitAssist',
   'sessionTitle',
+  'promptPredictions',
 ];
 
 /** Exit codes, for Core's log and restart decisions. */
@@ -124,6 +130,8 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
   let commitMessageEnabled = false;
   let gitAssistEnabled = false;
   let sessionTitleEnabled = false;
+  let predictionsEnabled = false;
+  let predictionRegistry: SessionRegistry | undefined;
   // The workspace's MCP pool (T36), when Core enabled `mcpPool`.
   let mcp: McpPool | undefined;
   // Core may send its first request right after `core/welcome`, while the workspace is still
@@ -150,7 +158,10 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
 
   // Credentials live in Core's vault; Core pushes changes made elsewhere.
   const credentials = new CoreCredentialStore({ core: connection.bridge, log });
-  connection.onNotification('secrets/changed', (params) => credentials.applyChange(params));
+  connection.onNotification('secrets/changed', (params) => {
+    predictionRegistry?.resetPredictions();
+    return credentials.applyChange(params);
+  });
 
   // Tools delegate their I/O to Core; command output comes back as `exec/output`.
   const execOutput = new ExecOutputRouter();
@@ -385,6 +396,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
       modelField('session/create', fields),
       sessionId,
       defaults,
+      fields.isolatedAutomation === true,
     );
   });
   connection.handle('session/resume', async (params) => {
@@ -396,7 +408,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     if (lastSeq !== undefined) {
       outbound.continueSeq(sessionId, lastSeq);
     }
-    return registry.resume(sessionId, cwd);
+    return registry.resume(sessionId, cwd, fields.isolatedAutomation === true);
   });
   connection.handle('session/fork', async (params) => {
     const fields = paramsObject('session/fork', params);
@@ -489,6 +501,30 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     }
     return registry.gitAssist(request.sessionId, request);
   });
+  connection.handle('session/prediction', async (params) => {
+    const method = 'session/prediction';
+    const fields = paramsObject(method, params);
+    const registry = await sessions(method);
+    if (!predictionsEnabled) throw new AhpError('methodNotFound', 'Prediction unavailable');
+    const requestId = stringField(method, fields, 'requestId');
+    const turnId = stringField(method, fields, 'turnId');
+    if (
+      typeof fields.cancel !== 'boolean' ||
+      !/^[a-zA-Z0-9-]{1,128}$/u.test(requestId) ||
+      turnId.length > 128
+    )
+      throw new AhpError('invalidParams', 'Invalid prediction request');
+    const route = fields.route ?? 'auto';
+    if (route !== 'auto' && route !== 'session' && route !== 'auxiliary')
+      throw new AhpError('invalidParams', 'Invalid prediction route');
+    return registry.prediction({
+      sessionId: stringField(method, fields, 'sessionId'),
+      requestId,
+      turnId,
+      route,
+      cancel: fields.cancel,
+    });
+  });
   connection.handle('session/title', async (params) => {
     const method = 'session/title';
     const request = sessionTitleParams(params);
@@ -516,6 +552,130 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     const method = 'session/getContextUsage';
     const sessionId = stringField(method, paramsObject(method, params), 'sessionId');
     return (await sessions(method)).harness(sessionId).contextUsage();
+  });
+  connection.handle('session/goalEvidence', async (raw) => {
+    const method = 'session/goalEvidence',
+      p = paramsObject(method, raw);
+    if (
+      !Array.isArray(p.commands) ||
+      p.commands.length > 32 ||
+      !p.commands.every((s: unknown) => typeof s === 'string' && s.length <= 1024) ||
+      !Array.isArray(p.references) ||
+      p.references.length > 512 ||
+      !p.references.every((s: unknown) => typeof s === 'string' && s.length <= 128)
+    )
+      throw new AhpError('invalidParams', 'Invalid evidence selection');
+    return (await sessions(method)).goalEvidence(
+      stringField(method, p, 'sessionId'),
+      p.commands as string[],
+      p.references as string[],
+    );
+  });
+  connection.handle('session/goalDraft', async (raw) => {
+    const method = 'session/goalDraft',
+      p = paramsObject(method, raw);
+    return {
+      accepted: (await sessions(method)).goalDraft(
+        stringField(method, p, 'sessionId'),
+        stringField(method, p, 'commandId'),
+        stringField(method, p, 'objective'),
+      ),
+    };
+  });
+  connection.handle('session/goalAudit', async (raw) => {
+    const method = 'session/goalAudit',
+      p = paramsObject(method, raw);
+    if (
+      !isObject(p.run) ||
+      !isObject(p.run.ticket) ||
+      !isObject(p.run.contract) ||
+      !Array.isArray(p.observations) ||
+      p.observations.length > 16 ||
+      typeof p.digest !== 'string'
+    )
+      throw new AhpError('invalidParams', 'Invalid goal audit');
+    return (await sessions(method)).goalAudit(p as unknown as GoalAuditParams);
+  });
+  connection.handle('session/goalRun', async (raw) => {
+    const method = 'session/goalRun',
+      p = paramsObject(method, raw);
+    if (
+      !isObject(p.ticket) ||
+      !isObject(p.contract) ||
+      !Array.isArray(p.contract.criteria) ||
+      !Array.isArray(p.findings) ||
+      typeof p.contract.objective !== 'string' ||
+      typeof p.deadline !== 'number' ||
+      !Number.isFinite(p.deadline) ||
+      typeof p.remainingTokens !== 'number' ||
+      typeof p.feedback !== 'string'
+    )
+      throw new AhpError('invalidParams', 'Invalid goal contract');
+    for (const key of ['sessionId', 'goalId', 'turnId']) stringField(method, p.ticket, key);
+    if (typeof p.ticket.revision !== 'number')
+      throw new AhpError('invalidParams', 'Invalid revision');
+    return {
+      accepted: (await sessions(method)).goal(p as unknown as GoalRunParams),
+    };
+  });
+  connection.handle('session/automationAbort', async (params) => {
+    const f = paramsObject('session/automationAbort', params);
+    return (await sessions('session/automationAbort')).abortAutomatic(
+      stringField('automation', f, 'sessionId'),
+      stringField('automation', f, 'turnId'),
+    );
+  });
+  connection.handle('session/automationExecute', async (params) => {
+    const f = paramsObject('session/automationExecute', params),
+      spec = f.spec;
+    if (
+      !isObject(spec) ||
+      !isObject(spec.budget) ||
+      !isObject(spec.end) ||
+      typeof spec.title !== 'string' ||
+      typeof spec.prompt !== 'string' ||
+      typeof f.scheduledAt !== 'number'
+    )
+      throw new AhpError('invalidParams', 'Invalid automation execution');
+    const { requests, timeoutMinutes, maxCostCents } = spec.budget;
+    if (
+      typeof requests !== 'number' ||
+      !Number.isInteger(requests) ||
+      requests < 1 ||
+      requests > 100 ||
+      typeof timeoutMinutes !== 'number' ||
+      !Number.isInteger(timeoutMinutes) ||
+      timeoutMinutes < 1 ||
+      timeoutMinutes > 120
+    )
+      throw new AhpError('invalidParams', 'Invalid automation budget');
+    return (await sessions('session/automationExecute')).automatic({
+      sessionId: stringField('automation', f, 'sessionId'),
+      turnId: stringField('automation', f, 'turnId'),
+      runId: stringField('automation', f, 'runId'),
+      scheduledAt: f.scheduledAt,
+      title: spec.title,
+      prompt: spec.prompt,
+      ...(isObject(f.previous) ? { previous: JSON.stringify(f.previous).slice(0, 4096) } : {}),
+      skillContext: Array.isArray(f.skillContext)
+        ? f.skillContext.filter((v: unknown): v is string => typeof v === 'string')
+        : [],
+      mcpGrants: Array.isArray(f.mcpGrants)
+        ? f.mcpGrants.flatMap((v: unknown) =>
+            isObject(v) &&
+            typeof v.server === 'string' &&
+            typeof v.tool === 'string' &&
+            typeof v.connectionKey === 'string'
+              ? [{ server: v.server, tool: v.tool, connectionKey: v.connectionKey }]
+              : [],
+          )
+        : [],
+      write: spec.permission === 'worktreeEdits',
+      requests,
+      milliseconds: timeoutMinutes * 60000,
+      maxCostCents: typeof maxCostCents === 'number' ? maxCostCents : undefined,
+      condition: typeof spec.end.condition === 'string' ? spec.end.condition : undefined,
+    });
   });
   connection.handle('session/remind', async (params) => {
     const method = 'session/remind';
@@ -784,6 +944,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
       sideChatEnabled = welcome.enabled.includes('sideChat');
       commitMessageEnabled = welcome.enabled.includes('commitMessage');
       gitAssistEnabled = welcome.enabled.includes('gitAssist');
+      predictionsEnabled = welcome.enabled.includes('promptPredictions');
       sessionTitleEnabled = welcome.enabled.includes('sessionTitle');
       if (welcome.modelPreferences != null) workspace.preferences.set(welcome.modelPreferences);
       if (options.testOAuthProvider !== undefined) {
@@ -809,7 +970,10 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         workspaceCapabilities: welcome.enabled.includes('workspaceCapabilities'),
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
+        automations: welcome.enabled.includes('automations'),
+        goals: welcome.enabled.includes('goals'),
         projectToolchains: welcome.enabled.includes('projectToolchains'),
+        mediaArtifacts: welcome.enabled.includes('mediaArtifacts'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),
         hostTools: {
           bridge: connection.bridge,
@@ -845,6 +1009,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         },
         ...(options.recordEvents === undefined ? {} : { onPiEvent: options.recordEvents }),
       });
+      predictionRegistry = registry;
       ready.resolve(registry);
     } catch (error) {
       log(`workspace setup failed: ${describeError(error)}`);

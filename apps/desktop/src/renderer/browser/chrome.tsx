@@ -10,7 +10,7 @@ import type {
 import { useApp, useT } from '../app/app-context.js';
 import { IconButton } from '../app/IconButton.js';
 import { isImeComposing } from '../composer/ime-guard.js';
-import { MenuPopup, useMenu } from '../shell/Menu.js';
+import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
 import { SuggestionList, useSuggestions, type SuggestFetch } from './suggest.js';
 import {
   BackIcon,
@@ -37,7 +37,11 @@ export interface ChromeActions {
   readonly select: (tab: string) => void;
   readonly close: (tab: string) => void;
   readonly move: (tab: string, index: number) => void;
-  readonly tabMenu: (tab: string) => void;
+  readonly tabAction: (
+    op: 'reload' | 'shareTab' | 'closeOthers' | 'openExternal',
+    tab: string,
+  ) => void;
+  readonly copyTabUrl: (url: string) => void;
   /** Opens `input` in the shown tab, or in a new tab with `newTab` (Mod+Enter). */
   readonly navigate: (input: string, newTab?: boolean) => void;
   /** The address bar's suggestions (B1.2.3). */
@@ -90,6 +94,74 @@ export function TabStrip({
   const t = useT();
   const dragged = useRef<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
+  const menu = useMenu();
+  const [menuTab, setMenuTab] = useState<string>();
+  const target = state.tabs.find((item) => item.id === menuTab);
+  const openMenu = (tab: string, anchor: HTMLElement, x: number, y: number) => {
+    setMenuTab(tab);
+    anchor.focus({ preventScroll: true });
+    menu.openAt(x, y, anchor);
+  };
+  useEffect(() => {
+    if (!target) menu.close();
+  }, [target, menu.close]);
+  const items: MenuItem[] = target
+    ? [
+        {
+          id: 'reload',
+          label: t('browser.menu.reload'),
+          run: () => {
+            actions.tabAction('reload', target.id);
+          },
+        },
+        {
+          id: 'copy',
+          label: t('browser.menu.copyLink'),
+          disabled: !target.url,
+          run: () => {
+            actions.copyTabUrl(target.url);
+          },
+        },
+        {
+          id: 'external',
+          label: t('browser.menu.openExternal'),
+          disabled: !/^https?:/.test(target.url),
+          run: () => {
+            actions.tabAction('openExternal', target.id);
+          },
+        },
+        ...(target.space === 'user' && state.canShareTab !== undefined
+          ? [
+              {
+                id: 'share',
+                label: t('browser.menu.shareWithAgent'),
+                disabled: !state.canShareTab,
+                run: () => {
+                  actions.tabAction('shareTab', target.id);
+                },
+              },
+            ]
+          : []),
+        {
+          id: 'others',
+          dividerBefore: true,
+          label: t('browser.menu.closeOthers'),
+          disabled: !state.tabs.some(
+            (other) => other.space === target.space && other.id !== target.id,
+          ),
+          run: () => {
+            actions.tabAction('closeOthers', target.id);
+          },
+        },
+        {
+          id: 'close',
+          label: t('browser.menu.closeTab'),
+          run: () => {
+            actions.close(target.id);
+          },
+        },
+      ]
+    : [];
   const grouped = state.spaces.length > 1;
   return (
     // The new-tab button sits beside the tablist: a tablist owns only tabs.
@@ -103,6 +175,9 @@ export function TabStrip({
         {state.spaces.map((space) => {
           const tabs = state.tabs.filter((tab) => tab.space === space.id);
           if (tabs.length === 0 && grouped) return null;
+          const visible = tabs.filter(
+            (tab) => !grouped || !folded.has(space.id) || tab.id === state.activeTab,
+          );
           return (
             <div key={space.id} className="browser-space" data-space-kind={space.kind}>
               {grouped && (
@@ -127,126 +202,127 @@ export function TabStrip({
               )}
               <div
                 className="browser-space-tabs"
-                role={
-                  (!grouped ||
-                    !folded.has(space.id) ||
-                    tabs.some((tab) => tab.id === state.activeTab)) &&
-                  tabs.length
-                    ? 'tablist'
-                    : undefined
-                }
-                aria-label={spaceLabel(space, t)}
+                role={visible.length ? 'tablist' : undefined}
+                aria-label={visible.length ? spaceLabel(space, t) : undefined}
               >
-                {tabs
-                  .filter((tab) => !grouped || !folded.has(space.id) || tab.id === state.activeTab)
-                  .map((tab) => {
-                    const index = state.tabs.indexOf(tab);
-                    const selected = tab.id === state.activeTab;
-                    const title = tabTitle(tab, t);
-                    return (
-                      <div
-                        key={tab.id}
-                        className="browser-tab"
-                        role="tab"
-                        aria-selected={selected}
-                        tabIndex={
-                          selected ||
-                          (tab === tabs[0] && !tabs.some((t) => t.id === state.activeTab))
-                            ? 0
-                            : -1
+                {visible.map((tab) => {
+                  const index = state.tabs.indexOf(tab);
+                  const selected = tab.id === state.activeTab;
+                  const title = tabTitle(tab, t);
+                  return (
+                    <div
+                      key={tab.id}
+                      className="browser-tab"
+                      role="tab"
+                      aria-selected={selected}
+                      tabIndex={
+                        selected || (tab === tabs[0] && !tabs.some((t) => t.id === state.activeTab))
+                          ? 0
+                          : -1
+                      }
+                      data-testid="browser-tab"
+                      aria-keyshortcuts="Delete"
+                      data-tab={tab.id}
+                      data-opened-by={tab.openedBy}
+                      draggable
+                      data-tooltip={tab.url}
+                      onClick={() => {
+                        actions.select(tab.id);
+                      }}
+                      onAuxClick={(event) => {
+                        if (event.button === 1) actions.close(tab.id);
+                      }}
+                      onContextMenu={(event) => {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        openMenu(tab.id, event.currentTarget, event.clientX, event.clientY);
+                      }}
+                      onKeyDown={(event) => {
+                        if (
+                          event.key === 'ContextMenu' ||
+                          (event.shiftKey && event.key === 'F10')
+                        ) {
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const rect = event.currentTarget.getBoundingClientRect();
+                          openMenu(tab.id, event.currentTarget, rect.left, rect.bottom);
+                          return;
                         }
-                        data-testid="browser-tab"
-                        aria-keyshortcuts="Delete"
-                        data-tab={tab.id}
-                        data-opened-by={tab.openedBy}
-                        draggable
-                        data-tooltip={tab.url}
-                        onClick={() => {
+                        if (isImeComposing(event.nativeEvent)) return;
+                        if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
+                          event.preventDefault();
+                          const nodes = Array.from(
+                            event.currentTarget
+                              .closest('[role="tablist"]')
+                              ?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [],
+                          );
+                          const index = nodes.indexOf(event.currentTarget);
+                          const at =
+                            event.key === 'Home'
+                              ? 0
+                              : event.key === 'End'
+                                ? nodes.length - 1
+                                : (index + (event.key === 'ArrowLeft' ? -1 : 1) + nodes.length) %
+                                  nodes.length;
+                          const next = nodes[at];
+                          if (next?.dataset.tab) {
+                            actions.select(next.dataset.tab);
+                            next.focus();
+                          }
+                          return;
+                        }
+                        if (event.key === 'Enter' || event.key === ' ') {
+                          event.preventDefault();
                           actions.select(tab.id);
-                        }}
-                        onAuxClick={(event) => {
-                          if (event.button === 1) actions.close(tab.id);
-                        }}
-                        onContextMenu={(event) => {
+                        } else if (event.key === 'Delete' || event.key === 'Backspace') {
                           event.preventDefault();
-                          actions.tabMenu(tab.id);
-                        }}
-                        onKeyDown={(event) => {
-                          if (isImeComposing(event.nativeEvent)) return;
-                          if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) {
-                            event.preventDefault();
-                            const nodes = Array.from(
-                              event.currentTarget
-                                .closest('[role="tablist"]')
-                                ?.querySelectorAll<HTMLElement>('[role="tab"]') ?? [],
-                            );
-                            const index = nodes.indexOf(event.currentTarget);
-                            const at =
-                              event.key === 'Home'
-                                ? 0
-                                : event.key === 'End'
-                                  ? nodes.length - 1
-                                  : (index + (event.key === 'ArrowLeft' ? -1 : 1) + nodes.length) %
-                                    nodes.length;
-                            const next = nodes[at];
-                            if (next?.dataset.tab) {
-                              actions.select(next.dataset.tab);
-                              next.focus();
-                            }
-                            return;
-                          }
-                          if (event.key === 'Enter' || event.key === ' ') {
-                            event.preventDefault();
-                            actions.select(tab.id);
-                          } else if (event.key === 'Delete' || event.key === 'Backspace') {
-                            event.preventDefault();
-                            actions.close(tab.id);
-                          }
-                        }}
-                        onDragStart={(event) => {
-                          dragged.current = tab.id;
-                          event.dataTransfer.effectAllowed = 'move';
-                        }}
-                        onDragOver={(event) => {
-                          if (dragged.current !== null) event.preventDefault();
-                        }}
-                        onDrop={(event) => {
-                          event.preventDefault();
-                          const from = dragged.current;
-                          dragged.current = null;
-                          if (from !== null && from !== tab.id) actions.move(from, index);
+                          actions.close(tab.id);
+                        }
+                      }}
+                      onDragStart={(event) => {
+                        dragged.current = tab.id;
+                        event.dataTransfer.effectAllowed = 'move';
+                      }}
+                      onDragOver={(event) => {
+                        if (dragged.current !== null) event.preventDefault();
+                      }}
+                      onDrop={(event) => {
+                        event.preventDefault();
+                        const from = dragged.current;
+                        dragged.current = null;
+                        if (from !== null && from !== tab.id) actions.move(from, index);
+                      }}
+                    >
+                      <span className="browser-tab-icon" aria-hidden="true">
+                        {tab.loading ? (
+                          <span className="browser-spinner" />
+                        ) : tab.favicon === undefined ? (
+                          <GlobeIcon size={12} />
+                        ) : (
+                          <img src={tab.favicon} alt="" width={12} height={12} />
+                        )}
+                      </span>
+                      <span className="browser-tab-title">{title}</span>
+                      {tab.openedBy === 'agent' && (
+                        <span className="browser-tab-agent" aria-label={t('browser.agentTab')} />
+                      )}
+                      {/* A tab's content is presentational, so the close control is for the
+                        pointer only; on a focused tab Delete closes it (aria-keyshortcuts). */}
+                      <span
+                        className="icon-button workbench-icon is-xs browser-tab-close"
+                        aria-hidden="true"
+                        data-tooltip={t('browser.closeTab')}
+                        data-testid="browser-tab-close"
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          actions.close(tab.id);
                         }}
                       >
-                        <span className="browser-tab-icon" aria-hidden="true">
-                          {tab.loading ? (
-                            <span className="browser-spinner" />
-                          ) : tab.favicon === undefined ? (
-                            <GlobeIcon size={12} />
-                          ) : (
-                            <img src={tab.favicon} alt="" width={12} height={12} />
-                          )}
-                        </span>
-                        <span className="browser-tab-title">{title}</span>
-                        {tab.openedBy === 'agent' && (
-                          <span className="browser-tab-agent" aria-label={t('browser.agentTab')} />
-                        )}
-                        {/* A tab's content is presentational, so the close control is for the
-                        pointer only; on a focused tab Delete closes it (aria-keyshortcuts). */}
-                        <span
-                          className="icon-button workbench-icon is-xs browser-tab-close"
-                          aria-hidden="true"
-                          data-tooltip={t('browser.closeTab')}
-                          data-testid="browser-tab-close"
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            actions.close(tab.id);
-                          }}
-                        >
-                          <CloseIcon size={12} />
-                        </span>
-                      </div>
-                    );
-                  })}
+                        <CloseIcon size={12} />
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           );
@@ -261,6 +337,15 @@ export function TabStrip({
       >
         <PlusIcon size={12} />
       </IconButton>
+      {menu.open && target && (
+        <MenuPopup
+          at={menu.open}
+          label={t('browser.tabs')}
+          testId="browser-tab-menu"
+          items={items}
+          onClose={menu.close}
+        />
+      )}
     </div>
   );
 }

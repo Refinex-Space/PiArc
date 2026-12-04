@@ -286,6 +286,25 @@ impl CoreRuntime {
         self.shared.terminals.search(id, query, on_done)
     }
 
+    /// A bounded snapshot for the terminal's owning composer.
+    ///
+    /// # Errors
+    /// Returns an unknown-terminal error on an ownership mismatch.
+    pub fn terminal_command_snapshot(
+        &self,
+        id: u32,
+        session: &str,
+        seq: u32,
+        on_done: impl FnOnce(Result<Option<piarc_protocol::terminal::TerminalCommandSnapshot>>)
+        + Send
+        + 'static,
+    ) -> Result<()> {
+        self.ensure_running()?;
+        self.shared
+            .terminals
+            .command_snapshot(id, session, seq, on_done)
+    }
+
     /// What terminal `id` shows: size, title, working directory, screen, last command and,
     /// for a terminal of a session, its task and sharing.
     ///

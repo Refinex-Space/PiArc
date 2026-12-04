@@ -125,6 +125,28 @@ export class Attention {
     this.options = { ...this.options, ...options };
   }
 
+  /** The durable inbox already owns this result. Never display project content on the lock screen. */
+  automation(translator: Translator, open: () => void): void {
+    const port = this.options.notifications ?? ELECTRON_NOTIFICATIONS;
+    if (!port.supported()) return;
+    const n = port.create({
+      title: translator.t('automation.nav'),
+      body: translator.t('automation.notice'),
+      actions: [],
+    });
+    n.onClick(() => {
+      this.held.delete(n);
+      open();
+    });
+    n.onFailed(() => this.held.delete(n));
+    this.held.add(n);
+    for (const old of this.held) {
+      if (this.held.size <= HELD_NOTIFICATIONS) break;
+      this.held.delete(old);
+    }
+    n.show();
+  }
+
   /** Tells the user `notice` needs them, the way the platform allows. */
   notify(
     window: BrowserWindow,

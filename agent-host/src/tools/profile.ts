@@ -302,7 +302,7 @@ export const DEFAULT_PROFILE: ToolProfile = {
     description:
       'Keep the task list of the current work, which the user sees. Each call replaces the ' +
       'whole list: `todos` holds every task with its `content` (in the imperative), `status` ' +
-      '(pending, in_progress or completed) and `activeForm` (the task as it reads while in ' +
+      '(including blocked, failed, cancelled or skipped) and `activeForm` (the task as it reads while in ' +
       'progress). Use it for work with several steps; keep one task in_progress while ' +
       'working and mark each task completed as soon as it is done.',
     ...TOOL_GUIDANCE.TodoWrite,

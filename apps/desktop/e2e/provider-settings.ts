@@ -18,6 +18,7 @@ export async function addEndpoint(
   url: string,
   api: string,
   models: string,
+  key: string = randomUUID(),
 ) {
   await settings.getByTestId('provider-add').click();
   await settings.getByTestId('provider-choice-custom').click();
@@ -25,7 +26,7 @@ export async function addEndpoint(
   await settings.getByTestId('provider-url').fill(url);
   await settings.getByTestId('provider-api').selectOption(api);
   await settings.getByTestId('provider-models').fill(models);
-  await settings.getByTestId('provider-key').fill(randomUUID());
+  await settings.getByTestId('provider-key').fill(key);
   await settings.getByTestId('provider-save').click();
   await expect(settings.getByTestId(`provider-row-${id}`)).toBeVisible();
 }

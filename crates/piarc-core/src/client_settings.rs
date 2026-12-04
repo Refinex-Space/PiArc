@@ -27,6 +27,7 @@ pub const CLIENT_KEYS: &[&str] = &[
     "appearance",
     "keybindings",
     "notifications",
+    "promptPredictionModel",
     "autoMode",
     "proxy",
     "git",
@@ -69,6 +70,7 @@ pub fn read(data_dir: &Path) -> Result<Value> {
 /// `/permissions/enableAutoMode` (T46): the main process confirms natively before it asks.
 pub const CLIENT_SWITCHES: &[&str] = &[
     "/memory/readBoth",
+    "/promptPredictions",
     "/permissions/enableBypassPermissions",
     "/permissions/enableAutoMode",
 ];

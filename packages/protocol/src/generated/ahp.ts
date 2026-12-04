@@ -21,6 +21,8 @@ export type ProtocolValue =
   | MarketInstallRequest
   | MarketEvent
   | UsageReport
+  | AutomationRecord
+  | AutomationRun
   | UpdateStatus
   | UpdateInstall
   | BrowserClientEvent
@@ -127,6 +129,8 @@ export type AhpMessage =
   | SideChatControlResponse
   | SessionCommitMessageRequest
   | SessionCommitMessageResponse
+  | SessionPredictionRequest
+  | SessionPredictionResponse
   | SessionTitleRequest
   | SessionTitleResponse
   | SessionGitAssistRequest
@@ -233,6 +237,26 @@ export type AhpMessage =
   | SessionUsageNotification
   | SessionGetContextUsageRequest
   | SessionGetContextUsageResponse
+  | SessionGoalEvidenceRequest
+  | SessionGoalEvidenceResponse
+  | SessionGoalDraftRequest
+  | SessionGoalDraftResponse
+  | SessionGoalAuditRequest
+  | SessionGoalAuditResponse
+  | SessionGoalRunRequest
+  | SessionGoalRunResponse
+  | GoalRequestRequest
+  | GoalRequestResponse
+  | GoalToolRequest
+  | GoalToolResponse
+  | AutomationPermitRequest
+  | AutomationPermitResponse
+  | AutomationManageRequest
+  | AutomationManageResponse
+  | AutomationAbortRequest
+  | AutomationAbortResponse
+  | AutomationExecuteRequest
+  | AutomationExecuteResponse
   | SessionRemindRequest
   | SessionRemindResponse
   | ContextSettingsGetRequest
@@ -249,6 +273,10 @@ export type AhpMessage =
   | WebFetchResponse
   | ModelsComputerLocateRequest
   | ModelsComputerLocateResponse
+  | MediaImportRequest
+  | MediaImportResponse
+  | MediaRunRequest
+  | MediaRunResponse
   | ComputerRunRequest
   | ComputerRunResponse
   | BrowserRunRequest
@@ -620,6 +648,10 @@ export type SideChatControlled = Record<string, never>;
  */
 export type GitLanguage = 'en' | 'zh-CN';
 /**
+ * Selection policy for a no-tool prediction, restricted to the existing receiver.
+ */
+export type PredictionRoute = 'auto' | 'session' | 'auxiliary';
+/**
  * What `session/gitAssist` writes (ADR-0087).
  */
 export type GitAssistTask = 'prDescription' | 'review';
@@ -648,7 +680,21 @@ export type InputAccepted =
 /**
  * Where a task stands.
  */
-export type TodoStatus = 'pending' | 'inProgress' | 'completed';
+export type TodoStatus =
+  'pending' | 'inProgress' | 'completed' | 'blocked' | 'failed' | 'cancelled' | 'skipped';
+/**
+ * What kind of failure ended a turn, as the client groups errors (architecture section 8.5).
+ */
+export type TurnErrorKind =
+  | 'auth'
+  | 'quota'
+  | 'goalStopped'
+  | 'rateLimit'
+  | 'provider'
+  | 'network'
+  | 'contextOverflow'
+  | 'invalidRequest'
+  | 'internal';
 /**
  * An item in its current state, discriminated by the `type` member. Every variant carries
  * `itemId` and `status`.
@@ -804,6 +850,10 @@ export type Item =
        * The item's identifier: the tool call id.
        */
       itemId: ItemId;
+      /**
+       * Session-owned, validated passive media from the authorized MCP result.
+       */
+      media?: McpMediaRef[];
       /**
        * The text the tool returned, in `item/completed`.
        */
@@ -1019,6 +1069,10 @@ export type Item =
        */
       status: ItemStatus;
       /**
+       * Committed checklist from a successful TodoWrite result.
+       */
+      todos?: TodoItem[] | null;
+      /**
        * Canonical tool name.
        */
       tool: string;
@@ -1162,6 +1216,8 @@ export type ReminderType =
   | 'outputStyle'
   | 'browserVerify'
   | 'preparationResult'
+  | 'automation'
+  | 'goal'
   | 'browserState';
 /**
  * Why a review has no answer (T46).
@@ -1234,11 +1290,6 @@ export type TaskStatus = 'running' | 'completed' | 'failed' | 'killed' | 'interr
  */
 export type TerminalOrigin = 'agent' | 'user';
 /**
- * What kind of failure ended a turn, as the client groups errors (architecture section 8.5).
- */
-export type TurnErrorKind =
-  'auth' | 'rateLimit' | 'provider' | 'network' | 'contextOverflow' | 'invalidRequest' | 'internal';
-/**
  * How a turn ended.
  */
 export type TurnStatus = 'completed' | 'failed' | 'interrupted';
@@ -1254,6 +1305,48 @@ export type AutoCompactState = 'on' | 'off' | 'stopped';
  * Where the context's total comes from.
  */
 export type UsageSource = 'estimate' | 'provider';
+export type GoalMethod = 'nodeTest' | 'semantic' | 'human';
+export type GoalPhase = 'preparing' | 'executing' | 'evaluating' | 'continuing' | 'settling';
+export type GoalStatus =
+  | 'draft'
+  | 'active'
+  | 'paused'
+  | 'blocked'
+  | 'awaitingApproval'
+  | 'awaitingUserInput'
+  | 'awaitingReview'
+  | 'budgetLimited'
+  | 'completed'
+  | 'cancelled'
+  | 'interrupted'
+  | 'archived';
+export type AutomationMisfire = 'skip' | 'latest' | 'lastThree';
+export type AutomationNotify = 'findings' | 'failures' | 'attention' | 'always' | 'silent';
+export type AutomationOverlap = 'skip' | 'coalesce';
+export type AutomationPermission = 'readOnly' | 'worktreeEdits';
+export type AutomationTrigger =
+  | {
+      kind: 'once';
+    }
+  | {
+      kind: 'interval';
+      minutes: number;
+    }
+  | {
+      kind: 'calendar';
+      rrule: string;
+    };
+export type AutomationTarget =
+  | {
+      effort?: EffortLevel | null;
+      kind: 'standalone';
+      model?: ModelRef | null;
+      worktree: boolean;
+    }
+  | {
+      kind: 'thread';
+      sessionId: string;
+    };
 /**
  * How a file changed outside the session.
  */
@@ -1379,6 +1472,48 @@ export type DatabaseOperation =
  * How `content` was produced.
  */
 export type WebContentFormat = 'markdown' | 'text';
+/**
+ * Begin a bounded transfer, or seal the same Core-owned staging handle.
+ */
+export type ImportStep =
+  | {
+      bytes: number;
+      index: number;
+      mime: string;
+      op: 'open';
+    }
+  | {
+      op: 'seal';
+      ticket: string;
+    };
+export type MediaImportResult =
+  | {
+      op: 'open';
+      ticket: string;
+    }
+  | {
+      artifact: McpMediaRef;
+      op: 'sealed';
+    };
+export type MediaTool =
+  | 'GenerateImage'
+  | 'EditImage'
+  | 'GenerateVideo'
+  | 'EditVideo'
+  | 'GenerateSpeech'
+  | 'MediaArtifact';
+export type MediaPhase =
+  | 'submitting'
+  | 'submissionUnknown'
+  | 'queued'
+  | 'generating'
+  | 'downloading'
+  | 'downloadFailed'
+  | 'completed'
+  | 'failed'
+  | 'paused'
+  | 'cancelRequested'
+  | 'cancelled';
 /**
  * Batch wrapper kept distinct from steps so batches cannot be nested.
  */
@@ -3413,6 +3548,10 @@ export interface SessionCreateParams {
    */
   defaultModel?: string | null;
   /**
+   * Suppresses project executables when Core opens a scheduled run.
+   */
+  isolatedAutomation?: boolean;
+  /**
    * Model to start with; the Agent Host's configured default when absent.
    */
   model?: ModelRef | null;
@@ -3466,6 +3605,10 @@ export interface SessionResumeParams {
    * Its working directory, as given to `session/create`.
    */
   cwd: string;
+  /**
+   * Select the unattended resource profile for a cold resume.
+   */
+  isolatedAutomation?: boolean;
   /**
    * The last `seq` Core received for this session; the session's notifications continue
    * from the next number, so `seq` keeps increasing across Agent Host restarts.
@@ -3900,6 +4043,10 @@ export interface PolicyToolsRequest {
  */
 export interface PolicyToolsParams {
   /**
+   * Actual main model provider selected for this run by the host. A preference, never a grant.
+   */
+  chatProvider?: string | null;
+  /**
    * Owning session.
    */
   sessionId: string;
@@ -4086,6 +4233,20 @@ export interface PolicyToolsResult {
    * Core found usable resources in the current session's trusted environment.
    */
   environmentAvailable?: boolean;
+  /**
+   * A known restriction of the selected source, even when no native tool can be exposed.
+   */
+  mediaRestriction?: string | null;
+  /**
+   * Resolved model, connection and billing information for each visible media operation.
+   */
+  mediaSources?: {
+    [k: string]: string;
+  };
+  /**
+   * Media operations enabled by local user configuration and workspace policy.
+   */
+  mediaTools?: string[];
   /**
    * Display name of the trusted main session's selection, including an empty usable scope.
    */
@@ -4825,6 +4986,91 @@ export interface CommitMessageAnswer {
   text: string;
 }
 /**
+ * Request for `session/prediction`.
+ */
+export interface SessionPredictionRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/prediction';
+  params: PredictionParams;
+}
+/**
+ * A window may request or cancel one prediction for a successfully settled turn.
+ */
+export interface PredictionParams {
+  /**
+   * Cancel only the matching request.
+   */
+  cancel: boolean;
+  /**
+   * Window-owned request identity.
+   */
+  requestId: string;
+  /**
+   * Model selection, controlled by user or managed preferences.
+   */
+  route: PredictionRoute;
+  /**
+   * Existing parent session.
+   */
+  sessionId: SessionId;
+  /**
+   * Completed main turn.
+   */
+  turnId: TurnId;
+}
+/**
+ * Successful response to `session/prediction`.
+ */
+export interface SessionPredictionResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: PredictionAnswer;
+}
+/**
+ * Transient answer with separately billable usage even when the candidate is discarded.
+ */
+export interface PredictionAnswer {
+  /**
+   * Leaf identity checked before and after sampling.
+   */
+  leaf?: string | null;
+  /**
+   * Content-free lifecycle outcome.
+   */
+  outcome: string;
+  /**
+   * Coarse task phase for local aggregates.
+   */
+  phase?: string | null;
+  /**
+   * May be displayed only by the still-current request.
+   */
+  text?: string | null;
+  /**
+   * Timing when the model returned.
+   */
+  timing?: PredictionTiming | null;
+  /**
+   * At most one invocation.
+   */
+  usage?: SideChatUsage | null;
+}
+/**
+ * Durations measured on the same monotonic Host clock.
+ */
+export interface PredictionTiming {
+  /**
+   * Eligibility and context assembly.
+   */
+  localMs: number;
+  /**
+   * ModelRuntime dispatch through final stream outcome.
+   */
+  providerMs: number;
+}
+/**
  * Request for `session/title`.
  */
 export interface SessionTitleRequest {
@@ -5394,6 +5640,14 @@ export interface HarnessState {
    */
   plan?: PlanRecord | null;
   /**
+   * Approved branch entry explicitly linked by the checklist author.
+   */
+  todoPlanEntryId?: string | null;
+  /**
+   * Turn that last saved the checklist, if recorded by this host.
+   */
+  todoTurnId?: string | null;
+  /**
    * The task list of the branch's last `TodoWrite` result.
    */
   todos?: TodoItem[];
@@ -5432,6 +5686,10 @@ export interface TodoItem {
    */
   content: string;
   /**
+   * Stable identity within this checklist when supplied by the author.
+   */
+  id?: string | null;
+  /**
    * Where it stands.
    */
   status: TodoStatus;
@@ -5450,6 +5708,10 @@ export interface HistoryItem {
    */
   entryId: string;
   /**
+   * A failed provider response, restored with its original turn.
+   */
+  failure?: HistoricalFailure | null;
+  /**
    * The item in its final state.
    */
   item: Item;
@@ -5465,6 +5727,14 @@ export interface HistoryItem {
    * Only on the final answer's last block, when a success marker is on this branch.
    */
   work?: CompletedWork | null;
+}
+/**
+ * Public failure details from the provider-redacted session entry.
+ */
+export interface HistoricalFailure {
+  kind: TurnErrorKind;
+  message: string;
+  retryable: boolean;
 }
 /**
  * How a shell command ran: what the client shows on its card, as Core reported it.
@@ -5651,6 +5921,14 @@ export interface DiffLine {
    * The line without its line break.
    */
   text: string;
+}
+/**
+ * A validated MCP medium referenced by a completed tool item.
+ */
+export interface McpMediaRef {
+  id: string;
+  index: number;
+  kind: string;
 }
 /**
  * What the subagent card shows.
@@ -7908,6 +8186,10 @@ export interface BackgroundTask {
  */
 export interface TerminalTask {
   /**
+   * Set when the agent's initial command finishes, even if the shell stays open.
+   */
+  commandEnd?: TerminalCommandEnd | null;
+  /**
    * Who opened it.
    */
   origin: TerminalOrigin;
@@ -7919,6 +8201,19 @@ export interface TerminalTask {
    * The terminal's handle for the client (`createTerminal`'s id) while it is open.
    */
   terminalId?: number | null;
+}
+/**
+ * Completion of the original agent command, independent of the interactive shell's exit.
+ */
+export interface TerminalCommandEnd {
+  /**
+   * Unix milliseconds when Core observed the command finish.
+   */
+  at: number;
+  /**
+   * The shell integration's exit code, when available.
+   */
+  exitCode?: number | null;
 }
 /**
  * Request for `exec/background/read`.
@@ -8731,6 +9026,14 @@ export interface HarnessTodoParams {
    */
   sessionId: SessionId;
   /**
+   * Approved branch entry explicitly linked by the checklist author.
+   */
+  todoPlanEntryId?: string | null;
+  /**
+   * Turn that last saved the checklist, if recorded by this host.
+   */
+  todoTurnId?: string | null;
+  /**
    * The whole list, in order.
    */
   todos: TodoItem[];
@@ -9009,6 +9312,441 @@ export interface SessionGetContextUsageResponse {
   id: RequestId;
   jsonrpc: JsonRpcVersion;
   result: ContextUsage;
+}
+/**
+ * Request for `session/goalEvidence`.
+ */
+export interface SessionGoalEvidenceRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalEvidence';
+  params: GoalEvidenceParams;
+}
+/**
+ * Select recent observations and retained proof on the current branch, regardless of chat length.
+ */
+export interface GoalEvidenceParams {
+  commands: string[];
+  references: string[];
+  sessionId: string;
+}
+/**
+ * Successful response to `session/goalEvidence`.
+ */
+export interface SessionGoalEvidenceResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: HistoryWindow;
+}
+/**
+ * Request for `session/goalDraft`.
+ */
+export interface SessionGoalDraftRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalDraft';
+  params: GoalDraftInput;
+}
+/**
+ * A real user's first goal draft can precede the first model turn. Record its input so Pi
+ * materializes the session and Core's ordinary session index can recover it.
+ */
+export interface GoalDraftInput {
+  commandId: string;
+  objective: string;
+  sessionId: string;
+}
+/**
+ * Successful response to `session/goalDraft`.
+ */
+export interface SessionGoalDraftResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAdmission;
+}
+export interface GoalAdmission {
+  accepted: boolean;
+}
+/**
+ * Request for `session/goalAudit`.
+ */
+export interface SessionGoalAuditRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalAudit';
+  params: GoalAuditParams;
+}
+export interface GoalAuditParams {
+  digest: string;
+  observations: AuditObservation[];
+  run: GoalRunParams;
+}
+/**
+ * A bounded description of a current Core receipt. No raw tool output or local paths.
+ */
+export interface AuditObservation {
+  id: string;
+  platform: string;
+  result: string;
+  target: string;
+}
+export interface GoalRunParams {
+  contract: GoalContract;
+  deadline: number;
+  feedback: string;
+  findings: GoalFinding[];
+  remainingTokens: number;
+  ticket: GoalTicket;
+}
+export interface GoalContract {
+  budget: GoalBudget;
+  constraints: string;
+  criteria: GoalCriterion[];
+  objective: string;
+}
+export interface GoalBudget {
+  maxCostMicros?: number | null;
+  mediaCredits?: number;
+  minutes: number;
+  strictTokens?: boolean;
+  tokens: number;
+  turns: number;
+}
+export interface GoalCriterion {
+  id: string;
+  method: GoalMethod;
+  platform?: string;
+  target?: string;
+  text: string;
+}
+export interface GoalFinding {
+  acquiredRevision: number;
+  applicableRevision: number;
+  at: number;
+  criterionId: string;
+  evidenceIds: string[];
+  source: string;
+  summary: string;
+}
+export interface GoalTicket {
+  goalId: string;
+  revision: number;
+  sessionId: string;
+  turnId: string;
+}
+/**
+ * Successful response to `session/goalAudit`.
+ */
+export interface SessionGoalAuditResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAudit;
+}
+export interface GoalAudit {
+  digest: string;
+  model: string;
+  results: AuditVerdict[];
+}
+export interface AuditVerdict {
+  criterionId: string;
+  evidenceIds: string[];
+  reason: string;
+  satisfied: boolean;
+}
+/**
+ * Request for `session/goalRun`.
+ */
+export interface SessionGoalRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalRun';
+  params: GoalRunParams;
+}
+/**
+ * Successful response to `session/goalRun`.
+ */
+export interface SessionGoalRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAdmission;
+}
+/**
+ * Request for `goal/request`.
+ */
+export interface GoalRequestRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'goal/request';
+  params: GoalRequestParams;
+}
+export interface GoalRequestParams {
+  caller?: string | null;
+  metered?: boolean;
+  model?: ModelRef | null;
+  requestId: string;
+  reserved: number;
+  ticket: GoalTicket;
+  tokenBound?: number;
+  tool?: string | null;
+  usage?: GoalTokens | null;
+  used?: number | null;
+}
+export interface GoalTokens {
+  cacheRead: number;
+  cacheWrite: number;
+  cacheWrite1h?: number;
+  input: number;
+  output: number;
+}
+/**
+ * Successful response to `goal/request`.
+ */
+export interface GoalRequestResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: boolean;
+}
+/**
+ * Request for `goal/tool`.
+ */
+export interface GoalToolRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'goal/tool';
+  params: GoalToolParams;
+}
+export interface GoalToolParams {
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool: string;
+  toolCallId: string;
+}
+/**
+ * Successful response to `goal/tool`.
+ */
+export interface GoalToolResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalToolResult;
+}
+export interface GoalToolResult {
+  goal?: SessionGoal | null;
+  proposal?: unknown;
+  requiresConfirmation?: boolean;
+}
+export interface SessionGoal {
+  activeMs: number;
+  checkout: string;
+  contract: GoalContract;
+  createdAt: number;
+  emptyTurns: number;
+  estimatedCostMicros?: number;
+  evaluations?: number;
+  executingSince?: number | null;
+  findings: GoalFinding[];
+  id: string;
+  lastAudit?: GoalAudit | null;
+  mediaReservedCredits?: number;
+  originalObjective: string;
+  phase: GoalPhase;
+  progressDigest?: string;
+  proposal?: GoalProposal | null;
+  reason: string;
+  reportedDetail?: string;
+  requests: number;
+  reservedCostMicros?: number;
+  reservedTokens: number;
+  revision: number;
+  sessionId: string;
+  startedAt?: number | null;
+  status: GoalStatus;
+  tokens: number;
+  toolCalls?: number;
+  turnId?: string | null;
+  turns: number;
+  unconfirmedTokens?: number;
+  unpricedRequests?: number;
+  updatedAt: number;
+  version: number;
+  workspace: string;
+}
+export interface GoalProposal {
+  action: string;
+  contract?: GoalContract | null;
+  id: string;
+  revision: number;
+}
+/**
+ * Request for `automation/permit`.
+ */
+export interface AutomationPermitRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'automation/permit';
+  params: AutomationPermitParams;
+}
+export interface AutomationPermitParams {
+  model: ModelRef;
+  runId: string;
+  sessionId: string;
+  turnId: string;
+}
+/**
+ * Successful response to `automation/permit`.
+ */
+export interface AutomationPermitResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: boolean;
+}
+/**
+ * Request for `automation/manage`.
+ */
+export interface AutomationManageRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'automation/manage';
+  params: AutomationManageParams;
+}
+export interface AutomationManageParams {
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool?: string | null;
+  toolCallId: string;
+}
+/**
+ * Successful response to `automation/manage`.
+ */
+export interface AutomationManageResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: unknown;
+}
+/**
+ * Request for `session/automationAbort`.
+ */
+export interface AutomationAbortRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/automationAbort';
+  params: AutomationAbortParams;
+}
+export interface AutomationAbortParams {
+  sessionId: SessionId;
+  turnId: string;
+}
+/**
+ * Successful response to `session/automationAbort`.
+ */
+export interface AutomationAbortResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: unknown;
+}
+/**
+ * Request for `session/automationExecute`.
+ */
+export interface AutomationExecuteRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/automationExecute';
+  params: AutomationExecuteParams;
+}
+/**
+ * A single bounded execution on a Core-owned session. The turn ID is reserved before dispatch.
+ */
+export interface AutomationExecuteParams {
+  mcpGrants?: AutomationMcpGrant[];
+  previous?: AutomationAnswer | null;
+  runId: string;
+  scheduledAt: number;
+  sessionId: SessionId;
+  skillContext?: string[];
+  spec: AutomationSpec;
+  turnId: string;
+}
+export interface AutomationMcpGrant {
+  connectionKey: string;
+  server: string;
+  tool: string;
+}
+export interface AutomationAnswer {
+  evidence: string[];
+  outcome: string;
+  summary: string;
+}
+export interface AutomationSpec {
+  budget: AutomationBudget;
+  end: AutomationEnd;
+  misfire: AutomationMisfire;
+  notify: AutomationNotify;
+  overlap: AutomationOverlap;
+  permission: AutomationPermission;
+  prompt: string;
+  resources?: AutomationResources;
+  /**
+   * Safe preparation retries before any model request or uncertain external effect.
+   */
+  retryLimit?: number | null;
+  schedule: AutomationSchedule;
+  target: AutomationTarget;
+  title: string;
+  workspace: string;
+}
+export interface AutomationBudget {
+  dailyRequests?: number | null;
+  maxCostCents?: number | null;
+  monthlyRequests?: number | null;
+  requests: number;
+  timeoutMinutes: number;
+  toolCalls: number;
+}
+/**
+ * Bounds on actual executions, elapsed lifetime and verified observations are independent.
+ */
+export interface AutomationEnd {
+  condition?: string | null;
+  durationMinutes?: number | null;
+  maxRuns?: number | null;
+  throughDate?: string | null;
+}
+export interface AutomationResources {
+  mcp?: AutomationMcpSelection[];
+  skills?: string[];
+}
+export interface AutomationMcpSelection {
+  server: string;
+  tool: string;
+}
+/**
+ * Local date and time in ISO minute precision and its IANA time zone.
+ */
+export interface AutomationSchedule {
+  start: string;
+  timezone: string;
+  trigger: AutomationTrigger;
+}
+/**
+ * Successful response to `session/automationExecute`.
+ */
+export interface AutomationExecuteResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: AutomationAnswer;
 }
 /**
  * Request for `session/remind`.
@@ -9394,6 +10132,66 @@ export interface LocateReply {
    * @maxItems 2
    */
   point?: [number, number] | null;
+}
+/**
+ * Request for `media/import`.
+ */
+export interface MediaImportRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'media/import';
+  params: MediaImportParams;
+}
+export interface MediaImportParams {
+  server: string;
+  serverTool: string;
+  sessionId: string;
+  step: ImportStep;
+  toolCallId: string;
+}
+/**
+ * Successful response to `media/import`.
+ */
+export interface MediaImportResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: MediaImportResult;
+}
+/**
+ * Request for `media/run`.
+ */
+export interface MediaRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'media/run';
+  params: MediaRunParams;
+}
+export interface MediaRunParams {
+  /**
+   * The exact object approved by the tool gate. The selected adapter validates its schema.
+   */
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool: MediaTool;
+  toolCallId: string;
+}
+/**
+ * Successful response to `media/run`.
+ */
+export interface MediaRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: MediaReceipt;
+}
+export interface MediaReceipt {
+  id: string;
+  phase: MediaPhase;
+  provider: string;
+  revision: number;
 }
 /**
  * Request for `computer/run`.
@@ -12470,6 +13268,10 @@ export interface UsageReport {
    */
   cost?: number | null;
   /**
+   * Separately billed media jobs in service credits. Never added to token counts or USD.
+   */
+  media?: MediaBilling | null;
+  /**
    * By model.
    */
   models: ModelUsage[];
@@ -12485,6 +13287,18 @@ export interface UsageReport {
    * All of it.
    */
   tokens: UsageTokens;
+}
+/**
+ * The provider's final credits and estimates still held for attempts without a final bill.
+ */
+export interface MediaBilling {
+  /**
+   * Non-Runway API attempts with provider-defined charges. Kept out of credit totals.
+   */
+  apiAttempts?: number | null;
+  attempts: number;
+  reportedCredits: number;
+  unconfirmedCredits: number;
 }
 /**
  * One model's usage.
@@ -12622,6 +13436,35 @@ export interface SubagentUsage {
    * The tokens.
    */
   tokens: UsageTokens;
+}
+export interface AutomationRecord {
+  generation: number;
+  id: string;
+  nextAt?: number | null;
+  revision: number;
+  spec: AutomationSpec;
+  starts: number;
+  status: string;
+}
+export interface AutomationRun {
+  attempts: number;
+  automationId: string;
+  createdAt: number;
+  evidence: string[];
+  finishedAt?: number | null;
+  id: string;
+  model?: ModelRef | null;
+  outcome?: string | null;
+  requests: number;
+  revision: number;
+  scheduledAt: number;
+  sessionId?: string | null;
+  snapshot: AutomationSpec;
+  status: string;
+  summary?: string | null;
+  trigger: string;
+  turnId?: string | null;
+  unread: boolean;
 }
 /**
  * The update flow's snapshot: answered by every `update*` call and sent on `core/updates`

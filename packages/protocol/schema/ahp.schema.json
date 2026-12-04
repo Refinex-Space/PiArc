@@ -836,6 +836,48 @@
         }
       ]
     },
+    "AuditObservation": {
+      "additionalProperties": false,
+      "description": "A bounded description of a current Core receipt. No raw tool output or local paths.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "platform", "target", "result"],
+      "type": "object"
+    },
+    "AuditVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "evidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "satisfied": {
+          "type": "boolean"
+        }
+      },
+      "required": ["criterionId", "satisfied", "reason", "evidenceIds"],
+      "type": "object"
+    },
     "AutoCompactState": {
       "description": "Whether the session compacts automatically.",
       "oneOf": [
@@ -956,6 +998,686 @@
       },
       "required": ["state"],
       "type": "object"
+    },
+    "AutomationAbortParams": {
+      "properties": {
+        "sessionId": {
+          "$ref": "#/$defs/SessionId"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "turnId"],
+      "type": "object"
+    },
+    "AutomationAbortRequest": {
+      "description": "Request for `session/automationAbort`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/automationAbort",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationAbortParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationAbortResponse": {
+      "description": "Successful response to `session/automationAbort`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": true
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationAnswer": {
+      "properties": {
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "outcome": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": ["outcome", "summary", "evidence"],
+      "type": "object"
+    },
+    "AutomationBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "dailyRequests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "maxCostCents": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "monthlyRequests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "requests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timeoutMinutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCalls": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["requests", "toolCalls", "timeoutMinutes"],
+      "type": "object"
+    },
+    "AutomationEnd": {
+      "additionalProperties": false,
+      "description": "Bounds on actual executions, elapsed lifetime and verified observations are independent.",
+      "properties": {
+        "condition": {
+          "type": ["string", "null"]
+        },
+        "durationMinutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "maxRuns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "throughDate": {
+          "type": ["string", "null"]
+        }
+      },
+      "type": "object"
+    },
+    "AutomationExecuteParams": {
+      "description": "A single bounded execution on a Core-owned session. The turn ID is reserved before dispatch.",
+      "properties": {
+        "mcpGrants": {
+          "items": {
+            "$ref": "#/$defs/AutomationMcpGrant"
+          },
+          "type": "array"
+        },
+        "previous": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/AutomationAnswer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "runId": {
+          "type": "string"
+        },
+        "scheduledAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionId"
+        },
+        "skillContext": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "spec": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "runId", "turnId", "scheduledAt", "spec"],
+      "type": "object"
+    },
+    "AutomationExecuteRequest": {
+      "description": "Request for `session/automationExecute`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/automationExecute",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationExecuteParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationExecuteResponse": {
+      "description": "Successful response to `session/automationExecute`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/AutomationAnswer"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationManageParams": {
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": ["string", "null"]
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "AutomationManageRequest": {
+      "description": "Request for `automation/manage`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "automation/manage",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationManageParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationManageResponse": {
+      "description": "Successful response to `automation/manage`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": true
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationMcpGrant": {
+      "properties": {
+        "connectionKey": {
+          "type": "string"
+        },
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": ["server", "tool", "connectionKey"],
+      "type": "object"
+    },
+    "AutomationMcpSelection": {
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        }
+      },
+      "required": ["server", "tool"],
+      "type": "object"
+    },
+    "AutomationMisfire": {
+      "enum": ["skip", "latest", "lastThree"],
+      "type": "string"
+    },
+    "AutomationNotify": {
+      "enum": ["findings", "failures", "attention", "always", "silent"],
+      "type": "string"
+    },
+    "AutomationOverlap": {
+      "enum": ["skip", "coalesce"],
+      "type": "string"
+    },
+    "AutomationPermission": {
+      "enum": ["readOnly", "worktreeEdits"],
+      "type": "string"
+    },
+    "AutomationPermitParams": {
+      "properties": {
+        "model": {
+          "$ref": "#/$defs/ModelRef"
+        },
+        "runId": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["model", "sessionId", "runId", "turnId"],
+      "type": "object"
+    },
+    "AutomationPermitRequest": {
+      "description": "Request for `automation/permit`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "automation/permit",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/AutomationPermitParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "AutomationPermitResponse": {
+      "description": "Successful response to `automation/permit`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "AutomationRecord": {
+      "properties": {
+        "generation": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "id": {
+          "type": "string"
+        },
+        "nextAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "spec": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "starts": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "status": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "revision", "generation", "status", "starts", "spec"],
+      "type": "object"
+    },
+    "AutomationResources": {
+      "additionalProperties": false,
+      "properties": {
+        "mcp": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/AutomationMcpSelection"
+          },
+          "type": "array"
+        },
+        "skills": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "AutomationRun": {
+      "properties": {
+        "attempts": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "automationId": {
+          "type": "string"
+        },
+        "createdAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "evidence": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "finishedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "id": {
+          "type": "string"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "outcome": {
+          "type": ["string", "null"]
+        },
+        "requests": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "scheduledAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": ["string", "null"]
+        },
+        "snapshot": {
+          "$ref": "#/$defs/AutomationSpec"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": ["string", "null"]
+        },
+        "trigger": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "unread": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "id",
+        "automationId",
+        "revision",
+        "scheduledAt",
+        "createdAt",
+        "trigger",
+        "status",
+        "requests",
+        "attempts",
+        "evidence",
+        "unread",
+        "snapshot"
+      ],
+      "type": "object"
+    },
+    "AutomationSchedule": {
+      "additionalProperties": false,
+      "description": "Local date and time in ISO minute precision and its IANA time zone.",
+      "properties": {
+        "start": {
+          "type": "string"
+        },
+        "timezone": {
+          "type": "string"
+        },
+        "trigger": {
+          "$ref": "#/$defs/AutomationTrigger"
+        }
+      },
+      "required": ["start", "timezone", "trigger"],
+      "type": "object"
+    },
+    "AutomationSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/AutomationBudget"
+        },
+        "end": {
+          "$ref": "#/$defs/AutomationEnd"
+        },
+        "misfire": {
+          "$ref": "#/$defs/AutomationMisfire"
+        },
+        "notify": {
+          "$ref": "#/$defs/AutomationNotify"
+        },
+        "overlap": {
+          "$ref": "#/$defs/AutomationOverlap"
+        },
+        "permission": {
+          "$ref": "#/$defs/AutomationPermission"
+        },
+        "prompt": {
+          "type": "string"
+        },
+        "resources": {
+          "$ref": "#/$defs/AutomationResources",
+          "default": {
+            "mcp": [],
+            "skills": []
+          }
+        },
+        "retryLimit": {
+          "description": "Safe preparation retries before any model request or uncertain external effect.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "schedule": {
+          "$ref": "#/$defs/AutomationSchedule"
+        },
+        "target": {
+          "$ref": "#/$defs/AutomationTarget"
+        },
+        "title": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "title",
+        "prompt",
+        "workspace",
+        "target",
+        "schedule",
+        "end",
+        "permission",
+        "notify",
+        "misfire",
+        "overlap",
+        "budget"
+      ],
+      "type": "object"
+    },
+    "AutomationTarget": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "effort": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/EffortLevel"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "standalone",
+              "type": "string"
+            },
+            "model": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ModelRef"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "worktree": {
+              "type": "boolean"
+            }
+          },
+          "required": ["kind", "worktree"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "thread",
+              "type": "string"
+            },
+            "sessionId": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "sessionId"],
+          "type": "object"
+        }
+      ]
+    },
+    "AutomationTrigger": {
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "once",
+              "type": "string"
+            }
+          },
+          "required": ["kind"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "interval",
+              "type": "string"
+            },
+            "minutes": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": ["kind", "minutes"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "calendar",
+              "type": "string"
+            },
+            "rrule": {
+              "type": "string"
+            }
+          },
+          "required": ["kind", "rrule"],
+          "type": "object"
+        }
+      ]
     },
     "AuxiliaryUsage": {
       "description": "Usage of a kind of auxiliary call (WebFetch extraction, native web search, `prompt` hooks).",
@@ -2442,6 +3164,33 @@
           "type": "string"
         }
       ]
+    },
+    "CommandSpan": {
+      "description": "Visible portion of one command, in physical rows of this frame, inclusive.",
+      "properties": {
+        "first": {
+          "description": "First visible row.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "last": {
+          "description": "Last visible row.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "seq": {
+          "description": "Terminal-local command identity. Never reused on screen resets.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["seq", "first", "last"],
+      "type": "object"
     },
     "CommandsList": {
       "description": "Result of `resources/listCommands`.",
@@ -10306,6 +11055,535 @@
       ],
       "type": "string"
     },
+    "GoalAdmission": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "required": ["accepted"],
+      "type": "object"
+    },
+    "GoalAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/AuditVerdict"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["digest", "model", "results"],
+      "type": "object"
+    },
+    "GoalAuditParams": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/AuditObservation"
+          },
+          "type": "array"
+        },
+        "run": {
+          "$ref": "#/$defs/GoalRunParams"
+        }
+      },
+      "required": ["run", "digest", "observations"],
+      "type": "object"
+    },
+    "GoalBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "maxCostMicros": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "mediaCredits": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "strictTokens": {
+          "default": false,
+          "type": "boolean"
+        },
+        "tokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["turns", "tokens", "minutes"],
+      "type": "object"
+    },
+    "GoalContract": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/GoalBudget"
+        },
+        "constraints": {
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/GoalCriterion"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "required": ["objective", "constraints", "criteria", "budget"],
+      "type": "object"
+    },
+    "GoalCriterion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/GoalMethod"
+        },
+        "platform": {
+          "default": "",
+          "type": "string"
+        },
+        "target": {
+          "default": "",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "text", "method"],
+      "type": "object"
+    },
+    "GoalDraftInput": {
+      "additionalProperties": false,
+      "description": "A real user's first goal draft can precede the first model turn. Record its input so Pi\nmaterializes the session and Core's ordinary session index can recover it.",
+      "properties": {
+        "commandId": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "commandId", "objective"],
+      "type": "object"
+    },
+    "GoalEvidenceParams": {
+      "additionalProperties": false,
+      "description": "Select recent observations and retained proof on the current branch, regardless of chat length.",
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "commands", "references"],
+      "type": "object"
+    },
+    "GoalFinding": {
+      "properties": {
+        "acquiredRevision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "applicableRevision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "at": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "evidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterionId",
+        "source",
+        "acquiredRevision",
+        "applicableRevision",
+        "evidenceIds",
+        "summary",
+        "at"
+      ],
+      "type": "object"
+    },
+    "GoalMethod": {
+      "enum": ["nodeTest", "semantic", "human"],
+      "type": "string"
+    },
+    "GoalPhase": {
+      "enum": ["preparing", "executing", "evaluating", "continuing", "settling"],
+      "type": "string"
+    },
+    "GoalProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "contract": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalContract"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["id", "revision", "action"],
+      "type": "object"
+    },
+    "GoalRequestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "caller": {
+          "default": null,
+          "type": ["string", "null"]
+        },
+        "metered": {
+          "default": false,
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "reserved": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ticket": {
+          "$ref": "#/$defs/GoalTicket"
+        },
+        "tokenBound": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tool": {
+          "default": null,
+          "type": ["string", "null"]
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalTokens"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "used": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["ticket", "requestId", "reserved"],
+      "type": "object"
+    },
+    "GoalRequestRequest": {
+      "description": "Request for `goal/request`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "goal/request",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalRequestParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "GoalRequestResponse": {
+      "description": "Successful response to `goal/request`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "GoalRunParams": {
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/GoalContract"
+        },
+        "deadline": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/GoalFinding"
+          },
+          "type": "array"
+        },
+        "remainingTokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ticket": {
+          "$ref": "#/$defs/GoalTicket"
+        }
+      },
+      "required": ["ticket", "contract", "findings", "remainingTokens", "deadline", "feedback"],
+      "type": "object"
+    },
+    "GoalStatus": {
+      "enum": [
+        "draft",
+        "active",
+        "paused",
+        "blocked",
+        "awaitingApproval",
+        "awaitingUserInput",
+        "awaitingReview",
+        "budgetLimited",
+        "completed",
+        "cancelled",
+        "interrupted",
+        "archived"
+      ],
+      "type": "string"
+    },
+    "GoalTicket": {
+      "additionalProperties": false,
+      "properties": {
+        "goalId": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "goalId", "revision", "turnId"],
+      "type": "object"
+    },
+    "GoalTokens": {
+      "additionalProperties": false,
+      "properties": {
+        "cacheRead": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cacheWrite": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cacheWrite1h": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "output": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["input", "output", "cacheRead", "cacheWrite"],
+      "type": "object"
+    },
+    "GoalToolParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "tool", "input"],
+      "type": "object"
+    },
+    "GoalToolRequest": {
+      "description": "Request for `goal/tool`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "goal/tool",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalToolParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "GoalToolResponse": {
+      "description": "Successful response to `goal/tool`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalToolResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "GoalToolResult": {
+      "properties": {
+        "goal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionGoal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposal": true,
+        "requiresConfirmation": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "GrepLine": {
       "description": "One line of grep output: a match or a context line.",
       "properties": {
@@ -10452,6 +11730,14 @@
           ],
           "description": "The last plan the user approved on the branch."
         },
+        "todoPlanEntryId": {
+          "description": "Approved branch entry explicitly linked by the checklist author.",
+          "type": ["string", "null"]
+        },
+        "todoTurnId": {
+          "description": "Turn that last saved the checklist, if recorded by this host.",
+          "type": ["string", "null"]
+        },
         "todos": {
           "description": "The task list of the branch's last `TodoWrite` result.",
           "items": {
@@ -10496,6 +11782,14 @@
           "$ref": "#/$defs/SessionId",
           "description": "The session the event belongs to."
         },
+        "todoPlanEntryId": {
+          "description": "Approved branch entry explicitly linked by the checklist author.",
+          "type": ["string", "null"]
+        },
+        "todoTurnId": {
+          "description": "Turn that last saved the checklist, if recorded by this host.",
+          "type": ["string", "null"]
+        },
         "todos": {
           "description": "The whole list, in order.",
           "items": {
@@ -10513,6 +11807,22 @@
       "required": ["sessionId", "seq", "ts", "itemId", "todos"],
       "type": "object"
     },
+    "HistoricalFailure": {
+      "description": "Public failure details from the provider-redacted session entry.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/TurnErrorKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": ["kind", "retryable", "message"],
+      "type": "object"
+    },
     "HistoryItem": {
       "description": "One item of the history.",
       "properties": {
@@ -10525,6 +11835,17 @@
         "entryId": {
           "description": "The Pi entry the item comes from (for a tool call: the assistant message's entry).",
           "type": "string"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HistoricalFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A failed provider response, restored with its original turn."
         },
         "item": {
           "$ref": "#/$defs/Item",
@@ -11207,6 +12528,50 @@
       ],
       "type": "object"
     },
+    "ImportStep": {
+      "description": "Begin a bounded transfer, or seal the same Core-owned staging handle.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "bytes": {
+              "format": "uint64",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "index": {
+              "format": "uint8",
+              "maximum": 255,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "mime": {
+              "type": "string"
+            },
+            "op": {
+              "const": "open",
+              "type": "string"
+            }
+          },
+          "required": ["op", "index", "mime", "bytes"],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "const": "seal",
+              "type": "string"
+            },
+            "ticket": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "ticket"],
+          "type": "object"
+        }
+      ]
+    },
     "InputAccepted": {
       "description": "Result of `session/steer` and `session/followUp`.",
       "oneOf": [
@@ -11645,6 +13010,13 @@
               "$ref": "#/$defs/ItemId",
               "description": "The item's identifier: the tool call id."
             },
+            "media": {
+              "description": "Session-owned, validated passive media from the authorized MCP result.",
+              "items": {
+                "$ref": "#/$defs/McpMediaRef"
+              },
+              "type": "array"
+            },
             "output": {
               "description": "The text the tool returned, in `item/completed`.",
               "type": ["string", "null"]
@@ -11953,6 +13325,13 @@
             "status": {
               "$ref": "#/$defs/ItemStatus",
               "description": "Lifecycle state."
+            },
+            "todos": {
+              "description": "Committed checklist from a successful TodoWrite result.",
+              "items": {
+                "$ref": "#/$defs/TodoItem"
+              },
+              "type": ["array", "null"]
             },
             "tool": {
               "description": "Canonical tool name.",
@@ -13544,6 +14923,25 @@
       "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
+    "McpMediaRef": {
+      "description": "A validated MCP medium referenced by a completed tool item.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "index": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "kind", "index"],
+      "type": "object"
+    },
     "McpOAuth": {
       "description": "OAuth client settings of an HTTP server, for servers without dynamic client registration.",
       "properties": {
@@ -14073,6 +15471,225 @@
           "type": "string"
         }
       ]
+    },
+    "MediaBilling": {
+      "description": "The provider's final credits and estimates still held for attempts without a final bill.",
+      "properties": {
+        "apiAttempts": {
+          "description": "Non-Runway API attempts with provider-defined charges. Kept out of credit totals.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "attempts": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reportedCredits": {
+          "format": "double",
+          "type": "number"
+        },
+        "unconfirmedCredits": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": ["attempts", "reportedCredits", "unconfirmedCredits"],
+      "type": "object"
+    },
+    "MediaImportParams": {
+      "additionalProperties": false,
+      "properties": {
+        "server": {
+          "type": "string"
+        },
+        "serverTool": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "step": {
+          "$ref": "#/$defs/ImportStep"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "server", "serverTool", "step"],
+      "type": "object"
+    },
+    "MediaImportRequest": {
+      "description": "Request for `media/import`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "media/import",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/MediaImportParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "MediaImportResponse": {
+      "description": "Successful response to `media/import`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/MediaImportResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "MediaImportResult": {
+      "oneOf": [
+        {
+          "properties": {
+            "op": {
+              "const": "open",
+              "type": "string"
+            },
+            "ticket": {
+              "type": "string"
+            }
+          },
+          "required": ["op", "ticket"],
+          "type": "object"
+        },
+        {
+          "properties": {
+            "artifact": {
+              "$ref": "#/$defs/McpMediaRef"
+            },
+            "op": {
+              "const": "sealed",
+              "type": "string"
+            }
+          },
+          "required": ["op", "artifact"],
+          "type": "object"
+        }
+      ]
+    },
+    "MediaPhase": {
+      "enum": [
+        "submitting",
+        "submissionUnknown",
+        "queued",
+        "generating",
+        "downloading",
+        "downloadFailed",
+        "completed",
+        "failed",
+        "paused",
+        "cancelRequested",
+        "cancelled"
+      ],
+      "type": "string"
+    },
+    "MediaReceipt": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/MediaPhase"
+        },
+        "provider": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": ["id", "phase", "provider", "revision"],
+      "type": "object"
+    },
+    "MediaRunParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "description": "The exact object approved by the tool gate. The selected adapter validates its schema.",
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/MediaTool"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "tool", "input"],
+      "type": "object"
+    },
+    "MediaRunRequest": {
+      "description": "Request for `media/run`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "media/run",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/MediaRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "MediaRunResponse": {
+      "description": "Successful response to `media/run`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/MediaReceipt"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "MediaTool": {
+      "enum": [
+        "GenerateImage",
+        "EditImage",
+        "GenerateVideo",
+        "EditVideo",
+        "GenerateSpeech",
+        "MediaArtifact"
+      ],
+      "type": "string"
     },
     "MemoryAction": {
       "description": "What a `Memory` call does.",
@@ -16483,6 +18100,10 @@
     "PolicyToolsParams": {
       "description": "The canonical names of the tools a session offers the model.",
       "properties": {
+        "chatProvider": {
+          "description": "Actual main model provider selected for this run by the host. A preference, never a grant.",
+          "type": ["string", "null"]
+        },
         "sessionId": {
           "description": "Owning session.",
           "type": "string"
@@ -16553,12 +18174,143 @@
           "description": "Core found usable resources in the current session's trusted environment.",
           "type": "boolean"
         },
+        "mediaRestriction": {
+          "description": "A known restriction of the selected source, even when no native tool can be exposed.",
+          "type": ["string", "null"]
+        },
+        "mediaSources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Resolved model, connection and billing information for each visible media operation.",
+          "type": "object"
+        },
+        "mediaTools": {
+          "description": "Media operations enabled by local user configuration and workspace policy.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "selectedEnvironment": {
           "description": "Display name of the trusted main session's selection, including an empty usable scope.",
           "type": ["string", "null"]
         }
       },
       "required": ["denied"],
+      "type": "object"
+    },
+    "PredictionAnswer": {
+      "additionalProperties": false,
+      "description": "Transient answer with separately billable usage even when the candidate is discarded.",
+      "properties": {
+        "leaf": {
+          "description": "Leaf identity checked before and after sampling.",
+          "type": ["string", "null"]
+        },
+        "outcome": {
+          "description": "Content-free lifecycle outcome.",
+          "type": "string"
+        },
+        "phase": {
+          "description": "Coarse task phase for local aggregates.",
+          "type": ["string", "null"]
+        },
+        "text": {
+          "description": "May be displayed only by the still-current request.",
+          "type": ["string", "null"]
+        },
+        "timing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PredictionTiming"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Timing when the model returned."
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SideChatUsage"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "At most one invocation."
+        }
+      },
+      "required": ["outcome"],
+      "type": "object"
+    },
+    "PredictionParams": {
+      "additionalProperties": false,
+      "description": "A window may request or cancel one prediction for a successfully settled turn.",
+      "properties": {
+        "cancel": {
+          "description": "Cancel only the matching request.",
+          "type": "boolean"
+        },
+        "requestId": {
+          "description": "Window-owned request identity.",
+          "type": "string"
+        },
+        "route": {
+          "$ref": "#/$defs/PredictionRoute",
+          "description": "Model selection, controlled by user or managed preferences."
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionId",
+          "description": "Existing parent session."
+        },
+        "turnId": {
+          "$ref": "#/$defs/TurnId",
+          "description": "Completed main turn."
+        }
+      },
+      "required": ["sessionId", "turnId", "requestId", "route", "cancel"],
+      "type": "object"
+    },
+    "PredictionRoute": {
+      "description": "Selection policy for a no-tool prediction, restricted to the existing receiver.",
+      "oneOf": [
+        {
+          "const": "auto",
+          "description": "Prefer a cheaper compatible configured model when its quota covers the same receiver.",
+          "type": "string"
+        },
+        {
+          "const": "session",
+          "description": "Keep the primary model.",
+          "type": "string"
+        },
+        {
+          "const": "auxiliary",
+          "description": "Use only the configured auxiliary model.",
+          "type": "string"
+        }
+      ]
+    },
+    "PredictionTiming": {
+      "description": "Durations measured on the same monotonic Host clock.",
+      "properties": {
+        "localMs": {
+          "description": "Eligibility and context assembly.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "providerMs": {
+          "description": "ModelRuntime dispatch through final stream outcome.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["localMs", "providerMs"],
       "type": "object"
     },
     "PreparationAction": {
@@ -17510,6 +19262,16 @@
         {
           "const": "preparationResult",
           "description": "Core outcome of a user-decided preparation.",
+          "type": "string"
+        },
+        {
+          "const": "automation",
+          "description": "A durable locally scheduled input.",
+          "type": "string"
+        },
+        {
+          "const": "goal",
+          "description": "An accepted persistent goal at the current revision.",
           "type": "string"
         },
         {
@@ -19115,6 +20877,10 @@
           "description": "The settings' default model when `model` is absent (T31, Claude Code's `model` key):\n`<provider>/<model id>`, or a model id the Agent Host looks up among the configured\nmodels; an alias was already resolved by Core.",
           "type": ["string", "null"]
         },
+        "isolatedAutomation": {
+          "description": "Suppresses project executables when Core opens a scheduled run.",
+          "type": "boolean"
+        },
         "model": {
           "anyOf": [
             {
@@ -19454,6 +21220,344 @@
       "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
+    "SessionGoal": {
+      "properties": {
+        "activeMs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "checkout": {
+          "type": "string"
+        },
+        "contract": {
+          "$ref": "#/$defs/GoalContract"
+        },
+        "createdAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "emptyTurns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "estimatedCostMicros": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluations": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "executingSince": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/GoalFinding"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lastAudit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mediaReservedCredits": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "originalObjective": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/GoalPhase"
+        },
+        "progressDigest": {
+          "default": "",
+          "type": "string"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalProposal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reportedDetail": {
+          "default": "",
+          "type": "string"
+        },
+        "requests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reservedCostMicros": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reservedTokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "startedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "status": {
+          "$ref": "#/$defs/GoalStatus"
+        },
+        "tokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCalls": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "turns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconfirmedTokens": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpricedRequests": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "workspace",
+        "checkout",
+        "originalObjective",
+        "contract",
+        "revision",
+        "version",
+        "status",
+        "phase",
+        "reason",
+        "findings",
+        "createdAt",
+        "updatedAt",
+        "turns",
+        "requests",
+        "tokens",
+        "reservedTokens",
+        "emptyTurns",
+        "activeMs"
+      ],
+      "type": "object"
+    },
+    "SessionGoalAuditRequest": {
+      "description": "Request for `session/goalAudit`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalAudit",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalAuditParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalAuditResponse": {
+      "description": "Successful response to `session/goalAudit`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAudit"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalDraftRequest": {
+      "description": "Request for `session/goalDraft`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalDraft",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalDraftInput"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalDraftResponse": {
+      "description": "Successful response to `session/goalDraft`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAdmission"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalEvidenceRequest": {
+      "description": "Request for `session/goalEvidence`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalEvidence",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalEvidenceParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalEvidenceResponse": {
+      "description": "Successful response to `session/goalEvidence`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/HistoryWindow"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalRunRequest": {
+      "description": "Request for `session/goalRun`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalRun",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalRunResponse": {
+      "description": "Successful response to `session/goalRun`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAdmission"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
     "SessionHistoryRequest": {
       "description": "Request for `session/history`.",
       "properties": {
@@ -19588,6 +21692,43 @@
         }
       },
       "required": ["sessionId", "restoredMessages"],
+      "type": "object"
+    },
+    "SessionPredictionRequest": {
+      "description": "Request for `session/prediction`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/prediction",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/PredictionParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionPredictionResponse": {
+      "description": "Successful response to `session/prediction`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/PredictionAnswer"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
       "type": "object"
     },
     "SessionPreviewModelSwitchRequest": {
@@ -19804,6 +21945,10 @@
         "cwd": {
           "description": "Its working directory, as given to `session/create`.",
           "type": "string"
+        },
+        "isolatedAutomation": {
+          "description": "Select the unattended resource profile for a cold resume.",
+          "type": "boolean"
         },
         "lastSeq": {
           "description": "The last `seq` Core received for this session; the session's notifications continue\nfrom the next number, so `seq` keeps increasing across Agent Host restarts.",
@@ -22292,6 +24437,13 @@
           ],
           "description": "Colors, when they changed or on RESET."
         },
+        "commands": {
+          "description": "Command boundaries clipped to this frame's viewport.",
+          "items": {
+            "$ref": "#/$defs/CommandSpan"
+          },
+          "type": "array"
+        },
         "cursor": {
           "$ref": "#/$defs/TermCursor",
           "description": "The cursor, always present."
@@ -22561,6 +24713,24 @@
         }
       },
       "required": ["seq", "command", "state", "startedAt", "output", "outputComplete"],
+      "type": "object"
+    },
+    "TerminalCommandEnd": {
+      "description": "Completion of the original agent command, independent of the interactive shell's exit.",
+      "properties": {
+        "at": {
+          "description": "Unix milliseconds when Core observed the command finish.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "exitCode": {
+          "description": "The shell integration's exit code, when available.",
+          "format": "int32",
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["at"],
       "type": "object"
     },
     "TerminalCommandState": {
@@ -22967,6 +25137,17 @@
     "TerminalTask": {
       "description": "The terminal of a `terminal` task.",
       "properties": {
+        "commandEnd": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TerminalCommandEnd"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when the agent's initial command finishes, even if the shell stays open."
+        },
         "origin": {
           "$ref": "#/$defs/TerminalOrigin",
           "description": "Who opened it."
@@ -23076,6 +25257,10 @@
           "description": "What the task is, in the imperative (\"Run the tests\").",
           "type": "string"
         },
+        "id": {
+          "description": "Stable identity within this checklist when supplied by the author.",
+          "type": ["string", "null"]
+        },
         "status": {
           "$ref": "#/$defs/TodoStatus",
           "description": "Where it stands."
@@ -23100,6 +25285,26 @@
         {
           "const": "completed",
           "description": "Done.",
+          "type": "string"
+        },
+        {
+          "const": "blocked",
+          "description": "Waiting for a dependency or decision.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "Attempted without success.",
+          "type": "string"
+        },
+        {
+          "const": "cancelled",
+          "description": "Explicitly cancelled.",
+          "type": "string"
+        },
+        {
+          "const": "skipped",
+          "description": "No longer needed.",
           "type": "string"
         }
       ]
@@ -23419,8 +25624,18 @@
           "type": "string"
         },
         {
+          "const": "quota",
+          "description": "The account or this provider connection has exhausted its allowance.",
+          "type": "string"
+        },
+        {
+          "const": "goalStopped",
+          "description": "A persistent goal lost its execution or budget permit.",
+          "type": "string"
+        },
+        {
           "const": "rateLimit",
-          "description": "The provider's rate limit, still hit after the automatic retries; or a usage quota.",
+          "description": "The provider temporarily limited request throughput.",
           "type": "string"
         },
         {
@@ -24041,6 +26256,17 @@
           "description": "Estimated USD of everything with a price.",
           "format": "double",
           "type": ["number", "null"]
+        },
+        "media": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MediaBilling"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Separately billed media jobs in service credits. Never added to token counts or USD."
         },
         "models": {
           "description": "By model.",
@@ -25081,6 +27307,12 @@
       "$ref": "#/$defs/SessionCommitMessageResponse"
     },
     {
+      "$ref": "#/$defs/SessionPredictionRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionPredictionResponse"
+    },
+    {
       "$ref": "#/$defs/SessionTitleRequest"
     },
     {
@@ -25399,6 +27631,66 @@
       "$ref": "#/$defs/SessionGetContextUsageResponse"
     },
     {
+      "$ref": "#/$defs/SessionGoalEvidenceRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalEvidenceResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalDraftRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalDraftResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalAuditRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalAuditResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalRunRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalRunResponse"
+    },
+    {
+      "$ref": "#/$defs/GoalRequestRequest"
+    },
+    {
+      "$ref": "#/$defs/GoalRequestResponse"
+    },
+    {
+      "$ref": "#/$defs/GoalToolRequest"
+    },
+    {
+      "$ref": "#/$defs/GoalToolResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationPermitRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationPermitResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationManageRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationManageResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationAbortRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationAbortResponse"
+    },
+    {
+      "$ref": "#/$defs/AutomationExecuteRequest"
+    },
+    {
+      "$ref": "#/$defs/AutomationExecuteResponse"
+    },
+    {
       "$ref": "#/$defs/SessionRemindRequest"
     },
     {
@@ -25445,6 +27737,18 @@
     },
     {
       "$ref": "#/$defs/ModelsComputerLocateResponse"
+    },
+    {
+      "$ref": "#/$defs/MediaImportRequest"
+    },
+    {
+      "$ref": "#/$defs/MediaImportResponse"
+    },
+    {
+      "$ref": "#/$defs/MediaRunRequest"
+    },
+    {
+      "$ref": "#/$defs/MediaRunResponse"
     },
     {
       "$ref": "#/$defs/ComputerRunRequest"

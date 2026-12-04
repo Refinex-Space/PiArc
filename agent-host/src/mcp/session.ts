@@ -1,3 +1,4 @@
+import type { mcpMediaWriter } from '../runtime/mcp-media.js';
 // One session's view of the workspace MCP pool (T36): PiArc's MCP extension, which replaces
 // Pi's built-in one (SDK sessions load no built-in extension; PiArc adds this one instead, so
 // neither Pi's MCP extension nor codemode is loaded). It
@@ -13,6 +14,8 @@
 //   `STARTUP_WAIT_MS`), so their tools and instructions are in the frozen system prompt
 //   (section 6); later changes are reminders (`mcpChanged`), the system prompt never changes;
 // - answers which tools need the user on every call (`requiresUserInteraction`).
+import { createHash } from 'node:crypto';
+import type { AutomationMcpGrant } from '@piarc/protocol';
 import { Type } from 'typebox';
 import {
   createMcpToolName,
@@ -61,6 +64,7 @@ interface Registered {
 }
 
 export interface McpSessionOptions {
+  readonly scheduledOnly?: boolean;
   readonly pool: McpPool;
   readonly sessionId: string;
   readonly cwd: string;
@@ -68,6 +72,7 @@ export interface McpSessionOptions {
   readonly log: (line: string) => void;
   /** A subagent definition's inline servers, for this session only. */
   readonly inline?: readonly McpServerDefinition[];
+  readonly importMedia?: ReturnType<typeof mcpMediaWriter>;
   /** Overrides the startup wait (tests). */
   readonly startupWaitMs?: number;
 }
@@ -93,7 +98,15 @@ export function toolResult(
   details: { server: string; tool: string };
   isError?: true;
 } {
-  const content = toLlmContent(result);
+  const visible = result.content
+    .filter((b) => !b.annotations?.audience || b.annotations.audience.includes('assistant'))
+    .map((b) =>
+      b.type === 'resource' && 'blob' in b.resource
+        ? { ...b, resource: { ...b.resource, uri: 'mcp-media:result' } }
+        : b,
+    );
+  // A resource restricted to the user must not re-enter the model via structuredContent.
+  const content = toLlmContent(result.content.length ? { content: visible } : result);
   if (
     result.isError === true &&
     !content.some((block) => block.type === 'text' && block.text !== '')
@@ -117,12 +130,67 @@ export class McpSession {
   readonly #told = new Map<string, string | undefined>();
   /** The first prompt was prepared: changes are reminders from now on. */
   #started = false;
+  #scheduled: Map<string, AutomationMcpGrant> | undefined;
   #unsubscribe: (() => void) | undefined;
 
   constructor(options: McpSessionOptions) {
     this.#o = options;
   }
 
+  /** Bind only explicitly named HTTP tools. The account and exact connection settings are
+   * checked by Core before the run; the transport in this pool must match that binding. */
+  async prepareScheduled(grants: readonly AutomationMcpGrant[]): Promise<string[]> {
+    this.#scheduled = new Map();
+    if (!grants.length) return [];
+    const { pool } = this.#o;
+    await pool.ready();
+    for (const g of grants) {
+      const server = this.checkConnection(g);
+      await pool.connected(g.server);
+      if (server !== this.checkConnection(g)) throw Error('MCP configuration changed');
+      const tool = server.tools.find((t) => t.name === g.tool);
+      if (!tool || !this.readOnly(tool))
+        throw Error('The scheduled MCP tool is unavailable or requires interaction');
+      const key = 'mcp__' + g.server + '__' + g.tool;
+      if (createMcpToolName(g.server, g.tool, () => false) !== key)
+        throw Error('Unsupported scheduled MCP name');
+      this.#scheduled.set(key, g);
+      this.#pi?.registerTool(this.#definition(g.server, tool, key, 'direct'));
+    }
+    return [...this.#scheduled.keys()];
+  }
+  endScheduled(): void {
+    for (const name of this.#scheduled?.keys() ?? []) {
+      const prior = this.#registered.get(name);
+      if (prior) this.#pi?.registerTool(prior.definition);
+    }
+    this.#scheduled = undefined;
+    if (!this.#o.scheduledOnly) this.#registerAll();
+  }
+  private readOnly(tool: Tool) {
+    return (
+      tool.annotations?.readOnlyHint === true &&
+      tool.annotations.destructiveHint !== true &&
+      meta(tool, 'requiresUserInteraction') !== true
+    );
+  }
+  private checkConnection(grant: AutomationMcpGrant): ServerConnection {
+    const server = this.#o.pool.server(grant.server, this.#o.sessionId),
+      http = server?.def.http;
+    if (server?.def.transport !== 'http' || server.def.availability !== 'ready' || !http)
+      throw Error('Scheduled HTTP connector unavailable');
+    const digest = createHash('sha256').update(http.url);
+    for (const key of Object.keys(http.headers ?? {}).sort()) {
+      digest
+        .update('\0')
+        .update(key)
+        .update('\0')
+        .update(http.headers?.[key] ?? '');
+    }
+    if (digest.digest('hex') !== grant.connectionKey)
+      throw Error('Scheduled connector binding changed');
+    return server;
+  }
   /** Whether `tool` must ask the user on every call. */
   requiresUserInteraction(tool: string): boolean {
     return this.#registered.get(tool)?.interactive === true;
@@ -169,6 +237,7 @@ export class McpSession {
       }),
     );
     pi.on('session_start', async () => {
+      if (this.#o.scheduledOnly) return;
       const { pool } = this.#o;
       await pool.ready().catch((error: unknown) => {
         this.#o.log(`MCP configuration unavailable: ${String(error)}`);
@@ -183,7 +252,7 @@ export class McpSession {
       this.#registerAll();
     });
     pi.on('before_agent_start', async (_event, ctx) => {
-      if (this.#started) return;
+      if (this.#started || this.#scheduled || this.#o.scheduledOnly) return;
       await this.#waitForServers(ctx.signal);
       this.#registerAll();
       this.#started = true;
@@ -201,6 +270,7 @@ export class McpSession {
   /** The servers of this session: the workspace's and its own inline ones. */
   #servers(): ServerConnection[] {
     const { pool, sessionId } = this.#o;
+    if (this.#o.scheduledOnly || this.#scheduled) return [];
     const own = (this.#o.inline ?? [])
       .map((def) => pool.server(def.name, sessionId))
       .filter((server): server is ServerConnection => server !== undefined);
@@ -234,7 +304,7 @@ export class McpSession {
   }
 
   #changed(change: PoolChange): void {
-    if (!change.tools) return;
+    if (!change.tools || this.#scheduled || this.#o.scheduledOnly) return;
     const server = this.#servers().find((s) => s.def.name === change.server);
     if (server === undefined) {
       this.#withdraw(change.server, this.#started);
@@ -346,7 +416,7 @@ export class McpSession {
   }
 
   #definition(server: string, tool: Tool, name: string, exposure: Exposure): ToolDefinition {
-    const { pool, sessionId } = this.#o;
+    const { pool, sessionId, importMedia } = this.#o;
     const description =
       tool.description?.trim() !== undefined && tool.description.trim() !== ''
         ? tool.description.trim()
@@ -366,7 +436,14 @@ export class McpSession {
         aliases: [server],
         ...(def?.description == null ? {} : { description: def.description }),
       },
-      async execute(toolCallId, params, signal, onUpdate) {
+      execute: async (toolCallId, params, signal, onUpdate) => {
+        const scoped = this.#scheduled !== undefined || this.#o.scheduledOnly;
+        if (scoped) {
+          const grant = this.#scheduled?.get(name);
+          if (!grant) throw Error('MCP tool outside scheduled grant');
+          const current = this.checkConnection(grant).tools.find((t) => t.name === tool.name);
+          if (!current || !this.readOnly(current)) throw Error('MCP tool changed');
+        }
         const args = isObject(params) ? params : {};
         const result = await pool.call(sessionId, server, tool.name, args, {
           toolCallId,
@@ -378,7 +455,27 @@ export class McpSession {
             });
           },
         });
-        return toolResult(server, tool.name, result);
+        const normalized = toolResult(server, tool.name, result);
+        if (scoped) {
+          return {
+            ...normalized,
+            content: normalized.content
+              .filter((b) => b.type === 'text')
+              .slice(0, 8)
+              .map((b) => ({ type: 'text' as const, text: b.text.slice(0, 4096) })),
+          };
+        }
+        if (!importMedia || result.isError) return normalized;
+        const media = await importMedia(server, tool.name, toolCallId, result, signal);
+        if (!media.length) return normalized;
+        return {
+          ...normalized,
+          content: [
+            ...normalized.content,
+            { type: 'text' as const, text: 'Session media references: ' + JSON.stringify(media) },
+          ],
+          details: { ...normalized.details, media },
+        };
       },
     };
   }

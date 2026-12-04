@@ -145,6 +145,11 @@ fn check_labels(
                 problems.push(format!("{field}/items: no earlier item `{item}`"));
             }
         }
+        Action::Predict { turn, .. } => {
+            if !turns.contains(turn) {
+                problems.push(format!("{field}/turn: no earlier turn `{turn}`"));
+            }
+        }
         Action::Wait(wait) => {
             if let Some(turn) = wait.turn.as_ref().filter(|t| !turns.contains(*t)) {
                 problems.push(format!("{field}/turn: no earlier turn `{turn}`"));
@@ -184,6 +189,7 @@ fn check_references(spec: &ScenarioSpec, action: &Action, field: &str, problems:
         | Action::CheckStoredSession { .. }
         | Action::CheckTrust { .. }
         | Action::SetEffort { .. }
+        | Action::Predict { .. }
         | Action::SideChat { .. }
         | Action::Compact { .. }
         | Action::DecidePreparation { .. }

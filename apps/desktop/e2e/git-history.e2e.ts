@@ -1,3 +1,4 @@
+import { layoutAction } from './session-tools.js';
 // G3 of the Git tool (design addendum 9.1) with the real Core on real repositories: the Log
 // view's graph, filter and commit details, a tag, a cherry-pick and a hard reset through the
 // native confirmation; stashing from the Commit view and popping from the Log view; deleting a
@@ -33,7 +34,7 @@ async function openGit(page: Page): Promise<void> {
   await page.getByTestId('changes-open').click();
   await expect(page.getByTestId('git-panel')).toBeVisible();
   // The log and its details need room.
-  await page.getByTestId('tile-maximize-changes').click();
+  await layoutAction(page, 'changes', 'maximize');
 }
 
 function row(page: Page, subject: string) {
@@ -350,6 +351,12 @@ test('the Git header menu opens under its button, and amend sits above the messa
   await openGit(page);
   for (const view of ['changes', 'commit'] as const) {
     await page.getByTestId(`git-view-${view}`).click();
+    if (view === 'commit') {
+      await expect(page.getByTestId('git-menu')).toHaveCount(0);
+      await page.getByTestId('git-refresh').click();
+      await expect(page.getByTestId('git-commit-message')).toBeVisible();
+      continue;
+    }
     const button = page.getByTestId('git-menu');
     await button.click();
     const popup = page.getByTestId('git-menu-popup');
@@ -378,4 +385,35 @@ test('the Git header menu opens under its button, and amend sits above the messa
     await page.getByTestId('git-message').evaluate((e) => getComputedStyle(e).borderTopStyle),
   ).toBe('none');
   await screenshots(page, info, 'git-commit-amend');
+});
+
+test('the commit form stays at the foot of a clean working tree', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  const { ws } = await openSession(
+    app,
+    page,
+    workspaces,
+    'Clean commit form',
+    'git-start',
+    'Start.',
+  );
+  await makeRepository(ws);
+  await git(ws, 'add', '-A');
+  await git(ws, 'commit', '-qm', 'Save the fixture');
+  await idle(page);
+  await openGit(page);
+  await page.getByTestId('git-view-commit').click();
+  await expect(page.getByTestId('git-commit-clean')).toBeVisible();
+  const form = page.getByTestId('git-message');
+  const bottomGap = () =>
+    form.evaluate((el) => {
+      if (!el.parentElement) throw new Error('Missing commit column');
+      return el.parentElement.getBoundingClientRect().bottom - el.getBoundingClientRect().bottom;
+    });
+  expect(Math.abs(await bottomGap())).toBeLessThanOrEqual(1);
+  await page.getByTestId('git-commit-message').click();
+  await expect(page.getByTestId('git-commit-message')).toHaveCSS('outline-style', 'none');
 });

@@ -54,6 +54,8 @@ export async function saveCredential(
       throw new AhpError('invalidParams', 'Enter a new key for the changed endpoint');
     }
     key = previous.key;
+    const binding = previous.env?.PIARC_MEDIA_BINDING_ID ?? previous.env?.PIARC_CHANGE_ID;
+    if (binding) env.PIARC_MEDIA_BINDING_ID = binding;
   }
   assertAllowedKey(key);
   const credential: ApiKeyCredential = {

@@ -46,6 +46,7 @@ export async function measure(options) {
         .filter({ hasText: path.basename(workspace) })
         .waitFor();
       if (options.settle > 0) await sleep(options.settle);
+      await page.getByTestId('tool-panel').click();
       const clicked = Date.now();
       await page.getByTestId('tool-files').click();
       await page
@@ -58,7 +59,7 @@ export async function measure(options) {
         .waitFor({ timeout: 60_000 });
       tree.push(Date.now() - clicked);
       // Back to an empty home view: the next project starts without the tool open.
-      await page.getByTestId('tool-files').click();
+      await page.getByTestId('tile-close-files').click();
     }
   } finally {
     await app.close().catch(() => undefined);

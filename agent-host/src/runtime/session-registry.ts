@@ -1,3 +1,6 @@
+import type { GoalAuditParams } from '@piarc/protocol';
+import { auditGoal, exposeGoalTools, runGoal } from './goal.js';
+import type { GoalRunParams } from '@piarc/protocol';
 // The sessions hosted by this process: sessionId → Pi AgentSessionRuntime (architecture
 // section 5.3). Every session has its own cwd, its own file-backed SessionManager under
 // `<agentDir>/sessions/` and its own resource loader; they share the workspace's ModelRuntime.
@@ -13,6 +16,8 @@
 // session's cwd. The few Pi defaults that read the process-global agent directory
 // (`getAgentDir()`) are pinned to PiArc's directory once, in start.ts.
 import { runDelegation } from '../harness/subagents/agent-tool.js';
+import { PromptPredictions } from './prompt-predictions.js';
+import type { PredictionParams } from '@piarc/protocol';
 import { SideChats } from './side-chat.js';
 import { trackForkContext } from './fork-context.js';
 import { randomUUID } from 'node:crypto';
@@ -63,6 +68,7 @@ import { fetchCatalog } from '../harness/subagents/definitions.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import { recoveryQueries, repairInterruptedTurn } from '../harness/interruption.js';
 import { parseSkillsCatalog } from '../harness/skills/catalog.js';
+import { executeAutomatic, type AutomaticInput } from './automation.js';
 import { expandInput, withPromptCommands } from '../mcp/prompts.js';
 import { changedExtensions, pluginExtensions } from './plugin-extensions.js';
 import { stopFailureType } from './turn-errors.js';
@@ -80,7 +86,7 @@ import {
   summarizeFromTurn,
   switchTo,
 } from './branches.js';
-import { checkHistoryLimit, historyOf } from './history.js';
+import { checkHistoryLimit, historyOf, projectHistory, goalEvidenceWindow } from './history.js';
 import {
   composedText,
   INPUT_ENTRY,
@@ -156,6 +162,16 @@ export class SessionRegistry {
     });
   }
 
+  readonly #predictions = new PromptPredictions();
+
+  resetPredictions(): void {
+    this.#predictions.reset(this.#sessions.values());
+  }
+
+  prediction(params: PredictionParams) {
+    return this.#predictions.request(this.#get(params.sessionId), this.workspace, params);
+  }
+
   readonly #panels = new WeakMap<HostedSession, SideChats>();
 
   async askSideChat(sessionId: string, panelId: string, text: string) {
@@ -216,6 +232,7 @@ export class SessionRegistry {
    * Tool Profile changed reopens now when idle, after its turn otherwise.
    */
   async setPreferences(preferences: ModelPreferences): Promise<void> {
+    this.resetPredictions();
     this.workspace.preferences.set(preferences);
     for (const [sessionId, hosted] of [...this.#sessions]) {
       hosted.harness.compaction.apply();
@@ -249,10 +266,19 @@ export class SessionRegistry {
     model: ModelRef | undefined,
     sessionId: string | undefined,
     defaults: SessionDefaults = {},
+    isolatedAutomation = false,
   ): Promise<SessionOpened> {
     const chosen = model ?? (await defaultModel(this.workspace, defaults.model, this.#options.log));
     const open = async (manager: SessionManager) => {
-      const opened = await this.#open(cwd, manager, chosen);
+      const opened = await this.#open(
+        cwd,
+        manager,
+        chosen,
+        'startup',
+        undefined,
+        undefined,
+        isolatedAutomation,
+      );
       applyDefaultEffort(
         this.workspace,
         this.#get(opened.sessionId).runtime.session,
@@ -274,7 +300,7 @@ export class SessionRegistry {
   }
 
   /** Reopens a session by id; one that never stored a message starts empty under that id. */
-  async resume(sessionId: string, cwd: string): Promise<SessionOpened> {
+  async resume(sessionId: string, cwd: string, isolatedAutomation = false): Promise<SessionOpened> {
     checkSessionId(sessionId);
     if (this.#sessions.has(sessionId)) {
       return this.#opened(sessionId);
@@ -285,7 +311,15 @@ export class SessionRegistry {
         file === undefined
           ? SessionManager.create(cwd, undefined, { id: sessionId })
           : SessionManager.open(file);
-      return this.#open(cwd, manager, undefined, 'resume');
+      return this.#open(
+        cwd,
+        manager,
+        undefined,
+        'resume',
+        undefined,
+        undefined,
+        isolatedAutomation,
+      );
     });
   }
 
@@ -322,7 +356,12 @@ export class SessionRegistry {
     input: UserInput,
     hookContext?: string,
   ): Promise<PromptAccepted> {
-    const hosted = await this.#settled(sessionId);
+    let hosted = await this.#settled(sessionId);
+    if (hosted.isolatedAutomation && hosted.runtime.session.sessionFile) {
+      this.#checkIdle(sessionId, hosted);
+      await this.#reopen(sessionId, hosted);
+      hosted = await this.#settled(sessionId);
+    }
     const known = hosted.prompts.get(requestId);
     if (known !== undefined) {
       return { turnId: known };
@@ -537,6 +576,7 @@ export class SessionRegistry {
     const hosted = await this.#settled(sessionId);
     const turnId = hosted.projector.activeTurnId;
     hosted.closed = true;
+    this.#predictions.invalidate(hosted);
     this.#panels.get(hosted)?.dispose();
     // Its subagents end with it, background ones included (T31).
     hosted.delegation?.abort();
@@ -635,6 +675,99 @@ export class SessionRegistry {
     checkImageInput(this.workspace, hosted.runtime.session.model, input);
   }
 
+  goalEvidence(
+    sessionId: string,
+    commands: readonly string[],
+    references: readonly string[],
+  ): HistoryWindow {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal evidence unavailable');
+    const hosted = this.#get(sessionId);
+    const items = projectHistory(
+      hosted.runtime.session.sessionManager.getBranch(),
+      hosted.toCanonical,
+      this.#options.hostTools?.context === true,
+      this.#options.hostTools?.checkpoints === true,
+    );
+    return goalEvidenceWindow(items, commands, references);
+  }
+  goalDraft(id: string, command: string, objective: string): boolean {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal execution unavailable');
+    const hosted = this.#get(id),
+      session = hosted.runtime.session,
+      manager = session.sessionManager;
+    if (
+      manager
+        .getBranch()
+        .some(
+          (entry) =>
+            entry.type === 'message' &&
+            (entry.message.role === 'user' || entry.message.role === 'assistant'),
+        )
+    )
+      return true;
+    if (hosted.projector.activeTurnId || hosted.preparing.size || hosted.changingModel)
+      return false;
+    const message = {
+      role: 'user' as const,
+      content: [{ type: 'text' as const, text: '/goal ' + objective }],
+      timestamp: Date.now(),
+    };
+    manager.appendCustomEntry('piarc.goalDraft', { commandId: command });
+    manager.appendMessage(message);
+    session.agent.state.messages = [...session.agent.state.messages, message];
+    return true;
+  }
+  async goalAudit(p: GoalAuditParams) {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal assessment unavailable');
+    const session = this.#get(p.run.ticket.sessionId);
+    this.#checkIdle(p.run.ticket.sessionId, session);
+    if (session.preparing.size || session.queue.items.length || session.extensions?.length)
+      throw new AhpError('sessionBusy', 'Session is not available for goal assessment');
+    return auditGoal(session.runtime.session, session.harness.auxiliary, p);
+  }
+  goal(input: GoalRunParams): boolean {
+    if (!this.#options.goals || this.#options.tools.kind !== 'core')
+      throw new AhpError('methodNotFound', 'Goal execution unavailable');
+    const hosted = this.#get(input.ticket.sessionId);
+    if (hosted.extensions?.length)
+      throw new AhpError('permissionDenied', 'Goal execution cannot meter external Pi extensions');
+    if (
+      hosted.closed ||
+      hosted.changingModel ||
+      hosted.preparing.size ||
+      hosted.queue.items.length ||
+      hosted.projector.activeTurnId !== undefined
+    )
+      return false;
+    this.#startTurn(input.ticket.sessionId, hosted, { kind: 'goal', params: input });
+    return true;
+  }
+
+  async automatic(input: AutomaticInput) {
+    if (!this.#options.automations)
+      throw new AhpError('methodNotFound', 'Automation execution is unavailable');
+    const hosted = this.#get(input.sessionId);
+    this.#checkIdle(input.sessionId, hosted);
+    const tools = this.#options.tools;
+    if (tools.kind !== 'core')
+      throw new AhpError('methodNotFound', 'Core automation service is required');
+    return executeAutomatic(hosted, input, (model) =>
+      tools.bridge.request('automation/permit', {
+        model,
+        sessionId: input.sessionId,
+        runId: input.runId,
+        turnId: input.turnId,
+      }),
+    );
+  }
+  async abortAutomatic(id: string, turn: string) {
+    const hosted = this.#get(id);
+    if (hosted.automation?.turn !== turn) return { stopped: false };
+    hosted.automation.controller.abort();
+    await hosted.runtime.session.abort();
+    return { stopped: true };
+  }
+
   #checkIdle(sessionId: string, hosted: HostedSession): void {
     if (hosted.changingModel) throw new AhpError('sessionBusy', 'The model is changing');
     const running = hosted.projector.activeTurnId;
@@ -672,6 +805,7 @@ export class SessionRegistry {
     }
     const cwd = session.sessionManager.getCwd();
     hosted.closed = true;
+    this.#predictions.invalidate(hosted);
     this.#panels.get(hosted)?.dispose();
     hosted.hooks?.mute();
     hosted.memory.cancel();
@@ -703,6 +837,7 @@ export class SessionRegistry {
 
   /** Record before notifying Core or publishing the row. */
   setPermissionMode(sessionId: string, mode: PermissionMode): void {
+    this.#predictions.invalidate(this.#get(sessionId));
     this.#get(sessionId).harness.recordMode(mode);
   }
 
@@ -854,9 +989,10 @@ export class SessionRegistry {
   }
 
   #startTurn(sessionId: string, hosted: HostedSession, job: Job): string {
-    const turnId = `turn-${randomUUID()}`;
+    const turnId = job.kind === 'goal' ? job.params.ticket.turnId : `turn-${randomUUID()}`;
     this.#options.onPiEvent?.(sessionId, { control: 'beginTurn', turnId });
-    hosted.projector.beginTurn(turnId);
+    this.#predictions.invalidate(hosted);
+    hosted.projector.beginTurn(turnId, job.kind === 'goal');
     // Start on the next macrotask: the handler's response is queued first, so Core learns the
     // turn id before any of the turn's notifications.
     setImmediate(() => {
@@ -872,6 +1008,7 @@ export class SessionRegistry {
     source: 'startup' | 'resume' | 'fork' | 'branch' = 'startup',
     profileKind?: ToolProfileKind,
     offerWebSearch?: boolean,
+    isolatedAutomation = false,
   ): Promise<SessionOpened> {
     const recovering = source === 'resume';
     const { workspace } = this.#options;
@@ -910,9 +1047,19 @@ export class SessionRegistry {
       this.#options.log(`[session ${manager.getSessionId()}] ${line}`);
     };
     // The `Agent` tool lists the types Core found from the session's directory (T31).
-    const agents = await this.subagents.hostFor(manager.getSessionId(), cwd);
+    const agents = isolatedAutomation
+      ? undefined
+      : await this.subagents.hostFor(manager.getSessionId(), cwd);
+    const options = { ...this.#options };
+    if (isolatedAutomation) {
+      delete options.hooksBridge;
+      delete options.hostTools;
+      delete options.memoryBridge;
+      options.isTrusted = () => Promise.resolve(false);
+    }
     const { harness, memory, hooks, mcp, skills } = sessionParts({
-      options: this.#options,
+      scheduledOnly: isolatedAutomation,
+      options,
       manager,
       cwd,
       source,
@@ -938,11 +1085,11 @@ export class SessionRegistry {
     // The packages' Pi extensions (T40), as Core confirmed them for this directory.
     const { hostTools } = this.#options;
     const extensions =
-      hostTools?.plugins === true
+      !isolatedAutomation && hostTools?.plugins === true
         ? await pluginExtensions(hostTools.bridge, cwd, sessionLog)
         : undefined;
     const { runtime, trusted } = await createSessionRuntime({
-      options: this.#options,
+      options,
       manager,
       cwd,
       ...(extensions === undefined ? {} : { extensions }),
@@ -978,10 +1125,19 @@ export class SessionRegistry {
       hooks?.mute();
       memory.cancel();
       await runtime.dispose();
-      return this.#open(cwd, manager, model, source, this.#profileKind(session.model), offer);
+      return this.#open(
+        cwd,
+        manager,
+        model,
+        source,
+        this.#profileKind(session.model),
+        offer,
+        isolatedAutomation,
+      );
     }
     opened.session = session;
     if (agents) trackForkContext(session);
+    this.#predictions.observe(session);
     harness.compaction.apply();
     const sessionId = session.sessionId;
     const log = (line: string): void => {
@@ -995,6 +1151,7 @@ export class SessionRegistry {
     }
     const sink = this.#options.sinkFor(sessionId);
     const projector = new Projector(sink, toCanonical, {
+      currentLeaf: () => manager.getLeafId(),
       reminders: this.#options.hostTools?.context === true,
       compactionNote: () => harness.compaction.takeNote(),
       saveCompletedWork: (turnId, durationMs) => {
@@ -1025,6 +1182,8 @@ export class SessionRegistry {
       },
     );
     const hosted: HostedSession = {
+      ...(mcp ? { mcp } : {}),
+      isolatedAutomation,
       runtime,
       projector,
       memory,
@@ -1176,9 +1335,11 @@ export class SessionRegistry {
       }
       try {
         const { session } = hosted.runtime;
+        if (this.#options.goals && (next.job.kind === 'goal' || next.job.kind === 'prompt'))
+          exposeGoalTools(session, next.job.kind === 'goal' ? null : next.job.prepared.input.text);
         // Before an automatic compaction can append anything: a rewind continues from here.
         hosted.turnFrom = { turnId: next.turnId, from: session.sessionManager.getLeafId() };
-        await hosted.harness.compaction.prepare();
+        if (next.job.kind !== 'goal') await hosted.harness.compaction.prepare();
         if (next.job.kind === 'compact') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,
@@ -1186,6 +1347,17 @@ export class SessionRegistry {
             from: hosted.turnFrom.from,
           });
           await session.compact(next.job.instructions);
+        } else if (next.job.kind === 'goal') {
+          const turn = next.turnId;
+          session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
+            turnId: turn,
+            action: 'goal',
+            from: hosted.turnFrom.from,
+          });
+          await runGoal(session, next.job.params, async () => {
+            await hosted.harness.compaction.prepare();
+            return (await hosted.memory.prepare(turn)) && hosted.projector.activeTurnId === turn;
+          });
         } else if (next.job.kind === 'wake') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,
@@ -1288,6 +1460,7 @@ export class SessionRegistry {
     this.#options.onPiEvent?.(sessionId, { control: 'takeFollowUp' });
     const turnId = `turn-${randomUUID()}`;
     this.#options.onPiEvent?.(sessionId, { control: 'beginTurn', turnId });
+    this.#predictions.invalidate(hosted);
     hosted.projector.beginTurn(turnId);
     return { turnId, job: { kind: 'prompt', prepared: entry.prepared } };
   }

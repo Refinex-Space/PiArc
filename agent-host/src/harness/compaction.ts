@@ -1,3 +1,5 @@
+import { goalScope } from '../runtime/goal.js';
+import { goalNotice } from './prompts/goals.js';
 // Compaction (architecture section 6.6.4, T27, ADR-0043 rules 4–7). Pi 1.5.2 decides when to
 // compact (manual `/compact`, the threshold, a context overflow) and where to cut; this module
 // makes the rest PiArc's:
@@ -471,6 +473,15 @@ export class SessionCompaction {
   }
 
   async #restore(): Promise<void> {
+    const active = goalScope(this.#o.sessionId);
+    if (active?.params.ticket.sessionId === this.#o.sessionId) {
+      const key = this.#o.reminders.uniqueKey('goal:restore');
+      this.#o.reminders.enqueue(key, {
+        type: 'goal',
+        source: active.params.ticket.goalId,
+        text: goalNotice(active.params),
+      });
+    }
     const usage = this.#o.usage();
     const initial = usage.estimate(this.#o.reminders.pendingMessage());
     // Leave the result strictly below Pi's inclusive trigger. A fixed context that already

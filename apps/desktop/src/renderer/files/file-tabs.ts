@@ -4,12 +4,39 @@ export interface FileTabs {
   active: string | null;
   preview: string | null;
 }
+export interface ImageTab {
+  readonly key: string;
+  readonly name: string;
+}
+// A leading slash is invalid for a project-relative path. These ids are never passed to file I/O.
+export function imageTabId(image: ImageTab): string {
+  return '/@attachment/' + image.key + '/' + encodeURIComponent(image.name.toWellFormed());
+}
+export function imageTabOf(id: string): ImageTab | undefined {
+  const match = /^\/@attachment\/([a-f0-9]{64}\.(?:png|jpg|gif|webp))\/([^/]+)$/u.exec(id);
+  if (!match?.[1] || !match[2]) return undefined;
+  try {
+    return { key: match[1], name: decodeURIComponent(match[2]) };
+  } catch {
+    return undefined;
+  }
+}
+export function fileTabLabel(id: string): string {
+  return imageTabOf(id)?.name ?? id.split('/').at(-1) ?? id;
+}
 const empty: FileTabs = { paths: [], active: null, preview: null };
 export function restoreTabs(id: string): FileTabs {
   try {
     const value: unknown = JSON.parse(sessionStorage.getItem('piarc.files.tabs.' + id) ?? 'null');
     if (!projectRecord(value) || !Array.isArray(value.paths)) return empty;
-    const paths = [...new Set(value.paths.filter((p: unknown): p is string => isProjectPath(p)))];
+    const paths = [
+      ...new Set(
+        value.paths.filter(
+          (p: unknown): p is string =>
+            isProjectPath(p) || (typeof p === 'string' && !!imageTabOf(p)),
+        ),
+      ),
+    ];
     const match = (p: unknown) => (typeof p === 'string' && paths.includes(p) ? p : null);
     return {
       paths,

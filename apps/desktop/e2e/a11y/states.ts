@@ -31,6 +31,35 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'state:goal-tray',
+    area: 'state',
+    note: 'Persistent goal contract, controls and event disclosure',
+  },
+  {
+    id: 'state:provider-quota',
+    area: 'state',
+    note: 'Exhausted provider quota and recovery action in the transcript',
+  },
+  {
+    id: 'dialog:schedule-calendar',
+    area: 'dialog',
+    source: 'automations/ScheduleDatePicker.tsx',
+    note: 'Keyboard-operable calendar and time entry',
+  },
+  { id: 'window:automations', area: 'window', note: 'Application-wide local schedules and inbox' },
+  {
+    id: 'dialog:automation-editor',
+    area: 'dialog',
+    source: 'automations/AutomationEditor.tsx',
+    note: 'Schedule, execution scope and budget',
+  },
+  {
+    id: 'dialog:automation-detail',
+    area: 'dialog',
+    source: 'automations/AutomationsPage.tsx',
+    note: 'Saved schedule detail and management actions',
+  },
+  {
     id: 'state:verification-receipt',
     area: 'state',
     note: 'An expanded Core verification result with source and scope in completed work',
@@ -94,6 +123,11 @@ export const A11Y_STATES = [
     area: 'settings',
     page: 'terminal',
     note: 'Default terminal and cursor style',
+  },
+  {
+    id: 'state:prediction-statistics',
+    area: 'state',
+    note: 'Expanded window-local prediction statistics and diagnostic controls',
   },
   { id: 'settings:general', area: 'settings', page: 'general', note: 'General' },
   {
@@ -251,6 +285,17 @@ export const A11Y_STATES = [
   { id: 'row:reminder', area: 'row', row: 'reminder', note: 'a reminder in the detailed view' },
   { id: 'row:subagent', area: 'row', row: 'subagent', note: 'a subagent card' },
   { id: 'row:webSearch', area: 'row', row: 'webSearch', note: 'a web search with its sources' },
+  {
+    id: 'row:mediaGeneration',
+    area: 'row',
+    row: 'mediaGeneration',
+    note: 'authorized generation with a truthful progress indicator',
+  },
+  {
+    id: 'state:generated-media',
+    area: 'state',
+    note: 'original playable media with keyboard-accessible actions',
+  },
   { id: 'row:browser', area: 'row', row: 'browser', note: 'a Browser call with its screenshot' },
   { id: 'row:todo', area: 'row', row: 'todo', note: 'the task card (TodoWrite)' },
   { id: 'row:plan', area: 'row', row: 'plan', note: 'a submitted plan (ExitPlanMode)' },
@@ -274,6 +319,14 @@ export const A11Y_STATES = [
   },
   { id: 'approval:question', area: 'approval', note: 'question form' },
   { id: 'approval:plan', area: 'approval', note: 'plan card' },
+  {
+    id: 'state:tool-chooser',
+    area: 'state',
+    note: 'the session tool chooser before a tool is opened',
+  },
+  { id: 'state:panel-placement', area: 'state', note: 'keyboard-operated panel placement picker' },
+  { id: 'state:browser-tab-menu', area: 'state', note: 'browser tab actions for the focused tab' },
+  { id: 'state:tool-tabs', area: 'state', note: 'a group with active and inactive tool tabs' },
   // Session rail sections and independent tool tiles, one per registered panel.
   { id: 'panel:context', area: 'panel', panel: 'context', note: 'context card' },
   { id: 'panel:usage', area: 'panel', panel: 'usage', note: 'usage card' },
@@ -480,6 +533,12 @@ export const A11Y_STATES = [
     note: '/output-style',
   },
   {
+    id: 'dialog:reasoning-effort',
+    area: 'dialog',
+    source: 'shell/ComposerModelPicker.tsx',
+    note: 'the model’s supported reasoning levels',
+  },
+  {
     id: 'dialog:model-switch',
     area: 'dialog',
     source: 'shell/ModelMenus.tsx',
@@ -592,6 +651,12 @@ export const A11Y_STATES = [
     area: 'dialog',
     source: 'terminal/TerminalPanel.tsx',
     note: 'the screen as text',
+  },
+  {
+    id: 'dialog:snippet-preview',
+    area: 'dialog',
+    source: 'composer/Composer.tsx',
+    note: 'the explicitly attached text snapshot',
   },
   // Empty and error states.
   {

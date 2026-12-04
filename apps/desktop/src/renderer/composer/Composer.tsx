@@ -1,12 +1,13 @@
+import { GoalIcon } from '../shell/icons.js';
 import { AttachmentImage } from './AttachmentImage.js';
 // The composer (architecture sections 8.2 and 8.5): ProseMirror multi-line input with `@` mention
 // chips found by Core's fuzzy file search, the `/` command palette of Core's commands, image and
 // PDF attachments by drop or paste, the idle/running key semantics of intents.ts, and the input
 // method guard in front of every key and trigger. Pasting text inserts plain text only.
 import { baseKeymap, splitBlock } from 'prosemirror-commands';
-import { history, redo, undo } from 'prosemirror-history';
+import { closeHistory, history, redo, undo } from 'prosemirror-history';
 import { keydownHandler, keymap } from 'prosemirror-keymap';
-import { Fragment, Slice } from 'prosemirror-model';
+import { DOMSerializer, Fragment, Slice } from 'prosemirror-model';
 import { EditorState, TextSelection, type Command } from 'prosemirror-state';
 import { EditorView } from 'prosemirror-view';
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
@@ -22,6 +23,7 @@ import {
   type PendingBrowserContext,
 } from './browser-context.js';
 import { revealBidi } from '../transcript/reveal.js';
+import { Dialog } from '../shell/Dialog.js';
 import { IconButton } from '../app/IconButton.js';
 import {
   CloseGlyph,
@@ -77,7 +79,15 @@ import {
   openMention,
   type MentionState,
 } from './mention-plugin.js';
-import { composerSchema, type MentionData, type SnippetData } from './schema.js';
+import { TerminalSnippetPreview } from './TerminalSnippetPreview.js';
+import { onSnippet, takeSnippets } from './snippets.js';
+import {
+  composerSchema,
+  snippetDOM,
+  snippetOf,
+  type SnippetData,
+  type MentionData,
+} from './schema.js';
 import { isBlank, serializeDoc, type ComposerPayload } from './serialize.js';
 import { failureKind } from '../shell/errors.js';
 import {
@@ -87,10 +97,15 @@ import {
   useDictation,
   type DictationTarget,
 } from './dictation/Dictation.js';
+import { isHistoryTransaction } from 'prosemirror-history';
+import { predictionPlugin } from './prediction.js';
+import { usePrediction } from './use-prediction.js';
 import { dictationPlugin, dictationState } from './dictation/plugin.js';
 
 /** What the composer hands over on Enter / Mod+Enter. */
 export interface ComposerSubmission extends ComposerPayload {
+  /** Called locally only after Core confirms a prediction-derived prompt. */
+  readonly delivered?: () => void;
   readonly attachments: readonly PendingAttachment[];
 }
 
@@ -134,6 +149,7 @@ function emptyState(doc?: EditorState['doc']): EditorState {
       mentionPlugin(),
       commandPlugin(),
       dictationPlugin(),
+      predictionPlugin(),
       history(),
       keymap({ 'Mod-z': undo, 'Mod-Shift-z': redo, 'Mod-y': redo }),
       keymap(baseKeymap),
@@ -208,6 +224,18 @@ function pastePlainText(view: EditorView, text: string): void {
   view.dispatch(view.state.tr.replaceSelection(new Slice(Fragment.from(paragraphs), 1, 1)));
 }
 
+function removeSnippet(view: EditorView, chip: HTMLElement): void {
+  if (!view.dom.contains(chip)) return;
+  const from = view.posAtDOM(chip, 0);
+  const node = view.state.doc.nodeAt(from);
+  if (node?.type.name !== 'snippet') return;
+  const after = from + node.nodeSize;
+  // Attaching a chip also inserts one separator for the next words in the draft.
+  const separator = view.state.doc.resolve(after).nodeAfter?.text?.startsWith(' ') ? 1 : 0;
+  view.dispatch(closeHistory(view.state.tr.delete(from, after + separator)));
+  view.focus();
+}
+
 function insertFileMentions(
   view: EditorView,
   paths: readonly string[],
@@ -247,16 +275,22 @@ export function Composer({
   supportsImages = true,
   above,
   tray,
+  onGoal,
   environmentMenu,
   onContextOpen,
   leading,
   trailing,
   error,
   fill,
-  insert,
   dictation,
   placeholder,
+  predictionTurn,
+  predictionAllowed,
+  predictionRevision,
 }: {
+  predictionTurn?: string | undefined;
+  predictionAllowed?: boolean;
+  predictionRevision?: string;
   running: boolean;
   savedDraft?: EditorDraft | undefined;
   sessionId?: string;
@@ -273,6 +307,7 @@ export function Composer({
   above?: ReactNode;
   /** Where the work runs (folder, environment, worktree): a tinted tray tucked behind the card's top. */
   tray?: ReactNode;
+  onGoal?: (() => void) | undefined;
   environmentMenu?: MenuItem | undefined;
   onContextOpen?: () => void;
   /** The action row's controls after `+` (permission mode and its status). */
@@ -287,13 +322,14 @@ export function Composer({
    */
   fill?: { readonly text: string; readonly nonce: number } | undefined;
   /** Chips to insert at the cursor (T34: terminal selections); a new `nonce` inserts again. */
-  insert?: { readonly snippets: readonly SnippetData[]; readonly nonce: number } | undefined;
   /** Voice dictation's owner and vocabulary source (ADR-0094); without it there is no microphone. */
   dictation?: DictationTarget | undefined;
   /** What the empty input says in place of the usual hint (a plan waiting for a reply). */
   placeholder?: string | undefined;
 }) {
-  const { t, platform, preferences } = useApp();
+  const [preview, setPreview] = useState<{ data: SnippetData; chip: HTMLElement }>();
+  const snippetTitle = useId();
+  const { t, platform, preferences, locale } = useApp();
   const [addButton, setAddButton] = useState<HTMLButtonElement | null>(null);
   const addPanelId = useId();
   const panelAnchor = `--composer-${CSS.escape(addPanelId)}`;
@@ -328,8 +364,30 @@ export function Composer({
   const voiceOn = dictation !== undefined && preferences.voiceDictation.enabled;
   const voice = useDictation(viewRef, voiceOn ? dictation : undefined);
   const dictating = voice.controller?.active === true;
+  const prediction = usePrediction(
+    viewRef,
+    sessionId,
+    predictionTurn,
+    preferences.promptPredictions &&
+      predictionAllowed === true &&
+      !running &&
+      !disabled &&
+      !dictating &&
+      !addButton &&
+      !mention.active &&
+      !palette.active &&
+      !pending.length &&
+      !contexts.length &&
+      empty,
+    (predictionRevision ?? '') + preferences.promptPredictionModel,
+    t('composer.prediction.tab'),
+    t('composer.prediction.available'),
+  );
+  const predictionRef = useRef(prediction);
+  predictionRef.current = prediction;
   // The editor's callbacks are created once; they read the latest values through this ref.
   const latest = useRef({
+    t,
     voice: voice.controller,
     running,
     disabled,
@@ -344,6 +402,7 @@ export function Composer({
     pending,
   });
   latest.current = {
+    t,
     voice: voice.controller,
     running,
     disabled,
@@ -359,6 +418,7 @@ export function Composer({
   };
 
   const addFiles = (files: readonly File[]): void => {
+    predictionRef.current.invalidate();
     const { limits: current, pending: attached } = latest.current;
     if (latest.current.disabled || files.length === 0) {
       return;
@@ -409,7 +469,9 @@ export function Composer({
       return;
     }
     const payload = { ...typed, text: withContexts(typed.text, attachedContexts) };
+    const delivered = predictionRef.current.receipt(typed.text);
     const clear = () => {
+      predictionRef.current.submitted();
       if (savedDraft) {
         delete savedDraft.doc;
         delete savedDraft.files;
@@ -423,7 +485,11 @@ export function Composer({
       setContexts([]);
       setProblems([]);
     };
-    const result = current.submit(intent, { ...payload, attachments });
+    const result = current.submit(intent, {
+      ...payload,
+      attachments,
+      ...(delivered ? { delivered } : {}),
+    });
     if (typeof result === 'boolean') {
       if (result) clear();
     } else
@@ -503,6 +569,10 @@ export function Composer({
       dispatchTransaction(tr) {
         const next = view.state.apply(tr);
         view.updateState(next);
+        if (tr.docChanged) {
+          setPreview(undefined);
+          predictionRef.current.changed(next.doc.content.size === 2, isHistoryTransaction(tr));
+        }
         setMention(mentionKey.getState(next) ?? CLOSED_MENTION);
         setPalette(commandKey.getState(next) ?? CLOSED_COMMANDS);
         setEmpty(
@@ -518,7 +588,27 @@ export function Composer({
         // preventDefault, so the key goes to the input method untouched. This also covers
         // keyCode 229 keys that arrive before compositionstart, when ProseMirror itself does
         // not consider the editor composing yet.
-        keydown: (editor, event) => isImeComposing(event, editor.composing),
+        keydown: (editor, event) =>
+          isImeComposing(event, editor.composing) ||
+          (event.target instanceof Element &&
+            event.target.closest('[data-piarc-snippet]') !== null),
+        click(editor, event) {
+          const chip =
+            event.target instanceof Element
+              ? event.target.closest<HTMLElement>('[data-piarc-snippet]')
+              : null;
+          if (!chip) return false;
+          const node = editor.state.doc.nodeAt(editor.posAtDOM(chip, 0));
+          if (node?.type.name !== 'snippet') return false;
+          if (event.target instanceof Element && event.target.closest('.terminal-snippet-remove')) {
+            removeSnippet(editor, chip);
+            return true;
+          }
+          setPreview((current) =>
+            current?.chip === chip ? undefined : { data: snippetOf(node), chip },
+          );
+          return true;
+        },
         drop: (editor, event) => {
           const paths = droppedFiles(event.dataTransfer, latest.current.sessionId);
           if (paths) {
@@ -664,6 +754,15 @@ export function Composer({
   const editorLabel = t(firstTurn ? 'home.placeholder' : 'composer.label');
   useEffect(() => {
     viewRef.current?.setProps({
+      nodeViews: {
+        snippet(node, view) {
+          const data = snippetOf(node);
+          return DOMSerializer.renderSpec(
+            view.dom.ownerDocument,
+            snippetDOM(data, latest.current.t('composer.attachment.remove', { name: data.label })),
+          );
+        },
+      },
       attributes: {
         class: 'composer-editor',
         role: 'textbox',
@@ -672,7 +771,7 @@ export function Composer({
         'data-testid': firstTurn ? 'home-input' : 'composer-input',
       },
     });
-  }, [editorLabel, firstTurn]);
+  }, [editorLabel, firstTurn, locale]);
 
   useEffect(() => {
     viewRef.current?.setProps({ editable: () => !disabled });
@@ -700,9 +799,14 @@ export function Composer({
   useEffect(
     () =>
       sessionId
-        ? onFileAttachment(sessionId, (paths) => {
-            if (viewRef.current)
-              insertFileMentions(viewRef.current, paths, latest.current.fileScope);
+        ? onFileAttachment(sessionId, (value) => {
+            const view = viewRef.current;
+            if (!view) return;
+            if (value instanceof File) {
+              predictionRef.current.invalidate();
+              addFilesRef.current([value]);
+              view.focus();
+            } else insertFileMentions(view, value, latest.current.fileScope);
           })
         : undefined,
     [sessionId],
@@ -712,6 +816,7 @@ export function Composer({
   useEffect(() => {
     if (!sessionId) return undefined;
     const take = () => {
+      predictionRef.current.invalidate();
       for (const draft of takeBrowserContexts(sessionId)) {
         addFilesRef.current(
           draft.images.map(
@@ -725,18 +830,25 @@ export function Composer({
     take();
     return onBrowserContext(sessionId, take);
   }, [sessionId]);
-  const insertNonce = insert?.nonce;
-  const insertSnippets = insert?.snippets;
   useEffect(() => {
-    const view = viewRef.current;
-    if (view === null || insertSnippets === undefined || insertNonce === undefined) return;
-    const nodes = insertSnippets.flatMap((snippet) => [
-      composerSchema.node('snippet', { ...snippet }),
-      composerSchema.text(' '),
-    ]);
-    view.dispatch(view.state.tr.replaceSelection(new Slice(Fragment.from(nodes), 0, 0)));
-    view.focus();
-  }, [insertSnippets, insertNonce]);
+    if (!sessionId) return;
+    const take = () => {
+      const view = viewRef.current;
+      if (!view) return;
+      const snippets = takeSnippets(sessionId);
+      if (!snippets.length) return;
+      predictionRef.current.invalidate();
+      const nodes = snippets.flatMap((snippet) => [
+        composerSchema.node('snippet', { ...snippet }),
+        composerSchema.text(' '),
+      ]);
+      const pos = view.state.selection.to;
+      view.dispatch(view.state.tr.insert(pos, Fragment.from(nodes)));
+      view.focus();
+    };
+    take();
+    return onSnippet(sessionId, take);
+  }, [sessionId]);
 
   // Core's file search for the mention picker's query.
   useEffect(() => {
@@ -842,6 +954,8 @@ export function Composer({
       },
     },
   ];
+  if (onGoal)
+    addActions.push({ id: 'goal', label: t('goal.title'), icon: <GoalIcon />, run: onGoal });
   const sections: AddSection[] = [{ id: 'add', label: t('composer.add'), actions: addActions }];
   if (environmentMenu?.run) addActions.push(environmentMenu);
   if (environmentMenu?.submenu) {
@@ -920,6 +1034,60 @@ export function Composer({
         }
       }}
     >
+      {preview?.data.terminal && (
+        <TerminalSnippetPreview
+          chip={preview.chip}
+          data={preview.data}
+          offsets={preview.data.terminal}
+          onClose={() => {
+            setPreview(undefined);
+          }}
+        />
+      )}
+      {preview && !preview.data.terminal && (
+        <Dialog
+          labelledBy={snippetTitle}
+          onCancel={() => {
+            setPreview(undefined);
+          }}
+          testId="snippet-preview"
+          wide
+        >
+          <h2 id={snippetTitle} className="dialog-title">
+            {preview.data.label}
+          </h2>
+          <pre
+            tabIndex={0}
+            data-autofocus
+            className="terminal-screen-text"
+            aria-labelledby={snippetTitle}
+          >
+            {revealBidi(preview.data.text)}
+          </pre>
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                const view = viewRef.current;
+                if (view) removeSnippet(view, preview.chip);
+                setPreview(undefined);
+              }}
+            >
+              {t('composer.attachment.remove', { name: preview.data.label })}
+            </button>
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setPreview(undefined);
+              }}
+            >
+              {t('terminal.closeDialog')}
+            </button>
+          </div>
+        </Dialog>
+      )}
       {above}
       {mention.active ? (
         <ComposerPanel
@@ -1141,15 +1309,15 @@ export function Composer({
                 data-testid="pending-attachment"
                 data-kind={attachment.kind}
               >
-                {attachment.kind === 'image' ? <AttachmentImage attachment={attachment} /> : null}
-                <span className="attachment-chip-text">
-                  <span className="attachment-chip-name" title={attachment.name}>
-                    {attachment.name}
+                {attachment.kind === 'image' ? (
+                  <AttachmentImage attachment={attachment} />
+                ) : (
+                  <span className="attachment-chip-text">
+                    <span className="attachment-chip-name" title={attachment.name}>
+                      {attachment.name}
+                    </span>
                   </span>
-                  {attachment.kind === 'image' ? (
-                    <span className="attachment-chip-size">{formatSize(attachment.size)}</span>
-                  ) : null}
-                </span>
+                )}
                 <button
                   type="button"
                   className="attachment-remove"
@@ -1187,6 +1355,7 @@ export function Composer({
             if (editor && palette.active) editor.dispatch(closeCommands(editor.state));
             handlers.command();
             onContextOpen?.();
+            predictionRef.current.invalidate();
             setAddButton(event.currentTarget);
           }}
         >
@@ -1220,6 +1389,9 @@ export function Composer({
             />
           </ComposerPanel>
         )}
+        <span className="visually-hidden" role="status">
+          {prediction.announcement}
+        </span>
         <div
           ref={mount}
           className="composer-mount"

@@ -20,7 +20,7 @@ import {
   type TerminalPanelProbe,
 } from '../../shared/terminal-lab.js';
 import { isWindowVisible, onWindowVisibility } from '../app/window-visibility.js';
-import { decodeFrame } from './frame/decoder.js';
+import { decodeFrame, type CommandSpan } from './frame/decoder.js';
 import { Screen } from './frame/screen.js';
 import { attachInput, type InputHost } from './input.js';
 import { attachPointer, type PointerHost } from './pointer.js';
@@ -68,6 +68,8 @@ export interface TerminalViewOptions {
   readonly label: string;
   /** Fit the grid to the host element (the panel); otherwise `resize` sets it (prototype). */
   readonly fit: boolean;
+  readonly contextKey?: (event: KeyboardEvent) => boolean;
+  readonly onCommandHover?: (span: CommandSpan | null, selection: boolean) => void;
   /** Open a link the person clicked (the owner shows its address and asks first). */
   readonly openLink?: (uri: string) => void;
   /** Text that could run commands by itself is about to be pasted; resolve true to paste. */
@@ -114,6 +116,10 @@ export class TerminalController {
   readonly #textarea: HTMLTextAreaElement;
   readonly #renderer: CanvasRenderer;
   #screen = new Screen();
+  #hoverRow: number | null = null;
+  #activeCommand: number | undefined;
+  #hoverCommand: CommandSpan | null = null;
+  #hoverSelection = false;
   #remote = new RemoteRenderable(this.#screen);
   #id: number | null = null;
   #raf = 0;
@@ -263,6 +269,51 @@ export class TerminalController {
           }, INTRODUCE_RETRY_MS);
         }
       },
+    );
+  }
+
+  /** Use the same CSS cell metric as the terminal pointer encoder. */
+  hoverCommand(clientY: number | null): void {
+    const row =
+      clientY === null
+        ? null
+        : Math.floor((clientY - this.#canvas.getBoundingClientRect().top) / this.cell.height);
+    if (row === this.#hoverRow) return;
+    this.#hoverRow = row;
+    if (this.#syncCommand()) this.#draw();
+  }
+
+  #syncCommand(): boolean {
+    const row = this.#hoverRow;
+    const span =
+      row === null
+        ? null
+        : (this.#screen.commands.find((s) => row >= s.first && row <= s.last) ?? null);
+    const selected = span !== null && this.hasSelection();
+    if (
+      span?.seq === this.#hoverCommand?.seq &&
+      span?.first === this.#hoverCommand?.first &&
+      span?.last === this.#hoverCommand?.last &&
+      selected === this.#hoverSelection
+    )
+      return false;
+    this.#hoverCommand = span;
+    this.#hoverSelection = selected;
+    this.#remote.setCommand(selected ? null : span);
+    this.#options.onCommandHover?.(span, selected);
+    return true;
+  }
+
+  activateCommand(clientY: number): void {
+    this.hoverCommand(clientY);
+    this.#activeCommand = this.#hoverCommand?.seq;
+  }
+
+  get contextCommand(): CommandSpan | undefined {
+    return (
+      this.#hoverCommand ??
+      this.#screen.commands.find((span) => span.seq === this.#activeCommand) ??
+      this.#screen.commands.at(-1)
     );
   }
 
@@ -526,6 +577,7 @@ export class TerminalController {
         this.#stats.emptyFrames += 1;
       } else {
         this.#remote.noteChange(change);
+        this.#syncCommand();
         if (scrolled || change.full) this.#applyHighlights();
       }
     } catch (error) {
@@ -705,6 +757,7 @@ export class TerminalController {
     return {
       platform: this.#options.platform,
       isGlobalKey: this.#options.isGlobalKey,
+      contextKey: (event) => this.#options.contextKey?.(event) ?? false,
       attached: () => this.#id !== null,
       hasSelection: () => this.hasSelection(),
       copy: () => {

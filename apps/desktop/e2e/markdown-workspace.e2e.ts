@@ -1,3 +1,4 @@
+import { chooseTool, layoutAction } from './session-tools.js';
 // Markdown authoring through the actual Files tile and the existing Core save boundary.
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -63,8 +64,8 @@ test('Markdown reading, live editing, source and split view share one draft, his
   await win.evaluate((w: BrowserWindow) => {
     w.setContentSize(1550, 880);
   });
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'docs', exact: true }).click();
   await page.getByRole('treeitem', { name: 'docs/note.md', exact: true }).click();
   const reader = page.getByTestId('markdown-reader');
@@ -121,7 +122,7 @@ test('Markdown reading, live editing, source and split view share one draft, his
   await divider.dblclick();
   await expect(divider).toHaveAttribute('aria-valuenow', '50');
   const launch = app.waitForEvent('window');
-  await page.getByTestId('tile-popout-files').click();
+  await layoutAction(page, 'files', 'popout');
   const popup = await launch;
   await expect(popup.getByTestId('markdown-reader')).toContainText('Draft across modes');
   await popup.getByTestId('tile-popout-files').click();
@@ -148,8 +149,8 @@ test('Markdown image settings control the real paste destination and the inline 
     { 'guide.md': '# Images\n' },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'guide.md', exact: true }).click();
   await page.getByTestId('md-mode-edit').check();
   await openSettings(page);
@@ -225,8 +226,8 @@ test('an explicitly selected local image folder receives the file and revoking i
   );
   await writeFile(original, png);
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'note.md', exact: true }).click();
   await page.getByTestId('md-mode-edit').check();
   await openSettings(page);
@@ -299,8 +300,8 @@ test('the document slash menu, selection toolbar and code language picker edit t
     { 'commands.md': 'Plain text\n\n```js\nlet value = 20;\n```\n\n' },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'commands.md' }).click();
   await page.getByTestId('md-mode-source').check();
   const field = page.getByTestId('markdown-editor-input');
@@ -349,8 +350,8 @@ test('source and split editors expose cell edits in the body menu and find and r
     { 'calendar.md': source },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'calendar.md' }).click();
   for (const mode of ['source', 'split'] as const) {
     await page.getByTestId('md-mode-' + mode).check();
@@ -398,8 +399,8 @@ test('the grouped block menu accepts pinyin, navigates diagram types and renders
     { 'article.md': '# Notes\n\n' },
   );
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'article.md' }).click();
   await page.getByTestId('md-mode-edit').check();
   const editor = page.getByTestId('markdown-editor-input');
@@ -448,8 +449,8 @@ test('every authored Mermaid template renders offline as an image in the reading
     'diagrams.md': '# Diagrams\n\n',
   });
   await idle(page);
-  await page.getByTestId('tool-files').click();
-  await page.getByTestId('tile-maximize-files').click();
+  await chooseTool(page, 'files');
+  await layoutAction(page, 'files', 'maximize');
   await page.getByRole('treeitem', { name: 'diagrams.md' }).click();
   await page.getByTestId('md-mode-source').check();
   const field = page.getByTestId('markdown-editor-input');

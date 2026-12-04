@@ -53,6 +53,11 @@ export function Dialog({
     if (isImeComposing(event.nativeEvent)) {
       return;
     }
+    if (event.key === 'Escape' && ref.current?.querySelector('select:open')) {
+      // The native picker owns this Escape. Its default action closes only the options.
+      event.stopPropagation();
+      return;
+    }
     if (event.key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

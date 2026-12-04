@@ -213,6 +213,33 @@ impl CoreRuntime {
                     })?;
                 config.web.toolchain_fixture = Some((origin, ca));
             }
+            if let (Ok(origin), Some(pem)) = (
+                std::env::var("PIARC_TEST_MEDIA_ORIGIN"),
+                std::env::var_os("PIARC_TEST_MEDIA_CA"),
+            ) {
+                if !origin.starts_with("https://localhost:")
+                    && !origin.starts_with("http://localhost:")
+                {
+                    return Err(piarc_core::Error::InvalidArgument {
+                        field: "media fixture",
+                        reason: "expected localhost test origin".into(),
+                    });
+                }
+                let ca = std::fs::read(pem).map_err(|_| piarc_core::Error::InvalidArgument {
+                    field: "media fixture",
+                    reason: "unreadable test CA".into(),
+                })?;
+                config.web.media_fixture = Some((origin, ca));
+                if let Some(path) = std::env::var_os("PIARC_TEST_MEDIA_RESTART_FIXTURE") {
+                    let key =
+                        std::fs::read(path).map_err(|_| piarc_core::Error::InvalidArgument {
+                            field: "media fixture",
+                            reason: "missing restart fixture".into(),
+                        })?;
+                    config.secret_store =
+                        Some(piarc_core::secrets::media_restart_fixture_store(&key)?);
+                }
+            }
             config.market = test_market();
             config.updates = test_updates(config.updates.current.clone());
             if let Ok(list) = std::env::var("PIARC_TEST_SEARCH_ENDPOINTS") {

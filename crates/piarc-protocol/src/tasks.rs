@@ -55,6 +55,17 @@ pub enum TerminalOrigin {
     User,
 }
 
+/// Completion of the original agent command, independent of the interactive shell's exit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct TerminalCommandEnd {
+    /// Unix milliseconds when Core observed the command finish.
+    pub at: u64,
+    /// The shell integration's exit code, when available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i32>,
+}
+
 /// The terminal of a `terminal` task.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
@@ -67,6 +78,9 @@ pub struct TerminalTask {
     pub origin: TerminalOrigin,
     /// The user shares it with the model (always true for the model's own terminals).
     pub shared: bool,
+    /// Set when the agent's initial command finishes, even if the shell stays open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command_end: Option<TerminalCommandEnd>,
 }
 
 /// Where a task stands. Every status but `running` is final.

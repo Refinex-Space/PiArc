@@ -1,3 +1,4 @@
+import { layoutAction } from './session-tools.js';
 // G4 of the Git tool (design addendum 9.2) with the real Core on real repositories: a merge
 // from the branch popup stops with a conflict, which the three-way merge view resolves before
 // the state bar continues; a rebase with a conflict is aborted through the in-app confirmation;
@@ -17,7 +18,7 @@ async function openGit(page: Page): Promise<void> {
   await expect(page.getByTestId('git-card')).toBeVisible();
   await page.getByTestId('changes-open').click();
   await expect(page.getByTestId('git-panel')).toBeVisible();
-  await page.getByTestId('tile-maximize-changes').click();
+  await layoutAction(page, 'changes', 'maximize');
 }
 
 async function branchMenu(page: Page, branch: string): Promise<void> {

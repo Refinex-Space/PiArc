@@ -19,6 +19,17 @@ threats:
   - id: THR-01
     title: 提示注入导致破坏性操作
     countermeasures:
+      - measure: 对话目标先形成草稿，执行受当前版本、用户控制、工具权限及累计预算约束
+        type: automated
+        tests:
+          - cap:CAP-GOAL-001
+          - rust:crates/piarc-core/src/goals/tests.rs::model_reservations_are_fenced_and_stale_settlement_only_accounts_the_original_request
+          - rust:crates/piarc-core/src/goals/tests.rs::tools_have_a_distinct_cap_and_media_jobs_cannot_spend_an_unapproved_goal_allowance
+      - measure: 对话生成的定时任务须由用户确认，隔离工作树中的定时执行不能修改主工作区
+        type: automated
+        tests:
+          - cap:CAP-AUTOMATION-001
+          - rust:crates/piarc-testkit/tests/sessions/automations.rs::scheduled_edits_and_selected_skill_are_isolated_from_the_dirty_checkout
       - arch: 默认询问
         measure: 手动模式下非只读的命令与改动先询问
         type: automated
@@ -206,6 +217,11 @@ threats:
       - measure: 数据只在本机：一次完整 mock 会话里，Agent Host 只连模型服务商，Electron（主进程、渲染进程、Chromium 后台）没有外连；PiArc 没有遥测（外连清单见 docs/security/egress.md）
         type: automated
         tests:
+          - l4:apps/desktop/e2e/media-routing.e2e.ts::THR-04 reuses the saved gateway key and binds the approved media receipt
+          - l4:apps/desktop/e2e/media-routing.e2e.ts::THR-04 a gateway rejection never triggers the configured paid fallback
+          - l4:apps/desktop/e2e/media-routing.e2e.ts::THR-04 restart queries one receipt, authorizes only the content endpoint and strips the key on redirect
+          - cap:CAP-MEDIA-ROUTING-001
+          - l4:apps/desktop/e2e/media-generation.e2e.ts::THR-04 authorized generation reaches a decoded inline original and survives reload
           - rust:crates/piarc-testkit/tests/egress.rs::thr04_a_whole_mock_session_connects_only_to_the_model_provider
           - l4:apps/desktop/e2e/t45-egress.e2e.ts::THR-04 a whole mock session makes no outbound connection from Electron
           - rust:crates/piarc-host/src/config.rs::passes_only_named_variables_and_the_fixed_ones

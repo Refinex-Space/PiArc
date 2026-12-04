@@ -23,7 +23,7 @@ export type Span =
       readonly children: readonly Span[];
     }
   | {
-      /** Images are never loaded: they render as a link to their source. */
+      /** The owning surface decides how to display this image reference. */
       readonly kind: 'image';
       readonly documentSource?: string;
       readonly href: string | null;
@@ -52,6 +52,9 @@ export type Block =
       readonly kind: 'code';
       /** The first word of the fence's info string, or `null`. */
       readonly lang: string | null;
+      /** Optional filename and inclusive, one-based line ranges from the fence info. */
+      readonly filename?: string;
+      readonly emphasis?: readonly (readonly [number, number])[];
       readonly text: string;
       /** `false` while the closing fence has not arrived; such blocks are not highlighted. */
       readonly complete: boolean;

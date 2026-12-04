@@ -6,10 +6,10 @@ import { useSurfaceDocument } from '../app/surface-document.js';
 import { attachSnippet } from '../composer/snippets.js';
 import { useSession } from '../store/hooks.js';
 import { showTerminal } from '../terminal/panel-state.js';
-import { FolderIcon, SearchIcon, RailIcon } from '../shell/icons.js';
+import { FolderIcon, RailIcon } from '../shell/icons.js';
 import { ToolHeaderContent } from '../shell/ToolHeaderSlot.js';
 import { Dialog } from '../shell/Dialog.js';
-import type { MenuItem } from '../shell/Menu.js';
+import { MenuPopup, type MenuItem } from '../shell/Menu.js';
 import { PanelEmpty } from '../shell/PanelEmpty.js';
 import { showPanel } from '../shell/registry.js';
 import { usePanelPresentation } from '../shell/WorkbenchPanels.js';
@@ -26,7 +26,8 @@ import {
 import { FileBreadcrumb } from './FileBreadcrumb.js';
 import { FileSettings, useFileSettings } from './FileSettings.js';
 import { FileTabStrip } from './FileTabs.js';
-import { closeFiles, restoreTabs, selectFile } from './file-tabs.js';
+import { AttachmentTab } from './AttachmentTab.js';
+import { closeFiles, imageTabId, imageTabOf, restoreTabs, selectFile } from './file-tabs.js';
 import {
   attachProjectFiles,
   onFileLocation,
@@ -76,7 +77,8 @@ export function FilesPanel({ id }: { id: string }) {
   const [confirm, setConfirm] = useState<{ names: readonly string[]; apply: () => void }>();
   const [editors, setEditors] = useState<{ id: string; name: string }[]>([]);
   const [dirs, setDirs] = useState<readonly string[]>(['']);
-  const revision = useFileWatch(id, dirs, tabs.active, doc);
+  const projectPath = tabs.active && isProjectPath(tabs.active) ? tabs.active : null;
+  const revision = useFileWatch(id, dirs, projectPath, doc);
   const small = innerWidth > 0 && innerWidth < 440;
   const showTree = small ? smallTree || !tabs.active : treeShown;
   const showingOnlyTree = small && showTree;
@@ -145,6 +147,11 @@ export function FilesPanel({ id }: { id: string }) {
   }, []);
   const select = useCallback(
     (p: string, options: TreeOpenOptions & { endLine?: number } = {}) => {
+      if (imageTabOf(p)) {
+        setTabs((old) => selectFile(old, p, true));
+        setSmallTree(false);
+        return;
+      }
       if (!isProjectPath(p)) return;
       setTabs((old) => selectFile(old, p, !!options.pinned || !previewTabs));
       setSmallTree(false);
@@ -162,7 +169,8 @@ export function FilesPanel({ id }: { id: string }) {
   useEffect(() => {
     const take = () => {
       const next = takeFileLocation(id);
-      if (next) {
+      if (next && 'attachment' in next) select(imageTabId(next.attachment));
+      else if (next) {
         select(next.path, next);
         setReveal({ path: next.path, nonce: performance.now() });
       }
@@ -186,7 +194,7 @@ export function FilesPanel({ id }: { id: string }) {
       const affected = names.filter((p) => dirty.has(p));
       const apply = () => {
         for (const name of names) {
-          discardViewerDraft(id, name);
+          if (isProjectPath(name)) discardViewerDraft(id, name);
           markDirty(name, false);
         }
         setTabs((old) => closeFiles(old, names));
@@ -282,7 +290,7 @@ export function FilesPanel({ id }: { id: string }) {
     [id],
   );
   const issue = (action: ViewerRequest['action']) => {
-    if (active) setCommand({ action, file: active, nonce: performance.now() });
+    if (projectPath) setCommand({ action, file: projectPath, nonce: performance.now() });
   };
   const setTreeWidth = (n: number) => {
     setWidth(Math.round(Math.min(Math.max(120, n), Math.max(120, innerWidth - 180))));
@@ -329,6 +337,23 @@ export function FilesPanel({ id }: { id: string }) {
           >
             <RailIcon />
           </IconButton>
+          <FileSettings
+            settings={settings}
+            change={setSettings}
+            showTree={showTree}
+            toggleTree={toggleTree}
+            previewTabs={previewTabs}
+            togglePreview={() => {
+              setPreviewTabs(!previewTabs);
+              if (previewTabs) setTabs((old) => ({ ...old, preview: null }));
+            }}
+            active={!!projectPath}
+            issue={issue}
+            download={() => {
+              if (projectPath)
+                void window.piarc.projectFileAction(id, projectPath, 'download').catch(report);
+            }}
+          />
           {tabs.paths.length ? (
             <FileTabStrip
               tabs={tabs}
@@ -352,25 +377,6 @@ export function FilesPanel({ id }: { id: string }) {
           ) : (
             <span className="files-header-title">{t('tiles.files')}</span>
           )}
-          <IconButton label={t('files.quick')} onClick={focusSearch}>
-            <SearchIcon />
-          </IconButton>
-          <FileSettings
-            settings={settings}
-            change={setSettings}
-            showTree={showTree}
-            toggleTree={toggleTree}
-            previewTabs={previewTabs}
-            togglePreview={() => {
-              setPreviewTabs(!previewTabs);
-              if (previewTabs) setTabs((old) => ({ ...old, preview: null }));
-            }}
-            active={!!active}
-            issue={issue}
-            download={() => {
-              if (active) void window.piarc.projectFileAction(id, active, 'download').catch(report);
-            }}
-          />
         </div>
       </ToolHeaderContent>
       <div
@@ -387,7 +393,7 @@ export function FilesPanel({ id }: { id: string }) {
           <FileTree
             sessionId={id}
             root={root}
-            activePath={active}
+            activePath={projectPath}
             actions={actions}
             onWatchDirectories={setDirs}
             onOpen={select}
@@ -444,58 +450,76 @@ export function FilesPanel({ id }: { id: string }) {
               description={t('files.emptyHint')}
             />
           )}
-          {tabs.paths.map((path) => (
-            <div
-              role="tabpanel"
-              id={'file-content-' + encodeURIComponent(path)}
-              aria-labelledby={'file-tab-' + encodeURIComponent(path)}
-              key={path}
-              hidden={path !== active}
-            >
-              <FileViewer
-                sessionId={id}
-                path={path}
-                root={root}
-                settings={settings}
-                fileActions={actions}
-                onAttach={attach}
-                onDirtyChange={markDirty}
-                onOpenFile={(p) => {
-                  select(p);
-                }}
-                onRevealInTree={showInTree}
-                visible={path === active && !showingOnlyTree}
-                refreshKey={revision}
-                {...(path === active && command?.file === path ? { request: command } : {})}
-                {...(location?.path === path ? { location } : {})}
-                breadcrumb={
-                  <FileBreadcrumb
+          {tabs.paths.map((path) => {
+            const image = imageTabOf(path);
+            return (
+              <div
+                role="tabpanel"
+                id={'file-content-' + encodeURIComponent(path)}
+                aria-labelledby={'file-tab-' + encodeURIComponent(path)}
+                key={path}
+                hidden={path !== active}
+              >
+                {image ? (
+                  path === active &&
+                  !showingOnlyTree && <AttachmentTab sessionId={id} image={image} />
+                ) : (
+                  <FileViewer
                     sessionId={id}
                     path={path}
-                    open={select}
-                    actions={(selected, directory, at) => {
-                      setFileMenu({ path: selected, directory, at, tab: false });
+                    root={root}
+                    settings={settings}
+                    fileActions={actions}
+                    onAttach={attach}
+                    onDirtyChange={markDirty}
+                    onOpenFile={(p) => {
+                      select(p);
                     }}
+                    onRevealInTree={showInTree}
+                    visible={path === active && !showingOnlyTree}
+                    refreshKey={revision}
+                    {...(path === active && command?.file === path ? { request: command } : {})}
+                    {...(location?.path === path ? { location } : {})}
+                    breadcrumb={
+                      <FileBreadcrumb
+                        sessionId={id}
+                        path={path}
+                        open={select}
+                        actions={(selected, directory, at) => {
+                          setFileMenu({ path: selected, directory, at, tab: false });
+                        }}
+                      />
+                    }
                   />
-                }
-              />
-            </div>
-          ))}
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
-      {fileMenu && (
-        <FileActionsMenu
-          at={fileMenu.at}
-          root={root}
-          entries={[{ path: fileMenu.path, directory: fileMenu.directory }]}
-          actions={actions}
-          extraItems={extra}
-          onRevealInTree={showInTree}
-          onClose={() => {
-            setFileMenu(undefined);
-          }}
-        />
-      )}
+      {fileMenu &&
+        (imageTabOf(fileMenu.path) ? (
+          <MenuPopup
+            at={fileMenu.at}
+            label={t('files.tabs')}
+            items={extra}
+            onClose={() => {
+              setFileMenu(undefined);
+            }}
+          />
+        ) : (
+          <FileActionsMenu
+            at={fileMenu.at}
+            root={root}
+            entries={[{ path: fileMenu.path, directory: fileMenu.directory }]}
+            actions={actions}
+            extraItems={extra}
+            onRevealInTree={showInTree}
+            onClose={() => {
+              setFileMenu(undefined);
+            }}
+          />
+        ))}
       {confirm && (
         <Dialog
           labelledBy="files-discard-title"

@@ -1,0 +1,55 @@
+id: media-mcp-artifacts
+description: An authorized MCP call delivers an actual raster and an embedded MP4 through Core's session-scoped transfer. Its ordinary result receives two bounded references.
+capabilities: [CAP-MEDIA-ARTIFACT-001]
+workspace:
+  trusted: true
+  fixtures: { gradient.png: media/gradient.png, motion.mp4: media/motion.mp4 }
+  files:
+    .mcp.json: '{"mcpServers":{"media":{"command":"node","args":["{{mcp_echo}}","media"],"env":{"MCP_ECHO_MEDIA":"1"}}}}'
+  run_files:
+    'data 数据/settings.json': '{"permissions":{"allow":["mcp__media__media","MediaArtifact"]}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls: [{ id: asset, name: mcp__media__media, input: {} }]
+      - text: Received the session artifacts.
+      - tool_calls:
+          - id: inspect-original
+            name: MediaArtifact
+            input: { action: status, generationId: '{{result:asset:"id":"([^"]+)"}}' }
+      - text: Verified the original.
+actions:
+  - prompt: { text: Return the media for this session., turn: imported }
+  - wait: { method: turn/completed, turn: imported }
+  - prompt: { text: Inspect the original image receipt., turn: verify }
+expect:
+  request_counts: { main: 4 }
+  requests:
+    - { index: 0, tools_include: [mcp__media__media] }
+    - index: 1
+      tool_results: [{ id: asset, is_error: false, contains: 'Session media references:' }]
+    - index: 3
+      tool_results:
+        [
+          { id: asset, is_error: false, contains: 'Session media references:' },
+          {
+            id: inspect-original,
+            is_error: false,
+            contains: 'fe5d65c62880827751637f30a87aa32d4def51045767c47ba805f10a1223a58a',
+          },
+        ]
+  events:
+    - {
+        method: item/completed,
+        params:
+          {
+            item:
+              {
+                type: mcpToolCall,
+                itemId: asset,
+                status: completed,
+                media: [{ kind: image, index: 0 }, { kind: video, index: 1 }],
+              },
+          },
+      }

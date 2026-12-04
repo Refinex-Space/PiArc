@@ -543,6 +543,31 @@ impl Terminals {
         )
     }
 
+    pub(crate) fn command_snapshot(
+        &self,
+        id: u32,
+        owner: &str,
+        seq: u32,
+        on_done: impl FnOnce(Result<Option<piarc_protocol::terminal::TerminalCommandSnapshot>>)
+        + Send
+        + 'static,
+    ) -> Result<()> {
+        let entry = self.entry(id)?;
+        if !entry
+            .bound
+            .as_ref()
+            .is_some_and(|b| b.owner_session_id == owner)
+        {
+            return Err(Error::UnknownTerminal { id });
+        }
+        self.on_pool(
+            id,
+            "terminal command snapshot",
+            move |s| Ok(s.command_snapshot(seq)?),
+            on_done,
+        )
+    }
+
     /// Finds `query` in terminal `id`, on the blocking pool (output keeps flowing).
     pub(crate) fn search(
         &self,

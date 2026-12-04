@@ -33,6 +33,11 @@ function terminalOf(value: unknown): TerminalTask | undefined {
   const terminal: TerminalTask = { origin, shared: value.shared };
   const id = count(value.terminalId);
   if (id !== undefined) terminal.terminalId = id;
+  if (isRecord(value.commandEnd)) {
+    const at = count(value.commandEnd.at);
+    const exitCode = integer(value.commandEnd.exitCode);
+    if (at !== undefined) terminal.commandEnd = exitCode === undefined ? { at } : { at, exitCode };
+  }
   return terminal;
 }
 
@@ -141,12 +146,28 @@ export class TaskList {
   }
 }
 
+/** Shared terminals are still personal shells. Older agent PTYs carry their launch command. */
+export function isBackgroundRun(task: BackgroundTask): boolean {
+  if (task.kind !== 'terminal') return true;
+  return task.terminal ? task.terminal.origin === 'agent' : Boolean(task.command);
+}
+
+/** The original command may have returned to the prompt while its terminal remains open. */
+export function runStatus(task: BackgroundTask): TaskStatus | 'finished' {
+  const end = task.terminal?.commandEnd;
+  if (!end) return task.status;
+  if (end.exitCode == null) return 'finished';
+  return end.exitCode === 0 ? 'completed' : 'failed';
+}
+
 /** The tasks of main session `sessionId` (its own and its subagents'). */
 export function tasksOfSession(
   tasks: readonly BackgroundTask[],
   sessionId: string | undefined,
 ): readonly BackgroundTask[] {
-  return sessionId === undefined ? [] : tasks.filter((t) => t.ownerSessionId === sessionId);
+  return sessionId === undefined
+    ? []
+    : tasks.filter((t) => t.ownerSessionId === sessionId && isBackgroundRun(t));
 }
 
 /** Milliseconds a task ran: until it ended, or until `now` while it runs. */

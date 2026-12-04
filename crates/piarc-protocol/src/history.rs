@@ -56,10 +56,22 @@ pub struct HistoryParams {
     pub limit: u64,
 }
 
+/// Public failure details from the provider-redacted session entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HistoricalFailure {
+    pub kind: crate::turn::TurnErrorKind,
+    pub retryable: bool,
+    pub message: String,
+}
+
 /// One item of the history.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct HistoryItem {
+    /// A failed provider response, restored with its original turn.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<HistoricalFailure>,
     /// Opaque Core reference, checked against the owner and call at read-back.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verification_id: Option<String>,

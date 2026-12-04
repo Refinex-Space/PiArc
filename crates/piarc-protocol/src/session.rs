@@ -102,6 +102,9 @@ pub struct ModelRef {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionCreateParams {
+    /// Suppresses project executables when Core opens a scheduled run.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolated_automation: bool,
     /// Absolute working directory of the session: tools resolve relative paths against it.
     pub cwd: String,
     /// The new session's id, chosen by Core so that a timed-out request can still be
@@ -129,6 +132,7 @@ impl SessionCreateParams {
     pub fn new(cwd: impl Into<String>) -> Self {
         Self {
             cwd: cwd.into(),
+            isolated_automation: false,
             session_id: None,
             model: None,
             default_model: None,
@@ -148,6 +152,9 @@ impl SessionCreateParams {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct SessionResumeParams {
+    /// Select the unattended resource profile for a cold resume.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub isolated_automation: bool,
     /// The session to reopen.
     pub session_id: SessionId,
     /// Its working directory, as given to `session/create`.
@@ -453,6 +460,70 @@ request!(
     /// Generate a short title from a session's first message on its auxiliary model channel
     /// (Core → Agent Host).
     SessionTitle, "session/title", SessionTitleParams, SessionTitleAnswer
+);
+
+/// Selection policy for a no-tool prediction, restricted to the existing receiver.
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum PredictionRoute {
+    /// Prefer a cheaper compatible configured model when its quota covers the same receiver.
+    #[default]
+    Auto,
+    /// Keep the primary model.
+    Session,
+    /// Use only the configured auxiliary model.
+    Auxiliary,
+}
+
+/// A window may request or cancel one prediction for a successfully settled turn.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PredictionParams {
+    /// Existing parent session.
+    pub session_id: SessionId,
+    /// Completed main turn.
+    pub turn_id: TurnId,
+    /// Window-owned request identity.
+    pub request_id: String,
+    /// Model selection, controlled by user or managed preferences.
+    pub route: PredictionRoute,
+    /// Cancel only the matching request.
+    pub cancel: bool,
+}
+
+/// Durations measured on the same monotonic Host clock.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct PredictionTiming {
+    /// Eligibility and context assembly.
+    pub local_ms: u32,
+    /// ModelRuntime dispatch through final stream outcome.
+    pub provider_ms: u32,
+}
+
+/// Transient answer with separately billable usage even when the candidate is discarded.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct PredictionAnswer {
+    /// May be displayed only by the still-current request.
+    pub text: Option<String>,
+    /// Leaf identity checked before and after sampling.
+    pub leaf: Option<String>,
+    /// Timing when the model returned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing: Option<PredictionTiming>,
+    /// Coarse task phase for local aggregates.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub phase: Option<String>,
+    /// Content-free lifecycle outcome.
+    pub outcome: String,
+    /// At most one invocation.
+    pub usage: Option<SideChatUsage>,
+}
+
+request!(
+    /// Sample or cancel an isolated next user message prediction.
+    SessionPrediction, "session/prediction", PredictionParams, PredictionAnswer
 );
 
 /// What `session/gitAssist` writes (ADR-0087).

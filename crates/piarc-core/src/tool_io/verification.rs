@@ -388,6 +388,28 @@ impl ToolIo {
         id: &str,
         history: HistoryWindow,
     ) -> Result<serde_json::Value> {
+        self.verified_window_with_reader(root, id, id, history)
+            .await
+    }
+
+    /// A parent goal can re-check inputs already observed in its own checkout, under the
+    /// parent's current read permissions. Receipt ownership stays bound to the actual worker.
+    pub(crate) async fn verified_goal_worker_window(
+        &self,
+        root: &str,
+        child: &str,
+        history: HistoryWindow,
+    ) -> Result<serde_json::Value> {
+        self.verified_window_with_reader(root, child, root, history)
+            .await
+    }
+    async fn verified_window_with_reader(
+        &self,
+        root: &str,
+        id: &str,
+        reader: &str,
+        history: HistoryWindow,
+    ) -> Result<serde_json::Value> {
         let services = self.policy.as_ref().ok_or_else(|| Error::Internal {
             reason: "verification storage unavailable".into(),
         })?;
@@ -407,7 +429,7 @@ impl ToolIo {
             }
         }
         if rows.1.iter().any(|r| r.applicability == A::InputsMatch) {
-            let scope = self.scope(id);
+            let scope = self.scope(reader);
             let current_env = if let Some(s) = &scope {
                 self.node_environment(s, s.root())
                     .await
@@ -424,7 +446,9 @@ impl ToolIo {
                 })
                 .flat_map(|r| r.input_paths.iter().cloned())
                 .collect::<BTreeSet<_>>();
-            let sample = self.sample_inputs(id, paths.into_iter().collect()).await?;
+            let sample = self
+                .sample_inputs(reader, paths.into_iter().collect())
+                .await?;
             for row in &mut rows.1 {
                 if row.applicability != A::InputsMatch {
                     continue;

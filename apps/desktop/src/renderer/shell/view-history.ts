@@ -9,10 +9,11 @@ interface History {
 }
 
 function destination(view: View): View {
-  return view.kind === 'session' ? view : { kind: 'home', workspace: view.workspace };
+  return view.kind !== 'home' ? view : { kind: 'home', workspace: view.workspace };
 }
 
 function samePlace(a: View, b: View): boolean {
+  if (a.kind === 'automations') return b.kind === 'automations';
   return a.kind === 'home'
     ? b.kind === 'home' && a.workspace === b.workspace
     : b.kind === 'session' && a.id === b.id;

@@ -61,6 +61,7 @@ PiArc 是面向专业开发者的 AI 编码 Agent 桌面应用：**Claude Code �
 | FR-CH-06 | 错误分类显示，可重试；未送达的消息可重发 | P0 | M1 |
 | FR-CH-07 | 复制单条消息（Markdown / 纯文本）、选中整个回合 | P0 | M1 |
 | FR-CH-08 | 侧边对话：基于当前上下文提问，不写入主对话 | P2 | M5 |
+| FR-CH-09 | 智能提示词预测默认启用，用户或管理员可关闭。主回合成功结束且输入为空时可显示一条上下文预测，Tab 接受为可编辑草稿；允许弃权并独立计量。详见[智能提示词预测](../architecture/addenda/prompt-predictions.md)。 | P2 | M5 |
 
 ### 4.3 模型与服务商
 
@@ -72,6 +73,7 @@ PiArc 是面向专业开发者的 AI 编码 Agent 桌面应用：**Claude Code �
 | FR-MD-04 | 每个模型可设显示名、上下文窗口、图片输入、默认 effort | P1 | M2 |
 | FR-MD-05 | 模型别名表（fast / balanced / strong 等），供子 agent 与 skills 引用 | P1 | M3 |
 | FR-MD-06 | 用量与成本统计（按会话、按模型） | P1 | M4 |
+| FR-MD-07 | 具备工具调用能力的主模型可通过独立授权的媒体账户生成及编辑图像、视频，或以预设音色合成旁白。提交前确认费用与素材；重启后取回同一远端任务。用户可在正文查看进度、预览并保存原件。[媒体生成](media-generation.md)。 | P1 | M3 |
 
 ### 4.4 工具与执行
 
@@ -81,6 +83,8 @@ PiArc 是面向专业开发者的 AI 编码 Agent 桌面应用：**Claude Code �
 | FR-TL-02 | 工具输出超长时落盘并给模型预览；bash 卡显示语义成败 | P0 | M1 |
 | FR-TL-03 | WebFetch（域名规则）、WebSearch（可配置后端） | P1 | M2 / M3 |
 | FR-TL-04 | 后台命令、超时转后台、KillShell、Monitor；后台任务面板 | P1 | M3 |
+| FR-TL-08 | 用户可从工作台或会话管理本机定时任务；记录独立会话或原会话的运行、结果、预算和待核实状态。日历、重启与权限语义见[定时任务](scheduled-tasks.md)。 | P0 | M3 |
+| FR-TL-09 | 用户可在会话中创建、修订、暂停和恢复持久目标。Core 在契约、预算及权限范围内继续执行，按当前证据验收，并保留停止原因。 | P0 | M3 |
 | FR-TL-05 | 集成终端（PTY + libghostty-vt，与会话共享目录和环境；agent 可读取后台终端的屏幕内容） | P1 | M3 |
 | FR-TL-06 | NotebookEdit | P2 | M4 |
 | FR-TL-07 | Bash 沙箱（文件写入与网络白名单），可选开启；第一版仅 macOS，Windows 见 D7 | P1 | M4 |

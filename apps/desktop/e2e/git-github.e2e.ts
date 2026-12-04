@@ -1,3 +1,4 @@
+import { layoutAction } from './session-tools.js';
 // G5 of the Git tool (design addendum 9.3) with the real Core, a real repository and a fake `gh`
 // (`PIARC_TEST_GH`; the machine's own `gh` and GitHub account are never used): creating a pull
 // request with a generated description (the branch is pushed first, to a local bare repository
@@ -34,7 +35,7 @@ async function openGit(page: Page): Promise<void> {
   await expect(page.getByTestId('git-card')).toBeVisible();
   await page.getByTestId('changes-open').click();
   await expect(page.getByTestId('git-panel')).toBeVisible();
-  await page.getByTestId('tile-maximize-changes').click();
+  await layoutAction(page, 'changes', 'maximize');
 }
 
 test('a pull request is opened with a generated description and merged after the native confirmation', async ({

@@ -37,6 +37,17 @@ test('the rail card and the Usage page show tokens and estimated cost', async ({
   await expect(card.getByTestId('usage-tokens')).toContainText('2,000');
   await expect(card.getByTestId('usage-tokens')).toContainText('10,000');
 
+  const modelLegend = card.getByTestId('usage-card-models');
+  await expect(modelLegend).toContainText('Unknown');
+  await expect(modelLegend.locator('.breakdown-percent')).toBeEmpty();
+  const input = card.locator('[data-category="input"]');
+  await input.hover();
+  await expect(card.locator('[data-segment="input"]')).toHaveAttribute('data-active', 'true');
+  await input.focus();
+  await page.keyboard.press('Tab');
+  await expect(card.locator('[data-category="output"]')).toBeFocused();
+  await expect(card.locator('[data-segment="output"]')).toHaveAttribute('data-active', 'true');
+
   // The Usage page lists the model without a price and the session.
   const settings = await openSettings(page);
   await settings.getByTestId('settings-nav-usage').click();
@@ -64,6 +75,12 @@ test('the rail card and the Usage page show tokens and estimated cost', async ({
   expect(Math.abs(cost - 2 * REPLY_USD)).toBeLessThan(1e-12);
   await expect(usage.getByTestId('usage-total-cost')).toHaveText('$0.01725');
   await expect(usage.getByTestId('usage-session-cost')).toHaveText('$0.01725');
+  const costSegment = usage.locator('[data-segment="piarc-mock/mock-large"]');
+  await costSegment.hover();
+  const modelShare = usage.getByTestId('usage-card-models').getByRole('listitem');
+  await expect(modelShare).toHaveAttribute('data-active', 'true');
+  await expect(modelShare).toContainText('100%');
+  await page.mouse.move(0, 0);
   await settings.screenshot({ path: path.join(EVIDENCE, 'usage-page-light.png') });
   await prefer(page, { key: 'appearance.theme', value: 'dark' });
   await settings.screenshot({ path: path.join(EVIDENCE, 'usage-page-dark.png') });
@@ -74,12 +91,20 @@ test('the rail card and the Usage page show tokens and estimated cost', async ({
   await prefer(page, { key: 'language', value: 'en' });
   await prefer(page, { key: 'appearance.theme', value: 'light' });
 
-  // The next turn's card uses the user's price.
+  // Both the existing session and the next turn use the saved price.
   await closeSettings(settings);
+  await expect(card.getByTestId('usage-card-cost')).toHaveText('$0.01725 (estimate)');
   await send(page, 'Third question');
   await idle(page);
   await expect(card.getByTestId('usage-card-cost')).toHaveText('$0.02588 (estimate)');
   await expect(card.getByTestId('usage-card-models')).toContainText('mock-large');
+  const usageSection = page.locator('.rail-section[data-section="usage"]');
+  await usageSection.scrollIntoViewIfNeeded();
+  await card.locator('[data-category="cacheRead"]').hover();
+  await expect(card.locator('[data-segment="cacheRead"]')).toHaveAttribute('data-active', 'true');
+  await expect(card.locator('[data-segment="input"]')).toHaveCSS('opacity', '0.36');
+  await usageSection.screenshot({ path: path.join(EVIDENCE, 'usage-breakdown-hover.png') });
+  await page.mouse.move(0, 0);
   await page.screenshot({ path: path.join(EVIDENCE, 'usage-card-light.png') });
   await prefer(page, { key: 'appearance.theme', value: 'dark' });
   await page.screenshot({ path: path.join(EVIDENCE, 'usage-card-dark.png') });
@@ -92,4 +117,6 @@ test('the rail card and the Usage page show tokens and estimated cost', async ({
   await usage.getByTestId('usage-price-reset').click();
   await expect(row.getByTestId('usage-price-source')).toHaveText('No price');
   await expect(row.getByTestId('usage-model-cost')).toHaveText('Unknown');
+  await closeSettings(settings);
+  await expect(card.getByTestId('usage-card-cost')).toHaveText('Unknown');
 });

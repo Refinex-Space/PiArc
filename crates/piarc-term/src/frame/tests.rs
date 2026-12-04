@@ -123,3 +123,58 @@ fn styles_are_sent_once() {
     let style = screen.style(row[0].style).expect("known style");
     assert!(style.fg.is_some());
 }
+
+#[test]
+fn bell_and_osc_terminators_keep_colors_while_reverse_video_swaps_them() {
+    let mut term = Terminal::new(30, 8, 100).unwrap();
+    let ink = term_frame::Rgb {
+        r: 29,
+        g: 31,
+        b: 33,
+    };
+    let paper = term_frame::Rgb {
+        r: 255,
+        g: 255,
+        b: 255,
+    };
+    term.set_default_colors(Some(ink), Some(paper), None)
+        .unwrap();
+    let mut encoder = FrameEncoder::new().unwrap();
+    encoder.prepare(1, true);
+    let ordinary = pull(&mut encoder, &mut term)
+        .0
+        .body
+        .unwrap()
+        .colors
+        .unwrap();
+    assert_eq!((ordinary.foreground, ordinary.background), (ink, paper));
+    term.write(b"\x1b]133;A\x07\x1b]7;file:///tmp\x1b\\");
+    assert_eq!(term.take_effects().bells, 0);
+    term.write(b"\x07\x1b[D\x1b[C");
+    assert_eq!(term.take_effects().bells, 1);
+    assert!(
+        pull(&mut encoder, &mut term)
+            .0
+            .body
+            .is_none_or(|b| b.colors.is_none())
+    );
+    term.write(b"\x1b[?5h");
+    assert!(term.mode(5, false), "reverse video mode is set");
+    let reversed = pull(&mut encoder, &mut term)
+        .0
+        .body
+        .unwrap()
+        .colors
+        .unwrap();
+    assert_eq!(reversed.background, ordinary.foreground);
+    term.write(b"\x1b[?5l");
+    assert_eq!(
+        pull(&mut encoder, &mut term)
+            .0
+            .body
+            .unwrap()
+            .colors
+            .unwrap(),
+        ordinary
+    );
+}

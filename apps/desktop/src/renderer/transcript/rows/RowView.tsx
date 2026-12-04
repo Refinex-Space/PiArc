@@ -3,7 +3,11 @@
 // (I50: an error boundary per row).
 import { Component, memo, useLayoutEffect, useRef, type ErrorInfo, type ReactNode } from 'react';
 
+import { AutomationCard } from '../../automations/AutomationCard.js';
+import { MediaGeneration } from './MediaGeneration.js';
+import { isMediaTool } from '../../../shared/media-generation.js';
 import type { PermissionMode } from '@piarc/protocol';
+import { useDetail } from '../detail.js';
 import { useT } from '../../app/app-context.js';
 import {
   useExpanded,
@@ -87,7 +91,7 @@ function WorkDisclosure({ row }: { row: WorkSection }) {
     return child?.kind === 'group' ? child.members : [];
   });
   return (
-    <div className="row">
+    <div className="row" data-compact-activity>
       <StepRow
         state="done"
         verb={
@@ -187,7 +191,42 @@ const RowContent = memo(function RowContent({ id }: { readonly id: string }) {
       return <WebSearchCard id={id} item={item} />;
     case 'browser':
       return <BrowserCard id={id} item={item} />;
+    case 'mcpToolCall':
+      if (item.media?.length)
+        return (
+          <div className="row row-generated-media">
+            {item.media.map((a) => (
+              <MediaGeneration
+                embedded
+                key={a.id}
+                tool={
+                  a.kind === 'video'
+                    ? 'GenerateVideo'
+                    : a.kind === 'audio'
+                      ? 'GenerateSpeech'
+                      : 'GenerateImage'
+                }
+                call={item.itemId + '#media-' + String(a.index)}
+                turn={row.turnId}
+                status={item.status}
+              />
+            ))}
+          </div>
+        );
+      return <ToolGroupRow id={id} members={[id]} />;
     case 'dynamicToolCall':
+      if (item.tool === 'AutomationCreate' || item.tool === 'AutomationManage')
+        return <AutomationCard item={item} />;
+      if (isMediaTool(item.tool))
+        return (
+          <MediaGeneration
+            tool={item.tool}
+            call={item.itemId}
+            turn={row.turnId}
+            status={item.status}
+            requestedRatio={item.arguments.ratio}
+          />
+        );
       if (OWN_ROW_TOOLS.has(item.tool)) return <HostToolRow id={id} item={item} />;
       return <ToolGroupRow id={id} members={[id]} />;
     default:
@@ -210,14 +249,20 @@ const NO_MEMBERS: readonly string[] = [];
 /** What a screen reader hears when it enters row `id` (`row-label.ts`). */
 export function useRowLabel(id: string): string | undefined {
   const t = useT();
+  const compact = useDetail() === 'normal';
   const row = useTranscriptRow(id);
   const memberIds = row?.kind === 'group' ? row.members : NO_MEMBERS;
   const members = useTranscriptRows(memberIds);
   if (row === undefined) return undefined;
-  return rowLabel(row, t, (member) => {
-    const found = members[memberIds.indexOf(member)];
-    return found?.kind === 'item' ? found.item : undefined;
-  });
+  return rowLabel(
+    row,
+    t,
+    (member) => {
+      const found = members[memberIds.indexOf(member)];
+      return found?.kind === 'item' ? found.item : undefined;
+    },
+    compact,
+  );
 }
 
 /** Row `id` as an article of a feed, named by its description (a subagent's transcript). */

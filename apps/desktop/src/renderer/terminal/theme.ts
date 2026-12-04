@@ -8,6 +8,7 @@ import type { RenderRgb } from './vendor/ghostty-web/renderer.js';
 
 const TOKENS = {
   background: '--piarc-c-terminal-background',
+  commandHover: '--piarc-terminal-command-hover',
   foreground: '--piarc-c-terminal-foreground',
   cursor: '--piarc-c-terminal-cursor',
   selection: '--piarc-c-terminal-selection',
@@ -37,6 +38,7 @@ export function readTheme(element: Element, fallback: ThemeColors): ThemeColors 
     resolveColor(style.getPropertyValue(TOKENS[key])) ?? fallback[key];
   return {
     background: read('background'),
+    commandHover: read('commandHover'),
     foreground: read('foreground'),
     cursor: read('cursor'),
     selection: read('selection'),

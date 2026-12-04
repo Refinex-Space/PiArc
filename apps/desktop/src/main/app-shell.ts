@@ -99,6 +99,10 @@ export class AppShell {
     for (const window of this.mains) this.send(window, { type: 'providersChanged' });
   }
 
+  modelPricesChanged(): void {
+    for (const window of this.mains) this.send(window, { type: 'modelPricesChanged' });
+  }
+
   mainWindow(): BrowserWindow | null {
     return this.main;
   }
@@ -111,6 +115,17 @@ export class AppShell {
   /** Runs `listener` after the language changed (the tray rebuilds its texts). */
   onLanguage(listener: () => void): void {
     this.languageListeners.add(listener);
+  }
+
+  notifyAutomation(): void {
+    if (
+      !this.options.preferences.get().notifications.enabled ||
+      this.mainWindows().some((w) => w.isFocused())
+    )
+      return;
+    this.attention.automation(this.t(), () => {
+      this.launch({ kind: 'automations' });
+    });
   }
 
   /** Opens a main window (or focuses the most recent one) and returns it. */

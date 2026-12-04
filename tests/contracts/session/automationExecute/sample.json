@@ -1,0 +1,53 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "session/automationExecute",
+  "params": {
+    "sessionId": "one",
+    "runId": "run-example",
+    "turnId": "turn-example",
+    "scheduledAt": 1000,
+    "spec": {
+      "title": "Review",
+      "prompt": "Inspect notes.",
+      "workspace": "project",
+      "target": {
+        "kind": "standalone",
+        "worktree": false,
+        "model": null,
+        "effort": null
+      },
+      "schedule": {
+        "start": "2026-12-04T09:00",
+        "timezone": "Asia/Shanghai",
+        "trigger": {
+          "kind": "interval",
+          "minutes": 10
+        }
+      },
+      "end": {
+        "maxRuns": 2,
+        "durationMinutes": null,
+        "throughDate": null,
+        "condition": null
+      },
+      "permission": "readOnly",
+      "notify": "findings",
+      "overlap": "skip",
+      "misfire": "skip",
+      "budget": {
+        "requests": 2,
+        "toolCalls": 3,
+        "timeoutMinutes": 2,
+        "maxCostCents": null,
+        "dailyRequests": null,
+        "monthlyRequests": null
+      },
+      "resources": {
+        "skills": [],
+        "mcp": []
+      },
+      "retryLimit": null
+    }
+  }
+}

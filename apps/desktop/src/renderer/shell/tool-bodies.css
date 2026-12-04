@@ -151,8 +151,7 @@
   text-align: start;
 }
 .changes-file-title > svg,
-.changes-toggle > svg,
-.bg-task-icon svg {
+.changes-toggle > svg {
   flex: none;
   color: var(--piarc-text-secondary);
 }
@@ -160,8 +159,7 @@
   width: var(--piarc-space-3);
   transition: transform var(--piarc-motion-fast) var(--piarc-motion-easing);
 }
-.changes-toggle[aria-expanded='false'] > svg:first-child,
-.bg-task-disclosure[aria-expanded='false'] svg {
+.changes-toggle[aria-expanded='false'] > svg:first-child {
   transform: rotate(-90deg);
 }
 :root[data-app] .changes-file-title .changes-file-path {
@@ -183,83 +181,6 @@
 .changes-panel .changes-note,
 .changes-panel .changes-error {
   overflow-wrap: anywhere;
-}
-
-:root[data-app] .bg-tasks-panel {
-  align-content: start;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 100%;
-}
-:root[data-app] .bg-tasks-panel:has(> .tool-empty) {
-  display: flex;
-}
-:root[data-app] :is(.bg-tasks-card, .bg-tasks-panel) .bg-task-summary {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  grid-template-areas: 'icon title status' '. meta time';
-  align-items: center;
-  gap: var(--piarc-space-1) var(--piarc-space-2);
-  min-width: 0;
-}
-.bg-task-summary > .bg-task-icon {
-  grid-area: icon;
-  display: flex;
-}
-:root[data-app] .bg-task-summary > .bg-task-title {
-  grid-area: title;
-  font-family: var(--piarc-font-ui);
-  font-size: var(--piarc-font-size-body);
-}
-:root[data-app] .bg-task-summary > .bg-task-kind {
-  grid-area: meta;
-}
-:root[data-app] .bg-task-summary > .bg-task-status {
-  grid-area: status;
-}
-:root[data-app] .bg-task-summary > .bg-task-duration {
-  grid-area: time;
-  justify-self: end;
-  font-variant-numeric: tabular-nums;
-}
-:root[data-app] .bg-tasks-panel .bg-task {
-  min-width: 0;
-  padding: var(--piarc-space-2) var(--piarc-space-3);
-  border: 1px solid var(--piarc-border-subtle);
-}
-.bg-task .bg-task-actions {
-  flex-wrap: wrap;
-  align-items: center;
-}
-.bg-task-actions .bg-task-disclosure svg {
-  width: var(--piarc-space-3);
-}
-.bg-task-actions .bg-task-stop {
-  margin-inline-start: auto;
-}
-:root[data-app] .bg-task-output {
-  min-width: 0;
-  border-top: 1px solid var(--piarc-border-subtle);
-  padding-top: var(--piarc-space-2);
-}
-:root[data-app] .bg-task-output .bg-task-log {
-  min-width: 0;
-  max-height: 18em;
-  padding: var(--piarc-space-2);
-  background: var(--piarc-surface-hover);
-  line-height: 1.5;
-  font-size: var(--piarc-font-size-small);
-}
-.bg-task-output .bg-task-output-meta {
-  display: grid;
-  gap: var(--piarc-space-1);
-  margin: 0;
-  min-width: 0;
-}
-.bg-task-output-meta > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 @container (max-width: 22rem) {
@@ -309,19 +230,6 @@
 
 :root[data-app] .tool-tile-body > .tool-empty {
   min-height: 100%;
-}
-
-.bg-card-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--piarc-space-1);
-}
-.bg-card-heading .bg-task-error {
-  grid-column: 1 / -1;
-}
-.bg-tasks-card .bg-card-all {
-  justify-self: start;
 }
 
 .changes-file-title .changes-toggle {

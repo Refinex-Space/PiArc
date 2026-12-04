@@ -98,6 +98,39 @@ async fn until(mut done: impl FnMut() -> bool) {
     panic!("condition never held");
 }
 
+#[test]
+fn a_long_running_monitor_stays_visible_when_recent_history_fills_the_snapshot() {
+    let mut f = Fixture::new("snapshot history");
+    Arc::get_mut(&mut f.tasks.inner)
+        .expect("unique manager")
+        .config
+        .limits
+        .snapshot_tasks = 2;
+    let (watcher, _) = f.start(TaskKind::Monitor, "s", "s");
+    lock(&f.tasks.inner.state)
+        .tasks
+        .get_mut(&watcher)
+        .expect("watcher")
+        .task
+        .started_at = 1;
+    for _ in 0..2 {
+        let (id, _) = f.start(TaskKind::Command, "s", "s");
+        f.tasks.ended(
+            &id,
+            Ended {
+                success: true,
+                ..Ended::default()
+            },
+        );
+    }
+    let snapshot = f.tasks.snapshot();
+    assert_eq!(snapshot.tasks.len(), 2);
+    assert_eq!(
+        snapshot.tasks[1].task_id, watcher,
+        "newest first, including the live monitor"
+    );
+}
+
 #[tokio::test]
 async fn monitor_lines_go_out_at_once_in_a_turn_and_wake_an_idle_session_at_a_pace() {
     let f = Fixture::new("monitor pace");

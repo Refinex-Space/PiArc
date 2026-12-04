@@ -115,13 +115,19 @@ impl Hub {
             Some(path) => Some(path_text(&canonical_dir(path, "workspace").await?)),
             None => None,
         };
-        let report = self
+        let scope = workspace.clone();
+        let mut report = self
             .build_report(move |s| {
                 workspace
                     .as_deref()
                     .is_none_or(|w| s.workspace.as_deref() == Some(w))
             })
             .await?;
+        report.media = self
+            .ctx
+            .storage
+            .run(move |s| s.media_billing(scope.as_deref()))
+            .await??;
         Ok(json!(report))
     }
 

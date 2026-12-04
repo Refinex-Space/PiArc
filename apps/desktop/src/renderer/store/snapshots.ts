@@ -29,6 +29,7 @@ export interface SessionEntry {
   readonly title: string | undefined;
   readonly status: SessionStatus;
   readonly unread: boolean;
+  readonly automated?: boolean;
   readonly pinned: boolean;
   readonly archived: boolean;
   readonly open: boolean;
@@ -147,6 +148,7 @@ function sessionEntry(value: unknown): SessionEntry | undefined {
     title: optionalString(value.title),
     status,
     unread: value.unread === true,
+    ...(value.automated === true ? { automated: true } : {}),
     pinned: value.pinned === true,
     archived: value.archived === true,
     open: value.open === true,

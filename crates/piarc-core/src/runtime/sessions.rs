@@ -24,6 +24,45 @@ impl CoreRuntime {
         Ok(())
     }
 
+    /// Queries or updates the local automation service through the trusted application host.
+    ///
+    /// # Errors
+    /// Returns validation, revision or storage errors through the completion callback.
+    pub fn automation_request(
+        &self,
+        request: String,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(done, move |hub| async move {
+            if request.len() > 131072 {
+                return Err(Error::InvalidArgument {
+                    field: "request",
+                    reason: "automation request too large".into(),
+                });
+            }
+            let value = serde_json::from_str(&request).map_err(|_| Error::InvalidArgument {
+                field: "request",
+                reason: "invalid JSON".into(),
+            })?;
+            crate::automations::command(hub.environment_context(), value).await
+        })
+    }
+
+    /// Local media settings and session-scoped receipts.
+    ///
+    /// # Errors
+    /// Returns session or storage errors to the callback.
+    pub fn media_admin(
+        &self,
+        request: String,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(
+            done,
+            move |hub| async move { hub.media_admin(&request).await },
+        )
+    }
+
     /// Locally initiated desktop preferences, connection and app-picker requests.
     ///
     /// # Errors
@@ -1087,6 +1126,24 @@ impl CoreRuntime {
         crate::sessions::check_session_id(&id)?;
         self.on_sessions(on_done, move |hub| async move {
             hub.store_attachment(id, name, mime_type, bytes).await
+        })
+    }
+
+    /// Reads passive public media for an open transcript (ADR-0136).
+    ///
+    /// # Errors
+    /// Invalid session, media kind, target, or byte-range request.
+    pub fn reply_media(
+        &self,
+        id: String,
+        url: String,
+        kind: String,
+        range: Option<String>,
+        done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        crate::sessions::check_session_id(&id)?;
+        self.on_sessions(done, move |hub| async move {
+            hub.reply_media(id, url, kind, range).await
         })
     }
 

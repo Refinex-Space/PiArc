@@ -48,7 +48,7 @@ function label(todo: TodoItem): string {
 
 /** The task list has open tasks and went `rounds` rounds of tool calls without an update. */
 export function staleListNotice(todos: readonly TodoItem[], rounds: number): string {
-  const open = todos.filter((todo) => todo.status !== 'completed');
+  const open = todos.filter((todo) => todo.status === 'pending' || todo.status === 'inProgress');
   return [
     `The task list has not changed for ${String(rounds)} rounds of tool calls and still has open tasks:`,
     ...open.map((todo) => `- [${label(todo)}] ${todo.content}`),
@@ -134,9 +134,10 @@ export function restoredPlan(plan: string, mode: PermissionMode): string {
 
 /** The task list, given back after a compaction. */
 export function restoredTodos(todos: readonly TodoItem[]): string {
-  return ['The task list as it stands:', ...todos.map((t) => `- [${label(t)}] ${t.content}`)].join(
-    '\n',
-  );
+  return [
+    'The task list as it stands:',
+    ...todos.map((t) => `- [${label(t)}] ${t.content}${t.id ? ` (id: ${t.id})` : ''}`),
+  ].join('\n');
 }
 
 /** A skill's instructions, given back after a compaction. */

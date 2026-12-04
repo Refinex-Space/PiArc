@@ -1,3 +1,4 @@
+import { resolveMediaResources } from './media-results.js';
 // One configured MCP server's connection in the workspace pool (T36): the MCP client, its
 // transport (PiArc's stdio transport or pi-mcp's Streamable HTTP), the cached tool list and
 // server instructions, and OAuth through pi-mcp with the state in Core's vault. The pool decides
@@ -220,12 +221,13 @@ export class ServerConnection {
       const client = await this.client();
       const finish = this.#elicitations.begin(options.owner);
       try {
-        return await client.callTool(tool, args, {
+        const result = await client.callTool(tool, args, {
           ...(options.signal === undefined ? {} : { signal: options.signal }),
           ...(options.onProgress === undefined ? {} : { onProgress: options.onProgress }),
           // No limit unless the definition sets one: a long call ends with the user's interrupt.
           timeoutMs: this.def.timeoutMs ?? Number.POSITIVE_INFINITY,
         });
+        return await resolveMediaResources(client, result, options.signal);
       } catch (error) {
         if (error instanceof McpSessionExpiredError && attempt === 1) {
           // The server restarted and forgot the session; it did not run the call.

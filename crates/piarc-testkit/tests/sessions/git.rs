@@ -49,7 +49,7 @@ fn run_git(dir: &Path, root: &Path, args: &[&str]) {
 /// A repository in the workspace: one commit, then a staged change, a staged `.env` and an
 /// untracked file. The home's global config gives git an identity and keeps checkouts LF (Git
 /// for Windows' system config turns `autocrlf` on).
-fn repository(env: &Env) {
+pub(super) fn repository(env: &Env) {
     let home = env.root.join("home");
     std::fs::create_dir_all(&home).expect("home");
     std::fs::write(
@@ -74,7 +74,7 @@ fn repository(env: &Env) {
 /// Core's settings with the commands' `HOME` at the test's home, so git reads the identity
 /// `repository` writes there: not the runner's (Windows runners have none, and git cannot make
 /// one up there) and not the developer's own configuration.
-fn config(env: &Env) -> piarc_core::CoreConfig {
+pub(super) fn config(env: &Env) -> piarc_core::CoreConfig {
     let mut config = env.config(&[]);
     let Some(piarc_core::tool_io::CommandEnv::Fixed(vars)) = &mut config.command_env else {
         panic!("a fixed command environment")

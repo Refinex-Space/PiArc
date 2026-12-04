@@ -19,6 +19,7 @@ import { keyMessage } from './keys.js';
 export interface InputHost {
   readonly platform: 'mac' | 'other';
   readonly isGlobalKey: (event: KeyboardEvent) => boolean;
+  contextKey?(event: KeyboardEvent): boolean;
   attached(): boolean;
   hasSelection(): boolean;
   copy(): void;
@@ -81,6 +82,11 @@ export function attachInput(host: InputHost, textarea: HTMLTextAreaElement): () 
         const message = keyMessage(event);
         if (message !== undefined) host.key(message, event);
       }
+      return;
+    }
+    if (host.contextKey?.(event)) {
+      event.preventDefault();
+      event.stopPropagation();
       return;
     }
     switch (keyIntent(event, host.platform, host.hasSelection(), host.isGlobalKey(event))) {

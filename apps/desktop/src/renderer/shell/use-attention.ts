@@ -51,6 +51,7 @@ export function useAttention(covered: boolean): void {
       return;
     }
     for (const session of sessions) {
+      if (session.automated) continue;
       const was = before.get(session.id);
       const is = now.get(session.id);
       if (is === was || is === undefined || !needsAttention(session)) {

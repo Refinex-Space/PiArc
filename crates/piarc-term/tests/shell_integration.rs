@@ -247,3 +247,37 @@ fn the_users_startup_files_still_apply() {
     let info = run(&shell, "echo \"$PIARC_FROM_BASHRC\"");
     assert_eq!(info.output, "yes", "an interactive bash read .bashrc");
 }
+
+#[test]
+fn bash_preserves_existing_debug_and_prompt_hooks_without_indexing_them() {
+    let shell = start_with(
+        "/bin/bash",
+        false,
+        "custom-hooks",
+        &[(
+            ".bashrc",
+            "trap 'case \"$BASH_COMMAND\" in false) export SEEN_FALSE=yes ;; esac' DEBUG\nPROMPT_COMMAND='PS1=\"fixture> \"; true;'\n",
+        )],
+    );
+    wait_for_prompt(&shell);
+    let failed = run(&shell, "false");
+    assert_eq!(failed.command, "false");
+    assert_eq!(failed.exit_code, Some(1));
+    let observed = run(&shell, "echo \"hook-$SEEN_FALSE\"");
+    assert_eq!(observed.output, "hook-yes");
+}
+
+#[test]
+fn a_bash_command_excluded_from_history_is_never_named_after_the_previous_command() {
+    let sh = start_with(
+        "/bin/bash",
+        false,
+        "ignore-space",
+        &[(".bashrc", "HISTCONTROL=ignorespace\n")],
+    );
+    wait_for_prompt(&sh);
+    run(&sh, "echo previous");
+    let hidden = run(&sh, " echo current");
+    assert_eq!(hidden.command.trim(), "echo current");
+    assert_eq!(hidden.output, "current");
+}

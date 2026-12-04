@@ -34,6 +34,12 @@ test('usage ring levels, the context card and both ways to compact', async ({
   await expect(ring).toHaveAttribute('data-percent', '10');
   await expect(ring).toHaveAttribute('data-level', 'normal');
 
+  await ring.hover();
+  const tip = page.locator('.tooltip[data-placed="true"]');
+  await expect(tip).toContainText('Context window');
+  await expect(tip).toContainText('10% used (90% remaining)');
+  await expect(tip).toContainText('20K of 200K tokens');
+
   await send(page, 'Second question');
   await idle(page);
   await expect(ring).toHaveAttribute('data-percent', '75');
@@ -62,6 +68,21 @@ test('usage ring levels, the context card and both ways to compact', async ({
     await expect(card.locator(`[data-category="${category}"]`)).toBeVisible();
   }
   await expect(card).toContainText('Compacts automatically at 182,904 tokens');
+  const available = card.locator('[data-category="free"]');
+  const freeSegment = card.locator('[data-segment="free"]');
+  await available.hover();
+  await expect(freeSegment).toHaveAttribute('data-active', 'true');
+  await card.locator('[data-segment="unclassified"]').hover();
+  await expect(card.locator('[data-category="unclassified"]')).toHaveAttribute(
+    'data-active',
+    'true',
+  );
+  await expect(freeSegment).not.toHaveAttribute('data-active', 'true');
+  await expect(freeSegment).toHaveCSS('opacity', '0.36');
+  await page.locator('.rail-section[data-section="context"]').screenshot({
+    path: info.outputPath('context-breakdown-hover.png'),
+  });
+  await page.mouse.move(0, 0);
   await shoot(page, info, 'ring-90-context-card');
 
   // The card heading's icon compacts like a bare /compact.

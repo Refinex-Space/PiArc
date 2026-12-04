@@ -825,6 +825,7 @@ function MessageBox({
         <textarea
           ref={box}
           className="git-message-input"
+          data-focus-proxy=""
           data-testid="git-commit-message"
           aria-label={t('git.commit.message')}
           placeholder={t('git.commit.placeholder')}

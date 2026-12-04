@@ -307,7 +307,7 @@ export function AgentMessageRow({
   }, [services, docKey, item.text, complete, streamed]);
   let body;
   if (parsed !== undefined) {
-    body = <MarkdownView blocks={parsed.blocks} />;
+    body = <MarkdownView blocks={parsed.blocks} reply mediaReady={complete && parsed.final} />;
   } else if (!streamed) {
     // Until the worker answers, a finished message shows as plain text of about the right size.
     body = <p className="md-fallback">{item.text}</p>;

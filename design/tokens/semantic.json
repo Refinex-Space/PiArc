@@ -130,6 +130,16 @@
     "removedBackground": "danger.3",
     "removedText": { "light": "danger.11", "dark": "danger.11", "highContrast": "danger.12" }
   },
+  "chart": {
+    "indigo": "link.9",
+    "violet": "violet.9",
+    "mint": "mint.9",
+    "amber": "warning.9",
+    "rose": "rose.9",
+    "green": "success.9",
+    "red": "danger.9",
+    "slate": "neutral.9"
+  },
   "graph": {
     "lane0": { "light": "link.9", "dark": "link.11" },
     "lane1": { "light": "success.10", "dark": "success.9" },

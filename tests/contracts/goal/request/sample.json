@@ -1,0 +1,25 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "goal/request",
+  "params": {
+    "ticket": {
+      "sessionId": "one",
+      "goalId": "goal-1",
+      "revision": 1,
+      "turnId": "turn-1"
+    },
+    "requestId": "request-1",
+    "reserved": 1,
+    "metered": true,
+    "caller": "one",
+    "model": {
+      "provider": "piarc-mock",
+      "id": "mock-large"
+    },
+    "tokenBound": 0,
+    "tool": null,
+    "used": null,
+    "usage": null
+  }
+}

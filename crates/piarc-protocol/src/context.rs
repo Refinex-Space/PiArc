@@ -59,6 +59,10 @@ pub enum ReminderType {
     BrowserVerify,
     /// Core outcome of a user-decided preparation.
     PreparationResult,
+    /// A durable locally scheduled input.
+    Automation,
+    /// An accepted persistent goal at the current revision.
+    Goal,
     /// The session's browser changed between the agent's calls (design addendum B2.7.3): the
     /// user took a Space over or handed it back, or pages moved on. Environment state, not
     /// instructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].

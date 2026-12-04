@@ -613,6 +613,10 @@ impl Store {
             )
             .optional()
             .map_err(Error::sqlite("cannot read sessions"))?;
+        tx.execute("DELETE FROM media_jobs WHERE session=?1", [id])
+            .map_err(Error::sqlite("cannot remove media jobs"))?;
+        tx.execute("DELETE FROM session_goals WHERE session=?1", [id])
+            .map_err(Error::sqlite("cannot remove session goals"))?;
         tx.execute("DELETE FROM uncertain_inputs WHERE session=?1", [id])
             .map_err(Error::sqlite("cannot remove input delivery records"))?;
         tx.execute(

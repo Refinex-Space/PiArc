@@ -153,6 +153,19 @@ describe('the workspace model runtime', () => {
     assert.isDefined(model);
     expect((await runtime.getAuth(model))?.auth.apiKey).toBe(key);
     expect((await runtime.getAuth(model))?.env).not.toHaveProperty('PIARC_BOUND_BASE_URL');
+    // Editing a chat model list keeps a media grant valid when the same bound key is retained.
+    await saveCredential(
+      runtime,
+      store,
+      'relay',
+      { ...bound, key: undefined, env: { ...bound.env, PIARC_CHANGE_ID: 'new-change' } },
+      true,
+    );
+    expect(await store.read('relay')).toMatchObject({
+      env: { PIARC_MEDIA_BINDING_ID: 'revision' },
+    });
+    expect((await runtime.getAuth(model))?.env).not.toHaveProperty('PIARC_MEDIA_BINDING_ID');
+
     await expect(
       runtime.getAuth({ ...model, baseUrl: 'https://other.example.test' }),
     ).rejects.toMatchObject({ kind: 'permissionDenied' });

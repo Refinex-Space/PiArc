@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { McpSession } from './session.js';
+import { Reminders } from '../harness/reminders.js';
 // T36: the workspace pool against the independent stdio fixture server
 // (`packages/testkit/src/mcp-echo-server.ts`): one process for two sessions (A02), idle
 // disconnect on an injected clock and reconnect (A03), the process group the server runs in and
@@ -8,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import type { McpServerDefinition, McpServersResult, McpStatus } from '@piarc/protocol';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CoreBridge } from '../runtime/core-bridge.js';
 import { McpPool, type PoolClock } from './pool.js';
@@ -355,4 +358,60 @@ it('routes a nested form and URL request from a real stdio server back to their 
       request: { mode: 'url' },
     },
   ]);
+});
+
+it('scheduled connectors require the approved endpoint and a non-interactive read-only tool', async () => {
+  const url = 'http://127.0.0.1:1/fixture';
+  const http: McpServerDefinition = {
+    name: 'notes',
+    scope: 'project',
+    source: 'fixture',
+    transport: 'http',
+    availability: 'ready',
+    http: { url },
+  };
+  const { pool } = makePool(() => config([http, server('other')]));
+  await pool.refresh();
+  const connection = pool.server('notes');
+  if (!connection) throw Error('Fixture connector unavailable');
+  connection.tools = [
+    { name: 'read', inputSchema: { type: 'object' }, annotations: { readOnlyHint: true } },
+  ];
+  const connect = vi.spyOn(pool, 'connected').mockResolvedValue(undefined);
+  const scoped = new McpSession({
+    pool,
+    sessionId: 'scheduled',
+    cwd: WORKSPACE,
+    reminders: new Reminders(),
+    log: () => undefined,
+    scheduledOnly: true,
+  });
+  const grant = {
+    server: 'notes',
+    tool: 'read',
+    connectionKey: createHash('sha256').update(url).digest('hex'),
+  };
+  await expect(scoped.prepareScheduled([{ ...grant, connectionKey: 'changed' }])).rejects.toThrow(
+    'binding changed',
+  );
+  expect(connect).not.toHaveBeenCalled();
+  await expect(scoped.prepareScheduled([grant])).resolves.toEqual(['mcp__notes__read']);
+  expect(connect.mock.calls).toEqual([['notes']]);
+  connection.tools[0] = {
+    name: 'read',
+    inputSchema: { type: 'object' },
+    annotations: { readOnlyHint: true, destructiveHint: true },
+  };
+  await expect(scoped.prepareScheduled([grant])).rejects.toThrow('requires interaction');
+  connection.tools[0] = {
+    name: 'read',
+    inputSchema: { type: 'object' },
+    annotations: { readOnlyHint: true },
+    _meta: { 'anthropic/requiresUserInteraction': true },
+  };
+  await expect(scoped.prepareScheduled([grant])).rejects.toThrow('requires interaction');
+  await expect(scoped.prepareScheduled([{ ...grant, server: 'other' }])).rejects.toThrow(
+    'HTTP connector unavailable',
+  );
+  scoped.endScheduled();
 });

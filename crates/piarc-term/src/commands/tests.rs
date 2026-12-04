@@ -10,11 +10,18 @@ fn terminal(cols: u16, rows: u16, scrollback: usize) -> Terminal {
 /// Feeds `bytes` and applies the marks, as the IO thread does.
 fn feed(t: &mut Terminal, log: &mut CommandLog, bytes: &[u8]) -> Vec<CommandChange> {
     t.write(bytes);
-    t.take_effects()
+    let changes: Vec<_> = t
+        .take_effects()
         .marks
         .into_iter()
         .flat_map(|mark| log.apply(mark))
-        .collect()
+        .collect();
+    for change in &changes {
+        if let CommandChange::Finished { seq, .. } = change {
+            log.seal(*seq, t);
+        }
+    }
+    changes
 }
 
 /// One command as a shell with integration prints it: prompt, typed line, output, end.
@@ -190,4 +197,99 @@ fn a_reset_forgets_the_boundaries() {
     let last = log.last(&mut t).expect("format").expect("a command");
     assert_eq!(last.state, CommandState::Finished);
     assert_eq!(last.output_start, None);
+}
+
+#[test]
+fn an_implicit_end_does_not_read_the_next_prompt_or_command() {
+    let mut terminal = terminal(40, 8, 100);
+    let mut log = CommandLog::default();
+    feed(
+        &mut terminal,
+        &mut log,
+        b"\x1b]133;A\x07$ \x1b]133;B\x07first\r\n\x1b]133;C\x07first output\r\n",
+    );
+    feed(
+        &mut terminal,
+        &mut log,
+        &command("second", "other output\r\n", Some(0), true),
+    );
+    let first = log.get(1, &mut terminal).unwrap().unwrap();
+    assert_eq!(first.output, "first output");
+    assert_eq!(first.exit_code, None);
+}
+
+#[test]
+fn viewport_spans_and_snapshots_survive_reflow_and_reject_expired_or_alternate_content() {
+    let mut t = terminal(24, 6, 50);
+    let mut log = CommandLog::default();
+    feed(
+        &mut t,
+        &mut log,
+        &command(
+            "printf first",
+            "中🌱 e\u{301} first line\r\n",
+            Some(3),
+            true,
+        ),
+    );
+    feed(
+        &mut t,
+        &mut log,
+        &command("next", "second line\r\n", Some(0), true),
+    );
+    for cols in [12, 32] {
+        t.resize(cols, 6, 8, 16).unwrap();
+        let bar = t.scrollbar();
+        let spans = log.visible(&mut t, bar);
+        assert!(!spans.is_empty());
+        assert!(spans.windows(2).all(|pair| pair[0].last < pair[1].first));
+        let snapshot = log.snapshot(1, &mut t).unwrap().unwrap();
+        assert_eq!(snapshot.output, "中🌱 e\u{301} first line");
+        assert_eq!(snapshot.exit_code, Some(3));
+    }
+    feed(
+        &mut t,
+        &mut log,
+        b"\x1b[?1049h\x1b]133;C;cmdline=alternate\x07",
+    );
+    assert!(log.snapshot(1, &mut t).unwrap().is_none());
+    assert_eq!(log.last_seq(), 2);
+    feed(&mut t, &mut log, b"\x1b[?1049l\x1b[?1000h");
+    assert!(log.snapshot(1, &mut t).unwrap().is_none());
+    log.reset();
+    assert!(log.snapshot(1, &mut t).unwrap().is_none());
+}
+
+#[test]
+fn a_long_running_command_retains_a_bounded_partial_snapshot_after_eviction() {
+    let mut t = terminal(40, 5, 20);
+    let mut log = CommandLog::default();
+    feed(
+        &mut t,
+        &mut log,
+        b"\x1b]133;A\x07$ \x1b]133;B\x07build\r\n\x1b]133;C;cmdline=build\x07",
+    );
+    feed(&mut t, &mut log, "target line\r\n".repeat(6000).as_bytes());
+    let snap = log.snapshot(1, &mut t).unwrap().unwrap();
+    assert!(snap.truncated && snap.running);
+    assert_eq!(snap.exit_code, None);
+    assert!(snap.output.contains("target line") && snap.output.len() <= 16 * 1024);
+}
+
+#[test]
+fn an_erased_command_must_not_attach_replacement_text_from_its_old_cells() {
+    let mut t = terminal(60, 8, 100);
+    let mut log = CommandLog::default();
+    feed(
+        &mut t,
+        &mut log,
+        &command("one", "original output\r\n", Some(0), true),
+    );
+    feed(
+        &mut t,
+        &mut log,
+        b"\x1b[2J\x1b[Hreplacement\r\nunrelated text\r\n",
+    );
+    let snapshot = log.snapshot(1, &mut t).unwrap();
+    assert!(snapshot.is_none_or(|s| !s.output.contains("unrelated")));
 }
