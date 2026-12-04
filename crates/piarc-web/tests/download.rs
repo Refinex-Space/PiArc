@@ -343,6 +343,7 @@ async fn generated_original_streams_past_the_preview_limit_without_a_second_requ
         .download_media(
             MediaDownload {
                 url: &url,
+                first_hop_key: None,
                 kind: MediaKind::Video,
                 max_bytes: size,
                 proxy: None,

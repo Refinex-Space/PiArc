@@ -133,6 +133,9 @@ export function parseUsageReport(text: string): UsageReport {
     typeof value.media.unconfirmedCredits === 'number'
       ? {
           attempts: value.media.attempts,
+          ...(typeof value.media.apiAttempts === 'number'
+            ? { apiAttempts: value.media.apiAttempts }
+            : {}),
           reportedCredits: value.media.reportedCredits,
           unconfirmedCredits: value.media.unconfirmedCredits,
         }

@@ -116,6 +116,38 @@ export function registerMediaGeneration(
       throw new TypeError('Invalid media sender');
     const cmd = args[0];
     if (cmd.op === 'settings') return core.mediaAdmin('{"op":"settings"}');
+    if (cmd.op === 'routing') {
+      if (
+        !recent(owner.id) ||
+        typeof cmd.selection !== 'string' ||
+        cmd.selection.length > 120 ||
+        (cmd.provider !== undefined &&
+          (typeof cmd.provider !== 'string' || cmd.provider.length > 96)) ||
+        (cmd.endpoint !== undefined &&
+          (typeof cmd.endpoint !== 'string' || cmd.endpoint.length > 2048)) ||
+        (cmd.models !== undefined &&
+          (!record(cmd.models) ||
+            typeof cmd.models.image !== 'string' ||
+            typeof cmd.models.video !== 'string' ||
+            cmd.models.image.length > 160 ||
+            cmd.models.video.length > 160 ||
+            (cmd.models.speech !== undefined &&
+              (typeof cmd.models.speech !== 'string' || cmd.models.speech.length > 160)) ||
+            typeof cmd.models.editImage !== 'boolean' ||
+            typeof cmd.models.firstFrame !== 'boolean'))
+      ) {
+        throw new TypeError('Invalid media routing settings');
+      }
+      return core.mediaAdmin(
+        JSON.stringify({
+          op: 'routing',
+          selection: cmd.selection,
+          provider: cmd.provider,
+          endpoint: cmd.endpoint,
+          models: cmd.models,
+        }),
+      );
+    }
     if (cmd.op === 'configure') {
       if (
         !recent(owner.id) ||

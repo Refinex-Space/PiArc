@@ -12,8 +12,35 @@ export interface MediaTarget {
   turn: string;
   call: string;
 }
+export interface MediaModels {
+  image: string;
+  editImage: boolean;
+  video: string;
+  speech?: string;
+  firstFrame: boolean;
+}
+export interface MediaRouting {
+  selection: string;
+  connections: {
+    provider: string;
+    connectionId: string;
+    auth: 'openaiApiKey' | 'gatewayApiKey' | 'tokenSharing' | 'legacyCodex';
+    status:
+      | 'supported'
+      | 'unknown'
+      | 'unsupported'
+      | 'unauthorized'
+      | 'requiresConfiguration'
+      | 'temporarilyUnavailable';
+    baseUrl?: string;
+    endpoint?: string | null;
+    models?: MediaModels | null;
+    lastOutcomes?: Record<string, string>;
+  }[];
+}
 export type MediaAdmin =
   | { op: 'settings' }
+  | { op: 'routing'; selection: string; provider?: string; endpoint?: string; models?: MediaModels }
   | { op: 'configure'; dailyCredits: number; key?: string }
   | ({ op: 'detail' | 'acquire' | 'retry' | 'cancel' } & MediaTarget)
   | { op: 'release' | 'save'; url: string };
@@ -22,6 +49,8 @@ export interface MediaView {
   phase: string;
   kind: 'image' | 'video' | 'audio';
   model: string;
+  provider?: string;
+  billing?: string;
   created: number;
   ended?: number;
   ratio?: string;

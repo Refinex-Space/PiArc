@@ -217,7 +217,9 @@ impl CoreRuntime {
                 std::env::var("PIARC_TEST_MEDIA_ORIGIN"),
                 std::env::var_os("PIARC_TEST_MEDIA_CA"),
             ) {
-                if !origin.starts_with("https://localhost:") {
+                if !origin.starts_with("https://localhost:")
+                    && !origin.starts_with("http://localhost:")
+                {
                     return Err(piarc_core::Error::InvalidArgument {
                         field: "media fixture",
                         reason: "expected localhost test origin".into(),

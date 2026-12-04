@@ -46,6 +46,7 @@ function checkResolution(model: AnyModel | string, result: AuthResult): AuthResu
   delete env.PIARC_BOUND_BASE_URL;
   delete env.PIARC_BOUND_API;
   delete env.PIARC_CHANGE_ID;
+  delete env.PIARC_MEDIA_BINDING_ID;
   return { ...result, env };
 }
 

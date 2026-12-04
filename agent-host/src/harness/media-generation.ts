@@ -32,7 +32,10 @@ const schemas = {
     {
       prompt,
       voice: Type.Optional(
-        Type.Unsafe<string>({ type: 'string', enum: ['Maya', 'Arjun', 'Serene', 'Bernard'] }),
+        Type.String({
+          maxLength: 32,
+          description: 'Preset voice name supported by the media service. Omit to use its default.',
+        }),
       ),
     },
     { additionalProperties: false },
@@ -51,15 +54,31 @@ const schemas = {
   EditVideo: Type.Object({ prompt, source }, { additionalProperties: false }),
 };
 
+export function mediaRestriction(reason: unknown): string | undefined {
+  switch (reason) {
+    case 'tokenSharingUnsupported':
+      return 'This ChatGPT token-sharing connection supports model requests but has no native image or video generation entitlement.';
+    case 'legacyEntitlementUnknown':
+      return 'PiArc has no verified image or video authorization for this legacy Codex connection.';
+    case 'noSubscriptionRoute':
+      return 'The user selected subscription-only media. No subscription media route is available.';
+    case 'mcpOnly':
+      return 'The user selected MCP for media. Use only an available authorized MCP tool that declares the requested operation.';
+    default:
+      return undefined;
+  }
+}
+
 export function mediaTool(
   name: MediaToolName,
   bridge: CoreBridge,
   sessionId: string,
+  source = '',
 ): ToolDefinition {
   return defineTool({
     name,
     label: name,
-    description: MEDIA_DESCRIPTIONS[name],
+    description: [MEDIA_DESCRIPTIONS[name], source].filter(Boolean).join(' '),
     parameters: schemas[name],
     async execute(toolCallId, input, signal) {
       const reply = await bridge.request(
@@ -77,6 +96,8 @@ export function mediaTool(
         phase: reply.phase,
         provider: reply.provider,
         model: reply.model,
+        billing: reply.billing,
+        reason: reply.reason,
       };
       return {
         content: [{ type: 'text', text: JSON.stringify(result) }],

@@ -470,12 +470,16 @@ export function UsagePage() {
           {report.media && (
             <SettingsSection title={t('media.title')}>
               <p>
-                {t('media.usageTotal', {
-                  count: report.media.attempts,
-                  actual: report.media.reportedCredits,
-                  reserved: report.media.unconfirmedCredits,
-                })}
+                {report.media.attempts > (report.media.apiAttempts ?? 0) &&
+                  t('media.usageTotal', {
+                    count: report.media.attempts - (report.media.apiAttempts ?? 0),
+                    actual: report.media.reportedCredits,
+                    reserved: report.media.unconfirmedCredits,
+                  })}
               </p>
+              {report.media.apiAttempts && (
+                <p>{t('media.route.apiUsage', { count: report.media.apiAttempts })}</p>
+              )}
             </SettingsSection>
           )}
           <SettingsSection title={t('usage.sessions')}>

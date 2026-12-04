@@ -4007,6 +4007,10 @@ export interface PolicyToolsRequest {
  */
 export interface PolicyToolsParams {
   /**
+   * Actual main model provider selected for this run by the host. A preference, never a grant.
+   */
+  chatProvider?: string | null;
+  /**
    * Owning session.
    */
   sessionId: string;
@@ -4193,6 +4197,16 @@ export interface PolicyToolsResult {
    * Core found usable resources in the current session's trusted environment.
    */
   environmentAvailable?: boolean;
+  /**
+   * A known restriction of the selected source, even when no native tool can be exposed.
+   */
+  mediaRestriction?: string | null;
+  /**
+   * Resolved model, connection and billing information for each visible media operation.
+   */
+  mediaSources?: {
+    [k: string]: string;
+  };
   /**
    * Media operations enabled by local user configuration and workspace policy.
    */
@@ -12959,6 +12973,10 @@ export interface UsageReport {
  * The provider's final credits and estimates still held for attempts without a final bill.
  */
 export interface MediaBilling {
+  /**
+   * Non-Runway API attempts with provider-defined charges. Kept out of credit totals.
+   */
+  apiAttempts?: number | null;
   attempts: number;
   reportedCredits: number;
   unconfirmedCredits: number;

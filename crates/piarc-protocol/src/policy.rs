@@ -646,6 +646,9 @@ crate::method::request!(
 pub struct PolicyToolsParams {
     /// Owning session.
     pub session_id: String,
+    /// Actual main model provider selected for this run by the host. A preference, never a grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_provider: Option<String>,
     /// Canonical tool names.
     pub tools: Vec<String>,
 }
@@ -668,6 +671,12 @@ pub struct PolicyToolsResult {
     /// Media operations enabled by local user configuration and workspace policy.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub media_tools: Vec<String>,
+    /// Resolved model, connection and billing information for each visible media operation.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub media_sources: std::collections::BTreeMap<String, String>,
+    /// A known restriction of the selected source, even when no native tool can be exposed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub media_restriction: Option<String>,
 }
 
 crate::method::request!(

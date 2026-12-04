@@ -10,6 +10,30 @@ pub(super) const TOOLS: &[&str] = &[
     "EditVideo",
     "GenerateSpeech",
 ];
+const IMAGE_CREDITS: u32 = 5;
+const VIDEO_CREDITS_PER_SECOND: u32 = 12;
+const VIDEO_EDIT_CREDITS: u32 = 280;
+
+pub(super) fn eligible(tool: &str, remaining: f64) -> bool {
+    let minimum = match tool {
+        "GenerateImage" | "EditImage" => IMAGE_CREDITS,
+        "GenerateVideo" => 2 * VIDEO_CREDITS_PER_SECOND,
+        "EditVideo" => VIDEO_EDIT_CREDITS,
+        "GenerateSpeech" => 1,
+        _ => return false,
+    };
+    remaining >= f64::from(minimum)
+}
+
+pub(super) fn tool_model(tool: &str) -> &'static str {
+    match tool {
+        "GenerateImage" | "EditImage" => "gen4_image",
+        "GenerateVideo" => "gen4.5",
+        "EditVideo" => "aleph2",
+        "GenerateSpeech" => "eleven_multilingual_v2",
+        _ => unreachable!("validated generation operation"),
+    }
+}
 pub(super) fn invalid(message: &str) -> ErrorObject {
     ErrorObject::new(ErrorKind::InvalidParams, message, false)
 }
@@ -69,14 +93,50 @@ fn decode<T: serde::de::DeserializeOwned>(input: &Map<String, Value>) -> Result<
     serde_json::from_value(Value::Object(input.clone()))
         .map_err(|_| invalid("Invalid media generation arguments."))
 }
+fn image_ratio(raw: Option<&str>, gateway: bool) -> String {
+    match (raw, gateway) {
+        (None | Some("1:1"), true) => "1024:1024",
+        (None | Some("1:1"), false) => "720:720",
+        (Some("16:9"), _) => "1280:720",
+        (Some("9:16"), _) => "720:1280",
+        (Some("3:2"), true) => "1536:1024",
+        (Some("2:3"), true) => "1024:1536",
+        (Some(size), _) => size,
+    }
+    .replace('x', ":")
+}
+fn preset_voice(name: Option<String>, gateway: bool) -> Result<String, ErrorObject> {
+    let voice = name.unwrap_or_else(|| if gateway { "alloy" } else { "Maya" }.into());
+    let voices: &[&str] = if gateway {
+        &[
+            "alloy", "coral", "nova", "sage", "shimmer", "onyx", "echo", "fable", "ash", "ballad",
+            "verse", "marin", "cedar",
+        ]
+    } else {
+        &["Maya", "Arjun", "Serene", "Bernard"]
+    };
+    if !voices.contains(&voice.as_str()) {
+        return Err(invalid("Unknown preset voice."));
+    }
+    Ok(voice)
+}
 impl Request {
     pub(super) fn parse(tool: &str, input: &Map<String, Value>) -> Result<Self, ErrorObject> {
+        Self::parse_for(tool, input, false)
+    }
+    pub(super) fn parse_for(
+        tool: &str,
+        input: &Map<String, Value>,
+        gateway: bool,
+    ) -> Result<Self, ErrorObject> {
         let (prompt, operation) = match tool {
             "GenerateImage" | "EditImage" => {
                 let i: ImageInput = decode(input)?;
-                let ratio = i.ratio.unwrap_or_else(|| "720:720".into());
+                let ratio = image_ratio(i.ratio.as_deref(), gateway);
                 if (tool == "EditImage") != i.source.is_some()
-                    || !["720:720", "1280:720", "720:1280"].contains(&ratio.as_str())
+                    || !(["720:720", "1280:720", "720:1280"].contains(&ratio.as_str())
+                        || gateway
+                            && ["1024:1024", "1024:1536", "1536:1024"].contains(&ratio.as_str()))
                 {
                     return Err(invalid("Unsupported image reference or size."));
                 }
@@ -90,7 +150,12 @@ impl Request {
             }
             "GenerateVideo" => {
                 let v: VideoInput = decode(input)?;
-                let ratio = v.ratio.unwrap_or_else(|| "1280:720".into());
+                let ratio = match v.ratio.as_deref() {
+                    None | Some("16:9") => "1280:720",
+                    Some("9:16") => "720:1280",
+                    Some(size) => size,
+                }
+                .replace('x', ":");
                 let seconds = v.duration.unwrap_or(5);
                 if !(2..=10).contains(&seconds)
                     || !["1280:720", "720:1280"].contains(&ratio.as_str())
@@ -114,10 +179,7 @@ impl Request {
             }
             "GenerateSpeech" => {
                 let i: SpeechInput = decode(input)?;
-                let voice = i.voice.unwrap_or_else(|| "Maya".into());
-                if !["Maya", "Arjun", "Serene", "Bernard"].contains(&voice.as_str()) {
-                    return Err(invalid("Unknown preset voice."));
-                }
+                let voice = preset_voice(i.voice, gateway)?;
                 (i.prompt, Operation::Speech { voice })
             }
             _ => return Err(invalid("Unknown media tool.")),
@@ -168,12 +230,7 @@ impl Request {
         }
     }
     pub(super) fn model(&self) -> &'static str {
-        match self.operation {
-            Operation::Image { .. } => "gen4_image",
-            Operation::Video { .. } => "gen4.5",
-            Operation::EditVideo { .. } => "aleph2",
-            Operation::Speech { .. } => "eleven_multilingual_v2",
-        }
+        tool_model(&self.tool)
     }
     pub(super) fn endpoint(&self) -> &'static str {
         match self.operation {
@@ -188,9 +245,9 @@ impl Request {
     }
     pub(super) fn reserve(&self) -> u32 {
         match self.operation {
-            Operation::Image { .. } => 5,
-            Operation::Video { seconds, .. } => u32::from(seconds) * 12,
-            Operation::EditVideo { .. } => 280,
+            Operation::Image { .. } => IMAGE_CREDITS,
+            Operation::Video { seconds, .. } => u32::from(seconds) * VIDEO_CREDITS_PER_SECOND,
+            Operation::EditVideo { .. } => VIDEO_EDIT_CREDITS,
             Operation::Speech { .. } => {
                 u32::try_from(self.prompt.encode_utf16().count().div_ceil(50)).unwrap_or(u32::MAX)
             }

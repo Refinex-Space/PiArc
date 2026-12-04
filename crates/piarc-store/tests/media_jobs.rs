@@ -98,3 +98,33 @@ fn same_turn_unknown_delivery_cannot_reserve_a_second_charge_for_the_same_reques
     repeat.state["fingerprint"] = json!("fingerprint");
     assert!(!s.reserve_media_job(&repeat, 0, 1000).unwrap());
 }
+
+#[test]
+fn gateway_receipts_keep_unknown_api_cost_out_of_runway_credits_and_scope_observations_to_the_grant()
+ {
+    let store = Store::open_in_memory(1).unwrap();
+    let mut j = job("api-one", "call");
+    j.state = json!({"phase":"submitting","account":"grant","connection":"relay","billing":"api",
+        "model":"pictures","tool":"GenerateImage","kind":"image"});
+    assert!(store.reserve_media_job(&j, 0, 0).unwrap());
+    assert!(!store.reserve_media_job(&j, 0, 0).unwrap());
+    for (reason, status) in [
+        ("unauthorized", "unauthorized"),
+        ("taskOrModelUnavailable", "unsupported"),
+        ("rateLimited", "temporarilyUnavailable"),
+        ("deliveryUnknown", "unknown"),
+    ] {
+        j.state["phase"] = json!("failed");
+        j.state["reason"] = json!(reason);
+        assert!(store.advance_media_job(&mut j).unwrap());
+        assert_eq!(
+            store.media_outcomes("grant", 0).unwrap()[&("GenerateImage".into(), "pictures".into())],
+            status
+        );
+    }
+    assert!(store.media_outcomes("another-grant", 0).unwrap().is_empty());
+    assert_eq!(store.media_credits_used(0).unwrap(), 0.);
+    let usage = store.media_billing(None).unwrap().unwrap();
+    assert_eq!(usage.api_attempts, Some(1));
+    assert_eq!(usage.reported_credits, 0.);
+}

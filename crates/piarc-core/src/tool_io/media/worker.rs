@@ -45,7 +45,7 @@ impl ToolIo {
                 .is_none_or(crate::secrets::SecretsService::has_test_key),
         )
     }
-    fn media_fetcher(&self) -> Result<std::sync::Arc<piarc_web::Fetcher>> {
+    pub(super) fn media_fetcher(&self) -> Result<std::sync::Arc<piarc_web::Fetcher>> {
         if let Some((_, ca)) = &self.config.web.media_fixture {
             return self
                 .media_test_client
@@ -225,7 +225,6 @@ impl ToolIo {
             return Ok(None);
         };
         if archived
-            || self.media_budget()? == 0
             || !self
                 .services()?
                 .trust
@@ -235,10 +234,7 @@ impl ToolIo {
         {
             return Ok(None);
         }
-        Ok(self
-            .media_account()
-            .await?
-            .filter(|account| j.state["account"] == account.id))
+        self.job_account(j).await
     }
     async fn poll_media(&self, j: &mut MediaJob, token: &CancellationToken) -> Result<()> {
         let Some(acct) = self.authorized_media_account(j).await? else {
@@ -250,15 +246,12 @@ impl ToolIo {
             .as_str()
             .filter(|s| runway::task_id(s))
             .ok_or_else(|| runway::invalid("Invalid task ID."))?;
-        let (status, v) = self
-            .runway_call(
-                &acct,
-                Method::Get,
-                &format!("tasks/{id}"),
-                Vec::new(),
-                token,
-            )
-            .await?;
+        let (status, v) = if acct.gateway.is_some() {
+            self.gateway_poll(&acct, id, token).await?
+        } else {
+            self.runway_call(&acct, Method::Get, &format!("tasks/{id}"), vec![], token)
+                .await?
+        };
         if status == 429 || status >= 500 {
             return Err(fail(ErrorKind::IoError, "temporaryProviderFailure"));
         }
@@ -293,11 +286,7 @@ impl ToolIo {
         }
         self.persist_job(j).await?;
         if phase == "downloading" {
-            let url = v
-                .pointer("/output/0")
-                .and_then(Value::as_str)
-                .ok_or_else(|| runway::invalid("Missing media result."))?;
-            if let Err(e) = self.download_artifact(j, url, token).await {
+            if let Err(e) = self.retrieve_media(j, &acct, &v, token).await {
                 if token.is_cancelled() {
                     return Err(e);
                 }
@@ -320,10 +309,34 @@ impl ToolIo {
         Ok(())
     }
 
-    async fn download_artifact(
+    async fn retrieve_media(
+        &self,
+        j: &mut MediaJob,
+        acct: &Account,
+        v: &Value,
+        token: &CancellationToken,
+    ) -> Result<()> {
+        let id = j.state["remoteId"]
+            .as_str()
+            .filter(|id| runway::task_id(id))
+            .ok_or_else(|| runway::invalid("Invalid task ID."))?;
+        let content;
+        let (url, key) = if let Some(url) = v.pointer("/output/0").and_then(Value::as_str) {
+            (url, None)
+        } else if let Some(grant) = &acct.gateway {
+            content = format!("{}/videos/{id}/content", grant.endpoint);
+            (content.as_str(), Some(acct.key.as_str()))
+        } else {
+            return Err(runway::invalid("Missing media result."));
+        };
+        self.download_artifact(j, url, key, token).await
+    }
+
+    pub(super) async fn download_artifact(
         &self,
         j: &mut MediaJob,
         url: &str,
+        first_hop_key: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<()> {
         let data = self.config.data_dir.clone();
@@ -358,6 +371,7 @@ impl ToolIo {
             let transfer = fetcher.download_media(
                 piarc_web::MediaDownload {
                     url,
+                    first_hop_key,
                     kind,
                     max_bytes: max,
                     proxy: proxy.as_deref(),
@@ -417,9 +431,8 @@ impl ToolIo {
             .ok_or_else(|| runway::invalid("Missing provider receipt."))?
             .to_owned();
         let account = self
-            .media_account()
+            .authorized_media_account(&j)
             .await?
-            .filter(|a| j.state["account"] == a.id && self.media_budget().is_ok_and(|n| n > 0))
             .ok_or_else(|| fail(ErrorKind::PermissionDenied, "mediaAuthorizationChanged"))?;
         if retry {
             if !matches!(j.state["phase"].as_str(), Some("downloadFailed" | "paused")) {
@@ -428,12 +441,18 @@ impl ToolIo {
             j.state["phase"] = json!("queued");
             j.state["pollFailures"] = json!(0);
             j.state["nextCheck"] = json!(0);
-        } else if matches!(
-            j.state["phase"].as_str(),
-            Some("downloading" | "downloadFailed")
-        ) {
+        } else if account.gateway.is_some()
+            || matches!(
+                j.state["phase"].as_str(),
+                Some("downloading" | "downloadFailed")
+            )
+        {
             j.state["phase"] = json!("paused");
-            j.state["reason"] = json!("downloadPaused");
+            j.state["reason"] = json!(if account.gateway.is_some() {
+                "localPause"
+            } else {
+                "downloadPaused"
+            });
         } else {
             j.state["phase"] = json!("cancelRequested");
             self.persist_job(&mut j).await?;
@@ -497,7 +516,7 @@ fn apply_status(j: &mut MediaJob, v: &Value) -> Result<&'static str> {
     }
     Ok(phase)
 }
-fn status_reason(status: u16) -> &'static str {
+pub(super) fn status_reason(status: u16) -> &'static str {
     match status {
         401 | 403 => "unauthorized",
         402 => "insufficientCredits",

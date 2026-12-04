@@ -14877,6 +14877,12 @@
     "MediaBilling": {
       "description": "The provider's final credits and estimates still held for attempts without a final bill.",
       "properties": {
+        "apiAttempts": {
+          "description": "Non-Runway API attempts with provider-defined charges. Kept out of credit totals.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
         "attempts": {
           "format": "uint32",
           "minimum": 0,
@@ -17496,6 +17502,10 @@
     "PolicyToolsParams": {
       "description": "The canonical names of the tools a session offers the model.",
       "properties": {
+        "chatProvider": {
+          "description": "Actual main model provider selected for this run by the host. A preference, never a grant.",
+          "type": ["string", "null"]
+        },
         "sessionId": {
           "description": "Owning session.",
           "type": "string"
@@ -17565,6 +17575,17 @@
         "environmentAvailable": {
           "description": "Core found usable resources in the current session's trusted environment.",
           "type": "boolean"
+        },
+        "mediaRestriction": {
+          "description": "A known restriction of the selected source, even when no native tool can be exposed.",
+          "type": ["string", "null"]
+        },
+        "mediaSources": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Resolved model, connection and billing information for each visible media operation.",
+          "type": "object"
         },
         "mediaTools": {
           "description": "Media operations enabled by local user configuration and workspace policy.",

@@ -156,6 +156,50 @@ export const en = {
   'media.restoring': 'Opening saved media',
   'media.settingsLink': 'Provider settings',
   'media.reopen': 'Reopen local preview',
+  'media.route.source': 'Generation service',
+  'media.route.help':
+    'Automatic uses an enabled media connection. Each request shows the recipient and billing source.',
+  'media.route.auto': 'Automatic',
+  'media.route.current': 'Current chat provider',
+  'media.route.subscription': 'Authorized subscription only',
+  'media.route.mcp': 'MCP tools only',
+  'media.route.runway': 'Runway',
+  'media.route.sharing': 'ChatGPT subscription',
+  'media.route.sharingReason':
+    'Sign in with ChatGPT supports chat orchestration. Image and video generation are unavailable on this authorization.',
+  'media.route.legacy': 'Codex subscription',
+  'media.route.legacyReason':
+    'This Codex login has no verified image-generation entitlement for PiArc.',
+  'media.route.noSubscription': 'No subscription with verified media access is connected.',
+  'media.route.mcpHelp': 'Media tools follow the configuration and permissions of each MCP server.',
+  'media.route.endpoint': 'Media API base URL',
+  'media.route.destination':
+    'The saved API key will be sent to this address for the selected media operations.',
+  'media.route.speechModel': 'Speech API model',
+  'media.route.imageModel': 'Images API model',
+  'media.route.videoModel': 'Video API model',
+  'media.route.videoContract':
+    'Supports asynchronous POST /videos and task lookup with a downloadable video URL.',
+  'media.route.edit': 'Image editing',
+  'media.route.frame': 'Image to video',
+  'media.route.billing': 'API billing',
+  'media.route.fees':
+    'The provider bills this connection. The final price may be unknown before generation.',
+  'media.route.use': 'Use this connection',
+  'media.route.revoke': 'Remove media access',
+  'media.route.rebind':
+    'Check that the connection is enabled and authorize the current endpoint and key again.',
+  'media.route.pause': 'Stop waiting',
+  'media.route.localPause':
+    'Retrieval paused. The provider may still be running and billing this task.',
+  'media.route.invalidResponse':
+    'The provider accepted the request but returned no usable original. Check the provider before starting again.',
+  'media.route.apiUsage': 'API media attempts: {count}. Charges are recorded by the provider.',
+  'media.route.verified': 'Last request completed on this connection.',
+  'media.route.temporary': 'Last request could not proceed. Check provider limits or balance.',
+  'media.route.unsupported': 'The selected endpoint or model rejected this operation.',
+  'media.route.unknown': 'The last request did not verify this operation.',
+  'media.route.refused': 'The provider declined the content of this request.',
   'media.title': 'Media generation',
   'media.key': 'Runway API key',
   'media.disclosure':
@@ -164,7 +208,7 @@ export const en = {
   'media.budgetHelp':
     '{value} credits spent or reserved. Set to 0 to pause generation and retrieval.',
   'media.saveSettings': 'Save settings',
-  'media.confirm': 'Send this media request to Runway?',
+  'media.confirm': 'Send this media request to {provider}?',
   'media.save': 'Save original',
   'media.image': 'Generated image',
   'media.video': 'Generated video',

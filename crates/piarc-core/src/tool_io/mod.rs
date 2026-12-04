@@ -47,7 +47,7 @@ mod memory;
 mod memory_reader;
 mod model_switch;
 pub(crate) use memory::memory_documents;
-mod media;
+pub(crate) mod media;
 pub(crate) mod policy;
 pub(crate) mod preparation;
 mod recovery;
@@ -238,6 +238,8 @@ struct SessionIo {
     sandbox: sandbox::SessionState,
     /// The running (or last) turn: writes without a `turnId` go to its checkpoint (T28).
     turn: Mutex<Option<String>>,
+    /// Provider of the active Pi turn, before the session index is refreshed.
+    chat_provider: Mutex<Option<String>>,
     /// Set for a subagent's session (T31): its main session and how it was started.
     subagent: Option<subagents::Link>,
     /// The directories of the skills the session sees (T37): read-only for its file tools.
@@ -651,6 +653,7 @@ impl ToolIo {
                 shell_cwd,
                 sandbox,
                 turn: Mutex::default(),
+                chat_provider: Mutex::default(),
                 skill_dirs: Mutex::default(),
                 fork_skills: Mutex::default(),
                 subagent,

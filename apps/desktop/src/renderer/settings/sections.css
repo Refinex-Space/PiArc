@@ -995,3 +995,33 @@
   inline-size: 100%;
   block-size: 100%;
 }
+
+.media-route-settings {
+  container-type: inline-size;
+}
+.media-route-settings .settings-row-control:has(> .input) {
+  flex: 0 1 48%;
+}
+.settings-surface .media-route-settings .settings-row-control > .input {
+  min-width: 0;
+  width: 100%;
+}
+.media-route-settings .settings-row-control label {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: var(--piarc-space-1);
+  white-space: nowrap;
+}
+@container (max-width: 32rem) {
+  .media-route-settings .settings-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--piarc-space-2);
+  }
+  .media-route-settings .settings-row-control {
+    justify-content: flex-start;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+}

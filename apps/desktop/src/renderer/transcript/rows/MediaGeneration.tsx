@@ -267,6 +267,7 @@ export function MediaGeneration({
         <div className="media-caption">
           <span>
             {percent !== undefined ? phaseText + ' · ' : ''}
+            {job?.billing === 'api' && job.provider ? job.provider + ' · ' : ''}
             {job?.model ? (displayModels[job.model] ?? job.model) : title}
             {job?.artifact?.width && job.artifact.height
               ? ` · ${format.number(job.artifact.width)} × ${format.number(job.artifact.height)}`
@@ -290,7 +291,7 @@ export function MediaGeneration({
                   control('cancel');
                 }}
               >
-                {t('media.cancel')}
+                {t(job.billing === 'api' ? 'media.route.pause' : 'media.cancel')}
               </button>
             )}
             {['paused', 'downloadFailed'].includes(phase) && (
@@ -395,6 +396,10 @@ const reasonLabels: Readonly<Record<string, MessageId>> = {
   cancelUnconfirmed: 'media.cancelUnknown',
   lateCompletion: 'media.lateCompletion',
   downloadPaused: 'media.downloadPaused',
+  localPause: 'media.route.localPause',
+  contentRejected: 'media.route.refused',
+  unsupportedEndpoint: 'media.route.unsupported',
+  invalidMediaResponse: 'media.route.invalidResponse',
   authorizationChanged: 'media.auth',
 };
 

@@ -711,6 +711,7 @@ mod browser_import;
 mod browser_site;
 mod browser_state;
 mod dev_servers;
+mod media_routing;
 mod t23;
 mod t26;
 mod t27;

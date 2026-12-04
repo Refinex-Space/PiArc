@@ -179,6 +179,9 @@ pub struct UsageReport {
 #[serde(rename_all = "camelCase")]
 pub struct MediaBilling {
     pub attempts: u32,
+    /// Non-Runway API attempts with provider-defined charges. Kept out of credit totals.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub api_attempts: Option<u32>,
     pub reported_credits: f64,
     pub unconfirmed_credits: f64,
 }

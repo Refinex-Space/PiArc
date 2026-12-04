@@ -136,7 +136,7 @@ export const MEDIA_DESCRIPTIONS = {
   GenerateSpeech:
     'Generate an audio narration of the exact supplied text using a preset voice. Up to 1000 UTF-16 units per request. Send only the requested narration.',
   GenerateImage:
-    'Create an actual image with the configured media provider. Allowed sizes are 720:720, 1280:720, and 720:1280. The result has a generation ID.',
+    'Create an actual image with the configured media provider. Use square, landscape, or portrait framing. The result has a generation ID.',
   EditImage:
     'Create a new image from an existing image generation ID and the requested changes. The original is preserved.',
   GenerateVideo:

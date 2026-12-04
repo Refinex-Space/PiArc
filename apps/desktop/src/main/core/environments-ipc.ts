@@ -107,13 +107,12 @@ export function registerEnvironmentHandlers(
     const accepted = await confirm.ask(
       BrowserWindow.fromWebContents(event.sender),
       {
-        message: language.t(
-          facts.tool === 'MediaGeneration'
-            ? 'media.confirm'
-            : facts.tool === 'ComputerControl'
-              ? 'computer.confirmAction'
-              : 'env.confirmWrite',
-        ),
+        message:
+          facts.tool === 'MediaGeneration' && typeof facts.environment === 'string'
+            ? language.t('media.confirm', { provider: facts.environment })
+            : language.t(
+                facts.tool === 'ComputerControl' ? 'computer.confirmAction' : 'env.confirmWrite',
+              ),
         detail: facts.detail,
       },
       [language.t('env.confirmOnce'), language.t('env.cancel')],

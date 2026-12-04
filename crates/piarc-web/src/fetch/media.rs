@@ -219,9 +219,11 @@ fn valid_range(value: &str, requested: Option<(u64, u64)>, size: usize) -> bool 
         && end.checked_sub(start).and_then(|n| n.checked_add(1)) == Some(size as u64)
 }
 
-/// One checked, credential-free result download. The file is a fresh private staging handle.
+/// One checked result download. The file is a fresh private staging handle.
 pub struct MediaDownload<'a> {
     pub url: &'a str,
+    /// Only for an adapter-constructed API content endpoint. Cleared on every redirect.
+    pub first_hop_key: Option<&'a str>,
     pub kind: MediaKind,
     pub max_bytes: u64,
     pub proxy: Option<&'a str>,
@@ -243,25 +245,35 @@ impl Fetcher {
     ) -> Result<DownloadedMedia, FetchError> {
         let run = async {
             let mut url = parse_target(job.url)?;
+            let mut bearer = job.first_hop_key;
             for _ in 0..=self.limits.max_redirects {
-                if url.scheme() != "https" {
-                    return Err(FetchError::InvalidUrl("result requires HTTPS".into()));
-                }
-                let tcp = self.connect(&url, Reach::Public, job.proxy).await?;
-                let tls = self.connector.target_tls(&url, tcp).await.map_err(|_| {
-                    FetchError::Tls("result server certificate or handshake failed".into())
-                })?;
-                let (mut sender, connection) =
-                    hyper::client::conn::http1::handshake(TokioIo::new(tls))
-                        .await
-                        .map_err(|_| FetchError::Http("result server handshake failed".into()))?;
-                tokio::spawn(connection);
+                let reach = match (url.scheme(), bearer.is_some()) {
+                    ("https", true) => Reach::Configured,
+                    ("https", false) => Reach::Public,
+                    ("http", true) => Reach::Loopback,
+                    _ => return Err(FetchError::InvalidUrl("result requires HTTPS".into())),
+                };
+                let tcp = self.connect(&url, reach, job.proxy).await?;
+                let mut sender = if reach == Reach::Loopback {
+                    media_sender(tcp).await?
+                } else {
+                    let tls = self.connector.target_tls(&url, tcp).await.map_err(|_| {
+                        FetchError::Tls("result server certificate or handshake failed".into())
+                    })?;
+                    media_sender(tls).await?
+                };
                 let req = Request::builder()
                     .method("GET")
                     .uri(&url[url::Position::BeforePath..url::Position::AfterQuery])
                     .header(HOST, host_header(&url))
                     .header(ACCEPT_ENCODING, "identity")
-                    .header(CONNECTION, "close")
+                    .header(CONNECTION, "close");
+                let req = if let Some(key) = bearer.take() {
+                    req.header(http::header::AUTHORIZATION, format!("Bearer {key}"))
+                } else {
+                    req
+                };
+                let req = req
                     .body(Full::new(Bytes::new()))
                     .map_err(|_| FetchError::InvalidUrl("invalid media URL".into()))?;
                 let response = sender
@@ -285,6 +297,19 @@ impl Fetcher {
         let limit = Duration::from_secs(300);
         tokio::select! {()=job.cancel.cancelled()=>Err(FetchError::Cancelled),r=tokio::time::timeout(limit,run)=>r.unwrap_or(Err(FetchError::Timeout(limit)))}
     }
+}
+
+async fn media_sender<S>(
+    stream: S,
+) -> Result<hyper::client::conn::http1::SendRequest<Full<Bytes>>, FetchError>
+where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    let (sender, connection) = hyper::client::conn::http1::handshake(TokioIo::new(stream))
+        .await
+        .map_err(|_| FetchError::Http("result server handshake failed".into()))?;
+    tokio::spawn(connection);
+    Ok(sender)
 }
 
 async fn write_download(
@@ -410,6 +435,33 @@ mod tests {
         ));
     }
 
+    #[tokio::test]
+    async fn loopback_media_rejects_a_mixed_dns_answer_before_connecting() {
+        struct Mixed;
+        impl Resolve for Mixed {
+            fn resolve<'a>(
+                &'a self,
+                _: &'a str,
+                _: u16,
+            ) -> Pin<Box<dyn Future<Output = std::io::Result<Vec<std::net::IpAddr>>> + Send + 'a>>
+            {
+                Box::pin(async {
+                    Ok(vec![
+                        "127.0.0.1".parse().unwrap(),
+                        "192.0.2.1".parse().unwrap(),
+                    ])
+                })
+            }
+        }
+        let mut fetcher =
+            Fetcher::fixture(include_bytes!("../../tests/fixtures/tls/ca.test.crt")).unwrap();
+        fetcher.connector.resolver = Arc::new(Mixed);
+        let url = Url::parse("http://localhost:8000/v1/audio/speech").unwrap();
+        assert!(matches!(
+            fetcher.addresses(&url, Reach::Loopback).await,
+            Err(FetchError::InvalidUrl(_))
+        ));
+    }
     #[test]
     fn commons_original_photos_use_the_published_display_size() {
         let original = Url::parse(

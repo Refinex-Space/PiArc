@@ -2,8 +2,11 @@
 mod artifact;
 mod audio;
 mod branches;
+mod gateway;
 pub(super) mod import;
 mod reference;
+mod routing;
+pub(crate) use routing::MediaModels;
 mod runway;
 mod worker;
 use super::{ToolIo, policy};
@@ -38,6 +41,22 @@ use piarc_protocol::media::MediaRunParams as Run;
 struct Account {
     key: String,
     id: String,
+    #[serde(skip)]
+    gateway: Option<routing::Grant>,
+}
+
+impl Account {
+    fn billing_detail(&self, credits: u32) -> String {
+        self.gateway.as_ref().map_or_else(
+            || format!("{credits} Runway credits (estimate)"),
+            |g| {
+                format!(
+                    "API billing · price set by provider (unknown) · {}",
+                    g.endpoint
+                )
+            },
+        )
+    }
 }
 
 struct SourceMedia {
@@ -73,29 +92,64 @@ impl ToolIo {
             .map_err(|_| fail(ErrorKind::CredentialStoreUnavailable, "invalidMediaAccount"))
     }
 
-    pub(super) async fn offered_media_tools(&self) -> Result<Vec<String>> {
-        if self.media_budget()? == 0 || self.media_account().await?.is_none() {
-            return Ok(Vec::new());
-        }
-        Ok(runway::TOOLS.iter().map(|s| (*s).to_owned()).collect())
-    }
-
-    pub(crate) async fn media_settings(&self) -> Result<Value> {
-        let budget = self.media_budget()?;
-        let key = self.media_account().await?.is_some();
+    async fn committed_media_credits(&self) -> Result<f64> {
         let since = crate::storage::now_ms() - DAY;
-        let credits = self
-            .services()?
+        self.services()?
             .storage
             .run(move |s| s.media_credits_used(since))
             .await
             .map_err(db)?
-            .map_err(sql)?;
+            .map_err(sql)
+    }
+    pub(super) async fn offered_media_tools(
+        &self,
+        session: &str,
+    ) -> Result<std::collections::BTreeMap<String, String>> {
+        let candidates = self.media_candidates(session).await?;
+        let mut tools = std::collections::BTreeMap::new();
+        if candidates.is_empty() {
+            return Ok(tools);
+        }
+        let remaining = f64::from(self.media_budget()?) - self.committed_media_credits().await?;
+        for tool in runway::TOOLS {
+            for account in &candidates {
+                let source = if let Some(g) = &account.gateway {
+                    let Some(model) = g.models.model(tool, false) else {
+                        continue;
+                    };
+                    let inputs = if *tool == "GenerateVideo" && !g.models.first_frame {
+                        " Text input only."
+                    } else {
+                        ""
+                    };
+                    format!(
+                        "{} / {model}. API usage billed by this connection.{inputs}",
+                        g.provider
+                    )
+                } else {
+                    if !runway::eligible(tool, remaining) {
+                        continue;
+                    }
+                    format!(
+                        "Runway / {}. Billed in Runway credits.",
+                        runway::tool_model(tool)
+                    )
+                };
+                tools.insert((*tool).into(), source);
+                break;
+            }
+        }
+        Ok(tools)
+    }
+    pub(crate) async fn media_settings(&self) -> Result<Value> {
+        let budget = self.media_budget()?;
+        let key = self.media_account().await?.is_some();
+        let credits = self.committed_media_credits().await?;
+        let eligible = |tool| key && runway::eligible(tool, f64::from(budget) - credits);
         Ok(
-            json!({"provider":"runway","hasKey":key,"dailyCredits":budget,"committedCredits":credits,
-            "capabilities":{"imageGeneration":true,"imageEditing":true,"textToVideo":true,"imageToVideo":true,"videoEditing":true,
-            "textToSpeech":true,"asyncJobSupport":true,"determinateProgress":"whenReported","partialImageStreaming":false,"videoExtension":false,
-            "accountEntitlement":"unknownUntilProviderResponse"}}),
+            json!({"provider":"runway","hasKey":key,"dailyCredits":budget,"committedCredits":credits,"routing":self.media_catalog().await?,
+            "capabilities":{"imageGeneration":eligible("GenerateImage"),"imageEditing":eligible("EditImage"),"textToVideo":eligible("GenerateVideo"),"imageToVideo":eligible("GenerateVideo"),"videoEditing":eligible("EditVideo"),
+            "textToSpeech":eligible("GenerateSpeech"),"asyncJobSupport":true,"determinateProgress":"whenReported","partialImageStreaming":false,"videoExtension":false,"accountEntitlement":"unknownUntilProviderResponse"}}),
         )
     }
 
@@ -230,8 +284,7 @@ impl ToolIo {
         if p.tool.name() == "MediaArtifact" {
             return self.media_reference(p, &peer).await;
         }
-        self.media_origin()?;
-        let req = runway::Request::parse(p.tool.name(), &p.input)?;
+
         let (_, _, mode) = self.claim_native_tool(
             p.tool.name(),
             &p.session_id,
@@ -255,17 +308,18 @@ impl ToolIo {
         {
             return Ok(public(&job));
         }
-        let budget = self.media_budget()?;
-        let account = self
-            .media_account()
-            .await?
-            .filter(|_| budget >= req.reserve())
-            .ok_or_else(|| {
-                fail(
-                    ErrorKind::PermissionDenied,
-                    "Configure Runway and a sufficient credit budget in Settings > Providers.",
-                )
-            })?;
+        let (account, req, budget) = self.generation_route(&p).await?;
+        let route = account.gateway.as_ref();
+        if let Some(g) = route {
+            self.check_gateway_target(&g.endpoint)?;
+        } else {
+            self.media_origin()?;
+        }
+        let model = route
+            .and_then(|g| g.models.model(&req.tool, req.source().is_some()))
+            .unwrap_or_else(|| req.model());
+        let recipient = route.map_or("Runway", |g| g.provider.as_str());
+        let cost = account.billing_detail(req.reserve());
         let fingerprint = artifact::digest(
             json!([account.id, p.tool.name(), p.input])
                 .to_string()
@@ -277,16 +331,16 @@ impl ToolIo {
         super::lock(&s.running).insert(token_id.clone(), token.clone());
         let result = async {
             let reference = req.source().map(|id| format!("\nReference artifact: {id}")).unwrap_or_default();
-            let detail = format!("{} · {} · {} credits (estimate)\n{}{}", p.tool.name(), req.model(), req.reserve(), req.prompt, reference);
-            self.ask_native_operation(&p.session_id, &id, ("MediaGeneration", "Runway"), detail, &peer, &token).await?;
+            let detail = format!("{} · {} · {}\n{}{}", p.tool.name(), model, cost, req.prompt, reference);
+            self.ask_native_operation(&p.session_id, &id, ("MediaGeneration", recipient), detail, &peer, &token).await?;
             let source = self.media_source(&p.session_id, &req).await?;
             let ratio=req.ratio().map(str::to_owned).or_else(||source.as_ref().and_then(|r|r.ratio.clone()));
             let source=source.map(|r|r.data_uri);
             if token.is_cancelled() || peer.is_closed()
                 || self.environment_mode(&p.session_id)? == piarc_protocol::policy::PermissionMode::Plan
                 || !policy::computer_trusted(self, &s).await?
-                || self.media_account().await?.is_none_or(|a| a.id != account.id)
-                || self.media_budget()? != budget {
+                || !self.media_candidates(&p.session_id).await?.iter().any(|a| a.id == account.id)
+                || (route.is_none() && self.media_budget()? != budget) {
                 return Err(fail(ErrorKind::PermissionDenied, "mediaAuthorizationChanged"));
             }
             let now = crate::storage::now_ms();
@@ -295,8 +349,9 @@ impl ToolIo {
                 created: now, revision: 0,
                 state: json!({
                     "phase": "submitting", "fingerprint": fingerprint, "workspace": s.project(), "account": account.id,
-                    "tool": p.tool.name(), "kind": req.kind(), "model": req.model(), "ratio": ratio,
-                    "duration": req.seconds(), "voice": req.voice(), "source": req.source(), "reservedCredits": req.reserve(),
+                    "tool": p.tool.name(), "kind": req.kind(), "model": model, "ratio": ratio,
+                    "provider":route.map_or("runway",|g|&g.provider),"connection":route.map(|g|&g.provider),"billing":if route.is_some() {"api"}else{"runwayCredits"},
+                    "duration": req.seconds(), "voice": req.voice(), "source": req.source(), "reservedCredits": route.is_none().then(||req.reserve()),
                 }),
             };
             self.reserve_and_submit(&mut job,budget,&req,&account,source,&token).await
@@ -335,8 +390,8 @@ impl ToolIo {
             ));
         }
         let audit = json!({
-            "provider": "runway", "model": req.model(), "tool": req.tool, "toolCallId": job.call,
-            "generationId": job.id, "reservedCredits": req.reserve(), "hasReference": req.source().is_some(),
+            "provider": job.state["provider"], "model": job.state["model"], "tool": req.tool, "toolCallId": job.call,
+            "generationId": job.id, "reservedCredits": job.state["reservedCredits"], "hasReference": req.source().is_some(),
         });
         if let Err(error) = services
             .record(
@@ -353,7 +408,12 @@ impl ToolIo {
             self.persist_job(job).await?;
             return Err(error);
         }
-        self.submit_media(job, account, req, source, token).await?;
+        if account.gateway.is_some() {
+            self.submit_gateway(job, account, req, source, token)
+                .await?;
+        } else {
+            self.submit_media(job, account, req, source, token).await?;
+        }
         Ok(public(job))
     }
 }
@@ -372,6 +432,7 @@ fn public(j: &MediaJob) -> Value {
         "phase",
         "tool",
         "kind",
+        "billing",
         "model",
         "ratio",
         "duration",

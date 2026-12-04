@@ -35,8 +35,11 @@ impl Store {
     /// Acquire the sole right to submit. The rolling account-wide credit limit and active-job
     /// limit are checked inside the same SQLite statement as the unique call reservation.
     pub fn reserve_media_job(&self, j: &MediaJob, since: i64, limit: u32) -> Result<bool> {
-        let reserved = j.state["reservedCredits"].as_u64().unwrap_or(u64::MAX);
-        if reserved == 0 || reserved > u64::from(limit) {
+        let external_api = j.state["billing"] == "api"
+            && j.state["connection"].is_string()
+            && j.state["reservedCredits"].is_null();
+        let reserved = j.state["reservedCredits"].as_u64().unwrap_or(0);
+        if !external_api && (reserved == 0 || reserved > u64::from(limit)) {
             return Ok(false);
         }
         self.conn
@@ -48,12 +51,12 @@ impl Store {
         self.conn.execute(
             "INSERT INTO media_jobs(id,session,turn,call,created,revision,state)
              SELECT ?1,?2,?3,?4,?5,0,?6
-             WHERE (SELECT coalesce(sum(credits),0) FROM media_credit_ledger WHERE created >= ?7) + ?8 <= ?9
+             WHERE (?11 OR (SELECT coalesce(sum(credits),0) FROM media_credit_ledger WHERE created >= ?7) + ?8 <= ?9)
              AND (SELECT coalesce(sum(bytes),0) FROM media_storage WHERE session=?2)+?10<=536870912
              AND (SELECT coalesce(sum(bytes),0) FROM media_storage)+?10<=2147483648
              AND (SELECT count(*) FROM media_jobs WHERE json_extract(state,'$.phase') IN ('submitting','queued','generating','downloading')) < 4
              ON CONFLICT DO NOTHING",
-            params![j.id,j.session,j.turn,j.call,j.created,j.state.to_string(),since,i64::try_from(reserved).unwrap_or(i64::MAX),limit, media_reservation(&j.state)],
+            params![j.id,j.session,j.turn,j.call,j.created,j.state.to_string(),since,i64::try_from(reserved).unwrap_or(i64::MAX),limit, media_reservation(&j.state),external_api],
         ).map(|n| n == 1).map_err(Error::sqlite("cannot reserve media generation"))
     }
 
@@ -111,11 +114,42 @@ impl Store {
         workspace: Option<&str>,
     ) -> Result<Option<piarc_protocol::usage::MediaBilling>> {
         let summary=self.conn.query_row("SELECT count(*),coalesce(sum(json_extract(state,'$.credits')),0),
-            coalesce(sum(CASE WHEN json_extract(state,'$.credits') IS NULL THEN json_extract(state,'$.reservedCredits') ELSE 0 END),0)
+            coalesce(sum(CASE WHEN json_extract(state,'$.credits') IS NULL THEN json_extract(state,'$.reservedCredits') ELSE 0 END),0),count(*) FILTER (WHERE json_extract(state,'$.billing')='api')
             FROM media_jobs WHERE json_extract(state,'$.account') IS NOT NULL AND json_extract(state,'$.sourceGeneration') IS NULL AND (?1 IS NULL OR json_extract(state,'$.workspace')=?1)",[workspace],|r|Ok(piarc_protocol::usage::MediaBilling{
-                attempts:r.get(0)?,reported_credits:r.get(1)?,unconfirmed_credits:r.get(2)?
+                attempts:r.get(0)?,reported_credits:r.get(1)?,unconfirmed_credits:r.get(2)?,api_attempts:Some(r.get(3)?).filter(|n|*n>0)
             })).map_err(Error::sqlite("cannot read media billing"))?;
         Ok((summary.attempts > 0).then_some(summary))
+    }
+    /// Public outcome of the most recent call for each operation on one credential grant.
+    /// Never returns a prompt, a result locator, or workspace and session information.
+    pub fn media_outcomes(
+        &self,
+        account: &str,
+        since: i64,
+    ) -> Result<std::collections::BTreeMap<(String, String), String>> {
+        let err = |e| Error::sqlite("cannot read media connection outcomes")(e);
+        let mut q=self.conn.prepare(
+            "SELECT json_extract(state,'$.tool'), json_extract(state,'$.phase'), json_extract(state,'$.reason'), json_extract(state,'$.model')
+             FROM media_jobs WHERE created>=?1 AND json_extract(state,'$.account')=?2 AND json_extract(state,'$.sourceGeneration') IS NULL
+             ORDER BY created DESC,id DESC LIMIT 64").map_err(err)?;
+        let mut outcomes = std::collections::BTreeMap::new();
+        let mut rows = q.query(params![since, account]).map_err(err)?;
+        while let Some(row) = rows.next().map_err(err)? {
+            let tool: String = row.get(0).map_err(err)?;
+            let phase: String = row.get(1).map_err(err)?;
+            let reason: Option<String> = row.get(2).map_err(err)?;
+            let status = match (phase.as_str(), reason.as_deref()) {
+                ("completed", _) => "supported",
+                (_, Some("unauthorized")) => "unauthorized",
+                (_, Some("rateLimited" | "insufficientCredits")) => "temporarilyUnavailable",
+                (_, Some("taskOrModelUnavailable" | "unsupportedEndpoint")) => "unsupported",
+                _ => "unknown",
+            };
+            outcomes
+                .entry((tool, row.get(3).map_err(err)?))
+                .or_insert_with(|| status.to_owned());
+        }
+        Ok(outcomes)
     }
     /// Whether this branch has any media receipt.
     pub fn has_session_media(&self, id: &str) -> Result<bool> {

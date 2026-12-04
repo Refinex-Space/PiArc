@@ -506,6 +506,12 @@ impl Hub {
         )]
         enum Command {
             Settings,
+            Routing {
+                selection: String,
+                provider: Option<String>,
+                endpoint: Option<String>,
+                models: Option<crate::tool_io::media::MediaModels>,
+            },
             Configure {
                 daily_credits: u32,
                 key: Option<String>,
@@ -533,6 +539,15 @@ impl Hub {
         let io = &self.ctx.tool_io;
         match command {
             Command::Settings => io.media_settings().await,
+            Command::Routing {
+                selection,
+                provider,
+                endpoint,
+                models,
+            } => {
+                io.set_media_routing(selection, provider, endpoint, models)
+                    .await
+            }
             Command::Configure { daily_credits, key } => {
                 io.configure_media(daily_credits, key).await
             }

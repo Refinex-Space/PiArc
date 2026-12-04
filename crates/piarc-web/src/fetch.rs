@@ -95,6 +95,8 @@ pub enum Reach {
     Public,
     /// Any address: one the user configured (an `http` hook, a search service's endpoint).
     Configured,
+    /// An explicitly configured local service, including every resolved address.
+    Loopback,
 }
 
 /// A request method of [`Fetcher::call`].
@@ -290,7 +292,19 @@ impl Fetcher {
         proxy: Option<&str>,
         cancel: &CancellationToken,
     ) -> Result<Reply, FetchError> {
-        let timeout = self.limits.timeout;
+        self.call_with_proxy_deadline(call, reach, proxy, cancel, self.limits.timeout)
+            .await
+    }
+
+    /// Single-hop call with a caller-owned deadline, for synchronous generation APIs.
+    pub async fn call_with_proxy_deadline(
+        &self,
+        call: &Call,
+        reach: Reach,
+        proxy: Option<&str>,
+        cancel: &CancellationToken,
+        timeout: std::time::Duration,
+    ) -> Result<Reply, FetchError> {
         let run = async {
             let url = parse_target(&call.url)?;
             let headers: Vec<(String, String)> = call.headers.clone();
@@ -398,6 +412,16 @@ impl Fetcher {
                 host,
                 reason: "no addresses".into(),
             });
+        }
+        if reach == Reach::Loopback {
+            if !matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"))
+                || !resolved.iter().all(|ip| ip.to_canonical().is_loopback())
+            {
+                return Err(FetchError::InvalidUrl(
+                    "local media endpoint requires loopback addresses".into(),
+                ));
+            }
+            return Ok((resolved, port));
         }
         if reach == Reach::Configured {
             return Ok((resolved, port));

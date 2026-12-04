@@ -291,7 +291,7 @@ export function ProvidersPage() {
           }}
         />
         <WebSearchSection settings={settings} />
-        <MediaGenerationSection />
+        <MediaGenerationSection providers={settings} />
         {choosing ? (
           <ServiceChooser
             settings={settings}
