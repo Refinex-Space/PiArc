@@ -27,6 +27,7 @@
 | `reference/open-claudex-computer-use` | https://github.com/OpenCodexLabs/open-codex-computer-use | macOS 后台电脑操控（Swift MCP、虚拟光标） |
 | `reference/openai-skills` | https://github.com/openai/skills | OpenAI / Codex Skills 目录（上游已弃用） |
 | `reference/opencode` | https://github.com/anomalyco/opencode | 开源 AI 编码智能体；产品与架构对照 |
+| `reference/opencode-rune` | https://github.com/anomalyco/opencode-rune | OpenCode Desktop 的 Rust 重写（Rune）；原生 GPU 界面与桌面工作台对照 |
 | `reference/pi` | https://github.com/earendil-works/pi | Agent 底座（SDK、RPC、会话、多服务商）；与 npm 锁定版本对照 |
 | `reference/pi-agent-computer-use` | https://github.com/alexshpunt/pi-agent-computer-use | Pi 智能体的 Windows 应用与浏览器操控包 |
 | `reference/playwright` | https://github.com/microsoft/playwright | ARIA 快照、可操作性检查与浏览器工具设计 |
