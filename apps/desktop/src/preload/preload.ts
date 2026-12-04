@@ -811,6 +811,8 @@ const api: PiarcApi = {
   setOutputStyle: async (workspace, name) => {
     await ipcRenderer.invoke(IPC_CHANNELS.outputStyleSet, workspace, name);
   },
+  goalRequest: (sessionId, request) =>
+    ipcRenderer.invoke(IPC_CHANNELS.goalRequest, sessionId, request) as Promise<string>,
   automationRequest: (request) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.automationRequest, request)

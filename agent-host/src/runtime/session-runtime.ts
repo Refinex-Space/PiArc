@@ -1,3 +1,4 @@
+import { goalNotice } from '../harness/prompts/goals.js';
 // The Pi runtime of one session: settings, resources, tools and the Harness Kit extensions,
 // for a main session (`SessionRegistry.#open`) and a subagent's child session
 // (`runtime/subagents.ts`). Split out of the registry (T31, file length).
@@ -17,6 +18,8 @@ import { IDENTITY } from '../harness/prompts/system.js';
 import { policyGate } from '../harness/policy.js';
 import type { SessionHarness } from '../harness/session-harness.js';
 import type { SessionHooks } from '../harness/hooks.js';
+import { goalTools } from '../harness/goals.js';
+import { goalScope, meterGoalRequests } from './goal.js';
 import { automationCreateTool, automationTool } from '../harness/automation.js';
 import type { SessionMemory } from '../harness/session-memory.js';
 import { hidingOthers, toolGate } from '../harness/subagents/tool-filter.js';
@@ -73,6 +76,13 @@ export async function createSessionRuntime(
       SettingsManager.create(target.cwd, target.agentDir, { projectTrusted: false }),
     );
     const sessionId = target.sessionManager.getSessionId();
+    const parentGoal = spec.childTools ? goalScope(sessionId) : undefined;
+    if (parentGoal)
+      harness.reminders.enqueue('goal:' + parentGoal.params.ticket.goalId, {
+        type: 'goal',
+        source: parentGoal.params.ticket.goalId,
+        text: goalNotice(parentGoal.params),
+      });
     const io = tools.kind === 'core' ? tools.ioFor(sessionId) : undefined;
     // Which command tools the session gets depends on the shells Core found (T17).
     let sessionTools =
@@ -87,6 +97,11 @@ export async function createSessionRuntime(
                 options.memoryBridge ? memory.searched : undefined,
                 [
                   ...harness.tools(),
+                  ...(options.goals
+                    ? goalTools(tools.bridge, sessionId).filter(
+                        (tool) => !spec.childTools || tool.name === 'GoalGet',
+                      )
+                    : []),
                   ...(options.automations && !spec.childTools
                     ? [
                         automationCreateTool(tools.bridge, sessionId),
@@ -191,6 +206,7 @@ export async function createSessionRuntime(
         : { sessionStartEvent: target.sessionStartEvent }),
       ...(spec.model === undefined ? {} : { model: spec.model }),
     });
+    if (options.goals && tools.kind === 'core') meterGoalRequests(result.session, tools.bridge);
     return { ...result, services, diagnostics: services.diagnostics };
   };
   const runtime = await createAgentSessionRuntime(factory, {

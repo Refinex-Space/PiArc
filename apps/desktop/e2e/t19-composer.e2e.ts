@@ -219,10 +219,11 @@ test('the / palette lists Core’s commands; an input method composition trigger
   await idle(page);
   await typeInComposer(page, '/');
   const palette = page.getByTestId('command-popup');
-  // Keep the exact order of Core's built-in commands, including side chat and subtask.
-  await expect(palette.getByRole('option')).toHaveCount(14);
+  // Keep the exact order of Core's built-in commands, including the goal controls.
+  await expect(palette.getByRole('option')).toHaveCount(15);
   await expect(palette.locator('[data-command]')).toHaveText([
     /\/btw/u,
+    /\/goal/u,
     /\/compact/u,
     /\/subtask/u,
     /\/clear/u,

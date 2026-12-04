@@ -492,6 +492,9 @@ fn unsupported(method: &str, message: &str) -> Error {
 }
 impl Link {
     fn check_method(&self, method: &str) -> Result<()> {
+        if !self.enabled.goals && method.starts_with("session/goal") {
+            return Err(unsupported(method, "goal capability unavailable"));
+        }
         if !self.enabled.automations && method.starts_with("session/automation") {
             return Err(unsupported(method, "automation capability unavailable"));
         }

@@ -1,3 +1,4 @@
+import { GoalIcon } from '../shell/icons.js';
 import { AttachmentImage } from './AttachmentImage.js';
 // The composer (architecture sections 8.2 and 8.5): ProseMirror multi-line input with `@` mention
 // chips found by Core's fuzzy file search, the `/` command palette of Core's commands, image and
@@ -274,6 +275,7 @@ export function Composer({
   supportsImages = true,
   above,
   tray,
+  onGoal,
   environmentMenu,
   onContextOpen,
   leading,
@@ -305,6 +307,7 @@ export function Composer({
   above?: ReactNode;
   /** Where the work runs (folder, environment, worktree): a tinted tray tucked behind the card's top. */
   tray?: ReactNode;
+  onGoal?: (() => void) | undefined;
   environmentMenu?: MenuItem | undefined;
   onContextOpen?: () => void;
   /** The action row's controls after `+` (permission mode and its status). */
@@ -951,6 +954,8 @@ export function Composer({
       },
     },
   ];
+  if (onGoal)
+    addActions.push({ id: 'goal', label: t('goal.title'), icon: <GoalIcon />, run: onGoal });
   const sections: AddSection[] = [{ id: 'add', label: t('composer.add'), actions: addActions }];
   if (environmentMenu?.run) addActions.push(environmentMenu);
   if (environmentMenu?.submenu) {

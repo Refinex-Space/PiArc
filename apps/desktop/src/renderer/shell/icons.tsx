@@ -510,3 +510,21 @@ export function ProviderMark({
 function rule(value: string | undefined): 'evenodd' | 'nonzero' | undefined {
   return value === 'evenodd' || value === 'nonzero' ? value : undefined;
 }
+
+export function GoalIcon() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      width="16"
+      height="16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+    >
+      <circle cx="10" cy="10" r="7.4" />
+      <circle cx="10" cy="10" r="4.5" />
+      <circle cx="10" cy="10" r="1.5" />
+    </svg>
+  );
+}

@@ -1,0 +1,11 @@
+{
+  "id": "goal-quota",
+  "steps": [
+    {
+      "error": {
+        "kind": "unauthorized",
+        "message": "insufficient_quota: credit balance is too low"
+      }
+    }
+  ]
+}

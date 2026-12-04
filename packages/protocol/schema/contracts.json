@@ -987,6 +987,78 @@
     },
     {
       "kind": "request",
+      "method": "session/goalEvidence",
+      "name": "session/goalEvidence",
+      "schema": "SessionGoalEvidenceRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalEvidence",
+      "name": "session/goalEvidence/result",
+      "schema": "SessionGoalEvidenceResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalDraft",
+      "name": "session/goalDraft",
+      "schema": "SessionGoalDraftRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalDraft",
+      "name": "session/goalDraft/result",
+      "schema": "SessionGoalDraftResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalAudit",
+      "name": "session/goalAudit",
+      "schema": "SessionGoalAuditRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalAudit",
+      "name": "session/goalAudit/result",
+      "schema": "SessionGoalAuditResponse"
+    },
+    {
+      "kind": "request",
+      "method": "session/goalRun",
+      "name": "session/goalRun",
+      "schema": "SessionGoalRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "session/goalRun",
+      "name": "session/goalRun/result",
+      "schema": "SessionGoalRunResponse"
+    },
+    {
+      "kind": "request",
+      "method": "goal/request",
+      "name": "goal/request",
+      "schema": "GoalRequestRequest"
+    },
+    {
+      "kind": "response",
+      "method": "goal/request",
+      "name": "goal/request/result",
+      "schema": "GoalRequestResponse"
+    },
+    {
+      "kind": "request",
+      "method": "goal/tool",
+      "name": "goal/tool",
+      "schema": "GoalToolRequest"
+    },
+    {
+      "kind": "response",
+      "method": "goal/tool",
+      "name": "goal/tool/result",
+      "schema": "GoalToolResponse"
+    },
+    {
+      "kind": "request",
       "method": "automation/permit",
       "name": "automation/permit",
       "schema": "AutomationPermitRequest"

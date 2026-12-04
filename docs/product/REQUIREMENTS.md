@@ -84,6 +84,7 @@ PiArc 是面向专业开发者的 AI 编码 Agent 桌面应用：**Claude Code �
 | FR-TL-03 | WebFetch（域名规则）、WebSearch（可配置后端） | P1 | M2 / M3 |
 | FR-TL-04 | 后台命令、超时转后台、KillShell、Monitor；后台任务面板 | P1 | M3 |
 | FR-TL-08 | 用户可从工作台或会话管理本机定时任务；记录独立会话或原会话的运行、结果、预算和待核实状态。日历、重启与权限语义见[定时任务](scheduled-tasks.md)。 | P0 | M3 |
+| FR-TL-09 | 用户可在会话中创建、修订、暂停和恢复持久目标。Core 在契约、预算及权限范围内继续执行，按当前证据验收，并保留停止原因。 | P0 | M3 |
 | FR-TL-05 | 集成终端（PTY + libghostty-vt，与会话共享目录和环境；agent 可读取后台终端的屏幕内容） | P1 | M3 |
 | FR-TL-06 | NotebookEdit | P2 | M4 |
 | FR-TL-07 | Bash 沙箱（文件写入与网络白名单），可选开启；第一版仅 macOS，Windows 见 D7 | P1 | M4 |

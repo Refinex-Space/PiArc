@@ -1,3 +1,6 @@
+import type { GoalAuditParams } from '@piarc/protocol';
+import { auditGoal, exposeGoalTools, runGoal } from './goal.js';
+import type { GoalRunParams } from '@piarc/protocol';
 // The sessions hosted by this process: sessionId → Pi AgentSessionRuntime (architecture
 // section 5.3). Every session has its own cwd, its own file-backed SessionManager under
 // `<agentDir>/sessions/` and its own resource loader; they share the workspace's ModelRuntime.
@@ -83,7 +86,7 @@ import {
   summarizeFromTurn,
   switchTo,
 } from './branches.js';
-import { checkHistoryLimit, historyOf } from './history.js';
+import { checkHistoryLimit, historyOf, projectHistory, goalEvidenceWindow } from './history.js';
 import {
   composedText,
   INPUT_ENTRY,
@@ -672,6 +675,74 @@ export class SessionRegistry {
     checkImageInput(this.workspace, hosted.runtime.session.model, input);
   }
 
+  goalEvidence(
+    sessionId: string,
+    commands: readonly string[],
+    references: readonly string[],
+  ): HistoryWindow {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal evidence unavailable');
+    const hosted = this.#get(sessionId);
+    const items = projectHistory(
+      hosted.runtime.session.sessionManager.getBranch(),
+      hosted.toCanonical,
+      this.#options.hostTools?.context === true,
+      this.#options.hostTools?.checkpoints === true,
+    );
+    return goalEvidenceWindow(items, commands, references);
+  }
+  goalDraft(id: string, command: string, objective: string): boolean {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal execution unavailable');
+    const hosted = this.#get(id),
+      session = hosted.runtime.session,
+      manager = session.sessionManager;
+    if (
+      manager
+        .getBranch()
+        .some(
+          (entry) =>
+            entry.type === 'message' &&
+            (entry.message.role === 'user' || entry.message.role === 'assistant'),
+        )
+    )
+      return true;
+    if (hosted.projector.activeTurnId || hosted.preparing.size || hosted.changingModel)
+      return false;
+    const message = {
+      role: 'user' as const,
+      content: [{ type: 'text' as const, text: '/goal ' + objective }],
+      timestamp: Date.now(),
+    };
+    manager.appendCustomEntry('piarc.goalDraft', { commandId: command });
+    manager.appendMessage(message);
+    session.agent.state.messages = [...session.agent.state.messages, message];
+    return true;
+  }
+  async goalAudit(p: GoalAuditParams) {
+    if (!this.#options.goals) throw new AhpError('methodNotFound', 'Goal assessment unavailable');
+    const session = this.#get(p.run.ticket.sessionId);
+    this.#checkIdle(p.run.ticket.sessionId, session);
+    if (session.preparing.size || session.queue.items.length || session.extensions?.length)
+      throw new AhpError('sessionBusy', 'Session is not available for goal assessment');
+    return auditGoal(session.runtime.session, session.harness.auxiliary, p);
+  }
+  goal(input: GoalRunParams): boolean {
+    if (!this.#options.goals || this.#options.tools.kind !== 'core')
+      throw new AhpError('methodNotFound', 'Goal execution unavailable');
+    const hosted = this.#get(input.ticket.sessionId);
+    if (hosted.extensions?.length)
+      throw new AhpError('permissionDenied', 'Goal execution cannot meter external Pi extensions');
+    if (
+      hosted.closed ||
+      hosted.changingModel ||
+      hosted.preparing.size ||
+      hosted.queue.items.length ||
+      hosted.projector.activeTurnId !== undefined
+    )
+      return false;
+    this.#startTurn(input.ticket.sessionId, hosted, { kind: 'goal', params: input });
+    return true;
+  }
+
   async automatic(input: AutomaticInput) {
     if (!this.#options.automations)
       throw new AhpError('methodNotFound', 'Automation execution is unavailable');
@@ -918,10 +989,10 @@ export class SessionRegistry {
   }
 
   #startTurn(sessionId: string, hosted: HostedSession, job: Job): string {
-    const turnId = `turn-${randomUUID()}`;
+    const turnId = job.kind === 'goal' ? job.params.ticket.turnId : `turn-${randomUUID()}`;
     this.#options.onPiEvent?.(sessionId, { control: 'beginTurn', turnId });
     this.#predictions.invalidate(hosted);
-    hosted.projector.beginTurn(turnId);
+    hosted.projector.beginTurn(turnId, job.kind === 'goal');
     // Start on the next macrotask: the handler's response is queued first, so Core learns the
     // turn id before any of the turn's notifications.
     setImmediate(() => {
@@ -1264,9 +1335,11 @@ export class SessionRegistry {
       }
       try {
         const { session } = hosted.runtime;
+        if (this.#options.goals && (next.job.kind === 'goal' || next.job.kind === 'prompt'))
+          exposeGoalTools(session, next.job.kind === 'goal' ? null : next.job.prepared.input.text);
         // Before an automatic compaction can append anything: a rewind continues from here.
         hosted.turnFrom = { turnId: next.turnId, from: session.sessionManager.getLeafId() };
-        await hosted.harness.compaction.prepare();
+        if (next.job.kind !== 'goal') await hosted.harness.compaction.prepare();
         if (next.job.kind === 'compact') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,
@@ -1274,6 +1347,17 @@ export class SessionRegistry {
             from: hosted.turnFrom.from,
           });
           await session.compact(next.job.instructions);
+        } else if (next.job.kind === 'goal') {
+          const turn = next.turnId;
+          session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
+            turnId: turn,
+            action: 'goal',
+            from: hosted.turnFrom.from,
+          });
+          await runGoal(session, next.job.params, async () => {
+            await hosted.harness.compaction.prepare();
+            return (await hosted.memory.prepare(turn)) && hosted.projector.activeTurnId === turn;
+          });
         } else if (next.job.kind === 'wake') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,

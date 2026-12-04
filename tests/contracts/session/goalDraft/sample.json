@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "session/goalDraft",
+  "params": {
+    "sessionId": "one",
+    "commandId": "client-1",
+    "objective": "Review notes"
+  }
+}

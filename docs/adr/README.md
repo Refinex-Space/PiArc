@@ -159,3 +159,4 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0140](0140-remote-media-job-recovery.md) | 远端媒体生成任务退出后的查询、下载与不确定提交 | 已接受（修订 0049 第 1、3 条） |
 | [0141](0141-native-automations.md) | 本机持久自动化与对话管理 | 已接受 |
 | [0142](0142-connection-media-authorization.md) | 在既有服务商连接上授权媒体操作 | 已接受 |
+| [0143](0143-persistent-session-goals.md) | 会话目标的执行准入与验收 | 已接受 |

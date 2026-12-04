@@ -685,3 +685,9 @@ py -3 docs/research/scripts/computer-use/windows_probe.py --package apps/desktop
 - `npx playwright test -c apps/desktop/playwright.config.ts media-generation.e2e.ts --project dev` 从设置、授权和真实工具请求走到原件导出，检查播放、Range、重启取回、素材引用、错误、取消、重复收费及阅读列边界。主模型的 Anthropic 和 OpenAI 兼容请求均用本地模型端点。
 - `cargo test -p piarc-store --test media_jobs --test migrations` 核对账本、扣费预留、同调用重放、分支可见性和迁移；`cargo test -p piarc-testkit --test scenarios -- media-` 核对无媒体服务、MCP 工具结果与已发送图片附件。
 - `npx vitest run agent-host/src/mcp/media-results.test.ts apps/desktop/src/main/core/media-generation.test.ts` 核对资源来源、窗口归属、字节范围、摘要与释放。实际界面证据与平台范围见[交付调查](../research/native-media-generation.md)。
+
+### 持久目标与服务商恢复
+
+用 `cargo test -p piarc-core --lib goal` 检查控制权限、证据适用性和请求预留，用 `cargo test -p piarc-testkit --test sessions goals:: -- --nocapture` 运行真实 Core、Agent Host、临时数据库及本地严格服务商的对照。测试中先让模型声称通过，再查当前工作树上真实 Node runner 的结果。语义审阅和子 agent 调用均进入同一目标账本。两种线协议另有 `goal-conversation-draft` 与 `goal-openai-draft` L2 场景。
+
+打开发包后用 `npx playwright test -c apps/desktop/playwright.config.ts goals.e2e t19-errors --workers 1` 检查真实桌面交互；`t19-transcript` 的 P0 旅程覆盖流式重连，`t43-a11y` 的 Goal 旅程覆盖键盘和明暗配色。对有支出风险的断点，核对 mock 实际收到的请求数、Goal 版本和已用额度。真实模型实验单独记录账号类型、模型、任务、费用上限和回执；固定脚本实验只比较执行与验收机制。[设计](../architecture/addenda/persistent-goals.md) · [实验与结果](../research/persistent-goals.md)

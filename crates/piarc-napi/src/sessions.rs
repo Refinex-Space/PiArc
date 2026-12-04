@@ -52,6 +52,29 @@ pub struct CreateSessionOptions {
 
 #[napi]
 impl CoreRuntime {
+    /// A desktop goal query or user-authorized change on an open session.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn goal_request<'env>(
+        &self,
+        env: &'env Env,
+        session: String,
+        request: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.goalRequest", |core, done| {
+            if request.len() > 65536 {
+                return Err(piarc_core::Error::InvalidArgument {
+                    field: "goal",
+                    reason: "requestTooLarge".into(),
+                });
+            }
+            let value =
+                serde_json::from_str(&request).map_err(|_| piarc_core::Error::InvalidArgument {
+                    field: "goal",
+                    reason: "invalidJson".into(),
+                })?;
+            core.session_op(session, Op::Goal(value), done)
+        })
+    }
     /// A bounded local automation command. Results are JSON from Core.
     #[napi(ts_return_type = "Promise<string>", catch_unwind)]
     pub fn automation_request<'env>(

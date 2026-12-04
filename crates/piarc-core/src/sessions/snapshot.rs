@@ -226,6 +226,7 @@ pub(crate) enum SnapshotMsg {
 /// Sends changes to the snapshot task. Cheap to clone.
 #[derive(Clone)]
 pub(crate) struct Snapshots {
+    goal_turns: Arc<std::sync::Mutex<BTreeMap<String, String>>>,
     tx: mpsc::UnboundedSender<SnapshotMsg>,
     activity: Arc<std::sync::Mutex<Activity>>,
     running: Arc<std::sync::Mutex<Vec<RunningSession>>>,
@@ -292,6 +293,17 @@ impl Activity {
 }
 
 impl Snapshots {
+    pub(crate) fn bind_goal_turn(&self, session: &str, turn: Option<&str>) {
+        let mut turns = self
+            .goal_turns
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(turn) = turn {
+            turns.insert(session.into(), turn.into());
+        } else {
+            turns.remove(session);
+        }
+    }
     pub fn spawn(
         handle: &tokio::runtime::Handle,
         events: EventSender,
@@ -301,7 +313,9 @@ impl Snapshots {
         let (tx, rx) = mpsc::unbounded_channel();
         let activity = Arc::new(std::sync::Mutex::new(Activity::default()));
         let running = Arc::new(std::sync::Mutex::new(Vec::new()));
+        let goal_turns = Arc::default();
         let task = SnapshotTask {
+            goal_turns: Arc::clone(&goal_turns),
             automations,
             rx,
             events,
@@ -321,6 +335,7 @@ impl Snapshots {
         };
         handle.spawn(task.run());
         let snapshots = Self {
+            goal_turns,
             tx,
             activity,
             running,
@@ -352,6 +367,7 @@ impl Snapshots {
 }
 
 struct SnapshotTask {
+    goal_turns: Arc<std::sync::Mutex<BTreeMap<String, String>>>,
     automations: Option<crate::automations::Service>,
     rx: mpsc::UnboundedReceiver<SnapshotMsg>,
     events: EventSender,
@@ -385,6 +401,81 @@ struct SnapshotTask {
 }
 
 impl SnapshotTask {
+    async fn goal_wait(&self, root: &str) -> crate::Result<()> {
+        use piarc_protocol::goal::GoalStatus as S;
+        let turn = self
+            .goal_turns
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(root)
+            .cloned();
+        let Some(turn) = turn else { return Ok(()) };
+        let mut pending = self
+            .policies
+            .iter()
+            .filter(|(id, _)| {
+                id.as_str() == root || self.subagents.get(*id).is_some_and(|r| r == root)
+            })
+            .flat_map(|(_, (_, requests, _))| requests)
+            .filter(|r| {
+                r.review.as_ref().is_none_or(|review| {
+                    review.state != piarc_protocol::policy::ReviewState::Reviewing
+                })
+            });
+        let next = match pending.next() {
+            Some(r)
+                if matches!(
+                    r.kind,
+                    piarc_protocol::policy::ApprovalKind::Question
+                        | piarc_protocol::policy::ApprovalKind::Elicitation
+                ) =>
+            {
+                S::AwaitingUserInput
+            }
+            Some(_) => S::AwaitingApproval,
+            None => S::Active,
+        };
+        let id = root.to_owned();
+        let changed = self
+            .storage
+            .run(move |db| -> crate::Result<bool> {
+                let Some(mut g) = db.session_goal(&id)? else {
+                    return Ok(false);
+                };
+                if !matches!(
+                    g.status,
+                    S::Active | S::AwaitingUserInput | S::AwaitingApproval
+                ) || g.status == next
+                    || g.turn_id.as_ref() != Some(&turn)
+                {
+                    return Ok(false);
+                }
+                let old = g.version;
+                let now = crate::storage::now_ms();
+                if let Some(start) = g.executing_since.take() {
+                    g.active_ms = g.active_ms.saturating_add(now.saturating_sub(start).max(0));
+                }
+                if next == S::Active {
+                    g.executing_since = Some(now);
+                }
+                g.status = next;
+                g.version += 1;
+                g.updated_at = crate::storage::now_ms();
+                g.reason = match next {
+                    S::AwaitingUserInput => "waitingForInput",
+                    S::AwaitingApproval => "waitingForApproval",
+                    _ => "resumed",
+                }
+                .into();
+                crate::goals::save(db, &g, Some(old), None, false)?;
+                Ok(true)
+            })
+            .await??;
+        if changed {
+            self.events.send(crate::events::Event::from_json(crate::route::RouteKey::session(root)?,&serde_json::json!({"method":"session/goalChanged","params":{"sessionId":root}}))?).await?;
+        }
+        Ok(())
+    }
     async fn run(mut self) {
         while let Some(first) = self.rx.recv().await {
             let mut batch = vec![first];
@@ -415,7 +506,15 @@ impl SnapshotTask {
                         {
                             tracing::warn!("automation approval state: {e}");
                         }
+                        let root = self
+                            .subagents
+                            .get(&id)
+                            .cloned()
+                            .unwrap_or_else(|| id.clone());
                         self.policies.insert(id, (mode, requests, auto));
+                        if let Err(e) = self.goal_wait(&root).await {
+                            tracing::error!(%e,"goal approval projection failed");
+                        }
                         sessions = true;
                     }
                     SnapshotMsg::Subagent(id, Some(root)) => {

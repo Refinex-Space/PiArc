@@ -169,6 +169,7 @@ export const IPC_CHANNELS = {
   permissionCheck: 'piarc:permissions.check',
   permissionUpdate: 'piarc:permissions.update',
   auditEvents: 'piarc:permissions.audit',
+  goalRequest: 'piarc:goal.request',
   automationRequest: 'piarc:automations.request',
   usageReport: 'piarc:usage.report',
   sessionUsage: 'piarc:usage.session',
@@ -1016,6 +1017,7 @@ export interface PiarcApi {
    * Usage by model and by session with estimated costs (JSON `UsageReport`, T41), for every
    * workspace or one.
    */
+  goalRequest(sessionId: string, request: string): Promise<string>;
   automationRequest(request: string): Promise<string>;
   usageReport(workspace: string | null): Promise<string>;
   /** One session's usage with its subagents and auxiliary calls (JSON `SessionUsage`, T41). */

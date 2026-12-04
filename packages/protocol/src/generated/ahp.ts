@@ -237,6 +237,18 @@ export type AhpMessage =
   | SessionUsageNotification
   | SessionGetContextUsageRequest
   | SessionGetContextUsageResponse
+  | SessionGoalEvidenceRequest
+  | SessionGoalEvidenceResponse
+  | SessionGoalDraftRequest
+  | SessionGoalDraftResponse
+  | SessionGoalAuditRequest
+  | SessionGoalAuditResponse
+  | SessionGoalRunRequest
+  | SessionGoalRunResponse
+  | GoalRequestRequest
+  | GoalRequestResponse
+  | GoalToolRequest
+  | GoalToolResponse
   | AutomationPermitRequest
   | AutomationPermitResponse
   | AutomationManageRequest
@@ -670,6 +682,19 @@ export type InputAccepted =
  */
 export type TodoStatus =
   'pending' | 'inProgress' | 'completed' | 'blocked' | 'failed' | 'cancelled' | 'skipped';
+/**
+ * What kind of failure ended a turn, as the client groups errors (architecture section 8.5).
+ */
+export type TurnErrorKind =
+  | 'auth'
+  | 'quota'
+  | 'goalStopped'
+  | 'rateLimit'
+  | 'provider'
+  | 'network'
+  | 'contextOverflow'
+  | 'invalidRequest'
+  | 'internal';
 /**
  * An item in its current state, discriminated by the `type` member. Every variant carries
  * `itemId` and `status`.
@@ -1192,6 +1217,7 @@ export type ReminderType =
   | 'browserVerify'
   | 'preparationResult'
   | 'automation'
+  | 'goal'
   | 'browserState';
 /**
  * Why a review has no answer (T46).
@@ -1264,11 +1290,6 @@ export type TaskStatus = 'running' | 'completed' | 'failed' | 'killed' | 'interr
  */
 export type TerminalOrigin = 'agent' | 'user';
 /**
- * What kind of failure ended a turn, as the client groups errors (architecture section 8.5).
- */
-export type TurnErrorKind =
-  'auth' | 'rateLimit' | 'provider' | 'network' | 'contextOverflow' | 'invalidRequest' | 'internal';
-/**
  * How a turn ended.
  */
 export type TurnStatus = 'completed' | 'failed' | 'interrupted';
@@ -1284,6 +1305,21 @@ export type AutoCompactState = 'on' | 'off' | 'stopped';
  * Where the context's total comes from.
  */
 export type UsageSource = 'estimate' | 'provider';
+export type GoalMethod = 'nodeTest' | 'semantic' | 'human';
+export type GoalPhase = 'preparing' | 'executing' | 'evaluating' | 'continuing' | 'settling';
+export type GoalStatus =
+  | 'draft'
+  | 'active'
+  | 'paused'
+  | 'blocked'
+  | 'awaitingApproval'
+  | 'awaitingUserInput'
+  | 'awaitingReview'
+  | 'budgetLimited'
+  | 'completed'
+  | 'cancelled'
+  | 'interrupted'
+  | 'archived';
 export type AutomationMisfire = 'skip' | 'latest' | 'lastThree';
 export type AutomationNotify = 'findings' | 'failures' | 'attention' | 'always' | 'silent';
 export type AutomationOverlap = 'skip' | 'coalesce';
@@ -5672,6 +5708,10 @@ export interface HistoryItem {
    */
   entryId: string;
   /**
+   * A failed provider response, restored with its original turn.
+   */
+  failure?: HistoricalFailure | null;
+  /**
    * The item in its final state.
    */
   item: Item;
@@ -5687,6 +5727,14 @@ export interface HistoryItem {
    * Only on the final answer's last block, when a success marker is on this branch.
    */
   work?: CompletedWork | null;
+}
+/**
+ * Public failure details from the provider-redacted session entry.
+ */
+export interface HistoricalFailure {
+  kind: TurnErrorKind;
+  message: string;
+  retryable: boolean;
 }
 /**
  * How a shell command ran: what the client shows on its card, as Core reported it.
@@ -9264,6 +9312,277 @@ export interface SessionGetContextUsageResponse {
   id: RequestId;
   jsonrpc: JsonRpcVersion;
   result: ContextUsage;
+}
+/**
+ * Request for `session/goalEvidence`.
+ */
+export interface SessionGoalEvidenceRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalEvidence';
+  params: GoalEvidenceParams;
+}
+/**
+ * Select recent observations and retained proof on the current branch, regardless of chat length.
+ */
+export interface GoalEvidenceParams {
+  commands: string[];
+  references: string[];
+  sessionId: string;
+}
+/**
+ * Successful response to `session/goalEvidence`.
+ */
+export interface SessionGoalEvidenceResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: HistoryWindow;
+}
+/**
+ * Request for `session/goalDraft`.
+ */
+export interface SessionGoalDraftRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalDraft';
+  params: GoalDraftInput;
+}
+/**
+ * A real user's first goal draft can precede the first model turn. Record its input so Pi
+ * materializes the session and Core's ordinary session index can recover it.
+ */
+export interface GoalDraftInput {
+  commandId: string;
+  objective: string;
+  sessionId: string;
+}
+/**
+ * Successful response to `session/goalDraft`.
+ */
+export interface SessionGoalDraftResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAdmission;
+}
+export interface GoalAdmission {
+  accepted: boolean;
+}
+/**
+ * Request for `session/goalAudit`.
+ */
+export interface SessionGoalAuditRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalAudit';
+  params: GoalAuditParams;
+}
+export interface GoalAuditParams {
+  digest: string;
+  observations: AuditObservation[];
+  run: GoalRunParams;
+}
+/**
+ * A bounded description of a current Core receipt. No raw tool output or local paths.
+ */
+export interface AuditObservation {
+  id: string;
+  platform: string;
+  result: string;
+  target: string;
+}
+export interface GoalRunParams {
+  contract: GoalContract;
+  deadline: number;
+  feedback: string;
+  findings: GoalFinding[];
+  remainingTokens: number;
+  ticket: GoalTicket;
+}
+export interface GoalContract {
+  budget: GoalBudget;
+  constraints: string;
+  criteria: GoalCriterion[];
+  objective: string;
+}
+export interface GoalBudget {
+  maxCostMicros?: number | null;
+  mediaCredits?: number;
+  minutes: number;
+  strictTokens?: boolean;
+  tokens: number;
+  turns: number;
+}
+export interface GoalCriterion {
+  id: string;
+  method: GoalMethod;
+  platform?: string;
+  target?: string;
+  text: string;
+}
+export interface GoalFinding {
+  acquiredRevision: number;
+  applicableRevision: number;
+  at: number;
+  criterionId: string;
+  evidenceIds: string[];
+  source: string;
+  summary: string;
+}
+export interface GoalTicket {
+  goalId: string;
+  revision: number;
+  sessionId: string;
+  turnId: string;
+}
+/**
+ * Successful response to `session/goalAudit`.
+ */
+export interface SessionGoalAuditResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAudit;
+}
+export interface GoalAudit {
+  digest: string;
+  model: string;
+  results: AuditVerdict[];
+}
+export interface AuditVerdict {
+  criterionId: string;
+  evidenceIds: string[];
+  reason: string;
+  satisfied: boolean;
+}
+/**
+ * Request for `session/goalRun`.
+ */
+export interface SessionGoalRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'session/goalRun';
+  params: GoalRunParams;
+}
+/**
+ * Successful response to `session/goalRun`.
+ */
+export interface SessionGoalRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalAdmission;
+}
+/**
+ * Request for `goal/request`.
+ */
+export interface GoalRequestRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'goal/request';
+  params: GoalRequestParams;
+}
+export interface GoalRequestParams {
+  caller?: string | null;
+  metered?: boolean;
+  model?: ModelRef | null;
+  requestId: string;
+  reserved: number;
+  ticket: GoalTicket;
+  tokenBound?: number;
+  tool?: string | null;
+  usage?: GoalTokens | null;
+  used?: number | null;
+}
+export interface GoalTokens {
+  cacheRead: number;
+  cacheWrite: number;
+  cacheWrite1h?: number;
+  input: number;
+  output: number;
+}
+/**
+ * Successful response to `goal/request`.
+ */
+export interface GoalRequestResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: boolean;
+}
+/**
+ * Request for `goal/tool`.
+ */
+export interface GoalToolRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'goal/tool';
+  params: GoalToolParams;
+}
+export interface GoalToolParams {
+  input: {
+    [k: string]: unknown;
+  };
+  sessionId: string;
+  tool: string;
+  toolCallId: string;
+}
+/**
+ * Successful response to `goal/tool`.
+ */
+export interface GoalToolResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: GoalToolResult;
+}
+export interface GoalToolResult {
+  goal?: SessionGoal | null;
+  proposal?: unknown;
+  requiresConfirmation?: boolean;
+}
+export interface SessionGoal {
+  activeMs: number;
+  checkout: string;
+  contract: GoalContract;
+  createdAt: number;
+  emptyTurns: number;
+  estimatedCostMicros?: number;
+  evaluations?: number;
+  executingSince?: number | null;
+  findings: GoalFinding[];
+  id: string;
+  lastAudit?: GoalAudit | null;
+  mediaReservedCredits?: number;
+  originalObjective: string;
+  phase: GoalPhase;
+  progressDigest?: string;
+  proposal?: GoalProposal | null;
+  reason: string;
+  reportedDetail?: string;
+  requests: number;
+  reservedCostMicros?: number;
+  reservedTokens: number;
+  revision: number;
+  sessionId: string;
+  startedAt?: number | null;
+  status: GoalStatus;
+  tokens: number;
+  toolCalls?: number;
+  turnId?: string | null;
+  turns: number;
+  unconfirmedTokens?: number;
+  unpricedRequests?: number;
+  updatedAt: number;
+  version: number;
+  workspace: string;
+}
+export interface GoalProposal {
+  action: string;
+  contract?: GoalContract | null;
+  id: string;
+  revision: number;
 }
 /**
  * Request for `automation/permit`.

@@ -12,6 +12,12 @@
 #   L2. Every FR id of chapter 4 appears in a capability's refs or here.
 version: 1
 capabilities:
+  - id: CAP-GOAL-001
+    title: '会话目标草稿由 Core 持久保存，对话工具只能提出意图，待用户确认'
+    milestone: M3
+    refs: [FR-TL-09, ARCH-6.11]
+    task: Goals
+    status: active
   - id: CAP-AUTOMATION-001
     title: '通过宿主工具生成定时任务提议、读取真实定义并等待用户确认'
     milestone: M3

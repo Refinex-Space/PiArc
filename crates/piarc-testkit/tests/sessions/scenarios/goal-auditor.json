@@ -1,0 +1,9 @@
+{
+  "id": "goal-auditor",
+  "steps": [
+    {
+      "text": "[{\"criterionId\":\"meaning\",\"satisfied\":true,\"reason\":\"The specified current runner registered a passing case.\",\"evidenceIds\":[\"receipt-1\"]}]",
+      "usage": { "input_tokens": 62, "output_tokens": 15 }
+    }
+  ]
+}

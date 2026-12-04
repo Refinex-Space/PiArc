@@ -87,6 +87,7 @@ interface OpenTool {
 }
 
 interface Turn {
+  readonly goalOwned: boolean;
   readonly turnId: string;
   startedAt: number | undefined;
   text: TurnText;
@@ -180,9 +181,10 @@ export class Projector {
   }
 
   /** Accepts an input: its events will belong to `turnId`. */
-  beginTurn(turnId: string): void {
+  beginTurn(turnId: string, goalOwned = false): void {
     this.predictionTurn = undefined;
     this.#turn = {
+      goalOwned,
       turnId,
       startedAt: undefined,
       text: new TurnText(),
@@ -668,7 +670,9 @@ export class Projector {
       turnId: turn.turnId,
       status,
       ...(errorMessage === undefined ? {} : { errorMessage: errorMessage.toWellFormed() }),
-      ...(failure === undefined ? {} : { errorKind: failure.kind, retryable: failure.retryable }),
+      ...(failure === undefined
+        ? {}
+        : { errorKind: failure.kind, retryable: failure.retryable && !turn.goalOwned }),
       usage: turn.usage,
     });
   }

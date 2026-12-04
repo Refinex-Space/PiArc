@@ -1,0 +1,14 @@
+id: goal-worker-parent
+steps:
+  - text: Ready.
+  - tool_calls:
+      - id: delegate-suite
+        name: Agent
+        input:
+          {
+            description: Verify refresh,
+            prompt: 'Run the refresh test. [[piarc-scenario:goal-worker-child]]',
+          }
+    usage: { input_tokens: 70, output_tokens: 15 }
+  - text: The worker finished.
+    usage: { input_tokens: 80, output_tokens: 6 }

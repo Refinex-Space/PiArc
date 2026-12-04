@@ -1,0 +1,42 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "session/goalAudit",
+  "params": {
+    "run": {
+      "ticket": {
+        "sessionId": "one",
+        "goalId": "goal-1",
+        "revision": 1,
+        "turnId": "turn-1"
+      },
+      "contract": {
+        "objective": "Verify refresh",
+        "constraints": "",
+        "criteria": [
+          {
+            "id": "criterion-1",
+            "method": "human",
+            "text": "Review the result",
+            "platform": "",
+            "target": ""
+          }
+        ],
+        "budget": {
+          "turns": 12,
+          "tokens": 40000,
+          "minutes": 45,
+          "strictTokens": false,
+          "mediaCredits": 0,
+          "maxCostMicros": null
+        }
+      },
+      "findings": [],
+      "remainingTokens": 40000,
+      "deadline": 1700000000000,
+      "feedback": "started"
+    },
+    "digest": "digest",
+    "observations": []
+  }
+}

@@ -35,6 +35,7 @@ pub mod environment_resources;
 pub mod environment_sessions;
 pub mod environments;
 mod error;
+pub mod goals;
 pub mod index;
 pub mod jsonl;
 pub mod market;

@@ -387,6 +387,94 @@ impl WorkspaceInbound {
         })
     }
 }
+impl WorkspaceInbound {
+    fn goal_call(
+        &self,
+        method: String,
+        params: Map<String, Value>,
+        peer: Peer,
+        ctx: std::sync::Arc<super::Ctx>,
+    ) -> BoxFuture<'static, Result<Value, ErrorObject>> {
+        let session = params
+            .get("sessionId")
+            .and_then(Value::as_str)
+            .unwrap_or_default();
+        if method == "goal/request" {
+            let parsed = serde_json::from_value::<piarc_protocol::goal::GoalRequestParams>(
+                Value::Object(params),
+            );
+            let ours = parsed
+                .as_ref()
+                .is_ok_and(|p| self.ours(&p.ticket.session_id));
+            let workspace = self.workspace.clone();
+            return Box::pin(async move {
+                let p = parsed.map_err(|_| {
+                    ErrorObject::new(ErrorKind::InvalidParams, "invalid goal reservation", false)
+                })?;
+                if !ours || !crate::goals::valid_id(&p.request_id) {
+                    return Err(ErrorObject::new(
+                        ErrorKind::PermissionDenied,
+                        "invalid goal ticket",
+                        false,
+                    ));
+                }
+                if p.used.is_none() && !ctx.trust.state(&workspace).await.is_trusted() {
+                    return Ok(Value::Bool(false));
+                }
+                let root = p.ticket.session_id.clone();
+                let update = p.tool.is_none();
+                let allowed = crate::goals::permit(&ctx, p)
+                    .await
+                    .map_err(|e| e.to_error_object())?;
+                if update || !allowed {
+                    crate::goals::publish(&ctx, &root)
+                        .await
+                        .map_err(|e| e.to_error_object())?;
+                }
+                Ok(Value::Bool(allowed))
+            });
+        }
+        if method == "goal/tool" {
+            let ours = self.ours(session);
+            let workspace = self.workspace.clone();
+            return Box::pin(async move {
+                let p = serde_json::from_value::<piarc_protocol::goal::GoalToolParams>(
+                    Value::Object(params),
+                )
+                .map_err(|_| {
+                    ErrorObject::new(ErrorKind::InvalidParams, "invalid goal tool", false)
+                })?;
+                if !ours
+                    || !matches!(p.tool.as_str(), "GoalGet" | "GoalManage" | "GoalReport")
+                    || ctx.automations.unattended(&p.session_id)
+                {
+                    return Err(ErrorObject::new(
+                        ErrorKind::PermissionDenied,
+                        "unavailable goal operation",
+                        false,
+                    ));
+                }
+                ctx.tool_io.claim_native_tool(
+                    &p.tool,
+                    &p.session_id,
+                    &p.tool_call_id,
+                    &p.input,
+                    &peer,
+                )?;
+                crate::goals::from_tool(&ctx, &workspace, p)
+                    .await
+                    .map_err(|e| e.to_error_object())
+            });
+        }
+        Box::pin(async {
+            Err(ErrorObject::new(
+                ErrorKind::MethodNotFound,
+                "Unknown goal operation",
+                false,
+            ))
+        })
+    }
+}
 impl InboundHandler for WorkspaceInbound {
     fn handle(
         &self,
@@ -402,6 +490,9 @@ impl InboundHandler for WorkspaceInbound {
         if let Some(ctx) = self.environment.upgrade() {
             if let Err(e) = ctx.automations.gate(&ctx, session, &method, &params) {
                 return Box::pin(async move { Err(e) });
+            }
+            if method.starts_with("goal/") {
+                return self.goal_call(method, params, peer, ctx);
             }
             if method.starts_with("automation/") {
                 return self.automation_call(&method, params, peer, ctx);

@@ -53,6 +53,10 @@ export class EventRouter {
   }
 
   /** Routes `route` to window `windowId`. False when the window has no event port. */
+  isSubscribed(windowId: number, route: string): boolean {
+    return this.#subscribers.get(route)?.has(windowId) === true;
+  }
+
   subscribe(windowId: number, route: string): boolean {
     const channel = this.#windows.get(windowId);
     if (channel === undefined) {

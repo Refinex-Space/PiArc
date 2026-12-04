@@ -1,0 +1,13 @@
+id: goal-worker-child
+steps:
+  - tool_calls:
+      - id: test-in-worker
+        name: Bash
+        input:
+          {
+            command: 'node --test --test-reporter=tap refresh.test.cjs',
+            verification_inputs: ['refresh.test.cjs'],
+          }
+    usage: { input_tokens: 100, output_tokens: 14 }
+  - text: The refresh suite ran.
+    usage: { input_tokens: 110, output_tokens: 5 }

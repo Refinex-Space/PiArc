@@ -229,6 +229,19 @@ test('the three composer pickers in light and dark themes', async ({ app, page, 
   await checkState(page, 'state:composer-commands');
 });
 
+test('goal contract and provider recovery expose keyboard-operable controls', async ({
+  app,
+  page,
+  workspaces,
+}) => {
+  await openSession(app, page, workspaces, 'goals a11y', 'goal-quota', 'Check the connection');
+  await expect(page.getByTestId('error-card')).toHaveAttribute('data-kind', 'quota');
+  await checkState(page, 'state:provider-quota', { include: '[data-testid="error-card"]' });
+  await send(page, '/goal Review the feedback');
+  await expect(page.getByTestId('goal-tray')).toContainText('Goal draft');
+  await checkState(page, 'state:goal-tray', { include: '[data-testid="goal-tray"]' });
+});
+
 test('scheduled tasks, its date picker and its dialogs in both themes', async ({
   app,
   page,

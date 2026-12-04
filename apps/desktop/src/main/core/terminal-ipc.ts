@@ -200,6 +200,11 @@ export class TerminalOwners {
     });
   }
 
+  /** Last real input from this window, for binding one versioned operation to a gesture. */
+  recentInputStamp(windowId: number): number | undefined {
+    return this.hasRecentInput(windowId) ? this.#input.get(windowId) : undefined;
+  }
+
   /** Whether window `windowId` got real user input within `INPUT_WINDOW_MS`. */
   hasRecentInput(windowId: number): boolean {
     const at = this.#input.get(windowId);

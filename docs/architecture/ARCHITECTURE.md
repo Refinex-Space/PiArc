@@ -926,6 +926,8 @@ T36 落地（ADR-0053）：
 
 ### 6.11 后台任务、终端、Monitor
 
+持久目标（[ADR-0143](../adr/0143-persistent-session-goals.md)）由 Core 保存已批准的完成契约，在会话空闲边界准入下一轮。Host 保留 Pi 的工具与上下文生命周期，最终结案须经过当前分支的证据复核。预算、恢复和人工控制见[设计增补](addenda/persistent-goals.md)。
+
 本机定时任务（[ADR-0141](../adr/0141-native-automations.md)）在 Core 领取未来的执行机会，通过会话 actor 的空闲边界投递。后台任务继续归 TaskManager。修订、预算、恢复与无人值守权限见[设计增补](addenda/automations.md)。
 
 

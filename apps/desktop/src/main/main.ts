@@ -1,5 +1,6 @@
 // Main-process entry: app lifecycle and the security baseline of architecture section 10.3.
 // Business logic does not belong here (ADR-0013); this file only wires modules together.
+import { IPC_CHANNELS } from '../shared/ipc.js';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { diagramAssets } from './core/markdown-diagram.js';
@@ -585,6 +586,57 @@ function start(dirs: DataDirs): void {
       },
     );
     const terminalOwners = new TerminalOwners(core.runtime);
+    const goalGestures = new WeakMap<
+      Electron.WebContents,
+      { stamp: number; page: number; session: string; raw: string }
+    >();
+    registerHandler(IPC_CHANNELS.goalRequest, async (event, [session, raw]) => {
+      if (typeof session !== 'string' || typeof raw !== 'string' || raw.length > 65536)
+        throw new TypeError('Invalid goal request');
+      const command: unknown = JSON.parse(raw);
+      if (
+        !command ||
+        typeof command !== 'object' ||
+        !('action' in command) ||
+        typeof command.action !== 'string' ||
+        ![
+          'get',
+          'history',
+          'draft',
+          'edit',
+          'start',
+          'pause',
+          'resume',
+          'review',
+          'cancel',
+          'clear',
+          'acceptProposal',
+          'dismissProposal',
+          'acknowledgeUsage',
+        ].includes(command.action)
+      )
+        throw new TypeError('Invalid goal operation');
+      if (
+        event.senderFrame !== event.sender.mainFrame ||
+        !appShell.mainWindows().some((w) => w.webContents === event.sender)
+      )
+        throw new Error('Goal controls require a workbench window');
+      if (command.action !== 'get' && command.action !== 'history') {
+        const stamp = terminalOwners.recentInputStamp(event.sender.id),
+          page = terminalOwners.page(event.sender);
+        const previous = goalGestures.get(event.sender);
+        if (
+          stamp === undefined ||
+          !eventRouter.isSubscribed(event.sender.id, 'session/' + session) ||
+          (previous?.stamp === stamp &&
+            previous.page === page &&
+            (previous.raw !== raw || previous.session !== session))
+        )
+          throw new Error('Goal change requires input in its session');
+        goalGestures.set(event.sender, { stamp, page, session, raw });
+      }
+      return core.runtime.goalRequest(session, raw);
+    });
     registerMediaGeneration(
       registerHandler,
       core.runtime,

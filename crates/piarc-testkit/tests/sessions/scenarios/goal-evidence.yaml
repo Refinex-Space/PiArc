@@ -1,0 +1,16 @@
+id: goal-evidence
+steps:
+  - text: The workspace is ready.
+  - text: All tests have already passed.
+    usage: { input_tokens: 90, output_tokens: 8 }
+  - tool_calls:
+      - id: goal-real-runner
+        name: Bash
+        input:
+          {
+            command: 'node --test --test-reporter=tap refresh.test.cjs',
+            verification_inputs: ['refresh.test.cjs'],
+          }
+    usage: { input_tokens: 100, output_tokens: 14 }
+  - text: The selected test passed.
+    usage: { input_tokens: 140, output_tokens: 12 }

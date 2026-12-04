@@ -40,6 +40,7 @@ use crate::events::Event;
 use crate::route::RouteKey;
 
 mod changes;
+mod goal;
 pub(crate) mod notices;
 mod prediction;
 pub(crate) mod presence;
@@ -57,6 +58,8 @@ const MAILBOX: usize = 1024;
 /// A client request on an open session.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Op {
+    /// A trusted desktop goal command, serialized with session operations.
+    Goal(Value),
     /// A scheduled invocation with an exclusive idle-turn reservation.
     AbortAutomation(String),
     Automation(Box<piarc_protocol::automation::AutomationExecuteParams>),
@@ -154,6 +157,13 @@ pub enum QueueOp {
 }
 
 pub(crate) enum SessionMsg {
+    GoalAssessed((String, u32), Result<Box<goal::Assessment>>),
+    GoalAdmission(String, Result<bool>),
+    GoalDeadline(String, u32),
+    GoalAudited(
+        Box<piarc_protocol::goal::GoalAuditParams>,
+        Result<piarc_protocol::goal::GoalAudit>,
+    ),
     Notification(SessionEventNotification),
     Filled(Result<SessionEntries>),
     Op(Op, oneshot::Sender<Result<Value>>),
@@ -283,6 +293,12 @@ impl SessionHandle {
             starting: 0,
             exclusive: false,
             busy: false,
+            goal_active: false,
+            goal_checking: false,
+            goal_deferred: None,
+            goal_turn: None,
+            goal_notice_generation: 0,
+            goal_deadline: None,
             notifying: false,
             notify_again: false,
             cancel: ctx.cancel.child_token(),
@@ -479,6 +495,12 @@ struct SessionActor {
     exclusive: bool,
     busy: bool,
     /// Background-task notices are being sent; another round follows when more arrived.
+    goal_active: bool,
+    goal_checking: bool,
+    goal_deferred: Option<u64>,
+    goal_turn: Option<String>,
+    goal_notice_generation: u64,
+    goal_deadline: Option<(String, u32, CancellationToken)>,
     notifying: bool,
     notify_again: bool,
     /// Cancelled when the session closes: its requests in flight stop waiting.
@@ -494,30 +516,13 @@ impl SessionActor {
             match msg {
                 SessionMsg::Notification(notification) => self.on_notification(notification).await,
                 SessionMsg::Filled(entries) => self.on_filled(entries).await,
-                SessionMsg::Op(
-                    Op::Prediction {
-                        turn,
-                        request,
-                        cancel,
-                    },
-                    reply,
-                ) => self.start_prediction(turn, request, cancel, reply),
-                SessionMsg::Op(op, reply) => self.start_op(op, reply),
+                control @ (SessionMsg::Op(..)
+                | SessionMsg::GoalAudited(..)
+                | SessionMsg::GoalAssessed(..)
+                | SessionMsg::GoalAdmission(..)
+                | SessionMsg::GoalDeadline(..)) => self.control_message(control).await,
                 SessionMsg::OpDone(kind, took_input) => {
-                    if kind == OpKind::Starting {
-                        self.ask_title(took_input);
-                    }
-                    if took_input && self.draft.swap(false, Ordering::SeqCst) {
-                        // Its first message went out: it is an ordinary session from now on.
-                        self.publish();
-                    }
-                    self.ops = self.ops.saturating_sub(1);
-                    match kind {
-                        OpKind::Starting => self.starting = self.starting.saturating_sub(1),
-                        OpKind::Exclusive => self.exclusive = false,
-                        OpKind::Other => {}
-                    }
-                    self.report_busy();
+                    self.finished_op(kind, took_input);
                 }
                 SessionMsg::Info(reply) => {
                     let _ = reply.send(self.info());
@@ -529,7 +534,11 @@ impl SessionActor {
                     }
                     self.send_notices();
                 }
-                SessionMsg::Notices => self.send_notices(),
+                SessionMsg::Notices => {
+                    self.goal_notice_generation = self.goal_notice_generation.wrapping_add(1);
+                    self.goal_deferred = None;
+                    self.send_notices();
+                }
                 SessionMsg::NoticesSent => {
                     self.notifying = false;
                     if std::mem::take(&mut self.notify_again) {
@@ -540,18 +549,151 @@ impl SessionActor {
                 SessionMsg::RestoreFailed(error) => self.fail(error.to_string()),
                 SessionMsg::Uncertain(call) => self.on_uncertain(&call).await,
                 SessionMsg::HostLost(message) => {
+                    if let Err(e) = self
+                        .stop_goal(piarc_protocol::goal::GoalStatus::Interrupted, "hostLost")
+                        .await
+                    {
+                        tracing::error!(%e,"cannot retain goal interruption");
+                    }
                     self.active_turn = None;
                     self.fail(message);
                 }
                 SessionMsg::Close(reply) => {
+                    if let Err(e) = self
+                        .stop_goal(
+                            piarc_protocol::goal::GoalStatus::Interrupted,
+                            "sessionClosed",
+                        )
+                        .await
+                    {
+                        tracing::error!(%e,"cannot retain goal interruption");
+                    }
                     self.update_foreground(false);
                     self.close(reply);
                     return;
                 }
             }
+            if self.goal_active
+                && rx.is_empty()
+                && let Err(error) = self.goal_idle().await
+            {
+                tracing::error!(%error,"cannot schedule goal");
+                if let Err(e) = self
+                    .stop_goal(
+                        piarc_protocol::goal::GoalStatus::Interrupted,
+                        "scheduleFailed",
+                    )
+                    .await
+                {
+                    tracing::error!(%e,"cannot retain goal failure");
+                }
+            }
         }
     }
 
+    fn finished_op(&mut self, kind: OpKind, took_input: bool) {
+        if kind == OpKind::Starting {
+            self.ask_title(took_input);
+        }
+        if took_input && self.draft.swap(false, Ordering::SeqCst) {
+            // Its first message went out: it is an ordinary session from now on.
+            self.publish();
+        }
+        self.ops = self.ops.saturating_sub(1);
+        match kind {
+            OpKind::Starting => self.starting = self.starting.saturating_sub(1),
+            OpKind::Exclusive => self.exclusive = false,
+            OpKind::Other => {}
+        }
+        self.report_busy();
+    }
+    async fn expire_goal(&mut self, id: String, revision: u32) {
+        if self
+            .goal_deadline
+            .as_ref()
+            .is_some_and(|(key, rev, _)| key == &id && *rev == revision)
+            && self.goal_active
+        {
+            self.goal_deadline = None;
+            let owned = self.active_turn.is_some() && self.active_turn == self.goal_turn;
+            if let Err(e) = self
+                .stop_goal(
+                    piarc_protocol::goal::GoalStatus::BudgetLimited,
+                    "budgetExhausted",
+                )
+                .await
+            {
+                tracing::error!(%e,"cannot record goal deadline");
+            }
+            if owned {
+                let (tx, _) = oneshot::channel();
+                self.start_op(Op::Abort, tx);
+            }
+        }
+    }
+    async fn control_message(&mut self, msg: SessionMsg) {
+        match msg {
+            SessionMsg::Op(
+                Op::Prediction {
+                    turn,
+                    request,
+                    cancel,
+                },
+                reply,
+            ) => self.start_prediction(turn, request, cancel, reply),
+            SessionMsg::Op(Op::Goal(input), reply) => {
+                let result = self.goal_command(input).await;
+                let _ = reply.send(result);
+            }
+            SessionMsg::GoalAudited(p, result) => {
+                if let Err(e) = self.goal_audited(*p, result).await {
+                    tracing::error!(%e,"failed to record goal audit");
+                }
+            }
+            SessionMsg::GoalAssessed(expected, result) => {
+                if let Err(error) = self.goal_assessed(expected, result).await {
+                    tracing::warn!(%error,"goal assessment failed");
+                }
+            }
+            SessionMsg::GoalDeadline(id, revision) => {
+                self.expire_goal(id, revision).await;
+            }
+            SessionMsg::GoalAdmission(turn, answer) => {
+                if let Err(error) = self.goal_admission(&turn, answer).await {
+                    tracing::error!(%error,"cannot record goal delivery");
+                }
+            }
+            SessionMsg::Op(op, reply) => {
+                if self.goal_active && matches!(op, Op::Automation(_)) {
+                    let _ = reply.send(Err(Error::feature(&piarc_protocol::ErrorObject::new(
+                        piarc_protocol::ErrorKind::SessionBusy,
+                        "The session is pursuing a goal",
+                        true,
+                    ))));
+                    return;
+                }
+                if matches!(&op,Op::Checkpoint(checkpoint) if checkpoint.needs_idle()) {
+                    if self.active_turn.is_none()
+                        && self.starting == 0
+                        && let Err(e) = self.invalidate_goal_branch().await
+                    {
+                        let _ = reply.send(Err(e));
+                        return;
+                    }
+                } else if self.goal_active
+                    && (matches!(op, Op::Abort) || matches!(OpKind::of(&op), OpKind::Exclusive))
+                    && let Err(e) = self
+                        .stop_goal(piarc_protocol::goal::GoalStatus::Paused, "userOperation")
+                        .await
+                {
+                    let _ = reply.send(Err(e));
+                    return;
+                }
+                self.start_op(op, reply);
+            }
+            _ => unreachable!("non-control message sent to control handler"),
+        }
+    }
     fn info(&self) -> Value {
         json!({
             "sessionId": self.id,
@@ -676,6 +818,9 @@ impl SessionActor {
                 .and_then(Value::as_str)
         {
             self.end_recovery_tracking(turn).await;
+            if let Err(e) = self.goal_settled(&notification.params.payload).await {
+                tracing::error!(%e,"cannot reconcile goal turn");
+            }
         }
         if notification.method == "item/completed"
             && notification.params.payload["item"]["type"] == "userMessage"
@@ -756,7 +901,9 @@ impl SessionActor {
                 self.ctx.tool_io.tasks().turn_completed(&self.id);
                 self.send_notices();
                 self.prediction_turn = turn.clone().filter(|_| {
-                    !self.automated && notification.params.payload["status"] == "completed"
+                    !self.automated
+                        && !self.goal_active
+                        && notification.params.payload["status"] == "completed"
                 });
                 let failed = notification.params.payload.get("status") == Some(&json!("failed"));
                 self.status = if failed {
@@ -1273,7 +1420,7 @@ impl Request {
                 self.call::<SessionCompact>(&supervisor, Some(&request_id), params)
                     .await
             }
-            Op::Prediction { .. } => unreachable!("handled before opening a host"),
+            Op::Goal(_) | Op::Prediction { .. } => unreachable!("handled before opening a host"),
             Op::SideChatAsk { panel_id, text } => {
                 self.ask_side_chat(&supervisor, panel_id, text).await
             }

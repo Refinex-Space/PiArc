@@ -117,6 +117,21 @@ impl Pricing {
         Self::linear(rates, t)
     }
 
+    /// Conservative microdollar reservation for every possible mix of the bounded tokens.
+    pub(crate) fn goal_upper_micros(&self, tokens: u32) -> Option<u64> {
+        let maximum = std::iter::once(&self.base)
+            .chain(self.tiers.iter().map(|(_, rate)| rate))
+            .map(|r| {
+                r.input
+                    .saturating_mul(2)
+                    .max(r.output)
+                    .max(r.cache_read)
+                    .max(r.cache_write)
+            })
+            .max()?;
+        u64::try_from(maximum.checked_mul(u128::from(tokens))?.div_ceil(1_000_000)).ok()
+    }
+
     /// The cost of summed requests in picodollars; only for prices without tiers.
     #[must_use]
     pub fn sum_pico(&self, t: Tokens) -> u128 {

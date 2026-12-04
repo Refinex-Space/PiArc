@@ -62,7 +62,11 @@ pub enum TurnStatus {
 pub enum TurnErrorKind {
     /// The provider refused the credentials, or none are configured.
     Auth,
-    /// The provider's rate limit, still hit after the automatic retries; or a usage quota.
+    /// The account or this provider connection has exhausted its allowance.
+    Quota,
+    /// A persistent goal lost its execution or budget permit.
+    GoalStopped,
+    /// The provider temporarily limited request throughput.
     RateLimit,
     /// The provider was overloaded or failed on its side, after the automatic retries.
     Provider,

@@ -69,6 +69,7 @@ pub mod exec;
 pub mod framing;
 pub mod fs;
 pub mod git;
+pub mod goal;
 pub mod handshake;
 pub mod harness;
 pub mod history;

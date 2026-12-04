@@ -129,6 +129,7 @@ const TYPES: readonly ReminderType[] = [
   'browserVerify',
   'preparationResult',
   'automation',
+  'goal',
   'browserState',
 ];
 const CATEGORIES: readonly ReminderCategory[] = ['memory', 'skills', 'conversation'];

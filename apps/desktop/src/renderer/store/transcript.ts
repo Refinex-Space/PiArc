@@ -84,6 +84,7 @@ export interface TranscriptEntry {
   /** When the entry was written (ms since the epoch), when the session file says. */
   readonly at?: number;
   readonly work?: unknown;
+  readonly failure?: unknown;
   readonly receipt?: VerificationReceipt;
   readonly item: unknown;
 }
@@ -125,6 +126,7 @@ export type TranscriptRow =
       readonly errorKind: TurnErrorKind;
       readonly message: string;
       readonly retryable: boolean;
+      readonly retries?: readonly RetryObservation[];
     }
   | { readonly kind: 'uncertain'; readonly id: string; readonly turnId: string }
   | {
@@ -135,6 +137,14 @@ export type TranscriptRow =
     }
   | { readonly kind: 'working'; readonly id: string };
 
+/** A bounded, content-free record of a backoff reported by the Agent Host. */
+export interface RetryObservation {
+  readonly attempt: number;
+  readonly max: number;
+  readonly at?: number;
+  readonly delayMs?: number;
+}
+
 /** The running turn as the working row shows it. */
 export interface TurnInfo {
   readonly predictionTurn?: string;
@@ -143,7 +153,8 @@ export interface TurnInfo {
   /** Core's time of `turn/started`. */
   readonly startedAt: number | undefined;
   /** The automatic retry in progress (`turn/retrying`), until the next response arrives. */
-  readonly retry: { readonly attempt: number; readonly max: number } | undefined;
+  readonly retry: RetryObservation | undefined;
+  readonly retries?: readonly RetryObservation[];
   /** The turn's usage so far (`turn/usage`). */
   readonly usage: TurnUsage | undefined;
   /** Tool items in progress, in the order they started. */
@@ -287,6 +298,8 @@ function numberOr(value: unknown): number | undefined {
 
 const ERROR_KINDS: readonly TurnErrorKind[] = [
   'auth',
+  'quota',
+  'goalStopped',
   'rateLimit',
   'provider',
   'network',
@@ -434,6 +447,7 @@ export class SessionTranscript {
   private readonly rows = new Map<string, TranscriptRow>();
   private approvalIds: string[] = [];
   /** The branch's plan and task list (T26). */
+  goalRevision = 0;
   readonly harness = new SessionHarness();
   readonly usage = new SessionContextUsage();
   /** Where other branches start (T28). */
@@ -668,8 +682,26 @@ export class SessionTranscript {
       }
     }
     this.order = [];
-    for (const { turnId, item, at, work, receipt } of items) {
+    for (const { turnId, item, at, work, receipt, failure } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        if (
+          isRecord(failure) &&
+          turnId &&
+          item.itemId === 'error:' + turnId &&
+          typeof failure.message === 'string' &&
+          typeof failure.retryable === 'boolean'
+        ) {
+          this.rows.set(item.itemId, {
+            kind: 'error',
+            id: item.itemId,
+            turnId,
+            errorKind: errorKindOf(failure.kind),
+            message: failure.message,
+            retryable: failure.retryable,
+          });
+          this.order.push(item.itemId);
+          continue;
+        }
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
@@ -701,8 +733,26 @@ export class SessionTranscript {
     this.loadedFrom = start;
     const batch = new Batch();
     const earlier: string[] = [];
-    for (const { turnId, item, at, work, receipt } of items) {
+    for (const { turnId, item, at, work, receipt, failure } of items) {
       if (isItem(item) && !this.rows.has(item.itemId)) {
+        if (
+          isRecord(failure) &&
+          turnId &&
+          item.itemId === 'error:' + turnId &&
+          typeof failure.message === 'string' &&
+          typeof failure.retryable === 'boolean'
+        ) {
+          this.rows.set(item.itemId, {
+            kind: 'error',
+            id: item.itemId,
+            turnId,
+            errorKind: errorKindOf(failure.kind),
+            message: failure.message,
+            retryable: failure.retryable,
+          });
+          earlier.push(item.itemId);
+          continue;
+        }
         const record = completedWork(work);
         if (record) this.workByAnswer.set(item.itemId, record);
         this.rows.set(item.itemId, {
@@ -974,8 +1024,19 @@ export class SessionTranscript {
       case 'turn/retrying': {
         const attempt = numberOr(params.attempt);
         const max = numberOr(params.maxAttempts);
-        if (attempt !== undefined && max !== undefined) {
-          this.turn = { ...this.turn, retry: { attempt, max } };
+        if (turnId === this.turn.turnId && attempt !== undefined && max !== undefined) {
+          const delay = numberOr(params.delayMs);
+          const retry = {
+            attempt,
+            max,
+            ...(ts === undefined ? {} : { at: ts }),
+            ...(delay === undefined || delay < 0 ? {} : { delayMs: delay }),
+          };
+          this.turn = {
+            ...this.turn,
+            retry,
+            retries: [...(this.turn.retries ?? []), retry].slice(-8),
+          };
           batch.state = true;
         }
         break;
@@ -1004,6 +1065,10 @@ export class SessionTranscript {
       case 'subagent/progress':
       case 'subagent/completed':
         this.onSubagent(params, batch);
+        break;
+      case 'session/goalChanged':
+        this.goalRevision++;
+        batch.state = true;
         break;
       case 'session/queueChanged':
         this.queueItems = Array.isArray(params.items) ? params.items.flatMap(queueItemOf) : [];
@@ -1041,6 +1106,7 @@ export class SessionTranscript {
   }
 
   private onTurnCompleted(turnId: string, params: Record<string, unknown>, batch: Batch): void {
+    const retries = this.turn.turnId === turnId ? this.turn.retries : undefined;
     if (
       this.turn.running &&
       (this.turn.turnId === turnId || turnId === '' || this.turn.turnId === undefined)
@@ -1074,7 +1140,11 @@ export class SessionTranscript {
           kind: 'error',
           id,
           turnId,
-          errorKind: errorKindOf(params.errorKind),
+          errorKind:
+            params.errorKind === 'rateLimit' && params.retryable === false
+              ? 'quota'
+              : errorKindOf(params.errorKind),
+          ...(retries?.length ? { retries } : {}),
           message: typeof params.errorMessage === 'string' ? params.errorMessage : '',
           retryable: params.retryable !== false,
         });

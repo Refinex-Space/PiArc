@@ -197,7 +197,7 @@ describe('SessionTranscript rows', () => {
         errorMessage: 'x',
       }),
     ]);
-    expect(transcript.turnInfo().retry).toEqual({ attempt: 2, max: 3 });
+    expect(transcript.turnInfo().retry).toEqual({ attempt: 2, max: 3, at: 1000, delayMs: 5 });
     transcript.apply([
       note('turn/usage', {
         turnId: 't1',

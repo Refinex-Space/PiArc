@@ -1,3 +1,5 @@
+import type { GoalRunParams } from '@piarc/protocol';
+import type { GoalAuditParams } from '@piarc/protocol';
 // The Agent Host program, independent of the real process: wires the AHP connection, the
 // handshake, the request handlers and the orderly shutdown. start.ts runs it on stdio.
 import { locateComputer } from './providers/computer-locate.js';
@@ -54,6 +56,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'workspacePreparation',
   'checkoutNodePreparation',
   'automations',
+  'goals',
   'projectToolchains',
   'mediaArtifacts',
   'hooks',
@@ -550,6 +553,71 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
     const sessionId = stringField(method, paramsObject(method, params), 'sessionId');
     return (await sessions(method)).harness(sessionId).contextUsage();
   });
+  connection.handle('session/goalEvidence', async (raw) => {
+    const method = 'session/goalEvidence',
+      p = paramsObject(method, raw);
+    if (
+      !Array.isArray(p.commands) ||
+      p.commands.length > 32 ||
+      !p.commands.every((s: unknown) => typeof s === 'string' && s.length <= 1024) ||
+      !Array.isArray(p.references) ||
+      p.references.length > 512 ||
+      !p.references.every((s: unknown) => typeof s === 'string' && s.length <= 128)
+    )
+      throw new AhpError('invalidParams', 'Invalid evidence selection');
+    return (await sessions(method)).goalEvidence(
+      stringField(method, p, 'sessionId'),
+      p.commands as string[],
+      p.references as string[],
+    );
+  });
+  connection.handle('session/goalDraft', async (raw) => {
+    const method = 'session/goalDraft',
+      p = paramsObject(method, raw);
+    return {
+      accepted: (await sessions(method)).goalDraft(
+        stringField(method, p, 'sessionId'),
+        stringField(method, p, 'commandId'),
+        stringField(method, p, 'objective'),
+      ),
+    };
+  });
+  connection.handle('session/goalAudit', async (raw) => {
+    const method = 'session/goalAudit',
+      p = paramsObject(method, raw);
+    if (
+      !isObject(p.run) ||
+      !isObject(p.run.ticket) ||
+      !isObject(p.run.contract) ||
+      !Array.isArray(p.observations) ||
+      p.observations.length > 16 ||
+      typeof p.digest !== 'string'
+    )
+      throw new AhpError('invalidParams', 'Invalid goal audit');
+    return (await sessions(method)).goalAudit(p as unknown as GoalAuditParams);
+  });
+  connection.handle('session/goalRun', async (raw) => {
+    const method = 'session/goalRun',
+      p = paramsObject(method, raw);
+    if (
+      !isObject(p.ticket) ||
+      !isObject(p.contract) ||
+      !Array.isArray(p.contract.criteria) ||
+      !Array.isArray(p.findings) ||
+      typeof p.contract.objective !== 'string' ||
+      typeof p.deadline !== 'number' ||
+      !Number.isFinite(p.deadline) ||
+      typeof p.remainingTokens !== 'number' ||
+      typeof p.feedback !== 'string'
+    )
+      throw new AhpError('invalidParams', 'Invalid goal contract');
+    for (const key of ['sessionId', 'goalId', 'turnId']) stringField(method, p.ticket, key);
+    if (typeof p.ticket.revision !== 'number')
+      throw new AhpError('invalidParams', 'Invalid revision');
+    return {
+      accepted: (await sessions(method)).goal(p as unknown as GoalRunParams),
+    };
+  });
   connection.handle('session/automationAbort', async (params) => {
     const f = paramsObject('session/automationAbort', params);
     return (await sessions('session/automationAbort')).abortAutomatic(
@@ -903,6 +971,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
         workspacePreparation: welcome.enabled.includes('workspacePreparation'),
         checkoutNodePreparation: welcome.enabled.includes('checkoutNodePreparation'),
         automations: welcome.enabled.includes('automations'),
+        goals: welcome.enabled.includes('goals'),
         projectToolchains: welcome.enabled.includes('projectToolchains'),
         mediaArtifacts: welcome.enabled.includes('mediaArtifacts'),
         ...(welcome.enabled.includes('hooks') ? { hooksBridge: connection.bridge } : {}),

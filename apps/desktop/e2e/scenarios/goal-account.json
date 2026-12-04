@@ -1,0 +1,12 @@
+{
+  "id": "goal-account",
+  "steps": [
+    { "text": "Ready." },
+    {
+      "error": {
+        "kind": "rate_limit",
+        "message": "insufficient_quota: subscription_sharing_usage_limit_exceeded"
+      }
+    }
+  ]
+}

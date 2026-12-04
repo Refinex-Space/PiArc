@@ -10,7 +10,7 @@
 |---|---|---|---|---|
 | M1 | 65 | 65 | 0 | 0 |
 | M2 | 46 | 46 | 0 | 0 |
-| M3 | 50 | 50 | 0 | 0 |
+| M3 | 51 | 51 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
 | M5 | 31 | 31 | 0 | 0 |
 
@@ -156,6 +156,7 @@
 | CAP-BG-TIMEOUT-001 | 前台命令超时后转为后台任务，同一进程继续运行，工具结果说明已转后台 | FR-TL-04、ARCH-6.11 | T32 | `bg-timeout-to-background` | 已实现 |
 | CAP-CMD-001 | 自定义斜杠命令（`.claude/commands`、Pi prompt templates） | FR-EX-02、ARCH-6.7 | T37 | `command-expand` | 已实现 |
 | CAP-CMD-EXPAND-001 | `/名称 参数` 由 Core 在 UserPromptSubmit 之前展开（`$ARGUMENTS`、位置参数与命名参数），转录显示用户输入的原文，可由用户调用的 skill 同样展开 | FR-EX-02、ARCH-6.7 | T37 | `command-expand` | 已实现 |
+| CAP-GOAL-001 | 会话目标草稿由 Core 持久保存，对话工具只能提出意图，待用户确认 | FR-TL-09、ARCH-6.11 | Goals | `goal-conversation-draft`<br>`goal-openai-draft` | 已实现 |
 | CAP-HOOK-HANDLER-001 | http 与 prompt 类型的 hook handler（prompt 经辅助模型单轮判定） | FR-HN-05、ARCH-6.3.2 | T38 | `hooks-m3-prompt` | 已实现 |
 | CAP-HOOK-SUBAGENT-001 | SubagentStart、SubagentStop 与 PostToolBatch hooks；子 agent 内的 hooks 输入带 agent_id、agent_type | FR-HN-05、ARCH-6.3.2 | T38 | `hooks-m3-post-tool-batch`<br>`hooks-m3-subagent` | 已实现 |
 | CAP-MCP-CHANGES-001 | server instructions 进入 system prompt 第 6 段；工具集因 `list_changed` 或连接变化而改变时以追加消息送达，system prompt 不变 | FR-EX-03、ARCH-6.6.1、ARCH-6.8 | T36 | `mcp-tools-changed` | 已实现 |

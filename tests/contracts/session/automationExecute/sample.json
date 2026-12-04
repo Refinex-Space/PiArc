@@ -13,7 +13,9 @@
       "workspace": "project",
       "target": {
         "kind": "standalone",
-        "worktree": false
+        "worktree": false,
+        "model": null,
+        "effort": null
       },
       "schedule": {
         "start": "2026-12-04T09:00",
@@ -24,7 +26,10 @@
         }
       },
       "end": {
-        "maxRuns": 2
+        "maxRuns": 2,
+        "durationMinutes": null,
+        "throughDate": null,
+        "condition": null
       },
       "permission": "readOnly",
       "notify": "findings",
@@ -33,8 +38,16 @@
       "budget": {
         "requests": 2,
         "toolCalls": 3,
-        "timeoutMinutes": 2
-      }
+        "timeoutMinutes": 2,
+        "maxCostCents": null,
+        "dailyRequests": null,
+        "monthlyRequests": null
+      },
+      "resources": {
+        "skills": [],
+        "mcp": []
+      },
+      "retryLimit": null
     }
   }
 }

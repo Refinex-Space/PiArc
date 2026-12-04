@@ -30,6 +30,13 @@ describe('i18n', () => {
     expect(chinese.t('command.session.new')).toBe('新建会话');
   });
 
+  it('formats a single priced goal request without an empty unknown-price counter', () => {
+    const english = new Translator('en');
+    expect(english.t('goal.spend', { count: 1, cost: '$0.10', unknown: 0 })).toBe(
+      '1 request · Estimated $0.10',
+    );
+  });
+
   it('returns the same text as ICU for every catalog entry with a literal result', () => {
     const literalType = new IntlMessageFormat('Literal text', 'en').getAst()[0]?.type;
     expect(literalType).toBeDefined();
@@ -247,6 +254,15 @@ describe('i18n', () => {
             requested: 1,
             rate: '50%',
             page: 1,
+            provider: 'test-provider',
+            revision: 1,
+            turns: 2,
+            credits: 1,
+            accounts: 1,
+            connection: 'Primary',
+            amount: 1,
+            quota: 2,
+            unknown: 0,
             cancelled: 0,
           }),
         ).not.toThrow();

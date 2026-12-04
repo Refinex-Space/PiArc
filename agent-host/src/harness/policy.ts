@@ -1,3 +1,4 @@
+import { goalScope } from '../runtime/goal.js';
 // Pi 1.5.2 calls tool_call after validating arguments and before any tool executes.
 // A blocked call's reason is the error tool result in Pi's next model request.
 import {
@@ -438,6 +439,21 @@ export function policyGate(
       return undefined;
     });
     pi.on('tool_call', async (event, ctx) => {
+      const goal = goalScope(sessionId);
+      if (goal) {
+        const allowed = await bridge.request('goal/request', {
+          caller: sessionId,
+          ticket: goal.params.ticket,
+          requestId: event.toolCallId,
+          reserved: 0,
+          tool: canonical(event.toolName),
+        });
+        if (allowed !== true)
+          return {
+            block: true,
+            reason: 'The current goal cannot authorize another tool operation.',
+          };
+      }
       const level = effort?.();
       const decided = await preflight(
         bridge,

@@ -1,3 +1,5 @@
+import { typedBuiltin } from '../composer/builtins.js';
+import { requestCommand } from './command-requests.js';
 // Before the first turn the environment card owns the workspace. The first prompt shares the
 // conversation's editor, with trust and any explicitly selected session options applied first.
 import { useSessionEnvironment } from './SessionEnvironment.js';
@@ -173,7 +175,18 @@ function HomeForm({
     try {
       if (!(await ui.ensureTrust(workspace, 'decide'))) return false;
       const message = draftOf(submission);
+      const goal =
+        message.mentions.length === 0 && message.pending.length === 0 && message.stored.length === 0
+          ? typedBuiltin(message.text)
+          : undefined;
       const id = await startSession({
+        ...(goal?.action === 'goal'
+          ? {
+              openGoal: (id: string) => {
+                requestCommand(id, 'goal ' + goal.args);
+              },
+            }
+          : {}),
         api: window.piarc,
         store,
         workspace,
@@ -251,7 +264,7 @@ function HomeForm({
         if (seq === commandsRequest.current)
           setCommands(
             parseCommandsList(json).commands.filter(
-              (cmd) => cmd.kind !== 'builtIn' || ['model', 'help'].includes(cmd.name),
+              (cmd) => cmd.kind !== 'builtIn' || ['model', 'help', 'goal'].includes(cmd.name),
             ),
           );
       })
@@ -319,6 +332,7 @@ function HomeForm({
           savedDraft={
             workspace && draft === undefined ? store.editorDraft('workspace', workspace) : undefined
           }
+          onGoal={() => void start({ text: '/goal', spans: [], attachments: [], mentions: [] })}
           firstTurn
           dictation={
             workspace === undefined ? undefined : { composer: `workspace:${workspace}`, workspace }
@@ -339,6 +353,10 @@ function HomeForm({
             mentionOpened: () => undefined,
             mentionChosen: () => undefined,
             runCommand: (cmd) => {
+              if (cmd.name === 'goal') {
+                void start({ text: '/goal', spans: [], attachments: [], mentions: [] });
+                return;
+              }
               if (cmd.name === 'help') ui.openShortcuts();
               else if (cmd.name === 'model') modelButton.current?.click();
             },

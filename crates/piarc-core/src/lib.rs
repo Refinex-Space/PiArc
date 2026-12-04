@@ -88,6 +88,7 @@ mod environment_identity;
 mod error;
 pub mod events;
 pub(crate) mod git;
+pub(crate) mod goals;
 pub(crate) mod hooks;
 pub mod host_probe;
 pub mod identity;

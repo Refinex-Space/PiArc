@@ -1,0 +1,50 @@
+{
+  "id": "goal-machine-ui",
+  "steps": [
+    {
+      "tool_calls": [
+        {
+          "id": "prepare-project-node",
+          "name": "PrepareWorkspace",
+          "input": {
+            "action": "installNode",
+            "purpose": "Use the checkout verification runtime"
+          }
+        }
+      ]
+    },
+    {
+      "text": "The workspace is ready."
+    },
+    {
+      "text": "All checks passed.",
+      "usage": {
+        "input_tokens": 90,
+        "output_tokens": 8
+      }
+    },
+    {
+      "tool_calls": [
+        {
+          "id": "real-refresh-run",
+          "name": "Bash",
+          "input": {
+            "command": "node --test --test-reporter=tap refresh.test.cjs",
+            "verification_inputs": ["refresh.test.cjs"]
+          }
+        }
+      ],
+      "usage": {
+        "input_tokens": 100,
+        "output_tokens": 14
+      }
+    },
+    {
+      "text": "The runner finished.",
+      "usage": {
+        "input_tokens": 140,
+        "output_tokens": 12
+      }
+    }
+  ]
+}

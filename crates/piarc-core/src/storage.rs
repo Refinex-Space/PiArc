@@ -39,7 +39,8 @@ impl Storage {
     ///
     /// The store's errors (a failed migration leaves the previous schema).
     pub fn open(dirs: DataDirs) -> Result<Self> {
-        let store = Store::open(&dirs.database(), now_ms())?;
+        let mut store = Store::open(&dirs.database(), now_ms())?;
+        store.interrupt_goals(now_ms())?;
         store.interrupt_verification()?;
         store.interrupt_effect_inputs()?;
         Ok(Self {

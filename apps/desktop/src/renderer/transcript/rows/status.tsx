@@ -2,11 +2,12 @@
 // compaction notice, the error card (Core's kind of failure, a retry when Core says it may help),
 // the "outcome unknown" card after an Agent Host restart, and the working row (current tool,
 // elapsed time, tokens, retry n / max, compaction).
+import { useId } from 'react';
 import type { Item, TurnErrorKind } from '@piarc/protocol';
 
-import { useT } from '../../app/app-context.js';
+import { useApp, useT } from '../../app/app-context.js';
 import type { MessageId } from '../../../shared/i18n/index.js';
-import type { TranscriptRow, TurnInfo } from '../../store/transcript.js';
+import type { RetryObservation, TranscriptRow, TurnInfo } from '../../store/transcript.js';
 import { useExpanded, useShownRowIds, useTranscriptView, useTurn } from '../services.js';
 import { isApprovalRow } from '../../store/transcript.js';
 import { ActivityMark, type Activity } from './ActivityMark.js';
@@ -100,6 +101,8 @@ export function CompactionRow({
 }
 
 export const ERROR_TITLE: Record<TurnErrorKind, MessageId> = {
+  goalStopped: 'transcript.error.goalStopped',
+  quota: 'transcript.error.quota',
   auth: 'transcript.error.auth',
   rateLimit: 'transcript.error.rateLimit',
   provider: 'transcript.error.provider',
@@ -110,6 +113,8 @@ export const ERROR_TITLE: Record<TurnErrorKind, MessageId> = {
 };
 
 const ERROR_HINT: Record<TurnErrorKind, MessageId> = {
+  goalStopped: 'transcript.error.goalStopped.hint',
+  quota: 'transcript.error.quota.hint',
   auth: 'transcript.error.auth.hint',
   rateLimit: 'transcript.error.rateLimit.hint',
   provider: 'transcript.error.provider.hint',
@@ -119,10 +124,25 @@ const ERROR_HINT: Record<TurnErrorKind, MessageId> = {
   internal: 'transcript.error.internal.hint',
 };
 
+function RetryLog({ events }: { readonly events: readonly RetryObservation[] }) {
+  const { t, format } = useApp();
+  return (
+    <ol className="provider-retry-log">
+      {events.map((event, index) => (
+        <li key={index}>
+          <span>{t('transcript.working.retry', { attempt: event.attempt, max: event.max })}</span>
+          {event.at === undefined ? null : <time>{format.dateTime(event.at)}</time>}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 export function ErrorCard({ row }: { readonly row: Extract<TranscriptRow, { kind: 'error' }> }) {
   const t = useT();
   const { actions } = useTranscriptView();
   const [details, setDetails] = useExpanded(row.id, false);
+  const detailId = useId();
   return (
     <div
       className="row row-error"
@@ -132,40 +152,34 @@ export function ErrorCard({ row }: { readonly row: Extract<TranscriptRow, { kind
       data-retryable={row.retryable}
       role="alert"
     >
-      <div className="row-error-box">
-        <div className="row-error-head">
-          <WarningGlyph />
-          <span className="row-error-title" data-testid="error-title">
-            {t(ERROR_TITLE[row.errorKind])}
+      <div className="provider-state">
+        <div className="provider-state-head">
+          <span className="provider-state-icon">
+            <WarningGlyph />
           </span>
-        </div>
-        <div className="row-error-body">
-          <div className="row-error-hint">{t(ERROR_HINT[row.errorKind])}</div>
-          {details ? (
-            <pre className="row-error-details" data-testid="error-details">
-              {row.message}
-            </pre>
-          ) : null}
-          <div className="row-error-actions">
-            {row.message === '' ? null : (
+          <div className="provider-state-copy">
+            <strong data-testid="error-title">{t(ERROR_TITLE[row.errorKind])}</strong>
+            <p>{t(ERROR_HINT[row.errorKind])}</p>
+          </div>
+          <div className="provider-state-controls">
+            {row.errorKind === 'quota' || row.errorKind === 'auth' ? (
               <button
+                className="provider-state-action"
+                data-testid="provider-settings"
                 type="button"
-                className="row-error-more"
-                aria-expanded={details}
                 onClick={() => {
-                  setDetails(!details);
+                  void window.piarc.openSettings('providers').catch((error: unknown) => {
+                    console.error('[provider settings]', error);
+                  });
                 }}
               >
-                {t('transcript.error.details')}
-                <span className="step-caret" aria-hidden="true">
-                  <StepCaret />
-                </span>
+                {t('transcript.error.settings')}
               </button>
-            )}
+            ) : null}
             {row.retryable ? (
               <button
                 type="button"
-                className="button button-primary"
+                className="provider-state-action"
                 data-testid="error-retry"
                 onClick={() => {
                   actions.retry(row.turnId);
@@ -174,8 +188,28 @@ export function ErrorCard({ row }: { readonly row: Extract<TranscriptRow, { kind
                 {t('transcript.error.retry')}
               </button>
             ) : null}
+            {row.message || row.retries?.length ? (
+              <button
+                className="provider-state-toggle"
+                type="button"
+                aria-label={t('transcript.error.details')}
+                aria-expanded={details}
+                aria-controls={details ? detailId : undefined}
+                onClick={() => {
+                  setDetails(!details);
+                }}
+              >
+                <StepCaret />
+              </button>
+            ) : null}
           </div>
         </div>
+        {details ? (
+          <div id={detailId} className="provider-state-details">
+            {row.retries ? <RetryLog events={row.retries} /> : null}
+            {row.message ? <pre data-testid="error-details">{row.message}</pre> : null}
+          </div>
+        ) : null}
       </div>
     </div>
   );
@@ -286,17 +320,41 @@ export function WorkingRow() {
                 {t('transcript.working.tokens', { count: tokens })}
               </span>
             ) : null,
-            turn.retry === undefined ? null : (
-              <span key="retry" className="working-retry" data-testid="working-retry">
+          ]}
+        </Segments>
+      </span>
+      {turn.retry ? (
+        <div className="provider-reconnecting">
+          <details>
+            <summary>
+              <span>{t('transcript.connection.retrying')}</span>
+              <span data-testid="working-retry">
                 {t('transcript.working.retry', {
                   attempt: turn.retry.attempt,
                   max: turn.retry.max,
                 })}
               </span>
-            ),
-          ]}
-        </Segments>
-      </span>
+            </summary>
+            <RetryLog events={turn.retries ?? [turn.retry]} />
+          </details>
+          {turn.retry.at !== undefined &&
+          turn.retry.delayMs !== undefined &&
+          now < turn.retry.at + turn.retry.delayMs ? (
+            <div className="provider-retry-delay">
+              <progress
+                aria-hidden="true"
+                value={Math.max(0, turn.retry.at + turn.retry.delayMs - now)}
+                max={turn.retry.delayMs}
+              />
+              <small>
+                {t('transcript.connection.next', {
+                  seconds: Math.ceil((turn.retry.at + turn.retry.delayMs - now) / 1000),
+                })}
+              </small>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

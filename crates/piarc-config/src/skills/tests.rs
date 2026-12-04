@@ -335,6 +335,7 @@ fn merged_command_list_and_conflicts() {
         names,
         [
             ("btw", CommandKind::BuiltIn, ResourceSource::BuiltIn),
+            ("goal", CommandKind::BuiltIn, ResourceSource::BuiltIn),
             ("compact", CommandKind::BuiltIn, ResourceSource::BuiltIn),
             ("subtask", CommandKind::BuiltIn, ResourceSource::BuiltIn),
             ("clear", CommandKind::BuiltIn, ResourceSource::BuiltIn),

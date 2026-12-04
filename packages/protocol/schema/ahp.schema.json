@@ -836,6 +836,48 @@
         }
       ]
     },
+    "AuditObservation": {
+      "additionalProperties": false,
+      "description": "A bounded description of a current Core receipt. No raw tool output or local paths.",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "platform": {
+          "type": "string"
+        },
+        "result": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "platform", "target", "result"],
+      "type": "object"
+    },
+    "AuditVerdict": {
+      "additionalProperties": false,
+      "properties": {
+        "criterionId": {
+          "type": "string"
+        },
+        "evidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "satisfied": {
+          "type": "boolean"
+        }
+      },
+      "required": ["criterionId", "satisfied", "reason", "evidenceIds"],
+      "type": "object"
+    },
     "AutoCompactState": {
       "description": "Whether the session compacts automatically.",
       "oneOf": [
@@ -11013,6 +11055,535 @@
       ],
       "type": "string"
     },
+    "GoalAdmission": {
+      "properties": {
+        "accepted": {
+          "type": "boolean"
+        }
+      },
+      "required": ["accepted"],
+      "type": "object"
+    },
+    "GoalAudit": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "results": {
+          "items": {
+            "$ref": "#/$defs/AuditVerdict"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["digest", "model", "results"],
+      "type": "object"
+    },
+    "GoalAuditParams": {
+      "additionalProperties": false,
+      "properties": {
+        "digest": {
+          "type": "string"
+        },
+        "observations": {
+          "items": {
+            "$ref": "#/$defs/AuditObservation"
+          },
+          "type": "array"
+        },
+        "run": {
+          "$ref": "#/$defs/GoalRunParams"
+        }
+      },
+      "required": ["run", "digest", "observations"],
+      "type": "object"
+    },
+    "GoalBudget": {
+      "additionalProperties": false,
+      "properties": {
+        "maxCostMicros": {
+          "default": null,
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "mediaCredits": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "minutes": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "strictTokens": {
+          "default": false,
+          "type": "boolean"
+        },
+        "tokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["turns", "tokens", "minutes"],
+      "type": "object"
+    },
+    "GoalContract": {
+      "additionalProperties": false,
+      "properties": {
+        "budget": {
+          "$ref": "#/$defs/GoalBudget"
+        },
+        "constraints": {
+          "type": "string"
+        },
+        "criteria": {
+          "items": {
+            "$ref": "#/$defs/GoalCriterion"
+          },
+          "type": "array"
+        },
+        "objective": {
+          "type": "string"
+        }
+      },
+      "required": ["objective", "constraints", "criteria", "budget"],
+      "type": "object"
+    },
+    "GoalCriterion": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "method": {
+          "$ref": "#/$defs/GoalMethod"
+        },
+        "platform": {
+          "default": "",
+          "type": "string"
+        },
+        "target": {
+          "default": "",
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": ["id", "text", "method"],
+      "type": "object"
+    },
+    "GoalDraftInput": {
+      "additionalProperties": false,
+      "description": "A real user's first goal draft can precede the first model turn. Record its input so Pi\nmaterializes the session and Core's ordinary session index can recover it.",
+      "properties": {
+        "commandId": {
+          "type": "string"
+        },
+        "objective": {
+          "type": "string"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "commandId", "objective"],
+      "type": "object"
+    },
+    "GoalEvidenceParams": {
+      "additionalProperties": false,
+      "description": "Select recent observations and retained proof on the current branch, regardless of chat length.",
+      "properties": {
+        "commands": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "references": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "sessionId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "commands", "references"],
+      "type": "object"
+    },
+    "GoalFinding": {
+      "properties": {
+        "acquiredRevision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "applicableRevision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "at": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "criterionId": {
+          "type": "string"
+        },
+        "evidenceIds": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "source": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "criterionId",
+        "source",
+        "acquiredRevision",
+        "applicableRevision",
+        "evidenceIds",
+        "summary",
+        "at"
+      ],
+      "type": "object"
+    },
+    "GoalMethod": {
+      "enum": ["nodeTest", "semantic", "human"],
+      "type": "string"
+    },
+    "GoalPhase": {
+      "enum": ["preparing", "executing", "evaluating", "continuing", "settling"],
+      "type": "string"
+    },
+    "GoalProposal": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "type": "string"
+        },
+        "contract": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalContract"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["id", "revision", "action"],
+      "type": "object"
+    },
+    "GoalRequestParams": {
+      "additionalProperties": false,
+      "properties": {
+        "caller": {
+          "default": null,
+          "type": ["string", "null"]
+        },
+        "metered": {
+          "default": false,
+          "type": "boolean"
+        },
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "requestId": {
+          "type": "string"
+        },
+        "reserved": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ticket": {
+          "$ref": "#/$defs/GoalTicket"
+        },
+        "tokenBound": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tool": {
+          "default": null,
+          "type": ["string", "null"]
+        },
+        "usage": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalTokens"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "used": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["ticket", "requestId", "reserved"],
+      "type": "object"
+    },
+    "GoalRequestRequest": {
+      "description": "Request for `goal/request`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "goal/request",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalRequestParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "GoalRequestResponse": {
+      "description": "Successful response to `goal/request`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "type": "boolean"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "GoalRunParams": {
+      "additionalProperties": false,
+      "properties": {
+        "contract": {
+          "$ref": "#/$defs/GoalContract"
+        },
+        "deadline": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "feedback": {
+          "type": "string"
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/GoalFinding"
+          },
+          "type": "array"
+        },
+        "remainingTokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "ticket": {
+          "$ref": "#/$defs/GoalTicket"
+        }
+      },
+      "required": ["ticket", "contract", "findings", "remainingTokens", "deadline", "feedback"],
+      "type": "object"
+    },
+    "GoalStatus": {
+      "enum": [
+        "draft",
+        "active",
+        "paused",
+        "blocked",
+        "awaitingApproval",
+        "awaitingUserInput",
+        "awaitingReview",
+        "budgetLimited",
+        "completed",
+        "cancelled",
+        "interrupted",
+        "archived"
+      ],
+      "type": "string"
+    },
+    "GoalTicket": {
+      "additionalProperties": false,
+      "properties": {
+        "goalId": {
+          "type": "string"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "turnId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "goalId", "revision", "turnId"],
+      "type": "object"
+    },
+    "GoalTokens": {
+      "additionalProperties": false,
+      "properties": {
+        "cacheRead": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cacheWrite": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cacheWrite1h": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "input": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "output": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["input", "output", "cacheRead", "cacheWrite"],
+      "type": "object"
+    },
+    "GoalToolParams": {
+      "additionalProperties": false,
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "tool": {
+          "type": "string"
+        },
+        "toolCallId": {
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "tool", "input"],
+      "type": "object"
+    },
+    "GoalToolRequest": {
+      "description": "Request for `goal/tool`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "goal/tool",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalToolParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "GoalToolResponse": {
+      "description": "Successful response to `goal/tool`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalToolResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "GoalToolResult": {
+      "properties": {
+        "goal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SessionGoal"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "proposal": true,
+        "requiresConfirmation": {
+          "default": false,
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
     "GrepLine": {
       "description": "One line of grep output: a match or a context line.",
       "properties": {
@@ -11236,6 +11807,22 @@
       "required": ["sessionId", "seq", "ts", "itemId", "todos"],
       "type": "object"
     },
+    "HistoricalFailure": {
+      "description": "Public failure details from the provider-redacted session entry.",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/TurnErrorKind"
+        },
+        "message": {
+          "type": "string"
+        },
+        "retryable": {
+          "type": "boolean"
+        }
+      },
+      "required": ["kind", "retryable", "message"],
+      "type": "object"
+    },
     "HistoryItem": {
       "description": "One item of the history.",
       "properties": {
@@ -11248,6 +11835,17 @@
         "entryId": {
           "description": "The Pi entry the item comes from (for a tool call: the assistant message's entry).",
           "type": "string"
+        },
+        "failure": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HistoricalFailure"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A failed provider response, restored with its original turn."
         },
         "item": {
           "$ref": "#/$defs/Item",
@@ -18672,6 +19270,11 @@
           "type": "string"
         },
         {
+          "const": "goal",
+          "description": "An accepted persistent goal at the current revision.",
+          "type": "string"
+        },
+        {
           "const": "browserState",
           "description": "The session's browser changed between the agent's calls (design addendum B2.7.3): the\nuser took a Space over or handed it back, or pages moved on. Environment state, not\ninstructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].",
           "type": "string"
@@ -20612,6 +21215,344 @@
         },
         "result": {
           "$ref": "#/$defs/GitAssistAnswer"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoal": {
+      "properties": {
+        "activeMs": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "checkout": {
+          "type": "string"
+        },
+        "contract": {
+          "$ref": "#/$defs/GoalContract"
+        },
+        "createdAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "emptyTurns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "estimatedCostMicros": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "evaluations": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "executingSince": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "findings": {
+          "items": {
+            "$ref": "#/$defs/GoalFinding"
+          },
+          "type": "array"
+        },
+        "id": {
+          "type": "string"
+        },
+        "lastAudit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalAudit"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "mediaReservedCredits": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "originalObjective": {
+          "type": "string"
+        },
+        "phase": {
+          "$ref": "#/$defs/GoalPhase"
+        },
+        "progressDigest": {
+          "default": "",
+          "type": "string"
+        },
+        "proposal": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoalProposal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "reason": {
+          "type": "string"
+        },
+        "reportedDetail": {
+          "default": "",
+          "type": "string"
+        },
+        "requests": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reservedCostMicros": {
+          "default": 0,
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reservedTokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "revision": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "startedAt": {
+          "format": "int64",
+          "type": ["integer", "null"]
+        },
+        "status": {
+          "$ref": "#/$defs/GoalStatus"
+        },
+        "tokens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "toolCalls": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "turnId": {
+          "type": ["string", "null"]
+        },
+        "turns": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unconfirmedTokens": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unpricedRequests": {
+          "default": 0,
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "updatedAt": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "version": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "workspace": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "sessionId",
+        "workspace",
+        "checkout",
+        "originalObjective",
+        "contract",
+        "revision",
+        "version",
+        "status",
+        "phase",
+        "reason",
+        "findings",
+        "createdAt",
+        "updatedAt",
+        "turns",
+        "requests",
+        "tokens",
+        "reservedTokens",
+        "emptyTurns",
+        "activeMs"
+      ],
+      "type": "object"
+    },
+    "SessionGoalAuditRequest": {
+      "description": "Request for `session/goalAudit`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalAudit",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalAuditParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalAuditResponse": {
+      "description": "Successful response to `session/goalAudit`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAudit"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalDraftRequest": {
+      "description": "Request for `session/goalDraft`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalDraft",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalDraftInput"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalDraftResponse": {
+      "description": "Successful response to `session/goalDraft`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAdmission"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalEvidenceRequest": {
+      "description": "Request for `session/goalEvidence`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalEvidence",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalEvidenceParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalEvidenceResponse": {
+      "description": "Successful response to `session/goalEvidence`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/HistoryWindow"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SessionGoalRunRequest": {
+      "description": "Request for `session/goalRun`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "session/goalRun",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/GoalRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SessionGoalRunResponse": {
+      "description": "Successful response to `session/goalRun`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/GoalAdmission"
         }
       },
       "required": ["jsonrpc", "id", "result"],
@@ -24683,8 +25624,18 @@
           "type": "string"
         },
         {
+          "const": "quota",
+          "description": "The account or this provider connection has exhausted its allowance.",
+          "type": "string"
+        },
+        {
+          "const": "goalStopped",
+          "description": "A persistent goal lost its execution or budget permit.",
+          "type": "string"
+        },
+        {
           "const": "rateLimit",
-          "description": "The provider's rate limit, still hit after the automatic retries; or a usage quota.",
+          "description": "The provider temporarily limited request throughput.",
           "type": "string"
         },
         {
@@ -26678,6 +27629,42 @@
     },
     {
       "$ref": "#/$defs/SessionGetContextUsageResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalEvidenceRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalEvidenceResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalDraftRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalDraftResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalAuditRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalAuditResponse"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalRunRequest"
+    },
+    {
+      "$ref": "#/$defs/SessionGoalRunResponse"
+    },
+    {
+      "$ref": "#/$defs/GoalRequestRequest"
+    },
+    {
+      "$ref": "#/$defs/GoalRequestResponse"
+    },
+    {
+      "$ref": "#/$defs/GoalToolRequest"
+    },
+    {
+      "$ref": "#/$defs/GoalToolResponse"
     },
     {
       "$ref": "#/$defs/AutomationPermitRequest"

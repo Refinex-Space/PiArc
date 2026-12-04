@@ -31,6 +31,16 @@ export type A11yState =
 
 export const A11Y_STATES = [
   {
+    id: 'state:goal-tray',
+    area: 'state',
+    note: 'Persistent goal contract, controls and event disclosure',
+  },
+  {
+    id: 'state:provider-quota',
+    area: 'state',
+    note: 'Exhausted provider quota and recovery action in the transcript',
+  },
+  {
     id: 'dialog:schedule-calendar',
     area: 'dialog',
     source: 'automations/ScheduleDatePicker.tsx',

@@ -255,6 +255,8 @@ export declare class CoreRuntime {
    * denyRead? }`; answers the new view of `workspace`.
    */
   setSandboxSettings(workspace: string | null, changeJson: string): Promise<string>;
+  /** A desktop goal query or user-authorized change on an open session. */
+  goalRequest(session: string, request: string): Promise<string>;
   /** A bounded local automation command. Results are JSON from Core. */
   automationRequest(request: string): Promise<string>;
   /**

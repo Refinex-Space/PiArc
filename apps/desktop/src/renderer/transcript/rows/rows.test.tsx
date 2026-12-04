@@ -736,6 +736,24 @@ describe('P0 row types', () => {
     );
   });
 
+  it('distinguishes exhausted provider credit from a temporary rate limit in the transcript', async () => {
+    const transcript = new SessionTranscript();
+    transcript.apply([
+      note('turn/completed', {
+        turnId: 'quota',
+        status: 'failed',
+        errorKind: 'quota',
+        retryable: false,
+        errorMessage: 'insufficient_quota',
+      }),
+    ]);
+    const root = await render(transcript, ['error:quota']);
+    expect(byTestId(root, 'error-title').textContent).toBe('Provider quota exhausted');
+    expect(root.querySelector('[data-testid="error-retry"]')).toBeNull();
+    expect(byTestId(root, 'provider-settings').textContent).toBe('Provider settings');
+    expect(root.textContent).not.toContain('insufficient_quota');
+  });
+
   it('working row: current tool, elapsed time, tokens, retry n / max, compaction', async () => {
     vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
     try {

@@ -100,7 +100,7 @@ export function repairInterruptedTurn(
     const body = recovery
       ? [
           reason ??
-            'The tool reply was lost. Use the recorded outcome or inspect its owner before acting.',
+            'Interrupted before the tool reply was recorded. Check the operation’s owner and its recorded outcome before retrying.',
           recoveryText(recovery),
         ].join('\n')
       : (reason ?? INTERRUPTED_TOOL_RESULT);

@@ -18,10 +18,16 @@ export interface TurnError {
 
 const AUTH =
   /(?<![a-z0-9])(?:401|403)(?![a-z0-9])|unauthori[sz]ed|authentication|invalid[ _-]?(?:x-)?api[ _-]?key|no api key|api key (?:is )?(?:missing|not (?:found|set))|credential|forbidden|permission[ _]denied/iu;
-const QUOTA = /insufficient_quota|quota exceeded|out of budget|billing|usage limit/iu;
+const QUOTA =
+  /insufficient[_ -](?:quota|balance|credits?)|quota[_ ]exceeded|exceeded (?:your |the )?(?:current |monthly )?quota|out of budget|billing[_ -](?:hard limit|error|disabled)|usage[_ ]limit|credit balance is too low|payment required|(?<![a-z0-9])402(?![a-z0-9])|额度(?:已)?(?:用尽|耗尽)|余额不足/iu;
+// A throughput quota has a short refill window even when the HTTP body says "quota exceeded".
+const THROUGHPUT_QUOTA = /(?:requests?|tokens?) (?:per|a) (?:second|minute)\b/iu;
+function isQuotaError(message: string): boolean {
+  return QUOTA.test(message) && !THROUGHPUT_QUOTA.test(message);
+}
 const RATE_LIMIT = /(?<![a-z0-9])429(?![a-z0-9])|rate.?limit|too many requests/iu;
 const NETWORK =
-  /fetch failed|network|econn(?:refused|reset|aborted)|enotfound|eai_again|getaddrinfo|socket hang up|timed? ?out|connection (?:refused|reset|lost|error|closed)|other side closed|upstream connect/iu;
+  /fetch failed|network|econn(?:refused|reset|aborted)|enotfound|eai_again|getaddrinfo|socket (?:hang up|closed)|timed? ?out|connection (?:refused|reset|lost|error|closed)|other side closed|upstream connect/iu;
 const PROVIDER =
   /overloaded|(?<![a-z0-9])(?:500|502|503|504|520|524|529)(?![a-z0-9])|server.?error|internal.?error|unavailable|capacity|server_busy/iu;
 const INVALID_REQUEST =
@@ -32,16 +38,21 @@ export function classifyTurnError(
   message: AssistantMessage | undefined,
   errorMessage: string,
 ): TurnError {
+  if (
+    [
+      'Goal execution allowance unavailable',
+      'Goal token bound unavailable',
+      'Goal request delivery or usage could not be confirmed',
+      'Goal execution deadline reached',
+    ].includes(errorMessage)
+  )
+    return { kind: 'goalStopped', retryable: false };
   if (message !== undefined && isContextOverflow(message)) {
     return { kind: 'contextOverflow', retryable: false };
   }
-  if (AUTH.test(errorMessage)) {
-    return { kind: 'auth', retryable: false };
-  }
-  if (QUOTA.test(errorMessage)) {
-    return { kind: 'rateLimit', retryable: false };
-  }
-  if (RATE_LIMIT.test(errorMessage)) {
+  if (isQuotaError(errorMessage)) return { kind: 'quota', retryable: false };
+  if (AUTH.test(errorMessage)) return { kind: 'auth', retryable: false };
+  if (RATE_LIMIT.test(errorMessage) || THROUGHPUT_QUOTA.test(errorMessage)) {
     return { kind: 'rateLimit', retryable: true };
   }
   if (NETWORK.test(errorMessage)) {
@@ -71,8 +82,8 @@ export function stopFailureType(
 ): string {
   if (message?.stopReason === 'length') return 'max_output_tokens';
   if (/overloaded|(?<![a-z0-9])529(?![a-z0-9])/iu.test(errorMessage)) return 'overloaded';
-  if (QUOTA.test(errorMessage)) return 'billing_error';
-  if (RATE_LIMIT.test(errorMessage)) return 'rate_limit';
+  if (isQuotaError(errorMessage)) return 'billing_error';
+  if (RATE_LIMIT.test(errorMessage) || THROUGHPUT_QUOTA.test(errorMessage)) return 'rate_limit';
   if (AUTH.test(errorMessage)) return 'authentication_failed';
   if (
     /model[_ ]not[_ ]found|unknown model|no such model|(?<![a-z0-9])404(?![a-z0-9])/iu.test(
