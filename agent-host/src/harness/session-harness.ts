@@ -53,7 +53,7 @@ import { createBrowserTool } from './browser.js';
 import { createWebFetchTool } from './web-fetch.js';
 import { createWebSearchTool } from './web-search.js';
 import type { SessionSkills } from './skills/session-skills.js';
-import { createSkillTool } from './skills/skill-tool.js';
+import { createSkillTool, createPublishSkillTool } from './skills/skill-tool.js';
 import { createMemoryTool } from './auto-memory.js';
 
 /** What Core enabled for the host tools in the handshake. */
@@ -334,6 +334,9 @@ export class SessionHarness {
       // Registered when the session opens with skills the model may load: the tool set stays
       // the same for the whole session (prompt cache).
       ...(this.skills?.modelSkills === true ? [createSkillTool(profile.Skill, this.skills)] : []),
+      ...(this.skills?.canPublish === true
+        ? [createPublishSkillTool(profile.PublishSkill, this.skills)]
+        : []),
       // Auto memory (T47): decided when the session opens, like the skills.
       ...(this.memoryOffered && this.#o.io !== undefined
         ? [

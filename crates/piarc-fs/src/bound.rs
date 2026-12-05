@@ -190,7 +190,8 @@ impl DirectoryBinding {
         Ok(())
     }
 
-    pub(crate) fn path(&self) -> &Path {
+    /// Canonical location whose identity is held by this binding.
+    pub fn path(&self) -> &Path {
         &self.path
     }
 
@@ -201,6 +202,15 @@ impl DirectoryBinding {
             path: target.to_owned(),
             directory,
         })
+    }
+
+    /// Enumerate members through the retained directory handle.
+    ///
+    /// # Errors
+    /// The directory was moved or cannot be enumerated.
+    pub fn entries(&self) -> Result<cap_std::fs::ReadDir> {
+        self.verify()?;
+        self.dir.entries().map_err(|e| Error::io(&self.path, e))
     }
 
     /// Open an approved regular file, relative to this retained directory.
@@ -762,6 +772,46 @@ impl DirectoryBinding {
             Err(e) if e.kind() == ErrorKind::AlreadyExists => Ok(false),
             Err(e) => Err(Error::io(&source, e)),
         }
+    }
+
+    /// Rename an identified child directory in place without replacing a concurrent writer.
+    ///
+    /// # Errors
+    /// The binding or child changed, or the new name is occupied.
+    pub fn rename_child_directory(&self, from: &str, to: &str, expected: (u64, u64)) -> Result<()> {
+        self.component(from)?;
+        self.component(to)?;
+        let inspect = |name: &str| -> io::Result<(u64, u64)> {
+            let meta = self.dir.symlink_metadata(name)?;
+            if !meta.is_dir() || is_redirect(&meta) {
+                return Err(changed());
+            }
+            Ok((meta.dev(), meta.ino()))
+        };
+        let run = || -> io::Result<()> {
+            if inspect(from)? != expected {
+                return Err(changed());
+            }
+            self.publish_new(self, from, to)?;
+            if inspect(to)? != expected {
+                self.publish_new(self, to, from)?;
+                return Err(changed());
+            }
+            Ok(())
+        };
+        run().map_err(|e| Error::io(&self.path.join(to), e))
+    }
+
+    /// Remove a private staging tree via its open directory, after checking its identity.
+    ///
+    /// # Errors
+    /// The binding changed or its contents cannot be removed.
+    pub fn remove_private_tree(self) -> Result<()> {
+        self.verify()?;
+        Arc::try_unwrap(self.dir)
+            .or_else(|dir| dir.try_clone())
+            .and_then(Dir::remove_open_dir_all)
+            .map_err(|e| Error::io(&self.path, e))
     }
 
     /// Publish one identified member by exclusive rename into an already-bound same-volume directory.

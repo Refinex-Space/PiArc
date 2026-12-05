@@ -16,6 +16,8 @@ const NAME: &str = "models.test";
 mod locked;
 #[path = "harness_network_routes/loopback.rs"]
 mod loopback;
+#[path = "harness_network_routes/skill_installer.rs"]
+mod skill_installer;
 use loopback::{Origin, Relay};
 
 struct Fixture {

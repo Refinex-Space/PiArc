@@ -50,7 +50,7 @@ export const BROWSER_TOOLS = ['Browser'] as const;
 export const AGENT_TOOLS = ['Agent'] as const;
 
 /** The skill tool (T37, `harness/skills/skill-tool.ts`): Core loads the skill. */
-export const SKILL_TOOLS = ['Skill'] as const;
+export const SKILL_TOOLS = ['Skill', 'PublishSkill'] as const;
 
 /** The auto memory tool (T47, `harness/auto-memory.ts`): Core keeps the notes. */
 export const MEMORY_TOOLS = ['Memory'] as const;
@@ -336,6 +336,12 @@ export const DEFAULT_PROFILE: ToolProfile = {
     name: 'Skill',
     description: SKILL_DESCRIPTION,
     ...TOOL_GUIDANCE.Skill,
+  },
+  PublishSkill: {
+    name: 'PublishSkill',
+    description:
+      'Publish a complete staged skill directory to the PiArc user catalog or the requested parent directory. Core verifies its files and shows changes that require confirmation.',
+    ...TOOL_GUIDANCE.PublishSkill,
   },
   Memory: {
     name: 'Memory',

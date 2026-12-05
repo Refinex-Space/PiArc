@@ -378,3 +378,236 @@ async fn fork_skill_binds_its_effects_to_one_child() {
     assert_eq!(result["allowed"], false);
     assert!(f.io.finish_subagent(&next.session_id));
 }
+
+async fn publication_fixture() -> Fixture {
+    let mut f = Fixture::new().await;
+    Arc::make_mut(&mut f.io.config).document_reader = Some(f.root.join("bundle/document-reader"));
+    f.skill("draft/field-notes/SKILL.md","---\nname: field-notes\ndescription: Capture observations from the field.\nallowed-tools: Read\n---\nSummarize each observation.\n");
+    f.skill("draft/field-notes/references/background.md", "A reference.");
+    f
+}
+async fn publish_fixture(
+    f: &Fixture,
+    call: &str,
+    target: Option<&Path>,
+    decision: Option<ApprovalDecision>,
+    expected: &str,
+) -> Result<Value, ErrorObject> {
+    let mut input = json!({"source":"draft/field-notes","operation":"install"});
+    if let Some(target) = target {
+        input["destination"] = json!(target);
+    }
+    assert_eq!(
+        f.evaluate(call, "PublishSkill", input.clone()).await["allowed"],
+        true
+    );
+    let request = f.skills(
+        "skills/publish",
+        json!({"sessionId":SESSION,"toolCallId":call,"input":input}),
+    );
+    if let Some(decision) = decision {
+        let response = async {
+            let card = f.pending().await;
+            assert_eq!(card.tool, "PublishSkill");
+            assert_eq!(card.protected_path, Some(true));
+            let preview =
+                serde_json::to_string(card.diff.as_ref().expect("change preview")).unwrap();
+            assert!(preview.contains(expected), "{preview}");
+            f.io.answer_approval(answer(&card, decision))
+                .await
+                .expect("answered");
+        };
+        tokio::join!(request, response).0
+    } else {
+        request.await
+    }
+}
+
+#[tokio::test]
+async fn skill_publication_default_is_discoverable_and_retries_preserve_files() {
+    let f = publication_fixture().await;
+    let published = publish_fixture(
+        &f,
+        "publish",
+        None,
+        Some(ApprovalDecision::AllowOnce),
+        "allowed-tools",
+    )
+    .await
+    .unwrap();
+    let target = PathBuf::from(published["path"].as_str().unwrap());
+    assert_eq!(
+        target.canonicalize().unwrap(),
+        f.root
+            .join("data/skills/field-notes")
+            .canonicalize()
+            .unwrap()
+    );
+    assert_eq!(published["availability"], "available");
+    assert_eq!(
+        std::fs::read(target.join("references/background.md")).unwrap(),
+        b"A reference."
+    );
+    assert_eq!(
+        publish_fixture(&f, "again", None, None, "").await.unwrap()["status"],
+        "identical"
+    );
+    f.skill("draft/field-notes/references/background.md", "Revised.");
+    let replaced = publish_fixture(
+        &f,
+        "replace",
+        None,
+        Some(ApprovalDecision::AllowOnce),
+        "Replace",
+    )
+    .await
+    .unwrap();
+    assert_eq!(replaced["status"], "replaced");
+    assert_eq!(
+        std::fs::read(
+            Path::new(replaced["backup"].as_str().unwrap()).join("references/background.md")
+        )
+        .unwrap(),
+        b"A reference."
+    );
+}
+
+#[tokio::test]
+async fn skill_publication_external_and_claude_locations_require_the_selected_destination() {
+    let f = publication_fixture().await;
+    let outside = f.root.join("new external/skills");
+    assert!(
+        publish_fixture(
+            &f,
+            "decline",
+            Some(&outside),
+            Some(ApprovalDecision::Deny),
+            "does not scan"
+        )
+        .await
+        .is_err()
+    );
+    assert!(!outside.exists());
+    let result = publish_fixture(
+        &f,
+        "external",
+        Some(&outside),
+        Some(ApprovalDecision::AllowOnce),
+        "does not scan",
+    )
+    .await
+    .unwrap();
+    assert_eq!(result["availability"], "external");
+    assert!(outside.join("field-notes/SKILL.md").is_file());
+    let claude = f.work.join(".claude/skills");
+    let result = publish_fixture(
+        &f,
+        "claude",
+        Some(&claude),
+        Some(ApprovalDecision::AllowOnce),
+        "PiArc scans",
+    )
+    .await
+    .unwrap();
+    assert_eq!(result["availability"], "available");
+    assert!(claude.join("field-notes/SKILL.md").is_file());
+    assert!(
+        publish_fixture(
+            &f,
+            "forbidden",
+            Some(&f.work.join(".claude/hooks")),
+            None,
+            ""
+        )
+        .await
+        .is_err()
+    );
+    assert!(!f.work.join(".claude/hooks").exists());
+}
+
+#[tokio::test]
+async fn skill_publication_rejects_stale_authority_and_changed_source() {
+    let f = publication_fixture().await;
+    let input = json!({"operation":"install","source":"draft/field-notes"});
+    assert!(
+        f.skills(
+            "skills/publish",
+            json!({"sessionId":SESSION,"toolCallId":"unapproved","input":input})
+        )
+        .await
+        .is_err()
+    );
+    assert_eq!(
+        f.evaluate("changed", "PublishSkill", input.clone()).await["allowed"],
+        true
+    );
+    let request = f.skills(
+        "skills/publish",
+        json!({"sessionId":SESSION,"toolCallId":"changed","input":input}),
+    );
+    let respond = async {
+        let card = f.pending().await;
+        f.skill("draft/field-notes/late.txt", "changed after preview");
+        f.io.answer_approval(answer(&card, ApprovalDecision::AllowOnce))
+            .await
+            .unwrap();
+    };
+    assert!(tokio::join!(request, respond).0.is_err());
+    assert!(!f.root.join("data/skills/field-notes").exists());
+}
+
+#[tokio::test]
+async fn skill_publication_preserves_an_explicit_full_folder_and_foreign_metadata() {
+    let f = publication_fixture().await;
+    f.skill(
+        "draft/field-notes/agents/openai.yaml",
+        "interface:\n  display_name: Field Notes\n",
+    );
+    let exact = f.root.join("other client/custom folder");
+    let input = json!({"operation":"create","source":"draft/field-notes","destination":exact,"exactDirectory":true});
+    assert_eq!(
+        f.evaluate("exact", "PublishSkill", input.clone()).await["allowed"],
+        true
+    );
+    let request = f.skills(
+        "skills/publish",
+        json!({"sessionId":SESSION,"toolCallId":"exact","input":input}),
+    );
+    let approve = async {
+        let card = f.pending().await;
+        assert!(Path::new(card.path.as_deref().unwrap()).ends_with("other client/custom folder"));
+        f.io.answer_approval(answer(&card, ApprovalDecision::AllowOnce))
+            .await
+            .unwrap();
+    };
+    let published = tokio::join!(request, approve).0.unwrap();
+    assert_eq!(published["availability"], "external");
+    assert!(exact.join("agents/openai.yaml").is_file());
+    assert!(!exact.join("field-notes").exists());
+}
+
+#[tokio::test]
+async fn skill_publication_file_rules_and_skill_disable_are_enforced_by_core() {
+    let f = publication_fixture().await;
+    f.skill(
+        ".piarc/settings.local.json",
+        r#"{"permissions":{"deny":["Read(./draft/field-notes/references/**)"]}}"#,
+    );
+    f.trust_now().await;
+    assert!(
+        publish_fixture(&f, "restricted", None, None, "")
+            .await
+            .is_err()
+    );
+    assert!(!f.root.join("data/skills/field-notes").exists());
+    f.skill(".piarc/settings.local.json", "{}");
+    std::fs::write(
+        f.root.join("data/settings.json"),
+        r#"{"disabledSkills":{"skill-installer":true}}"#,
+    )
+    .unwrap();
+    let error = publish_fixture(&f, "disabled", None, None, "")
+        .await
+        .unwrap_err();
+    assert!(error.message.contains("unavailable"), "{}", error.message);
+}

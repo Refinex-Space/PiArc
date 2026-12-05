@@ -217,10 +217,20 @@ test('the / palette lists Core’s commands; an input method composition trigger
 }, testInfo) => {
   await openSession(app, page, workspaces, 'palette 面板', 't19-chat', 'Hello');
   await idle(page);
+  // The CDP session owns the simulated keyboard and IME. A developer can keep typing
+  // in another application without the macOS input source editing this same test window.
+  const cdp = await cdpOf(page);
+  if (process.platform === 'darwin') {
+    await cdp.send('Emulation.setFocusEmulationEnabled', { enabled: true });
+    await app.evaluate(({ app: electron }) => {
+      electron.hide();
+    });
+  }
+
   await typeInComposer(page, '/');
   const palette = page.getByTestId('command-popup');
   // Keep the exact order of Core's built-in commands, including the goal controls.
-  await expect(palette.getByRole('option')).toHaveCount(15);
+  await expect(palette.getByRole('option')).toHaveCount(17);
   await expect(palette.locator('[data-command]')).toHaveText([
     /\/btw/u,
     /\/goal/u,
@@ -233,6 +243,8 @@ test('the / palette lists Core’s commands; an input method composition trigger
     /\/output-style/u,
     /\/memory/u,
     /\/help/u,
+    /\/skill-creator/u,
+    /\/skill-installer/u,
     /\/piarc-word/u,
     /\/piarc-sheets/u,
     /\/piarc-slides/u,
@@ -246,20 +258,27 @@ test('the / palette lists Core’s commands; an input method composition trigger
   await page.keyboard.type('hl');
   await expect(palette.locator('[data-command]')).toHaveText([
     /\/help/u,
+    /\/skill-installer/u,
     /\/piarc-sheets/u,
     /\/piarc-word/u,
+    /\/skill-creator/u,
   ]);
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('help-commands')).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // During a composition: `/`, `@`, Enter and Esc do nothing.
-  const cdp = await cdpOf(page);
-  await page.getByTestId('composer-input').click();
+  // The help dialog restores focus when it closes. Begin the IME sequence in the empty editor.
+  await expect(page.getByTestId('help-commands')).toBeHidden();
+  const input = page.getByTestId('composer-input');
+  await expect(input).toHaveText('');
+  await input.click();
+  await expect(input).toBeFocused();
   const before = await page.getByTestId('user-message').count();
   await compose(cdp, '/');
+  await expect(input).toHaveText('/');
   await processKey(cdp, '/', 'Slash');
   await compose(cdp, '/@');
+  await expect(input).toHaveText('/@');
   await processKey(cdp, '@', 'Digit2');
   await processKey(cdp, 'Enter', 'Enter');
   await processKey(cdp, 'Escape', 'Escape');

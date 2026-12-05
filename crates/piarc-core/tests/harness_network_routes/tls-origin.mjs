@@ -19,6 +19,13 @@ function listeningPort(listener) {
   return address.port;
 }
 
+// Optional path-indexed responses exercise a real HTTPS client against an offline API.
+const routesFile = path.join(path.dirname(events), 'api-responses.json');
+/** @type {unknown} */
+const fixtureRoutes = fs.existsSync(routesFile)
+  ? JSON.parse(fs.readFileSync(routesFile, 'utf8'))
+  : null;
+
 const server = https.createServer(
   {
     cert: fs.readFileSync(path.join(certs, 'server.test.crt')),
@@ -30,6 +37,13 @@ const server = https.createServer(
     note(
       url.startsWith('/-/ping') ? 'npmPing' : url.startsWith('/npm') ? 'npmMetadata' : 'otherPath',
     );
+    if (fixtureRoutes !== null && typeof fixtureRoutes === 'object') {
+      const pathname = new URL(url, 'https://models.test').pathname;
+      const route = Object.getOwnPropertyDescriptor(fixtureRoutes, pathname);
+      if (!route || typeof route.value !== 'string') res.writeHead(404).end();
+      else res.writeHead(200, { 'Content-Type': 'application/json' }).end(route.value);
+      return;
+    }
     const port = listeningPort(server);
     const redirects = new Map([
       ['/redirect', `https://cdn.models.test:${String(port)}/artifact`],

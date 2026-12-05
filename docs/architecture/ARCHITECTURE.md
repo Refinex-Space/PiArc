@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.103（2026-12-03） |
+| 版本 | 2.104（2026-12-05） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -829,6 +829,8 @@ Agent Host 按类别统计上下文构成（system prompt、工具定义、MCP �
 T27 落地（ADR-0043）：`agent-host/src/harness/context-usage.ts` 在每次模型请求前（Pi `context_with_system`）按类别估算：冻结的 system 文本去掉 `<project_context>`（计入 memory）与 skills 索引，工具按当前声明计入工具定义或 MCP 工具（带命名空间的工具），消息按角色与提醒的用量类别计入。估算函数 `harness/tokens.ts`（字符数 / 4 向上取整，图片 4,800 字符）与 Pi 的阈值估算、重注入的上限同一口径。回复报告输入（`input + cacheRead + cacheWrite`）时以它为合计，差额为"未分类"，估算更大时按比例缩小。`session/usage` 在每次回复与压缩后上报，`session/getContextUsage` 返回最近一次；结果带有效窗口、阈值与自动压缩状态。
 
 ### 6.7 Skills、命令、插件、输出风格
+
+[ADR-0144](../adr/0144-author-and-install-skills.md) 与[设计增补](addenda/skill-management.md)约定内置 skill-creator、skill-installer 及跨智能体写入的边界。默认安装在应用数据目录的 `skills/`。
 
 - **Skills**：遵循 Agent Skills 标准。发现路径在 Pi 默认路径之外增加 `.claude/skills`、`~/.claude/skills`、`.piarc/skills`、插件 skills（经 `resources_discover`）。system prompt 只列索引，模型用 `Skill` 工具或读取 SKILL.md 加载正文。支持 frontmatter 的 `allowed-tools`（本回合免审批，由 Core 裁决时参考）、`disable-model-invocation`、`user-invocable`、`arguments`、`paths`；`context: fork` 把 skill 的正文交给独立子会话（T48，ADR-0067）。
 - **斜杠命令**：来源合并为一个列表：内置命令（Core 实现，如 `/compact`、`/clear`、`/model`、`/rewind`、`/context`）、`.claude/commands` 与 Pi prompt templates、skills、MCP prompts。客户端的命令面板按来源分组、支持模糊搜索。
@@ -1997,6 +1999,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.104 | 2026-12-05 | 第 6.7 节加入技能创建、安装及用户指定 Claude 技能目录的有限写入。 |
 | 2.103 | 2026-12-03 | 智能提示词预测的用户偏好默认启用，已有显式关闭和管理员禁用优先。 |
 | 2.102 | 2026-12-03 | 补充 ADR-0133 的独立预测请求、费用归属与空输入框交互。 |
 | 2.101 | 2026-12-03 | 将已实现的环境发现和准备、验证收据、故障对账及窗口内恢复预算并入第 6 章。第 10.3 节记入可信应用脚本的代码缓存。 |

@@ -470,6 +470,7 @@ pub(super) fn other_call(
         | "Environment"
         | "GenerateImage" | "EditImage" | "GenerateVideo" | "EditVideo" | "GenerateSpeech" // Execution requires separate native consent.
         | "Computer"
+        | "PublishSkill" // Actual publication asks about the checked destination and bytes.
         | "PrepareWorkspace"
         | "WorkspaceCapabilities" => {
             ladder.read_only = true;

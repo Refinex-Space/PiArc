@@ -251,6 +251,72 @@ fn skill_dirs(dirs: &ResourceDirs<'_>) -> Vec<SourceDir> {
     out
 }
 
+fn catalog_roots(dirs: &ResourceDirs<'_>) -> Vec<PathBuf> {
+    skill_dirs(dirs)
+        .into_iter()
+        .map(|s| s.dir)
+        .chain(
+            dirs.packages
+                .iter()
+                .flat_map(|p| p.manifest.skill_dirs.iter().cloned()),
+        )
+        .collect()
+}
+
+/// Resolve even the missing suffix of a scan root, including the platform's canonical prefix.
+fn discovery_path(path: &Path) -> PathBuf {
+    for prefix in path.ancestors() {
+        if let Ok(real) = prefix.canonicalize()
+            && let Ok(rest) = path.strip_prefix(prefix)
+        {
+            return real.join(rest);
+        }
+    }
+    path.to_owned()
+}
+
+/// Whether a directory is a whole catalog, rather than an individual skill.
+#[must_use]
+pub fn is_skill_root(dirs: &ResourceDirs<'_>, path: &Path) -> bool {
+    catalog_roots(dirs)
+        .iter()
+        .any(|s| discovery_path(s) == path)
+}
+
+/// Whether discovery can reach the target. A hidden member or enclosing skill ends the walk.
+#[must_use]
+pub fn scans_skill_directory(dirs: &ResourceDirs<'_>, target: &Path) -> bool {
+    if dirs
+        .packages
+        .iter()
+        .filter_map(|p| p.manifest.root_skill.as_deref())
+        .any(|p| discovery_path(p) == target)
+    {
+        return true;
+    }
+    catalog_roots(dirs).iter().any(|source| {
+        let root = discovery_path(source);
+        let Ok(relative) = target.strip_prefix(&root) else {
+            return false;
+        };
+        if relative.as_os_str().is_empty() {
+            return false;
+        }
+        let mut path = root;
+        for part in relative.components() {
+            let name = part.as_os_str().to_string_lossy();
+            if name.starts_with('.') || name == "node_modules" {
+                return false;
+            }
+            path.push(part);
+            if path != target && path.join(SKILL_FILE).is_file() {
+                return false;
+            }
+        }
+        true
+    })
+}
+
 /// The command directories, highest precedence first.
 fn command_dirs(dirs: &ResourceDirs<'_>) -> Vec<SourceDir> {
     let walk = ancestors(dirs);

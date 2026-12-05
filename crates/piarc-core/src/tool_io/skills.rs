@@ -29,7 +29,15 @@ use serde_json::{Map, Value, json};
 
 use super::{SessionIo, ToolIo, lock, policy};
 
-const OFFICE_SKILLS: &[(&str, &str)] = &[
+const BUNDLED_SKILLS: &[(&str, &str)] = &[
+    (
+        "skill-creator",
+        include_str!("../../../../skills/skill-creator/SKILL.md"),
+    ),
+    (
+        "skill-installer",
+        include_str!("../../../../skills/skill-installer/SKILL.md"),
+    ),
     (
         "piarc-word",
         include_str!("../../../../skills/piarc-word/SKILL.md"),
@@ -70,18 +78,39 @@ fn apply_skill_pauses(catalog: &mut Catalog, settings: &Settings) {
     }
 }
 
-fn add_office_skills(catalog: &mut Catalog, reader: Option<&Path>) {
+fn add_bundled_skills(catalog: &mut Catalog, reader: Option<&Path>, node: Option<&Path>) {
     if let Some(reader) = reader
         && let Some(parent) = reader.parent()
     {
-        for (name, text) in OFFICE_SKILLS {
-            if catalog.skill(name).is_some() {
+        for (name, text) in BUNDLED_SKILLS {
+            let mut visible_name = (*name).to_owned();
+            if matches!(*name, "skill-installer" | "skill-creator") {
+                let mut suffix = 1_u32;
+                while catalog.skill(&visible_name).is_some()
+                    || catalog.command(&visible_name).is_some()
+                {
+                    visible_name = if suffix == 1 {
+                        format!("piarc:{name}")
+                    } else {
+                        format!("piarc:{name}-{suffix}")
+                    };
+                    suffix += 1;
+                }
+            } else if catalog.skill(name).is_some() {
                 continue;
             }
             let path = parent.join("document-skills").join(name).join("SKILL.md");
-            let body = text.replace("${PIARC_OFFICE_TOOL}", &reader.to_string_lossy());
+            let body = text
+                .replace("${PIARC_OFFICE_TOOL}", &reader.to_string_lossy())
+                .replace(
+                    "${PIARC_SKILL_NODE}",
+                    &node.unwrap_or(Path::new("node")).to_string_lossy(),
+                );
             match config::parse_skill(&path, ResourceSource::BuiltIn, &body) {
-                Ok(skill) => catalog.skills.push(skill),
+                Ok(mut skill) => {
+                    skill.info.name = visible_name;
+                    catalog.skills.push(skill);
+                }
                 Err(issue) => catalog.issues.push(issue),
             }
         }
@@ -266,6 +295,7 @@ impl ToolIo {
         // Extension packages in effect (T40): their skills and commands come last.
         let packages = settings.packages().active.clone();
         let reader = self.config.document_reader.clone();
+        let node = self.config.verification_node.clone();
         let mut catalog = tokio::task::spawn_blocking(move || {
             let mut catalog = config::load(&ResourceDirs {
                 cwd: &lookup,
@@ -273,7 +303,7 @@ impl ToolIo {
                 home: dirs.home(),
                 packages: &packages,
             });
-            add_office_skills(&mut catalog, reader.as_deref());
+            add_bundled_skills(&mut catalog, reader.as_deref(), node.as_deref());
             catalog
         })
         .await
@@ -371,6 +401,11 @@ impl ToolIo {
                 let p: SkillsInvokeParams = super::parse(method, params)?;
                 super::to_value(&self.skills_invoke(p, peer).await?)
             }
+            "skills/publish" => super::to_value(
+                &self
+                    .publish_skill(super::parse(method, params)?, peer)
+                    .await?,
+            ),
             "skills/match" => {
                 let p: SkillsMatchParams = super::parse(method, params)?;
                 super::to_value(&self.skills_match(p).await?)

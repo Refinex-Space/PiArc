@@ -1569,6 +1569,18 @@
     },
     {
       "kind": "request",
+      "method": "skills/publish",
+      "name": "skills/publish",
+      "schema": "SkillsPublishRequest"
+    },
+    {
+      "kind": "response",
+      "method": "skills/publish",
+      "name": "skills/publish/result",
+      "schema": "SkillsPublishResponse"
+    },
+    {
+      "kind": "request",
       "method": "skills/match",
       "name": "skills/match",
       "schema": "SkillsMatchRequest"

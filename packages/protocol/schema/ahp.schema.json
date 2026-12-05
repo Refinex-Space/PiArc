@@ -22845,6 +22845,45 @@
       ],
       "type": "object"
     },
+    "SkillPublicationInput": {
+      "additionalProperties": false,
+      "description": "Model-visible input, also used to consume the exact tool grant.",
+      "properties": {
+        "destination": {
+          "description": "Explicit destination, otherwise the PiArc user skills root.",
+          "type": ["string", "null"]
+        },
+        "exactDirectory": {
+          "description": "The explicit destination names the complete skill directory instead of its parent.",
+          "type": ["boolean", "null"]
+        },
+        "operation": {
+          "$ref": "#/$defs/SkillPublicationKind",
+          "description": "Creation or installation."
+        },
+        "source": {
+          "description": "Staged skill directory in this workspace.",
+          "type": "string"
+        }
+      },
+      "required": ["operation", "source"],
+      "type": "object"
+    },
+    "SkillPublicationKind": {
+      "description": "How the staged skill was obtained.",
+      "oneOf": [
+        {
+          "const": "create",
+          "description": "A newly authored or revised skill.",
+          "type": "string"
+        },
+        {
+          "const": "install",
+          "description": "An existing, unmodified distribution.",
+          "type": "string"
+        }
+      ]
+    },
     "SkillVisibility": {
       "description": "How much of a skill the model sees (Claude Code's `skillOverrides`).",
       "oneOf": [
@@ -23163,6 +23202,85 @@
           "type": "array"
         }
       },
+      "type": "object"
+    },
+    "SkillsPublishParams": {
+      "description": "One publication attached to a tool call.",
+      "properties": {
+        "input": {
+          "$ref": "#/$defs/SkillPublicationInput",
+          "description": "Exact approved input."
+        },
+        "sessionId": {
+          "description": "Session of the invoking tool.",
+          "type": "string"
+        },
+        "toolCallId": {
+          "description": "One-use tool grant.",
+          "type": "string"
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "SkillsPublishRequest": {
+      "description": "Request for `skills/publish`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "skills/publish",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/SkillsPublishParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "SkillsPublishResponse": {
+      "description": "Successful response to `skills/publish`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/SkillsPublishResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "SkillsPublishResult": {
+      "description": "Outcome after inspecting the published skill and reloading the catalog.",
+      "properties": {
+        "availability": {
+          "description": "Available, external, disabled, or shadowed.",
+          "type": "string"
+        },
+        "backup": {
+          "description": "Location retained when replacing a skill.",
+          "type": ["string", "null"]
+        },
+        "path": {
+          "description": "Installed directory.",
+          "type": "string"
+        },
+        "status": {
+          "description": "Installed, replaced, or identical.",
+          "type": "string"
+        }
+      },
+      "required": ["path", "status", "availability"],
       "type": "object"
     },
     "SpeechModel": {
@@ -27920,6 +28038,12 @@
     },
     {
       "$ref": "#/$defs/SkillsInvokeResponse"
+    },
+    {
+      "$ref": "#/$defs/SkillsPublishRequest"
+    },
+    {
+      "$ref": "#/$defs/SkillsPublishResponse"
     },
     {
       "$ref": "#/$defs/SkillsMatchRequest"

@@ -1,0 +1,16 @@
+{
+  "id": "skill-publication",
+  "steps": [
+    { "text": "Ready to install." },
+    {
+      "tool_calls": [
+        {
+          "id": "publish-bundle",
+          "name": "PublishSkill",
+          "input": { "operation": "install", "source": "incoming/release-checklist" }
+        }
+      ]
+    },
+    { "text": "Installation result received." }
+  ]
+}

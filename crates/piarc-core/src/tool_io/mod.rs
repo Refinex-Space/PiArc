@@ -52,6 +52,7 @@ pub(crate) mod policy;
 pub(crate) mod preparation;
 mod recovery;
 mod sandbox;
+mod skill_publication;
 mod skills;
 pub(crate) mod subagents;
 mod tasks;

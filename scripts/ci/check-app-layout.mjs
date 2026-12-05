@@ -264,10 +264,25 @@ export function checkAppLayout({ app, platform, arch, flavor }) {
     'piarc-document-reader-' + arch + (platform === 'win32' ? '.exe' : ''),
   );
   add('bundled Office reader', existsSync(reader), reader);
-  for (const name of ['piarc-word', 'piarc-pdf', 'piarc-sheets', 'piarc-slides']) {
+  for (const name of [
+    'piarc-word',
+    'piarc-pdf',
+    'piarc-sheets',
+    'piarc-slides',
+    'skill-creator',
+    'skill-installer',
+  ]) {
     const skill = path.join(resources, 'document-skills', name, 'SKILL.md');
     add('bundled ' + name, existsSync(skill), skill);
   }
+  const lookup = path.join(
+    resources,
+    'document-skills',
+    'skill-installer',
+    'scripts',
+    'github.mjs',
+  );
+  add('bundled skill source lookup', existsSync(lookup), lookup);
   const core = path.join(resources, 'app.asar.unpacked', 'native', coreBinaryName(platform, arch));
   add('Core module in app.asar.unpacked/native/', existsSync(core), core);
   if (flavor !== undefined && existsSync(core)) {

@@ -127,6 +127,7 @@ export const TOOL_GUIDANCE = {
       'Load a skill when the request matches its description, before doing the work, and then follow its instructions.',
     ],
   },
+  PublishSkill: { snippet: 'PublishSkill: install a staged Agent Skill directory', guidelines: [] },
   Memory: MEMORY_GUIDANCE,
 } satisfies Record<CanonicalTool, Pick<ToolPresentation, 'snippet' | 'guidelines'>>;
 

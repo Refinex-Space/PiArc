@@ -159,6 +159,42 @@ export class SessionSkills {
     return (this.#catalog?.skills ?? []).some((s) => s.modelInvocable);
   }
 
+  get canPublish(): boolean {
+    return (this.#catalog?.skills ?? []).some(
+      (s) =>
+        s.source === 'builtIn' &&
+        (s.userInvocable || s.modelInvocable) &&
+        /^(?:piarc:)?skill-(?:creator|installer)(?:-\d+)?$/u.test(s.name),
+    );
+  }
+
+  async publish(
+    toolCallId: string,
+    input: {
+      operation: 'install' | 'create';
+      source: string;
+      destination?: string;
+      exactDirectory?: boolean;
+    },
+    signal?: AbortSignal,
+  ) {
+    const sessionId = this.#o.sessionId;
+    const result = await this.#o.bridge.requestTyped(
+      'skills/publish',
+      { sessionId, toolCallId, input },
+      (value) =>
+        isObject(value) &&
+        typeof value.path === 'string' &&
+        typeof value.status === 'string' &&
+        typeof value.availability === 'string'
+          ? value
+          : undefined,
+      { approval: { sessionId, toolCallId }, ...(signal && { signal }) },
+    );
+    this.invalidate();
+    return result;
+  }
+
   #visible(skill: SkillInfo): boolean {
     return (
       skill.modelInvocable &&

@@ -334,6 +334,8 @@ export type AhpMessage =
   | SkillsListMethodResponse
   | SkillsInvokeRequest
   | SkillsInvokeResponse
+  | SkillsPublishRequest
+  | SkillsPublishResponse
   | SkillsMatchRequest
   | SkillsMatchResponse
   | ResourcesListSkillsRequest
@@ -1800,6 +1802,10 @@ export type ResourceWarningKind =
  * How much of a skill the model sees (Claude Code's `skillOverrides`).
  */
 export type SkillVisibility = 'on' | 'nameOnly' | 'userInvocableOnly' | 'off';
+/**
+ * How the staged skill was obtained.
+ */
+export type SkillPublicationKind = 'create' | 'install';
 /**
  * Parameters of `resources/reload`.
  */
@@ -12094,6 +12100,83 @@ export interface SkillsInvokeResult {
    * What did not apply (an untrusted project's `allowed-tools` and hooks).
    */
   warnings?: ResourceWarning[];
+}
+/**
+ * Request for `skills/publish`.
+ */
+export interface SkillsPublishRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'skills/publish';
+  params: SkillsPublishParams;
+}
+/**
+ * One publication attached to a tool call.
+ */
+export interface SkillsPublishParams {
+  /**
+   * Exact approved input.
+   */
+  input: SkillPublicationInput;
+  /**
+   * Session of the invoking tool.
+   */
+  sessionId: string;
+  /**
+   * One-use tool grant.
+   */
+  toolCallId: string;
+}
+/**
+ * Model-visible input, also used to consume the exact tool grant.
+ */
+export interface SkillPublicationInput {
+  /**
+   * Explicit destination, otherwise the PiArc user skills root.
+   */
+  destination?: string | null;
+  /**
+   * The explicit destination names the complete skill directory instead of its parent.
+   */
+  exactDirectory?: boolean | null;
+  /**
+   * Creation or installation.
+   */
+  operation: SkillPublicationKind;
+  /**
+   * Staged skill directory in this workspace.
+   */
+  source: string;
+}
+/**
+ * Successful response to `skills/publish`.
+ */
+export interface SkillsPublishResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: SkillsPublishResult;
+}
+/**
+ * Outcome after inspecting the published skill and reloading the catalog.
+ */
+export interface SkillsPublishResult {
+  /**
+   * Available, external, disabled, or shadowed.
+   */
+  availability: string;
+  /**
+   * Location retained when replacing a skill.
+   */
+  backup?: string | null;
+  /**
+   * Installed directory.
+   */
+  path: string;
+  /**
+   * Installed, replaced, or identical.
+   */
+  status: string;
 }
 /**
  * Request for `skills/match`.

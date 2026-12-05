@@ -89,6 +89,7 @@ impl Service {
                 | "web/fetch"
                 | "web/search"
                 | "memory/apply"
+                | "skills/publish"
         ) || method.starts_with("media/")
             || (!run.write && matches!(method, "fs/write" | "fs/mkdir"))
         {

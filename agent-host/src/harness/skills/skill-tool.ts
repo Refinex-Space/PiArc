@@ -35,3 +35,36 @@ export function createSkillTool(
     },
   });
 }
+
+export function createPublishSkillTool(
+  presentation: ToolPresentation,
+  skills: SessionSkills,
+): ToolDefinition {
+  return defineTool({
+    ...presentationOf(presentation),
+    parameters: Type.Object({
+      operation: Type.Union([Type.Literal('create'), Type.Literal('install')]),
+      source: Type.String({
+        minLength: 1,
+        description: 'Complete skill directory staged inside the active workspace',
+      }),
+      exactDirectory: Type.Optional(
+        Type.Boolean({
+          description:
+            'True if destination is the complete skill folder explicitly requested by the user.',
+        }),
+      ),
+      destination: Type.Optional(
+        Type.String({
+          minLength: 1,
+          description:
+            'Destination parent, or the exact folder with exactDirectory. Omit for the PiArc user catalog.',
+        }),
+      ),
+    }),
+    async execute(toolCallId, input, signal) {
+      const result = await skills.publish(toolCallId, input, signal);
+      return { content: [{ type: 'text', text: JSON.stringify(result) }], details: undefined };
+    },
+  });
+}

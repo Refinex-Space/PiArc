@@ -1193,3 +1193,71 @@ async fn media_history_available(
         .map_err(|e| e.to_error_object())?
         .map_err(|e| e.to_error_object())
 }
+
+/// A skill tree is a persistent write. Show the inspected destination, resources and effects
+/// even if the model tool preflight was allowed by the current mode.
+impl ToolIo {
+    pub(super) async fn confirm_skill_publication(
+        &self,
+        p: &piarc_protocol::skills::SkillsPublishParams,
+        target: &Path,
+        summary: &str,
+        peer: &Peer,
+        generation: &CancellationToken,
+    ) -> Result<(), ErrorObject> {
+        let session = self.session(&p.session_id)?;
+        let services = self.services()?;
+        let params = PolicyEvaluateParams {
+            session_id: p.session_id.clone(),
+            tool_call_id: p.tool_call_id.clone(),
+            tool: "PublishSkill".into(),
+            input: Default::default(),
+            staged_input_bytes: None,
+            parent_session_id: None,
+            agent_type: None,
+            requires_user_interaction: true,
+            effort: None,
+        };
+        let mut card = new_request(&p.session_id, &params.tool, peer)?;
+        card.kind = ApprovalKind::FileChange;
+        card.path = Some(display(target));
+        card.protected_path = Some(true);
+        card.diff = Some(piarc_diff::file_diff("Skill publication", None, summary));
+        let Some((answer, ack)) =
+            wait_for_user(&session, services, &params, &card, peer, generation).await?
+        else {
+            return Err(denied(LOST));
+        };
+        let accepted = answer.decision == ApprovalDecision::AllowOnce;
+        let _ = ack.send(Ok(()));
+        if accepted && !generation.is_cancelled() && !peer.is_closed() {
+            Ok(())
+        } else {
+            Err(denied("Skill publication was not approved."))
+        }
+    }
+
+    pub(super) async fn skill_files_allowed(
+        &self,
+        session: &SessionIo,
+        writes: &[PathBuf],
+    ) -> Result<bool, ErrorObject> {
+        use piarc_policy::rules::Subject;
+        let settings = session_settings(self.services()?, session).await?;
+        let rules = rules_of(session, &settings);
+        let places = assess::Places::new(&session.scope);
+        Ok(writes.iter().all(|p| {
+            let paths = [piarc_fs::display(p).replace('\\', "/")];
+            ["Edit", "Write", "Read"].iter().all(|tool| {
+                rules
+                    .find(
+                        piarc_policy::rules::Behavior::Deny,
+                        tool,
+                        Subject::Paths(&paths),
+                        Some(&places.context()),
+                    )
+                    .is_none()
+            })
+        }))
+    }
+}

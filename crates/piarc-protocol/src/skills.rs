@@ -452,3 +452,61 @@ pub struct PromptCommand {
     /// What the user typed (`/name arguments`), shown in the transcript.
     pub input: String,
 }
+
+/// How the staged skill was obtained.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum SkillPublicationKind {
+    /// A newly authored or revised skill.
+    Create,
+    /// An existing, unmodified distribution.
+    Install,
+}
+
+/// Model-visible input, also used to consume the exact tool grant.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct SkillPublicationInput {
+    /// Creation or installation.
+    pub operation: SkillPublicationKind,
+    /// Staged skill directory in this workspace.
+    pub source: String,
+    /// Explicit destination, otherwise the PiArc user skills root.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub destination: Option<String>,
+    /// The explicit destination names the complete skill directory instead of its parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact_directory: Option<bool>,
+}
+
+/// One publication attached to a tool call.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillsPublishParams {
+    /// Session of the invoking tool.
+    pub session_id: String,
+    /// One-use tool grant.
+    pub tool_call_id: String,
+    /// Exact approved input.
+    pub input: SkillPublicationInput,
+}
+
+/// Outcome after inspecting the published skill and reloading the catalog.
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SkillsPublishResult {
+    /// Installed directory.
+    pub path: String,
+    /// Installed, replaced, or identical.
+    pub status: String,
+    /// Available, external, disabled, or shadowed.
+    pub availability: String,
+    /// Location retained when replacing a skill.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup: Option<String>,
+}
+
+request!(
+    /// Commit a verified local skill tree.
+    SkillsPublish, "skills/publish", SkillsPublishParams, SkillsPublishResult
+);

@@ -1,0 +1,12 @@
+{
+  "jsonrpc": "2.0",
+  "id": 1,
+  "method": "skills/publish",
+  "params": {
+    "sessionId": "s1",
+    "toolCallId": "t1",
+    "input": {
+      "operation": "install"
+    }
+  }
+}

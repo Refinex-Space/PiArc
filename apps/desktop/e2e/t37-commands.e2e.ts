@@ -4,7 +4,7 @@
 // system prompt unchanged) and the Mod+K palette (actions, sessions, the session's commands, a
 // changed shortcut). Screenshots go to tmp/evidence/T37/ with PIARC_EVIDENCE_TASK=T37.
 import { openSettings, closeSettings } from './settings-panel.js';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { Page, TestInfo } from '@playwright/test';
@@ -63,7 +63,7 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
 
   // Fuzzy: `fc` finds frontend:component; Enter puts it in the input for its arguments.
   await page.keyboard.type('fc');
-  await expect(popup.getByRole('option')).toHaveCount(4);
+  await expect(popup.getByRole('option')).toHaveCount(6);
   await expect(popup.getByRole('option').first()).toHaveAttribute(
     'data-command',
     'frontend:component',
@@ -92,6 +92,125 @@ test('the / palette groups by source, searches fuzzily, hints arguments and igno
   await cdp.send('Input.insertText', { text: '/' });
   await expect(popup).toBeHidden();
   await shoot(page, info, 'ime-slash-no-palette');
+});
+
+test('the bundled skill creator and installer accept arguments from the / and + menus', async ({
+  app,
+  page,
+  workspaces,
+  mock,
+}, info) => {
+  const scenario = 't37-chat#manage-skills';
+  await openSession(app, page, workspaces, 'skill management', scenario, 'Hello', {
+    '.piarc/skills/skill-installer/SKILL.md':
+      '---\nname: skill-installer\ndescription: Fixture project installer.\n---\nProject skill body.\n',
+  });
+  await idle(page);
+  const editor = page.getByTestId('composer-input');
+  await typeInComposer(page, '/skill-creat');
+  const palette = page.getByTestId('command-popup');
+  const creator = palette
+    .getByRole('group', { name: 'PiArc skills' })
+    .locator('[data-command="skill-creator"]');
+  await expect(creator).toHaveAttribute('data-kind', 'skill');
+  await creator.click();
+  await expect(editor.locator('.command-chip')).toHaveText('/skill-creator');
+  await page.keyboard.insertText('Draft a skill for sorting revision notes');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('agent-message').getByText('Component made.')).toBeVisible();
+  const first = await requests(mock, scenario);
+  const creationInput = lastUserText(first[1]?.body ?? {});
+  expect(creationInput).toContain('PublishSkill');
+  expect(creationInput).toContain('Draft a skill for sorting revision notes');
+  await idle(page);
+
+  await page.getByTestId('composer-add').click();
+  const panel = page.getByTestId('composer-add-panel');
+  await expect(
+    panel.getByTestId('menu-skill-skill-installer').locator('.composer-add-source'),
+  ).toHaveText('Project (.piarc)');
+  const installer = panel.getByTestId('menu-skill-piarc:skill-installer');
+  await expect(installer.locator('.composer-add-source')).toHaveText('PiArc skills');
+  await installer.click();
+  await expect(editor.locator('.command-chip')).toHaveText('/piarc:skill-installer');
+  await page.keyboard.insertText('Find the release-checklist skill');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('agent-message').getByText('Noted.')).toBeVisible();
+  const sent = await requests(mock, scenario);
+  const installationInput = lastUserText(sent[2]?.body ?? {});
+  expect(installationInput).toContain('github.mjs');
+  expect(installationInput).toContain('Find the release-checklist skill');
+  const bubble = page.getByTestId('user-message').last();
+  await expect(bubble.locator('.command-chip')).toHaveText('/piarc:skill-installer');
+  await expect(bubble).toContainText('Find the release-checklist skill');
+  await shoot(page, info, 'skill-management-arguments');
+});
+
+test('a confirmed PublishSkill call installs the full skill in the default user catalog', async ({
+  app,
+  page,
+  workspaces,
+  mock,
+  userDataDir,
+}) => {
+  const name = 'release-checklist';
+  const scenario = 'skill-publication';
+  const skill =
+    '---\nname: release-checklist\ndescription: Verify a release checklist.\n---\nRead references/checks.md.\n';
+  const reference = 'Confirm release notes and artifact digests.\n';
+  const { ws } = await openSession(app, page, workspaces, 'publish skill', scenario, 'Hello', {
+    ['incoming/' + name + '/SKILL.md']: skill,
+    ['incoming/' + name + '/references/checks.md']: reference,
+  });
+  await expect(page.getByTestId('agent-message').getByText('Ready to install.')).toBeVisible();
+  await idle(page);
+  await page.getByTestId('composer-add').click();
+  await page.getByTestId('composer-add-panel').getByTestId('menu-skill-skill-installer').click();
+  await page.keyboard.insertText('Install incoming/release-checklist for PiArc');
+  await page.keyboard.press('Enter');
+  const card = page.getByTestId('approval-card');
+  await expect(card).toHaveAttribute('data-approval-card', 'fileChange');
+  await expect(card).toContainText(/skills[/\\]release-checklist/u);
+  const target = path.join(userDataDir, 'skills', name);
+  await expect(readFile(path.join(target, 'SKILL.md'), 'utf8')).rejects.toMatchObject({
+    code: 'ENOENT',
+  });
+  await card.getByRole('button', { name: 'Allow once', exact: true }).click();
+  await expect(
+    page.getByTestId('agent-message').getByText('Installation result received.'),
+  ).toBeVisible();
+  expect(await readFile(path.join(target, 'SKILL.md'), 'utf8')).toBe(skill);
+  expect(await readFile(path.join(target, 'references', 'checks.md'), 'utf8')).toBe(reference);
+  const installed = await page.evaluate(
+    async ({ workspace, name }) => {
+      const result = JSON.parse(await window.piarc.listSkills(workspace)) as {
+        skills: {
+          name: string;
+          source: string;
+          path: string;
+          modelInvocable: boolean;
+          userInvocable: boolean;
+        }[];
+      };
+      return result.skills.find((entry) => entry.name === name);
+    },
+    { workspace: ws, name },
+  );
+  expect(installed).toMatchObject({
+    name,
+    source: 'user',
+    modelInvocable: true,
+    userInvocable: true,
+  });
+  expect(await realpath(installed?.path ?? '')).toBe(await realpath(path.join(target, 'SKILL.md')));
+  const sent = await requests(mock, scenario);
+  expect(JSON.stringify(lastUserBlocks(sent.at(-1)?.body ?? {}))).toContain('available');
+  await idle(page);
+  await typeInComposer(page, '/release-checklist');
+  await expect(page.getByTestId('command-popup').getByRole('option').first()).toHaveAttribute(
+    'data-command',
+    name,
+  );
 });
 
 test('an inline skill survives send and reload beside the same literal text', async ({
