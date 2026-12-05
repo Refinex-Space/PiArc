@@ -1777,14 +1777,38 @@
   padding-inline-start: 1.2em;
   font-size: var(--piarc-session-footnote);
 }
+/* Stop sits after the status; the negative margins keep the head at its text height and the
+   glyph on the card's right edge. */
+.subagent-head .subagent-stop {
+  margin-block: -4px;
+  margin-inline: calc(var(--piarc-space-1) * -1) -6px;
+  color: var(--piarc-text-secondary);
+}
 .subagent-actions {
   display: flex;
   align-items: center;
-  gap: var(--piarc-space-3);
   margin-top: var(--piarc-space-1);
 }
-.subagent-actions:empty {
-  display: none;
+/* Above `:root[data-app] button` (0,2,1), which would reset the font and color. */
+.row-subagent .subagent-actions .subagent-link {
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: none;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  line-height: inherit;
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+  transition:
+    color var(--piarc-motion-fast) var(--piarc-motion-easing),
+    text-decoration-color var(--piarc-motion-fast) var(--piarc-motion-easing);
+}
+.row-subagent .subagent-actions .subagent-link:hover {
+  color: var(--piarc-text-primary);
+  text-decoration-color: currentColor;
 }
 .subagent-transcript {
   max-height: 480px;

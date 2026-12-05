@@ -516,6 +516,28 @@ function cards(): GallerySection {
           tokens: { input: 9_200, output: 640, cacheRead: 0, cacheWrite: 0 },
         },
       }),
+      started('t1', {
+        type: 'subagent',
+        itemId: 'agent2',
+        status: 'inProgress',
+        tool: 'Agent',
+        arguments: { description: 'Check the layout on small screens', prompt: 'Look.' },
+        description: 'Check the layout on small screens',
+        subagent: {
+          sessionId: 'child-2',
+          agentType: 'Explore',
+          description: 'Check the layout on small screens',
+          color: 'blue',
+          model: { provider: 'mock', id: 'fast-model' },
+          status: 'running',
+          startedAt: 0,
+          durationMs: 5_000,
+          toolCalls: 4,
+          tokens: { input: 5_787, output: 146, cacheRead: 0, cacheWrite: 0 },
+          activity: 'Glob **/layout.css',
+          warnings: [{ kind: 'aliasFallback', value: 'fast' }],
+        },
+      }),
       ...done(
         't1',
         tool('plan', 'ExitPlanMode', {

@@ -8,6 +8,8 @@ import type { AgentWarning, Item, SubagentState } from '@piarc/protocol';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useT } from '../../app/app-context.js';
+import { IconButton } from '../../app/IconButton.js';
+import { StopGlyph } from '../../shell/icons.js';
 import type { MessageId } from '../../../shared/i18n/index.js';
 import { parseWindow } from '../../store/history-window.js';
 import { useVerificationRefresh } from '../../store/use-verification-refresh.js';
@@ -198,6 +200,19 @@ export function SubagentCard({
           >
             {t(status)}
           </span>
+          {running && state !== undefined && actions.stopSubagent !== undefined ? (
+            <IconButton
+              size="xs"
+              className="subagent-stop"
+              label={t('subagent.stop')}
+              data-testid="subagent-stop"
+              onClick={() => {
+                actions.stopSubagent?.(state.sessionId);
+              }}
+            >
+              <StopGlyph />
+            </IconButton>
+          ) : null}
         </div>
         <div className="subagent-facts muted" data-testid="subagent-facts">
           {state?.model == null ? null : (
@@ -239,11 +254,11 @@ export function SubagentCard({
             ))}
           </ul>
         )}
-        <div className="subagent-actions">
-          {state === undefined || actions.subagentTranscript === undefined ? null : (
+        {state === undefined || actions.subagentTranscript === undefined ? null : (
+          <div className="subagent-actions">
             <button
               type="button"
-              className="approval-link"
+              className="subagent-link"
               data-testid="subagent-toggle"
               aria-expanded={open}
               onClick={() => {
@@ -252,20 +267,8 @@ export function SubagentCard({
             >
               {t(open ? 'subagent.hideTranscript' : 'subagent.showTranscript')}
             </button>
-          )}
-          {running && state !== undefined && actions.stopSubagent !== undefined ? (
-            <button
-              type="button"
-              className="button button-small"
-              data-testid="subagent-stop"
-              onClick={() => {
-                actions.stopSubagent?.(state.sessionId);
-              }}
-            >
-              {t('subagent.stop')}
-            </button>
-          ) : null}
-        </div>
+          </div>
+        )}
         {open && state !== undefined ? (
           <ChildTranscript
             child={state.sessionId}

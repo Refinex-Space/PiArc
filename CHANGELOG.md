@@ -13,6 +13,7 @@ Each version's entries are also the release notes shown in the app. How to write
 ### Changed
 
 - Settings › Instructions now edits PiArc’s own global instructions, `AGENTS.md` in the PiArc data folder. PiArc no longer reads `~/.pi/agent/AGENTS.md` from a separate Pi install; copy anything you still need into the Instructions page. An existing `MEMORY.md` in the data folder is renamed to `AGENTS.md`.
+- A running subagent's card now has a stop icon next to its status, and "Show its transcript" is a small link instead of a large one beside a button.
 
 ## [1.3.0] - 2026-12-04
 
