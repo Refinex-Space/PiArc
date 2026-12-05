@@ -121,7 +121,7 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0105](0105-workbench-as-a-card.md) | 主区是导航表面上的一张卡片：靠侧栏两角圆角加一圈 `session.line`，顶、右、底贴窗口边；侧栏底色归窗口，栅格里的侧栏透明；`border.subtle` 改为与 `session.line` 同值的中性细线 | 已接受（修订 0073 的窗口区域划分） |
 | [0106](0106-session-titles.md) | 按首条消息自动生成会话标题：新建会话的第一条文字输入经 `session/title` 在辅助模型通道上生成一行标题，与首个回合并行，存 Core 的 `auto_title`；优先级在用户改名与 Pi 会话名之后、首条消息之前；测试默认关闭 | 已接受（补充 0029、0086） |
 | [0107](0107-provider-brand-marks.md) | 模型服务商的品牌标记：LobeHub Icons 的 mono SVG 原样放进 `design/brand/providers/` 并按哈希锁定，生成数据模块经 `ProviderMark` 以 `currentColor` 绘制；按 id、端点主机、名称中的词识别，没有标记时用中性字形 | 已接受（修订 0006 第 4 条） |
-| [0108](0108-pi-global-instructions.md) | Pi 的全局指令：Core 先于 `~/.claude/CLAUDE.md` 读取 `~/.pi/agent` 下第一个存在的候选文件（候选与顺序同 Pi），设置“智能体 › 指令”页查看并编辑它；保存核对读取时的哈希，保持编码、BOM 与换行，符号链接写到目标 | 已接受（修订 0033 第 3 条） |
+| [0108](0108-pi-global-instructions.md) | Pi 的全局指令：Core 先于 `~/.claude/CLAUDE.md` 读取 `~/.pi/agent` 下第一个存在的候选文件（候选与顺序同 Pi），设置“智能体 › 指令”页查看并编辑它；保存核对读取时的哈希，保持编码、BOM 与换行，符号链接写到目标 | 已取代 → 0145 |
 | [0109](0109-keep-awake-while-working.md) | 会话运行时防止系统休眠：偏好 `power.keepAwake`（默认开）且 Core 的 `core/activity` 报告有回合进行中时，主进程持有 `prevent-app-suspension` 阻止器，回合结束、关闭开关或退出时释放；只防闲置睡眠，后台命令与终端不计入 | 已接受 |
 | [0110](0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导（欢迎、连接模型），宫格按服务商家族与地区套餐变体（与 Pi 的 `builtinProviders` 取交集），先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 已接受 |
 | [0111](0111-in-app-updates.md) | 应用内更新：GitHub Releases 的最新正式版是唯一更新源（产物命名为契约，更新说明 `piarc-release-notes.json` 列在签名清单里），Core 经生效代理检测、下载并校验，主进程安装（macOS 自行替换应用包、Windows 经 Velopack 本地源）；设置"关于"页、菜单"检查更新…"与侧栏提示 | 已接受（修订 0018 第 2 条） |
@@ -161,3 +161,4 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0142](0142-connection-media-authorization.md) | 在既有服务商连接上授权媒体操作 | 已接受 |
 | [0143](0143-persistent-session-goals.md) | 会话目标的执行准入与验收 | 已接受 |
 | [0144](0144-author-and-install-skills.md) | 创建、安装技能与跨智能体目标 | 已接受（修订 0005、0038 的写入范围） |
+| [0145](0145-piarc-global-instructions.md) | PiArc 的全局指令只在数据目录的 `AGENTS.md`，不读 `~/.pi/agent`；设置“指令”页编辑它，启动时把 `MEMORY.md` 改名 | 已接受（取代 0108，修订 0033 第 3 条） |

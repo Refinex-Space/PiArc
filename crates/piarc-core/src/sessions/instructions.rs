@@ -1,28 +1,16 @@
-//! The settings window's "Instructions" page (ADR-0108): Pi's global instructions in
-//! `~/.pi/agent`, read and saved through [`crate::pi_instructions`] on the blocking pool.
-//! Running sessions see a saved file on their next turn, as with any memory file.
-
-use std::path::PathBuf;
+//! The settings window's "Instructions" page (ADR-0145): PiArc's global instructions,
+//! `AGENTS.md` in the data directory, read and saved through [`crate::global_instructions`] on
+//! the blocking pool. Running sessions see a saved file on their next turn, as with any memory
+//! file.
 
 use serde_json::Value;
 
 use super::Hub;
 use crate::error::{Error, Result};
-use crate::pi_instructions;
-
-fn home_of(hub: &Hub) -> Result<PathBuf> {
-    hub.ctx
-        .storage
-        .dirs()
-        .home()
-        .map(std::path::Path::to_owned)
-        .ok_or_else(|| Error::Internal {
-            reason: "no home directory for Pi's instructions".into(),
-        })
-}
+use crate::global_instructions;
 
 async fn blocking(
-    work: impl FnOnce() -> Result<pi_instructions::View> + Send + 'static,
+    work: impl FnOnce() -> Result<global_instructions::View> + Send + 'static,
 ) -> Result<Value> {
     let view = tokio::task::spawn_blocking(work)
         .await
@@ -35,27 +23,27 @@ async fn blocking(
 }
 
 impl Hub {
-    /// Pi's global instructions: `{ path, exists, content, hash }`.
+    /// PiArc's global instructions: `{ path, exists, content, hash }`.
     ///
     /// # Errors
     ///
-    /// No home directory, or the file is too large or cannot be read.
+    /// The file is too large or cannot be read.
     pub async fn pi_instructions(&self) -> Result<Value> {
-        let home = home_of(self)?;
-        blocking(move || pi_instructions::view(&home)).await
+        let data = self.ctx.storage.dirs().data().to_owned();
+        blocking(move || global_instructions::view(&data)).await
     }
 
-    /// Saves Pi's global instructions over the version `base` names; answers the new view.
+    /// Saves PiArc's global instructions over the version `base` names; answers the new view.
     ///
     /// # Errors
     ///
-    /// As [`pi_instructions::save`].
+    /// As [`global_instructions::save`].
     pub async fn save_pi_instructions(
         &self,
         content: String,
         base: Option<String>,
     ) -> Result<Value> {
-        let home = home_of(self)?;
-        blocking(move || pi_instructions::save(&home, &content, base.as_deref())).await
+        let data = self.ctx.storage.dirs().data().to_owned();
+        blocking(move || global_instructions::save(&data, &content, base.as_deref())).await
     }
 }

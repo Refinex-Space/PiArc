@@ -5,7 +5,7 @@ workspace:
   trusted: false
   run_files:
     home 家/.claude/CLAUDE.md: User compatibility instruction.
-    data 数据/MEMORY.md: User PiArc instruction.
+    data 数据/AGENTS.md: User PiArc instruction.
     CLAUDE.md: Above workspace instruction.
   files:
     CLAUDE.md: Workspace instruction.

@@ -1804,7 +1804,7 @@ export const zhCN: Readonly<Record<MessageId, string>> = {
   'settings.description.agents': '各项目可用的子 agent 类型',
   'settings.description.skills': 'Skills、斜杠命令、输出风格与插件',
   'settings.description.memory': '智能体为每个项目记下的笔记',
-  'settings.description.instructions': 'Pi 的全局指令，每个会话都会读取',
+  'settings.description.instructions': '全局指令，每个会话都会读取',
   'settings.description.mcp': 'MCP 服务器的来源、状态与工具',
   'settings.description.diagnostics': '配置文件的加载情况与诊断包',
   'settings.general.basics': '基本',

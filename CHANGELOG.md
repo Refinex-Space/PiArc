@@ -10,6 +10,10 @@ Each version's entries are also the release notes shown in the app. How to write
 
 - Create and install Agent Skills from the composer with `/skill-creator` and `/skill-installer`. GitHub searches and downloads follow your proxy settings. Downloading skill files preserves your GitHub API quota. You can choose a destination for another agent.
 
+### Changed
+
+- Settings › Instructions now edits PiArc’s own global instructions, `AGENTS.md` in the PiArc data folder. PiArc no longer reads `~/.pi/agent/AGENTS.md` from a separate Pi install; copy anything you still need into the Instructions page. An existing `MEMORY.md` in the data folder is renamed to `AGENTS.md`.
+
 ## [1.3.0] - 2026-12-04
 
 ### Added

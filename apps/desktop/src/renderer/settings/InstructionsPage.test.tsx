@@ -9,12 +9,12 @@ import { AppProvider } from '../app/app-context.js';
 import { InstructionsPage, parseInstructions } from './InstructionsPage.js';
 
 const view = (content: string, hash: string | null = 'a'.repeat(64)) =>
-  JSON.stringify({ path: '/home/u/.pi/agent/AGENTS.md', exists: hash !== null, content, hash });
+  JSON.stringify({ path: '/data/PiArc/AGENTS.md', exists: hash !== null, content, hash });
 
 describe('parseInstructions', () => {
   it('reads Core’s view and refuses anything else', () => {
     expect(parseInstructions(view('x', null))).toEqual({
-      path: '/home/u/.pi/agent/AGENTS.md',
+      path: '/data/PiArc/AGENTS.md',
       exists: false,
       content: 'x',
       hash: null,
@@ -107,12 +107,12 @@ describe('InstructionsPage', () => {
       await Promise.resolve();
     });
     expect(byTestId('instructions-error')?.textContent).toContain('changed on disk');
-    piInstructions.mockResolvedValue(view('edited in Pi', 'c'.repeat(64)));
+    piInstructions.mockResolvedValue(view('edited elsewhere', 'c'.repeat(64)));
     await act(async () => {
       byTestId('instructions-reload')?.click();
       await Promise.resolve();
     });
-    expect((byTestId('instructions-editor') as HTMLTextAreaElement).value).toBe('edited in Pi');
+    expect((byTestId('instructions-editor') as HTMLTextAreaElement).value).toBe('edited elsewhere');
     expect(byTestId('instructions-error')).toBeNull();
   });
 });

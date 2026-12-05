@@ -1,7 +1,7 @@
-// Settings › Agents › Instructions (ADR-0108): Pi's global instructions in `~/.pi/agent`, the file
-// Pi loads before any project file and Core puts first among the user's memory documents. The
+// Settings › Agents › Instructions (ADR-0145): PiArc's global instructions, `AGENTS.md` in the
+// data directory, which Core reads in every session after the user's Claude Code documents. The
 // page shows it and saves edits; Core refuses a save over a file that changed since it was read
-// (an edit in Pi's own CLI or an editor), and the page then offers to load it again.
+// (an edit in an editor), and the page then offers to load it again.
 import { useCallback, useEffect, useId, useState } from 'react';
 
 import { Button } from '../app/Button.js';

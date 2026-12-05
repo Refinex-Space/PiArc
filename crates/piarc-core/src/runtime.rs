@@ -718,6 +718,7 @@ fn open_state(
         }
         Err(error) => return Err(io("cannot open the log directory", error)),
     }
+    migrate_global_instructions(dirs.data());
     let storage = open_storage(dirs, config, handle, cancel)?;
     let trust = TrustService::new(storage.clone());
     let data = storage.dirs().data().to_owned();
@@ -827,6 +828,24 @@ fn state_worktrees(
         snapshots.send(crate::sessions::SnapshotMsg::Reload);
     });
     worktrees
+}
+
+/// Renames the T22 `MEMORY.md` to `AGENTS.md` (ADR-0145). A failure only costs the old file's
+/// instructions, so it is logged and Core starts.
+fn migrate_global_instructions(data: &std::path::Path) {
+    use crate::global_instructions::{Migration, migrate};
+    match migrate(data) {
+        Ok(Migration::Nothing) => {}
+        Ok(Migration::Renamed) => {
+            tracing::info!(target: "piarc_core", "the global instructions MEMORY.md became AGENTS.md");
+        }
+        Ok(Migration::LegacyKept) => {
+            tracing::warn!(target: "piarc_core", "both AGENTS.md and MEMORY.md are in the data directory; MEMORY.md is no longer read");
+        }
+        Err(error) => {
+            tracing::warn!(target: "piarc_core", %error, "MEMORY.md was not renamed to AGENTS.md");
+        }
+    }
 }
 
 /// Reads the managed settings and opens the database. The managed settings come first: the

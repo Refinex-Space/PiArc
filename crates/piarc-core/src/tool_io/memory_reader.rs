@@ -78,10 +78,6 @@ pub(super) fn collect(
     }
     let mut rules = rules::Selection::default();
     if let Some(home) = home {
-        // Pi's own global instructions first, as Pi loads them before anything else (ADR-0108).
-        if let Some(file) = crate::pi_instructions::global_file(home)? {
-            sources.push(file);
-        }
         user_source(home, ".claude/CLAUDE.md", &mut sources)?;
         if let Ok(home) = home.canonicalize() {
             rules.add(
@@ -92,7 +88,8 @@ pub(super) fn collect(
             )?;
         }
     }
-    user_source(data, "MEMORY.md", &mut sources)?;
+    // PiArc's global instructions (ADR-0145); nothing under `~/.pi` is read.
+    user_source(data, crate::global_instructions::FILE_NAME, &mut sources)?;
     let mut ancestors: Vec<_> = scope.cwd().ancestors().collect();
     ancestors.reverse();
     // On Windows the system temp directory often sits *below* the login home. An injected

@@ -1882,7 +1882,7 @@ export const en = {
   'settings.description.agents': 'The subagent types each project can use',
   'settings.description.skills': 'Skills, slash commands, output styles and plugins',
   'settings.description.memory': 'Notes the agent keeps for each project',
-  'settings.description.instructions': 'Pi’s global instructions, read in every session',
+  'settings.description.instructions': 'Global instructions, read in every session',
   'settings.description.mcp': 'Where MCP servers come from, their status and tools',
   'settings.description.diagnostics': 'How configuration files load, and the diagnostic bundle',
   'settings.general.basics': 'Basics',

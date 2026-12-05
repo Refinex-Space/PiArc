@@ -126,10 +126,10 @@ Core 的运行时门面：tokio 多线程运行时、事件队列与合并器、
 - 源码树运行时 Agent Host 的 node 是裸名 `node`：npm 经 `plugins::fetch::locate_npm` 在命令环境的 `PATH` 里找同目录的 `npm-cli.js`（发布构建用内置 node）。卸载的审计行带 `removed`（删除的前缀、克隆与数据目录）与 `declarations`。
 - 测试：`cargo test -p piarc-core --lib market` 与 `--lib plugins`；端到端 `cargo test -p piarc-testkit --test market`（假 npm registry 与 CONNECT 代理，真实 npm）。开发构建的 `createForTests` 读 `PIARC_TEST_MARKET_REGISTRY`（没设时指向 `https://registry.invalid`）、`PIARC_TEST_MARKET_CA`、`PIARC_TEST_MARKET_HOSTS`。
 
-## Pi 的全局指令（`pi_instructions`，ADR-0108）
+## 全局指令（`global_instructions`，ADR-0145）
 
-- `global_file(home)` 是 `~/.pi/agent` 下 Pi 实际加载的文件（第一个存在的 `CONTEXT_FILES`），memory 发现与设置页共用；`view`、`save` 是"指令"页的读写（`sessions/instructions.rs`，NAPI `piInstructions`、`savePiInstructions`）：保存核对读取时的 SHA-256（不符为 `fileModified`），按 `piarc_fs::encoding` 保持编码、BOM 与主要换行，符号链接写到目标，上限 `MAX_BYTES`（与 memory 读取同为 4 MiB）。家目录取 `DataDirs::home()`，测试一律用临时目录。
-- 测试：`cargo test -p piarc-core --lib -- pi_instructions memory_reader`。
+- `file(data)` 是 `<数据目录>/AGENTS.md`，memory 发现与设置页共用，不读 `~/.pi/agent`；数据目录根不在 Agent Host 的可写范围内，不要把它移到 `<数据目录>/pi/`。`migrate` 在启动时（`runtime.rs` 建好目录之后）把 T22 的 `MEMORY.md` 改名为 `AGENTS.md`，两者都在时不动、只记警告，失败不阻止启动。`view`、`save` 是"指令"页的读写（`sessions/instructions.rs`，NAPI `piInstructions`、`savePiInstructions`）：保存核对读取时的 SHA-256（不符为 `fileModified`），按 `piarc_fs::encoding` 保持编码、BOM 与主要换行，符号链接写到目标，上限 `MAX_BYTES`（与 memory 读取同为 4 MiB）。测试一律用临时目录。
+- 测试：`cargo test -p piarc-core --lib -- global_instructions memory_reader`。
 
 ## 用量与成本（`usage`，T41，ADR-0059）
 

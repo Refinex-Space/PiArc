@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.104（2026-12-05） |
+| 版本 | 2.105（2026-12-05） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -264,7 +264,8 @@ PiArc/
 | [0105](../adr/0105-workbench-as-a-card.md) | 主区是导航表面上的一张卡片（靠侧栏两角圆角加细线环，顶、右、底贴窗口边），侧栏底色归窗口；分隔线改为中性细线 | 修订 ADR-0073 的窗口区域划分与 8.6 节平台外观 |
 | [0106](../adr/0106-session-titles.md) | 新建会话的首条文字消息经 AHP `session/title` 在辅助模型通道上生成一行标题，与首个回合并行；存 Core 的 `auto_title`，显示在用户改名与 Pi 会话名之后、首条消息之前；短消息即标题，命令等下一条，改名与恢复、分叉的会话不生成 | 补充 ADR-0029、ADR-0086；8.2、9.2 节 |
 | [0107](../adr/0107-provider-brand-marks.md) | 服务商卡片、连接列表与模型菜单显示服务商的品牌标记：LobeHub Icons 的 mono SVG 原样放在 `design/brand/providers/` 并按哈希锁定，生成为数据模块后经 `ProviderMark` 以 `currentColor` 绘制，不从网络加载；按服务商 id、端点主机、名称中的词识别，没有标记时用中性字形 | 修订 ADR-0006 第 4 条；8.6 节 |
-| [0108](../adr/0108-pi-global-instructions.md) | Core 发现用户级 memory 时先读 Pi 的全局指令（`~/.pi/agent` 下第一个存在的 `AGENTS.override.md`、`AGENTS.md`、`CLAUDE.md` 等，同 Pi），设置“智能体 › 指令”页经 Core 查看与编辑；保存核对读取时的哈希，保持编码与换行，符号链接写到目标 | 修订 ADR-0033 第 3 条；6.6 节 |
+| [0108](../adr/0108-pi-global-instructions.md) | （已取代 → 0145）Core 发现用户级 memory 时先读 Pi 的全局指令 `~/.pi/agent/AGENTS.md`，设置“智能体 › 指令”页经 Core 查看与编辑 | 修订 ADR-0033 第 3 条；6.6 节 |
+| [0145](../adr/0145-piarc-global-instructions.md) | PiArc 的全局指令只在数据目录的 `AGENTS.md`：用户级来源依次为托管 `CLAUDE.md`、`~/.claude/CLAUDE.md` 及其 rules、`<数据目录>/AGENTS.md`，不读 `~/.pi/agent`；设置“智能体 › 指令”页编辑它；启动时把 T22 的 `MEMORY.md` 改名为 `AGENTS.md`；数据目录根不在 Agent Host 可写范围内 | 取代 ADR-0108，修订 ADR-0033 第 3 条；6.6、9.1 节 |
 | [0109](../adr/0109-keep-awake-while-working.md) | 会话运行时防止系统休眠：偏好 `power.keepAwake`（默认开）且 `core/activity` 报告有回合进行中时，主进程持有 `prevent-app-suspension` 阻止器，回合结束、关闭开关或退出时释放；只防闲置睡眠，后台命令与终端不计入 | 补充；8.1 节 |
 | [0110](../adr/0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导，宫格按服务商家族与变体，先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 补充；8.1 节 |
 | [0111](../adr/0111-in-app-updates.md) | 应用内更新：更新源是 GitHub Releases 的最新正式版（产物命名为契约），Core 经生效代理读签名清单与更新说明、下载并校验本平台产物，主进程安装（macOS 解压到同卷并核对包标识与版本后由分离脚本替换应用包，Windows 经 Velopack 本地源）；设置“关于”页与侧栏提示，用户级 `updates.autoCheck` | 修订 ADR-0018 第 2 条；13.2–13.4 节、10.1 节 |
@@ -791,7 +792,7 @@ PiArc 在开启缓存的 Anthropic Messages 请求中以两个 system 文本块�
 - Pi 自带的上下文文件加载被关闭（SDK 选项），统一由 Harness Kit 处理，避免重复。
 - 自动记忆（agent 自己维护的跨会话笔记，`MEMORY.md` 索引 + 主题文件）列为 M5。
 
-T22 的具体顺序为用户 `~/.claude/CLAUDE.md`、PiArc 数据目录的 `MEMORY.md`、文件系统根至 cwd 各级；ADR-0108 起最前面加入 Pi 的全局指令（`~/.pi/agent` 下第一个存在的 `AGENTS.override.md`、`AGENTS.md`、`AGENTS.MD`、`CLAUDE.md`、`CLAUDE.MD`，同 Pi 的 `loadProjectContextFiles`），设置“智能体 › 指令”页经 Core 查看与编辑它。T24 起用户级 `~/.claude/rules/` 紧跟 `~/.claude/CLAUDE.md`，工作区根的 `.claude/rules/` 紧跟根目录的 `.claude/CLAUDE.md`（ADR-0038）；rules 正文去掉 frontmatter，带 `paths:` 的在首次成功读写匹配文件后以同一 `piarc.memory` 追加消息送达，分支条目 `piarc.memoryRules` 记下已注入的条件 rules，每会话一次。每级按 `CLAUDE.md`、`.claude/CLAUDE.md`、适用时的 `AGENTS.md`、`CLAUDE.local.md` 排列。`memory.readBoth` 可在常规设置或 PiArc 分层设置文件中设置。Core 按规范目标检查导入及重定向到外部的符号链接，通过权限扩展卡取得同意。首次成功访问子目录时，Harness 以带来源的 `piarc.memory` 消息追加新文档；后续回合按内容摘要判断更新或移除。T27 起这些追加改走 system reminder 通道（`piarc.reminder`，类型 `memoryLazyLoad` 与 `rulesMatched`，第 6.6.3 节），压缩后按当前磁盘内容重注入。
+T22 的具体顺序为用户 `~/.claude/CLAUDE.md`、PiArc 的全局指令 `<数据目录>/AGENTS.md`、文件系统根至 cwd 各级。全局指令是用户自己写的、对每个会话生效的约定，设置“智能体 › 指令”页经 Core 查看与编辑它；ADR-0145 起不读 `~/.pi/agent` 下的任何文件，T22 的旧名 `MEMORY.md` 在启动时改名为 `AGENTS.md`。T24 起用户级 `~/.claude/rules/` 紧跟 `~/.claude/CLAUDE.md`，工作区根的 `.claude/rules/` 紧跟根目录的 `.claude/CLAUDE.md`（ADR-0038）；rules 正文去掉 frontmatter，带 `paths:` 的在首次成功读写匹配文件后以同一 `piarc.memory` 追加消息送达，分支条目 `piarc.memoryRules` 记下已注入的条件 rules，每会话一次。每级按 `CLAUDE.md`、`.claude/CLAUDE.md`、适用时的 `AGENTS.md`、`CLAUDE.local.md` 排列。`memory.readBoth` 可在常规设置或 PiArc 分层设置文件中设置。Core 按规范目标检查导入及重定向到外部的符号链接，通过权限扩展卡取得同意。首次成功访问子目录时，Harness 以带来源的 `piarc.memory` 消息追加新文档；后续回合按内容摘要判断更新或移除。T27 起这些追加改走 system reminder 通道（`piarc.reminder`，类型 `memoryLazyLoad` 与 `rulesMatched`，第 6.6.3 节），压缩后按当前磁盘内容重注入。
 
 #### 6.6.3 System reminder
 
@@ -1493,7 +1494,7 @@ PiArc 数据目录：macOS 为 `~/Library/Application Support/PiArc/`；Windows 
 ```
 ~/Library/Application Support/PiArc/
 ├── core.sqlite                # 索引、审计、应用状态（schema 带版本与迁移）
-├── MEMORY.md                  # 用户编写的全局 memory（可选，T22）
+├── AGENTS.md                  # 用户编写的全局指令（可选，ADR-0145；T22 时名为 MEMORY.md）
 ├── settings.json              # 用户级 PiArc 设置
 ├── agents/ skills/ commands/  # 用户级资源（PiArc 自有）
 ├── plugins/data/<id>/         # 插件的 ${CLAUDE_PLUGIN_DATA}（T40）
@@ -1999,6 +2000,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.105 | 2026-12-05 | 第 4 章决策表加入 ADR-0145（取代 ADR-0108）；6.6 节：PiArc 的全局指令改为 `<数据目录>/AGENTS.md`，不再读 `~/.pi/agent`；9.1 节目录树同步。 |
 | 2.104 | 2026-12-05 | 第 6.7 节加入技能创建、安装及用户指定 Claude 技能目录的有限写入。 |
 | 2.103 | 2026-12-03 | 智能提示词预测的用户偏好默认启用，已有显式关闭和管理员禁用优先。 |
 | 2.102 | 2026-12-03 | 补充 ADR-0133 的独立预测请求、费用归属与空输入框交互。 |

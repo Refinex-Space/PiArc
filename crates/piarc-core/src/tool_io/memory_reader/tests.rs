@@ -85,7 +85,7 @@ fn user_and_project_sources_follow_precedence_and_nested_paths_load_once() {
     let tree = Tree::new();
     let names = [
         "home/.claude/CLAUDE.md",
-        "data/MEMORY.md",
+        "data/AGENTS.md",
         "CLAUDE.md",
         "ws/CLAUDE.md",
         "ws/.claude/CLAUDE.md",
@@ -344,7 +344,7 @@ fn rule_tree() -> Tree {
         "home/.claude/rules/docs.md",
         "---\npaths: [\"docs/**\"]\n---\nuser docs rule",
     );
-    tree.file("data/MEMORY.md", "piarc memory");
+    tree.file("data/AGENTS.md", "piarc memory");
     tree.file("ws/CLAUDE.md", "root memory");
     tree.file("ws/.claude/CLAUDE.md", "nested memory");
     tree.file("ws/.claude/rules/always.md", "project rule");
@@ -494,59 +494,34 @@ fn managed_instructions_lead_the_documents() {
     );
 }
 
+/// ADR-0145: PiArc's global instructions are `AGENTS.md` in the data directory, after the
+/// user's Claude Code document. A separately installed Pi's `~/.pi/agent` files and the T22
+/// name `MEMORY.md` are never read.
 #[test]
-fn pi_global_instructions_lead_the_user_documents() {
+fn piarc_global_instructions_follow_claude_and_pi_s_home_is_never_read() {
     let tree = Tree::new();
     tree.file("home/.pi/agent/AGENTS.md", "pi global");
-    tree.file("home/.claude/CLAUDE.md", "claude user");
-    tree.file("data/MEMORY.md", "piarc user");
-    let contents = |result: Collection| {
-        result
-            .files
-            .into_iter()
-            .map(|f| f.content)
-            .filter(|c| {
-                [
-                    "pi global",
-                    "pi override",
-                    "pi claude",
-                    "claude user",
-                    "piarc user",
-                ]
-                .contains(&c.as_str())
-            })
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(
-        contents(tree.collect(&[], false, None)),
-        ["pi global", "claude user", "piarc user"]
-    );
-    // Pi takes the first of its candidates in the agent directory, as Pi itself does.
     tree.file("home/.pi/agent/AGENTS.override.md", "pi override");
-    assert_eq!(
-        contents(tree.collect(&[], false, None)),
-        ["pi override", "claude user", "piarc user"]
-    );
-}
-
-#[test]
-fn pi_global_instructions_fall_back_to_claude_md_in_the_agent_directory() {
-    let tree = Tree::new();
     tree.file("home/.pi/agent/CLAUDE.md", "pi claude");
-    let result = tree.collect(&[], false, None);
-    assert_eq!(
-        tree.source(&result, "home/.pi/agent/CLAUDE.md"),
-        "pi claude"
-    );
-    assert_eq!(
-        crate::pi_instructions::global_file(&tree.root.join("home"))
-            .ok()
-            .flatten(),
-        Some(
-            tree.root
-                .join("home/.pi/agent/CLAUDE.md")
-                .canonicalize()
-                .unwrap()
-        )
-    );
+    tree.file("home/.claude/CLAUDE.md", "claude user");
+    tree.file("data/AGENTS.md", "piarc user");
+    tree.file("data/MEMORY.md", "piarc legacy");
+    let contents = tree
+        .collect(&[], false, None)
+        .files
+        .into_iter()
+        .map(|f| f.content)
+        .filter(|c| {
+            [
+                "pi global",
+                "pi override",
+                "pi claude",
+                "claude user",
+                "piarc user",
+                "piarc legacy",
+            ]
+            .contains(&c.as_str())
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(contents, ["claude user", "piarc user"]);
 }

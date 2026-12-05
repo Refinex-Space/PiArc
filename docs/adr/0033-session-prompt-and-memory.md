@@ -1,6 +1,6 @@
 # 0033. 会话提示词快照与外部 memory 导入（补充）
 
-- 状态：已接受（第 3 条的用户级来源由 [ADR-0108](0108-pi-global-instructions.md) 修订：最先读 Pi 的全局指令 `~/.pi/agent/AGENTS.md`）
+- 状态：已接受（第 3 条的用户级来源先由 [ADR-0108](0108-pi-global-instructions.md) 修订，现由 [ADR-0145](0145-piarc-global-instructions.md) 修订：数据目录的全局指令改名为 `AGENTS.md`，不读 `~/.pi/agent`）
 - 日期：2026-11-19
 - 相关：ADR-0004、0005、0006、0026、0031；架构第 6.6、6.15、7.4、9.1、9.2、10.2 节
 

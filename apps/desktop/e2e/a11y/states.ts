@@ -203,7 +203,7 @@ export const A11Y_STATES = [
     id: 'settings:instructions',
     area: 'settings',
     page: 'instructions',
-    note: 'Instructions: Pi’s global AGENTS.md, missing until saved (ADR-0108)',
+    note: 'Instructions: PiArc’s global AGENTS.md in the data directory, missing until saved (ADR-0145)',
   },
   {
     id: 'settings:memory',

@@ -1,15 +1,18 @@
-//! Pi's global instructions (ADR-0108): the context file in Pi's agent directory under the
-//! home (`~/.pi/agent`), which Pi itself loads before any project file. Memory discovery puts it
-//! first among the user documents; the settings window's "Instructions" page reads and edits it
-//! here.
+//! PiArc's global instructions (ADR-0145): `AGENTS.md` in the data directory, the one place the
+//! user writes conventions for every session of PiArc's built-in Pi. Memory discovery reads it
+//! after the user's Claude Code documents; the settings window's "Instructions" page reads and
+//! edits it here. Nothing under `~/.pi` is read: the built-in Pi does not share files with a
+//! separately installed Pi.
 //!
-//! - The file is the first of [`CONTEXT_FILES`] that exists, as in Pi 1.5.2
-//!   (`loadContextFileFromDir`); with none, a save creates `AGENTS.md`.
+//! - The data directory's root is outside what the Agent Host's sandbox profile may write
+//!   (ADR-0056), so neither the Agent Host nor a sandboxed command can rewrite it. Do not move it
+//!   under `<data>/pi/`, which the Agent Host can write.
+//! - [`migrate`] renames the T22 file `MEMORY.md` once, at start, when there is no `AGENTS.md`.
 //! - A save names the SHA-256 of the bytes it was based on (`None` for a file that did not
-//!   exist) and is refused with `fileModified` when the file changed since, so an edit in Pi's
-//!   own CLI or an editor is never overwritten.
+//!   exist) and is refused with `fileModified` when the file changed since, so an edit in an
+//!   editor is never overwritten.
 //! - The file keeps its encoding, byte order mark and dominant line ending; a symlink is written
-//!   through to its target (dotfile managers link this file), atomically in the target's
+//!   through to its target (dotfile managers link such files), atomically in the target's
 //!   directory.
 
 use std::fs;
@@ -23,47 +26,58 @@ use sha2::{Digest, Sha256};
 
 use crate::error::{Error, Result};
 
-/// The context files Pi looks for in its agent directory, in Pi's order.
-pub const CONTEXT_FILES: [&str; 5] = [
-    "AGENTS.override.md",
-    "AGENTS.md",
-    "AGENTS.MD",
-    "CLAUDE.md",
-    "CLAUDE.MD",
-];
+/// The file's name in the data directory.
+pub const FILE_NAME: &str = "AGENTS.md";
+
+/// The name the file had before ADR-0145 (T22); [`migrate`] renames it.
+pub const LEGACY_FILE_NAME: &str = "MEMORY.md";
 
 /// The largest file the page reads or writes: the memory reader's limit, so a saved file is
 /// always delivered.
 pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 
-/// Pi's agent directory under `home` (Pi's default `agentDir`).
+/// The global instructions file in the data directory `data`.
 #[must_use]
-pub fn agent_dir(home: &Path) -> PathBuf {
-    home.join(".pi").join("agent")
+pub fn file(data: &Path) -> PathBuf {
+    data.join(FILE_NAME)
 }
 
-/// Pi's global instructions file: the first of [`CONTEXT_FILES`] in the canonical agent
-/// directory, or `None` when the directory or every file is missing.
+/// What [`migrate`] did.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Migration {
+    /// There is no `MEMORY.md`.
+    Nothing,
+    /// `MEMORY.md` became `AGENTS.md`.
+    Renamed,
+    /// Both files exist: `MEMORY.md` is left alone and no longer read.
+    LegacyKept,
+}
+
+/// Renames the data directory's `MEMORY.md` to `AGENTS.md` when only the former exists.
 ///
 /// # Errors
 ///
-/// The directory or an entry cannot be inspected.
-pub fn global_file(home: &Path) -> io::Result<Option<PathBuf>> {
-    let dir = match agent_dir(home).canonicalize() {
-        Ok(dir) => dir,
-        Err(e) if missing(&e) => return Ok(None),
-        Err(e) => return Err(e),
-    };
-    for name in CONTEXT_FILES {
-        let file = dir.join(name);
-        match fs::symlink_metadata(&file) {
-            Ok(m) if m.is_file() || m.is_symlink() => return Ok(Some(file)),
-            Ok(_) => {}
-            Err(e) if missing(&e) => {}
-            Err(e) => return Err(e),
-        }
+/// A file cannot be inspected or renamed.
+pub fn migrate(data: &Path) -> io::Result<Migration> {
+    let legacy = data.join(LEGACY_FILE_NAME);
+    if !present(&legacy)? {
+        return Ok(Migration::Nothing);
     }
-    Ok(None)
+    let current = file(data);
+    if present(&current)? {
+        return Ok(Migration::LegacyKept);
+    }
+    fs::rename(&legacy, &current)?;
+    Ok(Migration::Renamed)
+}
+
+/// Whether `path` names an entry (a link counts, even a dangling one).
+fn present(path: &Path) -> io::Result<bool> {
+    match fs::symlink_metadata(path) {
+        Ok(_) => Ok(true),
+        Err(e) if missing(&e) => Ok(false),
+        Err(e) => Err(e),
+    }
 }
 
 fn missing(error: &io::Error) -> bool {
@@ -87,10 +101,6 @@ pub struct View {
     pub hash: Option<String>,
 }
 
-fn target(home: &Path) -> io::Result<PathBuf> {
-    Ok(global_file(home)?.unwrap_or_else(|| agent_dir(home).join("AGENTS.md")))
-}
-
 fn hash(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
@@ -100,7 +110,7 @@ fn hash(bytes: &[u8]) -> String {
 
 fn io_error(error: io::Error) -> Error {
     Error::Internal {
-        reason: format!("Pi's instructions: {error}"),
+        reason: format!("global instructions: {error}"),
     }
 }
 
@@ -138,8 +148,8 @@ fn text_of(bytes: &[u8]) -> String {
 /// # Errors
 ///
 /// The file is larger than [`MAX_BYTES`] or cannot be read.
-pub fn view(home: &Path) -> Result<View> {
-    let path = target(home).map_err(io_error)?;
+pub fn view(data: &Path) -> Result<View> {
+    let path = file(data);
     let bytes = read_bytes(&path)?;
     Ok(View {
         path: piarc_fs::display(&path),
@@ -156,14 +166,14 @@ pub fn view(home: &Path) -> Result<View> {
 /// `fileModified` when the file is not the one `base` names, `invalidParams` for content
 /// larger than [`MAX_BYTES`] or that the file's encoding cannot hold, and an internal error
 /// when the directory or the file cannot be written.
-pub fn save(home: &Path, content: &str, base: Option<&str>) -> Result<View> {
-    let path = target(home).map_err(io_error)?;
+pub fn save(data: &Path, content: &str, base: Option<&str>) -> Result<View> {
+    let path = file(data);
     let current = read_bytes(&path)?;
     if current.as_deref().map(hash).as_deref() != base {
         return Err(Error::Feature {
             kind: ErrorKind::FileModified,
             retryable: false,
-            message: "Pi's instructions changed on disk after they were read".into(),
+            message: "the global instructions changed on disk after they were read".into(),
             details: None,
         });
     }
@@ -187,17 +197,17 @@ pub fn save(home: &Path, content: &str, base: Option<&str>) -> Result<View> {
     let written = match fs::canonicalize(&path) {
         Ok(real) => real,
         Err(e) if missing(&e) => {
-            fs::create_dir_all(agent_dir(home)).map_err(io_error)?;
+            fs::create_dir_all(data).map_err(io_error)?;
             path
         }
         Err(e) => return Err(io_error(e)),
     };
     piarc_config::write::replace_file(&written, &bytes).map_err(|e| Error::Internal {
-        reason: format!("Pi's instructions: {e}"),
+        reason: format!("global instructions: {e}"),
     })?;
-    view(home)
+    view(data)
 }
 
 #[cfg(test)]
-#[path = "pi_instructions_tests.rs"]
+#[path = "global_instructions_tests.rs"]
 mod tests;

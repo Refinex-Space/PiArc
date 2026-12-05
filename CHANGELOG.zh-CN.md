@@ -10,6 +10,10 @@ PiArc 的重要变化按版本列在这里，新版本在前。格式遵循 [Kee
 
 - 在输入框中使用 `/skill-creator` 和 `/skill-installer` 创建和安装技能。GitHub 查找与下载遵循设置页的代理，下载技能文件不消耗 GitHub API 配额。也可以指定其他智能体的安装目录。
 
+### 变更
+
+- 设置中的“指令”页改为编辑 PiArc 自己的全局指令，即 PiArc 数据目录下的 `AGENTS.md`。PiArc 不再读取独立安装的 Pi 的 `~/.pi/agent/AGENTS.md`，仍需要的内容请复制到“指令”页。数据目录中已有的 `MEMORY.md` 会改名为 `AGENTS.md`。
+
 ## [1.3.0] - 2026-12-04
 
 ### 新增

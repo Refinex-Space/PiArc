@@ -25,7 +25,7 @@
 
 | 项 | 规定 |
 |---|---|
-| 根目录 | `<数据目录>/auto-memory/`。与数据目录根的 `MEMORY.md`（T22，用户自己写的全局 memory）是两回事，名称刻意不同 |
+| 根目录 | `<数据目录>/auto-memory/`。与数据目录根的全局指令（T22 时名为 `MEMORY.md`，ADR-0145 起为 `AGENTS.md`，用户自己写）是两回事 |
 | 每个项目一个目录 | `auto-memory/<项目键>/`，项目键 = 主 checkout 目录名（只留 `[A-Za-z0-9._-]`，至多 40 个字符）+ `-` + 规范路径 SHA-256 的前 12 位十六进制 |
 | 主 checkout | 与项目信任同一解析（`piarc_git::resolve`，ADR-0025）：linked worktree（含 `.piarc/worktrees/<名称>/` 与子 agent 的 worktree）归主仓库，submodule 是独立项目，非 git 目录取自身规范路径 |
 | 规范路径 | `canonicalize` 后去掉 Windows 的 `\\?\`（`piarc_git::strip_verbatim`），Windows 上转小写再算哈希（文件系统不区分大小写，第 15.3 节） |
@@ -358,7 +358,7 @@ Core 启动失败时返回结构化错误 `managedSettingsInvalid`（`details` �
 
 ## 10. 与已有设计的关系
 
-- 第 6.6.2 节："自动记忆列为 M5"由本增补落地；T22 的数据目录 `MEMORY.md` 不变。
+- 第 6.6.2 节："自动记忆列为 M5"由本增补落地；T22 的数据目录全局指令不变（ADR-0145 起改名为 `AGENTS.md`）。
 - 第 6.14 节兼容矩阵"企业托管配置"一行：由 M5 改为"部分"（第 5.3 节与第 7 节列出的范围）。
 - 第 6.8 节的 MCP 来源顺序"企业 > 本地 > 项目 > 用户 > 插件"不变，企业作用域由第 5.5 节与第 7 节填入。
 - ADR-0005 第 3 条的合并顺序不变；托管来源内部的合并（第 6.3 节）是补充。

@@ -1362,15 +1362,15 @@ export interface PiarcApi {
   /** Shows the workspace repository's memory folder in Finder or File Explorer (T47). */
   revealMemory(workspace: string): Promise<void>;
   /**
-   * Pi's global instructions in `~/.pi/agent` as JSON `{ path, exists, content, hash }`
-   * (ADR-0108): the file Pi loads before any project file, the first of `AGENTS.override.md`,
-   * `AGENTS.md`, `CLAUDE.md` there.
+   * PiArc's global instructions as JSON `{ path, exists, content, hash }` (ADR-0145):
+   * `AGENTS.md` in the data directory, read in every session after the user's Claude Code
+   * documents.
    */
   piInstructions(): Promise<string>;
   /**
-   * Saves Pi's global instructions over the version whose SHA-256 is `base` (null when the
+   * Saves PiArc's global instructions over the version whose SHA-256 is `base` (null when the
    * file did not exist); answers the new view, or fails with `fileModified` when the file
-   * changed since (ADR-0108).
+   * changed since (ADR-0145).
    */
   savePiInstructions(content: string, base: string | null): Promise<string>;
   /** Shows skill `name`'s file in Finder or File Explorer: the file Core lists for the

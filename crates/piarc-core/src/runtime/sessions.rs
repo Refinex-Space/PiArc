@@ -943,7 +943,8 @@ impl CoreRuntime {
         })
     }
 
-    /// Pi's global instructions in `~/.pi/agent` (ADR-0108): `{ path, exists, content, hash }`.
+    /// PiArc's global instructions in the data directory (ADR-0145):
+    /// `{ path, exists, content, hash }`.
     ///
     /// # Errors
     ///
@@ -958,8 +959,8 @@ impl CoreRuntime {
         )
     }
 
-    /// Saves Pi's global instructions over the version whose SHA-256 is `base` (`None` for a
-    /// file that did not exist); answers the new view (ADR-0108).
+    /// Saves PiArc's global instructions over the version whose SHA-256 is `base` (`None` for
+    /// a file that did not exist); answers the new view (ADR-0145).
     ///
     /// # Errors
     ///
