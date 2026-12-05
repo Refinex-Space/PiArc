@@ -2,7 +2,6 @@
 //! The preload only substitutes the fixture origin and trusts its CA. Native fetch, its
 //! dispatchers, Core's process environment, and all of the helper's code are unmodified.
 use super::*;
-use base64::{Engine as _, engine::general_purpose::STANDARD};
 use std::collections::BTreeMap;
 
 const COMMIT: &str = "1111111111111111111111111111111111111111";
@@ -30,8 +29,8 @@ fn setup_api(f: &Fixture) {
         json!({"truncated":false, "tree":[entry]}).to_string(),
     );
     api.insert(
-        format!("/repos/example/skills/git/blobs/{BLOB}"),
-        json!({"encoding":"base64", "content":STANDARD.encode(SKILL)}).to_string(),
+        format!("/example/skills/{COMMIT}/skills/example/SKILL.md"),
+        SKILL.to_owned(),
     );
     let listing = json!({
         "items":[{"full_name":"example/skills"}],
@@ -77,7 +76,8 @@ setDefaultCACertificates([readFileSync('fixture-ca.pem', 'utf8')]);
 const transport = globalThis.fetch;
 globalThis.fetch = (input, init) => {{
   const url = new URL(input);
-  if (url.origin !== 'https://api.github.com') throw new Error('Unexpected GitHub endpoint');
+  const expectedOrigin = url.pathname.startsWith('/example/') ? 'https://raw.githubusercontent.com' : 'https://api.github.com';
+  if (url.origin !== expectedOrigin) throw new Error('Unexpected GitHub endpoint');
   url.host = 'models.test:{port}';
   return transport(url, init);
 }};

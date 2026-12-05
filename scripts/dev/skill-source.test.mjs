@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { run } from '../../skills/skill-installer/scripts/github.mjs';
 
@@ -36,6 +36,16 @@ function source(files, refs = ['HEAD', 'feature/new', commit]) {
   /** @param {string} address */
   return (address) => {
     const url = new URL(address);
+    if (url.origin === 'https://raw.githubusercontent.com') {
+      const [, owner, repository, revision, ...parts] = url.pathname
+        .split('/')
+        .map(decodeURIComponent);
+      const item = files.find((f) => f.entry.path === parts.join('/'));
+      if ([owner, repository].join('/') !== repo || revision !== commit || !item) {
+        throw new Error('Unexpected raw content path');
+      }
+      return Promise.resolve(item.content);
+    }
     if (url.origin !== 'https://api.github.com') throw new Error('Unexpected API origin');
     const endpoint = url.pathname.split('/').slice(4).join('/');
     const decoded = decodeURIComponent(endpoint);
@@ -45,9 +55,6 @@ function source(files, refs = ['HEAD', 'feature/new', commit]) {
     if (endpoint === 'git/trees/' + tree && url.search === '?recursive=1') {
       return Promise.resolve({ truncated: false, tree: files.map((f) => f.entry) });
     }
-    const match = files.find((f) => endpoint === 'git/blobs/' + f.entry.sha);
-    if (match)
-      return Promise.resolve({ encoding: 'base64', content: match.content.toString('base64') });
     throw new Error('GitHub HTTP 404 for ' + url.pathname);
   };
 }
@@ -141,6 +148,72 @@ describe('GitHub skill sources', () => {
       );
     expect(await readdir(installed.staging)).toEqual(['review']);
   });
+  it('stages a 63-file skill without spending one REST request per resource', async () => {
+    const files = [
+      blob('review/SKILL.md', doc),
+      ...Array.from({ length: 62 }, (_, i) =>
+        blob('review/assets/example #' + String(i) + '%.txt', Buffer.from(String(i))),
+      ),
+    ];
+    const serve = source(files);
+    /** @type {URL[]} */
+    const seen = [];
+    await run(['fetch', repo, commit, 'review'], {
+      cwd,
+      load: (url) => {
+        seen.push(new URL(url));
+        if (seen.filter((u) => u.hostname === 'api.github.com').length > 60)
+          throw new Error('GitHub HTTP 403: anonymous quota exhausted');
+        return serve(url);
+      },
+    });
+    expect(seen.filter((url) => url.hostname === 'api.github.com')).toHaveLength(2);
+    expect(seen.filter((url) => url.hostname === 'raw.githubusercontent.com')).toHaveLength(63);
+  });
+
+  /** @type {Array<[number, Record<string, string>, RegExp]>} */
+  const errorResponses = [
+    [
+      403,
+      { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000' },
+      /rate limit.*2027-01-15T08:00:00/u,
+    ],
+    [429, { 'retry-after': '45' }, /retry after 45 seconds/iu],
+    [403, {}, /HTTP 403 for .*commits/iu],
+  ];
+  it.each(errorResponses)(
+    'reports the available upstream evidence on HTTP %s',
+    async (status, headers, expected) => {
+      const reply = new Response('Forbidden', {
+        status,
+        headers,
+      });
+      const request = vi.spyOn(globalThis, 'fetch').mockResolvedValue(reply);
+      try {
+        await expect(run(['find', 'review', repo], { cwd })).rejects.toThrow(expected);
+        expect(request).toHaveBeenCalledTimes(1);
+      } finally {
+        request.mockRestore();
+      }
+    },
+  );
+  it('stops checking more candidates once GitHub reports an exhausted quota', async () => {
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ items: [{ full_name: 'one/skills' }, { full_name: 'two/skills' }] }),
+      )
+      .mockResolvedValue(
+        new Response(null, { status: 403, headers: { 'x-ratelimit-remaining': '0' } }),
+      );
+    try {
+      await expect(run(['search', 'review'], { cwd })).rejects.toThrow(/rate limit/u);
+      expect(fetch).toHaveBeenCalledTimes(2);
+    } finally {
+      fetch.mockRestore();
+    }
+  });
+
   it('cleans a partially populated staging directory on blob integrity failure', async () => {
     const files = [blob('review/SKILL.md', doc), blob('review/assets/icon.bin', icon)];
     const corrupted = files.map((item) =>

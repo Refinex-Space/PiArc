@@ -14,6 +14,9 @@ const catalogs = ['openai/skills', 'anthropics/skills'];
 const limit = 16 * 1024 * 1024;
 const sha = /^[a-f0-9]{40}$/u;
 const api = 'https://api.github.com/repos/';
+const rawOrigin = 'https://raw.githubusercontent.com';
+
+class RateLimitError extends Error {}
 
 /** @param {unknown} value @returns {value is Record<string, unknown>} */
 function isRecord(value) {
@@ -42,14 +45,38 @@ function portableComponent(name) {
 
 /** @param {string} url @param {number} [max] @returns {Promise<unknown>} */
 async function request(url, max = limit) {
-  const response = await fetch(url, {
+  const target = new URL(url);
+  const raw = target.origin === rawOrigin;
+  const response = await fetch(target, {
     redirect: 'error',
     signal: AbortSignal.timeout(30000),
-    headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'PiArc-Skill-Installer' },
+    headers: {
+      Accept: raw ? '*/*' : 'application/vnd.github+json',
+      'User-Agent': 'PiArc-Skill-Installer',
+    },
   });
   if (!response.ok) {
     await response.body?.cancel();
-    throw new Error(`GitHub HTTP ${String(response.status)} for ${new URL(url).pathname}`);
+    const status = response.status;
+    const message = `GitHub HTTP ${String(status)} for ${target.hostname}${target.pathname}`;
+    if (status === 403 || status === 429) {
+      const retry = response.headers.get('retry-after');
+      if (retry && /^\d{1,10}$/u.test(retry)) {
+        throw new RateLimitError(message + '; retry after ' + retry + ' seconds.');
+      }
+      if (response.headers.get('x-ratelimit-remaining') === '0') {
+        const reset = response.headers.get('x-ratelimit-reset');
+        const when =
+          reset && /^\d{1,10}$/u.test(reset)
+            ? new Date(Number(reset) * 1000).toISOString()
+            : undefined;
+        throw new RateLimitError(
+          message + '; GitHub API rate limit reached' + (when ? '; resets at ' + when : '') + '.',
+        );
+      }
+      if (status === 429) throw new RateLimitError(message + '; GitHub throttled this request.');
+    }
+    throw new Error(message);
   }
   if (!response.body) throw new Error('Empty GitHub response.');
   let size = 0;
@@ -60,8 +87,10 @@ async function request(url, max = limit) {
     if (size > max) throw new Error('GitHub response exceeds the size limit.');
     chunks.push(chunk);
   }
+  const bytes = Buffer.concat(chunks);
+  if (raw) return bytes;
   /** @type {unknown} */
-  const payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  const payload = JSON.parse(bytes.toString('utf8'));
   return payload;
 }
 
@@ -246,6 +275,7 @@ async function searchRepositories(name, load) {
         ),
       );
     } catch (error) {
+      if (error instanceof RateLimitError) throw error;
       result.unavailable.push({
         repo,
         error: error instanceof Error ? error.message : String(error),
@@ -290,10 +320,10 @@ export async function run(args, { load = request, cwd = process.cwd() } = {}) {
   const folder = path.join(staging, leaf);
   try {
     for (const entry of files) {
-      const blob = await load(repoPath(repo) + '/git/blobs/' + entry.sha, 2 * limit);
-      if (!isRecord(blob) || blob.encoding !== 'base64' || typeof blob.content !== 'string')
-        throw new Error('Invalid Git blob.');
-      const bytes = Buffer.from(blob.content, 'base64');
+      const relative = dir === '.' ? entry.path : dir + '/' + entry.path;
+      const encoded = relative.split('/').map(encodeURIComponent).join('/');
+      const bytes = await load(`${rawOrigin}/${repo}/${commit}/${encoded}`, entry.size);
+      if (!(bytes instanceof Uint8Array)) throw new Error('Invalid Git blob.');
       if (
         bytes.length !== entry.size ||
         createHash('sha1')

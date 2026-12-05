@@ -8,7 +8,7 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Added
 
-- Create and install Agent Skills from the composer with `/skill-creator` and `/skill-installer`. GitHub searches and downloads follow your proxy settings. You can choose a destination for another agent.
+- Create and install Agent Skills from the composer with `/skill-creator` and `/skill-installer`. GitHub searches and downloads follow your proxy settings. Downloading skill files preserves your GitHub API quota. You can choose a destination for another agent.
 
 ## [1.3.0] - 2026-12-04
 
