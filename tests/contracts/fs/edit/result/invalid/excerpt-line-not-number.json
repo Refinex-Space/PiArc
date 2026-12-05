@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "path": "/Users/dev/work space/项目/src/main.rs",
+    "applied": false,
+    "message": "Edit not applied.",
+    "excerpt": [{ "line": "40", "tag": "zz", "text": "x" }]
+  }
+}

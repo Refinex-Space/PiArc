@@ -4,6 +4,7 @@
 
 | 文件 | 内容 |
 |---|---|
+| [自适应编辑](2026-12-adaptive-edit.md) | oh-my-pi 的编辑格式、过期锚点处理、按模型路由的来历与评测体系；三种格式的失败模式；PiArc 编辑引擎的离线基准结果与默认表 |
 | [技能创建与安装](skill-management.md) | Agent Skills 规范、上游创建与安装流程、Pi 1.5.2 和 PiArc 的实际兼容范围 |
 | [Harness 合并收口](harness-closeout.md) | 工具调用模型与真实订阅复核、已接受和移交的目标平台、原生验收入口及主线整合。 |
 | [Harness 工程交付终验](harness-qualification.md) | v1.2.0 与专项候选的 36 对真实模型试次、逐构件决定、原生 CLI 对照、平台与性能结果。逐次数据见[新旧版本索引](harness-qualification-index.json)和[同行与平台索引](harness-native-qualification-index.json)。 |

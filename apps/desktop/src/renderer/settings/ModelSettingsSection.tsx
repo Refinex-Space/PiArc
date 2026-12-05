@@ -8,6 +8,7 @@ import type { MessageId } from '../../shared/i18n/index.js';
 import {
   MODEL_ALIASES,
   type CatalogEntry,
+  type EditFormatChoice,
   type ModelOverride,
   type ProviderSettings,
 } from './provider-form.js';
@@ -25,6 +26,12 @@ const EFFORT_LABELS: Record<string, MessageId> = {
   max: 'models.effort.max',
 };
 
+const EDIT_FORMAT_LABELS: Record<EditFormatChoice, MessageId> = {
+  replace: 'models.settings.editFormatReplace',
+  anchored: 'models.settings.editFormatAnchored',
+  patch: 'models.settings.editFormatPatch',
+};
+
 const RELIABILITY_LABELS: Record<string, MessageId> = {
   verified: 'models.settings.reliabilityVerified',
   unknown: 'models.settings.reliabilityUnknown',
@@ -39,6 +46,7 @@ interface Draft {
   nativeWebSearch: '' | 'on' | 'off';
   defaultEffort: string;
   toolProfile: '' | 'default' | 'conservative';
+  editFormat: '' | EditFormatChoice;
 }
 
 function draftOf(o: ModelOverride | undefined): Draft {
@@ -50,6 +58,7 @@ function draftOf(o: ModelOverride | undefined): Draft {
     nativeWebSearch: o?.nativeWebSearch === undefined ? '' : o.nativeWebSearch ? 'on' : 'off',
     defaultEffort: o?.defaultEffort ?? '',
     toolProfile: o?.toolProfile ?? '',
+    editFormat: o?.editFormat ?? '',
   };
 }
 
@@ -70,6 +79,7 @@ export function overrideOf(draft: Draft): ModelOverride | MessageId {
   if (draft.nativeWebSearch !== '') out.nativeWebSearch = draft.nativeWebSearch === 'on';
   if (draft.defaultEffort !== '') out.defaultEffort = draft.defaultEffort;
   if (draft.toolProfile !== '') out.toolProfile = draft.toolProfile;
+  if (draft.editFormat !== '') out.editFormat = draft.editFormat;
   return out;
 }
 
@@ -271,6 +281,31 @@ function ModelForm({
             </option>
             <option value="default">{t('models.settings.profileDefault')}</option>
             <option value="conservative">{t('models.settings.profileConservative')}</option>
+          </select>
+        </div>
+        <div className="setting">
+          <label className="setting-label" htmlFor={id('edit-format')}>
+            {t('models.settings.editFormat')}
+          </label>
+          <select
+            id={id('edit-format')}
+            className="input"
+            data-testid="model-edit-format"
+            value={draft.editFormat}
+            onChange={(e) => {
+              set('editFormat', e.currentTarget.value as Draft['editFormat']);
+            }}
+          >
+            <option value="">
+              {t('models.settings.editFormatAuto', {
+                value: t(EDIT_FORMAT_LABELS[model.editFormat ?? 'replace']),
+              })}
+            </option>
+            {(Object.keys(EDIT_FORMAT_LABELS) as EditFormatChoice[]).map((format) => (
+              <option key={format} value={format}>
+                {t(EDIT_FORMAT_LABELS[format])}
+              </option>
+            ))}
           </select>
         </div>
         <div className="dialog-actions">

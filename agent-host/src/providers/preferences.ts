@@ -10,6 +10,7 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
 import type {
   CatalogModel,
+  EditFormat,
   EffortLevel,
   ModelOverride,
   ModelPreferences,
@@ -19,6 +20,7 @@ import type {
 } from '@piarc/protocol';
 
 import { AhpError } from '../protocol/errors.js';
+import { defaultEditFormat, isEditFormat } from '../tools/edit-format.js';
 import { isObject } from '../runtime/items.js';
 import { nativeSearchKnown } from './web-search.js';
 
@@ -36,7 +38,11 @@ function parseOverride(key: string, value: unknown): ModelOverride {
   if (!isObject(value)) fail(`models.${key}`);
   const out: { -readonly [K in keyof ModelOverride]: ModelOverride[K] } = {};
   const { displayName, contextWindow, vision, defaultEffort, toolProfile, toolReliability } = value;
-  const { nativeWebSearch } = value;
+  const { nativeWebSearch, editFormat } = value;
+  if (editFormat != null) {
+    if (!isEditFormat(editFormat)) fail(`${key}.editFormat`);
+    out.editFormat = editFormat;
+  }
   if (value.serverContextEdit != null) {
     if (value.serverContextEdit !== 'clearTools' && value.serverContextEdit !== 'compact')
       fail(`${key}.serverContextEdit`);
@@ -117,6 +123,9 @@ type ModelKey = Pick<Model<Api>, 'provider' | 'id'>;
 export class ModelPreferencesStore {
   #prefs: ModelPreferences = { models: {} };
 
+  /** Core applies the line-anchor and patch formats (capability `editEngine`, ADR-0146). */
+  editEngine = false;
+
   set(prefs: ModelPreferences): void {
     this.#prefs = prefs;
   }
@@ -161,12 +170,23 @@ export class ModelPreferencesStore {
     return override?.toolProfile ?? (effective === 'low' ? 'conservative' : 'default');
   }
 
+  /** The `Edit` tool's input format for `model` (ADR-0146): the user's setting, else the
+   * default table; the replacement format without Core's edit engine, and for a model on the
+   * conservative Tool Profile that has no setting. */
+  editFormat(model: ModelKey | undefined, conservative = false): EditFormat {
+    if (model === undefined || !this.editEngine) return 'replace';
+    const chosen = this.override(model)?.editFormat;
+    if (chosen != null) return chosen;
+    return conservative ? 'replace' : defaultEditFormat(model);
+  }
+
   /** `entry` with the user's settings applied. */
   apply(entry: CatalogModel): CatalogModel {
     const override = this.override(entry);
     const toolReliability = override?.toolReliability ?? entry.toolReliability;
     const defaultEffort = this.defaultEffort(entry, entry.efforts);
     const profile = this.profile(entry, toolReliability);
+    const editFormat = this.editFormat(entry, profile === 'conservative');
     return {
       ...entry,
       ...(override?.displayName == null ? {} : { name: override.displayName }),
@@ -176,6 +196,7 @@ export class ModelPreferencesStore {
       toolReliability,
       ...(defaultEffort === undefined ? {} : { defaultEffort }),
       ...(profile === 'default' ? {} : { toolProfile: profile }),
+      ...(editFormat === 'replace' ? {} : { editFormat }),
     };
   }
 }

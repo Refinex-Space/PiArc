@@ -12,6 +12,8 @@
 - Read 的行号是 Pi 选行之前对文本流的变换（`numberedChunks`），所以 Pi 的截断字节数包含前缀；改行号格式要同步 Profile 的描述、`parity.rs` 的 `comparable` 与 L2 断言。Edit 的 `oldText` 不含行号前缀，Profile 的描述写明了这一点。
 - Read 用 `fs/stat(read)` 查询重复并暂存快照，内容送达且文档解析成功后，同一调用以相同范围发送 `completeRead: true` 确认。取消、失败或文件变化不会放行 Edit（ADR-0034）。
 - Edit 与 Write 把 Core 返回的 diff 放进结果的 `details.fileDiff`，投影器从这里取（`items.ts` 的 `resultDiff`）；改结果形状时两边一起改。
+- Edit 有三种输入格式（ADR-0146）：`replace` 走 Pi 的 edit；`anchored` 与 `patch` 只调 `CoreIo.edit`（`fs/edit`），Core 用授权里的输入执行，工具只按 `engineText` 渲染结果，被拒是 `isError` 结果并带 `details.editRejection`。格式由 `ToolSetup.editFormat` 传入，选择在 `edit-format.ts`（每模型设置 → 默认表 → `replace`；保守 Profile 与没有 `editEngine` 能力时 `replace`），描述在 `edit-presentations.ts`（改后跑原创性检查）。默认表每条写明来源，按测量改动的条件见 `docs/research/2026-12-adaptive-edit.md` 第 6.2 节。
+- `anchored` 格式下 Read 的前缀是 `anchors.ts` 的 `行号:标签<TAB>`（替代 `cat -n`），与 Core 的 `piarc_edit::tag` 逐字节一致：两边都跑 `tests/edit/tag-vectors.json`（TS 侧的测试在 `src/protocol/edit-tag-vectors.test.ts`，因为本目录不能读文件）。
 - 参数 schema 在 Pi 的之上扩展（Read 的 `pages`、Edit 的 `replaceAll`）用 `typebox`（与 Pi 同版本 1.3.27 的直接依赖）。
 - Bash 不读 Pi 设置的 `shellPath`、`shellCommandPrefix`（Windows 的 Git Bash 路径是 PiArc 设置 `shell.gitBashPath`），Read 按会话 `SettingsManager.getImageAutoResize()` 读取 `images.autoResize`（I21）；命令环境是 Core 的登录 shell 环境去掉内部变量，Agent Host 不再传 Pi 的 `PI_*` 会话变量。
 - Bash 的结果文本在与 Pi 含义相同处用 Pi 的措辞（"Command exited with code N" 等，`parity.rs` 的 Bash 步骤与 L2 断言依赖）；输出保留原样的末尾换行。改措辞时同步对照测试与 `tests/scenarios/exec-*.yaml`。

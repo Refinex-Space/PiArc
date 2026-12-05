@@ -121,7 +121,14 @@ pub(super) fn stat(
         }
         None => piarc_fs::stat(scope, &p.path, detect),
     };
-    to_value(&stat.map_err(adjudicate)?)
+    let stat = stat.map_err(adjudicate)?;
+    if p.complete_read == Some(true) {
+        // The model has current anchors for this file again (ADR-0146).
+        if let Ok(target) = session.scope.locate(&p.path) {
+            lock(&session.edits).forget(&session.scope.key(&target));
+        }
+    }
+    to_value(&stat)
 }
 
 pub(super) fn read(
@@ -190,6 +197,7 @@ pub(super) fn write(
         );
     }
     let diff = piarc_diff::file_diff(&written.label, written.before.as_deref(), &written.after);
+    super::edits::record_write(session, &written, &diff);
     to_value(&FsWriteResult {
         path: piarc_fs::display(&written.path),
         bytes_written: written.bytes_written,
@@ -202,7 +210,7 @@ pub(super) fn write(
 /// Adds the write to its turn's checkpoint (ADR-0044 rule 2: after the file was replaced, its
 /// old bytes already stored and pinned). The write itself succeeded, so a failure here is only
 /// logged: that write cannot be rewound.
-fn record_write(
+pub(super) fn record_write(
     checkpoints: &crate::checkpoints::Checkpoints,
     session: &SessionIo,
     session_id: &str,

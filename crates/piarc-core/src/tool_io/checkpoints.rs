@@ -242,6 +242,7 @@ impl ToolIo {
     pub(crate) fn reset_file_states(&self, session_id: &str) {
         if let Ok(s) = self.session(session_id) {
             *lock(&s.files) = piarc_fs::FileStates::default();
+            lock(&s.edits).clear();
         }
     }
 

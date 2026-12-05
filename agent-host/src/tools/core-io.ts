@@ -30,6 +30,9 @@ import type {
   CommandOutput,
   CwdReset,
   DirEntry,
+  EditExcerptLine,
+  EditRejection,
+  FsEditResult,
   ExecShell,
   FileDiff,
   FileKind,
@@ -419,6 +422,18 @@ export class CoreIo {
   }
 
   /**
+   * Applies the approved `Edit` call in a format Core applies (`fs/edit`, ADR-0146): Core takes
+   * the call's input from its approval, checks freshness and writes as `write` does. An edit
+   * Core could not apply is a result with `applied: false`, not an error.
+   */
+  async edit(path: string, origin: Origin): Promise<FsEditResult> {
+    const params: Record<string, unknown> = { path, origin };
+    const turnId = this.#options.turn?.();
+    if (turnId !== undefined) params.turnId = turnId;
+    return this.#request('fs/edit', params, parseEdit);
+  }
+
+  /**
    * Keeps a tool result too long for the model's context in the session's temporary directory
    * (`fs/spill`); returns the path to give the model.
    */
@@ -782,6 +797,59 @@ function parseWrite(result: unknown): { diff: FileDiff | undefined } | undefined
   }
   const diff = parseDiff(result.diff);
   return diff === undefined ? undefined : { diff };
+}
+
+const EDIT_REJECTIONS: ReadonlySet<string> = new Set<EditRejection>([
+  'invalid',
+  'mismatch',
+  'stale',
+  'ambiguous',
+  'noMatch',
+  'ambiguousMatch',
+  'overlap',
+  'outOfRange',
+  'noChange',
+  'unsupported',
+  'fileModified',
+]);
+
+function isExcerptLine(value: unknown): value is EditExcerptLine {
+  return (
+    isRecord(value) &&
+    isCount(value.line) &&
+    typeof value.tag === 'string' &&
+    typeof value.text === 'string' &&
+    (value.cut === undefined || typeof value.cut === 'boolean')
+  );
+}
+
+/** The result of `fs/edit`, checked. */
+export function parseEdit(result: unknown): FsEditResult | undefined {
+  if (
+    !isRecord(result) ||
+    typeof result.path !== 'string' ||
+    typeof result.applied !== 'boolean' ||
+    typeof result.message !== 'string' ||
+    !(
+      result.rejection === undefined ||
+      (typeof result.rejection === 'string' && EDIT_REJECTIONS.has(result.rejection))
+    ) ||
+    !(
+      result.excerpt === undefined ||
+      (Array.isArray(result.excerpt) && result.excerpt.every(isExcerptLine))
+    ) ||
+    !(
+      result.warnings === undefined ||
+      (Array.isArray(result.warnings) && result.warnings.every((w) => typeof w === 'string'))
+    ) ||
+    !(result.encoding === undefined || typeof result.encoding === 'string')
+  ) {
+    return undefined;
+  }
+  const diff = result.diff === undefined ? undefined : parseDiff(result.diff);
+  if (result.diff !== undefined && diff === undefined) return undefined;
+  // Checked member by member above.
+  return { ...(result as unknown as FsEditResult), ...(diff === undefined ? {} : { diff }) };
 }
 
 /** A `FileDiff` from Core: checked to the depth the projection relies on. */

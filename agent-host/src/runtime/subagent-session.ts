@@ -33,6 +33,7 @@ import type { ProjectionSink } from './projector.js';
 import { seedFork, trackForkContext, type ForkContext } from './fork-context.js';
 import { sessionParts } from './session-parts.js';
 import { createSessionRuntime } from './session-runtime.js';
+import { withEditFormat } from '../tools/edit-presentations.js';
 import type { RegistryOptions } from './session-types.js';
 
 /** A child session's notifications go nowhere: the parent reports the run. */
@@ -218,7 +219,12 @@ export class ChildSession {
       capabilities(spec.model).toolReliability,
     );
     const conservative = kind === 'conservative';
-    const profile = conservative ? conservativeProfile(tools.profile) : tools.profile;
+    // The Edit format follows the child's own model too (ADR-0146).
+    const editFormat = workspace.preferences.editFormat(spec.model, conservative);
+    const profile = withEditFormat(
+      conservative ? conservativeProfile(tools.profile) : tools.profile,
+      editFormat,
+    );
     const names = new ToolNameMap(profile);
     const canonical = (tool: string): string => names.toCanonical(tool);
     const persona: Persona = {
@@ -255,6 +261,7 @@ export class ChildSession {
     await parts.skills?.catalog();
     await parts.harness.prepareWebSearch(spec.model);
     const { runtime } = await createSessionRuntime({
+      editFormat,
       options: childOptions,
       manager,
       cwd: spec.cwd,

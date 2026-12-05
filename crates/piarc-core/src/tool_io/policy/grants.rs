@@ -58,6 +58,12 @@ impl Grant {
         }
     }
 
+    /// The input of an `Edit` call in a format Core applies (`fs/edit`, ADR-0146).
+    pub(in crate::tool_io) fn engine_input(&self) -> Option<&Map<String, Value>> {
+        (self.tool == "Edit" && super::super::edits::applied_by_core(&self.input))
+            .then_some(&self.input)
+    }
+
     pub(in crate::tool_io) fn matches_write(&self, original: Option<&str>, text: &str) -> bool {
         match self.tool.as_str() {
             "Write" => self.input.get("content").and_then(Value::as_str) == Some(text),
@@ -187,6 +193,7 @@ impl Grant {
             ("fs/glob", "Glob") if glob_matches(p, params) => true,
             ("fs/grep", "Grep") if grep_matches(p, params) => true,
             ("fs/write", "Write" | "Edit" | "NotebookEdit") => self.accept_write_part(params)?,
+            ("fs/edit", "Edit") if super::super::edits::applied_by_core(p) => true,
             _ => return Err(mismatch()),
         };
         Ok(terminal)
@@ -301,7 +308,7 @@ pub(in crate::tool_io) fn file_permit(
     let origin = params.get("origin").ok_or_else(mismatch)?;
     let call = origin["toolCallId"].as_str().ok_or_else(mismatch)?;
     let tool = origin["tool"].as_str().ok_or_else(mismatch)?;
-    let write = matches!(method, "fs/mkdir" | "fs/write");
+    let write = matches!(method, "fs/mkdir" | "fs/write" | "fs/edit");
     if write && target.starts_with(internal) {
         return Err(denied("The session's internal directories are read-only."));
     }
@@ -324,7 +331,7 @@ pub(in crate::tool_io) fn file_permit(
                 if write { Access::Write } else { Access::Read },
             )
             .map_err(|e| e.to_error_object())?,
-        write: consumed.filter(|_| method == "fs/write"),
+        write: consumed.filter(|_| matches!(method, "fs/write" | "fs/edit")),
     })
 }
 

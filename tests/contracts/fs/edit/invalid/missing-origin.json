@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "method": "fs/edit",
+  "params": {
+    "sessionId": "sess-7f3a",
+    "path": "src/main.rs"
+  }
+}

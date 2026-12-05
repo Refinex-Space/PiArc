@@ -1,0 +1,133 @@
+// Warehouse inventory: stock levels, reservations and restock planning.
+import { EventEmitter } from 'node:events';
+
+export interface Item {
+  readonly sku: string;
+  readonly name: string;
+  quantity: number;
+  reserved: number;
+  readonly reorderLevel: number;
+}
+
+export interface Reservation {
+  readonly id: string;
+  readonly sku: string;
+  readonly quantity: number;
+  readonly expiresAt: number;
+}
+
+const DEFAULT_REORDER_LEVEL = 10;
+const RESERVATION_TTL_MS = 15 * 60 * 1000;
+
+export class Inventory extends EventEmitter {
+  readonly #items = new Map<string, Item>();
+  readonly #reservations = new Map<string, Reservation>();
+  #nextId = 1;
+
+  addItem(sku: string, name: string, quantity: number, reorderLevel = DEFAULT_REORDER_LEVEL): Item {
+    if (this.#items.has(sku)) {
+      throw new Error(`duplicate sku ${sku}`);
+    }
+    const item: Item = { sku, name, quantity, reserved: 0, reorderLevel };
+    this.#items.set(sku, item);
+    this.emit('added', item);
+    return item;
+  }
+
+  receive(sku: string, quantity: number): void {
+    const item = this.#items.get(sku);
+    if (!item) {
+      throw new Error(`unknown sku ${sku}`);
+    }
+    if (quantity <= 0) {
+      throw new Error('quantity must be positive');
+    }
+    item.quantity += quantity;
+    this.emit('changed', item);
+  }
+
+  ship(sku: string, quantity: number): void {
+    const item = this.#items.get(sku);
+    if (!item) {
+      throw new Error(`unknown sku ${sku}`);
+    }
+    if (quantity <= 0) {
+      throw new Error('quantity must be positive');
+    }
+    if (item.quantity - item.reserved < quantity) {
+      throw new Error(`not enough stock for ${sku}`);
+    }
+    item.quantity -= quantity;
+    this.emit('changed', item);
+  }
+
+  reserve(sku: string, quantity: number, now = Date.now()): Reservation {
+    const item = this.#items.get(sku);
+    if (!item) {
+      throw new Error(`unknown sku ${sku}`);
+    }
+    if (item.quantity - item.reserved < quantity) {
+      throw new Error(`not enough stock for ${sku}`);
+    }
+    item.reserved += quantity;
+    const reservation: Reservation = {
+      id: `r-${this.#nextId++}`,
+      sku,
+      quantity,
+      expiresAt: now + RESERVATION_TTL_MS,
+    };
+    this.#reservations.set(reservation.id, reservation);
+    this.emit('reserved', reservation);
+    return reservation;
+  }
+
+  release(id: string): void {
+    const reservation = this.#reservations.get(id);
+    if (!reservation) {
+      return;
+    }
+    const item = this.#items.get(reservation.sku);
+    if (item) {
+      item.reserved -= reservation.quantity;
+    }
+    this.#reservations.delete(id);
+    this.emit('released', reservation);
+  }
+
+  expire(now = Date.now()): number {
+    let expired = 0;
+    for (const reservation of [...this.#reservations.values()]) {
+      if (reservation.expiresAt <= now) {
+        this.release(reservation.id);
+        expired += 1;
+      }
+    }
+    return expired;
+  }
+
+  available(sku: string): number {
+    const item = this.#items.get(sku);
+    if (!item) {
+      return 0;
+    }
+    return item.quantity - item.reserved;
+  }
+
+  needsRestock(): Item[] {
+    const low: Item[] = [];
+    for (const item of this.#items.values()) {
+      if (item.quantity - item.reserved <= item.reorderLevel) {
+        low.push(item);
+      }
+    }
+    return low.sort((a, b) => a.sku.localeCompare(b.sku));
+  }
+
+  totalUnits(): number {
+    let total = 0;
+    for (const item of this.#items.values()) {
+      total += item.quantity;
+    }
+    return total;
+  }
+}

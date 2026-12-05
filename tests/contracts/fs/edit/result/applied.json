@@ -1,0 +1,33 @@
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "result": {
+    "path": "/Users/dev/work space/项目/src/main.rs",
+    "applied": true,
+    "message": "1 change(s): 1 line(s) removed, 1 line(s) added.",
+    "excerpt": [
+      { "line": 1, "tag": "kq", "text": "fn main() {" },
+      { "line": 2, "tag": "bd", "text": "    let a = 2;" }
+    ],
+    "warnings": ["The anchors came from before your last 1 edit(s) of this file."],
+    "diff": {
+      "path": "src/main.rs",
+      "added": 1,
+      "removed": 1,
+      "unified": "",
+      "hunks": [
+        {
+          "oldStart": 2,
+          "oldLines": 1,
+          "newStart": 2,
+          "newLines": 1,
+          "lines": [
+            { "kind": "removed", "text": "    let a = 1;" },
+            { "kind": "added", "text": "    let a = 2;" }
+          ]
+        }
+      ]
+    },
+    "encoding": "GBK"
+  }
+}

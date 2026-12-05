@@ -1,0 +1,8 @@
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "path": "/Users/dev/work space/项目/src/main.rs",
+    "message": "Edit not applied."
+  }
+}

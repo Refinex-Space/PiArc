@@ -1,0 +1,118 @@
+//! Service configuration: parsing, defaults and validation.
+
+use std::collections::BTreeMap;
+use std::fmt;
+
+/// Port used when the configuration names none.
+pub const DEFAULT_PORT: u16 = 8080;
+
+/// Worker threads used when the configuration names none.
+pub const DEFAULT_WORKERS: usize = 4;
+
+/// A configuration problem.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ConfigError {
+    /// A line is not `key = value`.
+    Syntax(usize),
+    /// A key appears twice.
+    Duplicate(String),
+    /// A value does not parse.
+    Invalid { key: String, value: String },
+}
+
+impl fmt::Display for ConfigError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Syntax(line) => write!(f, "line {line}: expected key = value"),
+            Self::Duplicate(key) => write!(f, "duplicate key {key}"),
+            Self::Invalid { key, value } => write!(f, "invalid value {value:?} for {key}"),
+        }
+    }
+}
+
+impl std::error::Error for ConfigError {}
+
+/// The parsed configuration.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Config {
+    pub host: String,
+    pub port: u16,
+    pub workers: usize,
+    pub verbose: bool,
+    pub extra: BTreeMap<String, String>,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            host: "127.0.0.1".to_owned(),
+            port: DEFAULT_PORT,
+            workers: DEFAULT_WORKERS,
+            verbose: false,
+            extra: BTreeMap::new(),
+        }
+    }
+}
+
+impl Config {
+    /// Parses `text`, one `key = value` per line; `#` starts a comment.
+    pub fn parse(text: &str) -> Result<Self, ConfigError> {
+        let mut config = Self::default();
+        let mut seen = Vec::new();
+        for (index, raw) in text.lines().enumerate() {
+            let line = raw.split('#').next().unwrap_or("").trim();
+            if line.is_empty() {
+                continue;
+            }
+            let Some((key, value)) = line.split_once('=') else {
+                return Err(ConfigError::Syntax(index + 1));
+            };
+            let (key, value) = (key.trim(), value.trim());
+            if seen.contains(&key) {
+                return Err(ConfigError::Duplicate(key.to_owned()));
+            }
+            seen.push(key);
+            config.set(key, value)?;
+        }
+        Ok(config)
+    }
+
+    fn set(&mut self, key: &str, value: &str) -> Result<(), ConfigError> {
+        let invalid = || ConfigError::Invalid {
+            key: key.to_owned(),
+            value: value.to_owned(),
+        };
+        match key {
+            "host" => self.host = value.to_owned(),
+            "port" => self.port = value.parse().map_err(|_| invalid())?,
+            "workers" => self.workers = value.parse().map_err(|_| invalid())?,
+            "verbose" => self.verbose = value.parse().map_err(|_| invalid())?,
+            _ => {
+                self.extra.insert(key.to_owned(), value.to_owned());
+            }
+        }
+        Ok(())
+    }
+
+    /// Checks the values together.
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        if self.workers == 0 {
+            return Err(ConfigError::Invalid {
+                key: "workers".to_owned(),
+                value: "0".to_owned(),
+            });
+        }
+        if self.host.is_empty() {
+            return Err(ConfigError::Invalid {
+                key: "host".to_owned(),
+                value: String::new(),
+            });
+        }
+        Ok(())
+    }
+
+    /// The address to listen on.
+    pub fn address(&self) -> String {
+        format!("{}:{}", self.host, self.port)
+    }
+}

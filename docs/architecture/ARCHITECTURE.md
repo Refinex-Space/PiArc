@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.105（2026-12-05） |
+| 版本 | 2.106（2026-12-05） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -265,6 +265,7 @@ PiArc/
 | [0106](../adr/0106-session-titles.md) | 新建会话的首条文字消息经 AHP `session/title` 在辅助模型通道上生成一行标题，与首个回合并行；存 Core 的 `auto_title`，显示在用户改名与 Pi 会话名之后、首条消息之前；短消息即标题，命令等下一条，改名与恢复、分叉的会话不生成 | 补充 ADR-0029、ADR-0086；8.2、9.2 节 |
 | [0107](../adr/0107-provider-brand-marks.md) | 服务商卡片、连接列表与模型菜单显示服务商的品牌标记：LobeHub Icons 的 mono SVG 原样放在 `design/brand/providers/` 并按哈希锁定，生成为数据模块后经 `ProviderMark` 以 `currentColor` 绘制，不从网络加载；按服务商 id、端点主机、名称中的词识别，没有标记时用中性字形 | 修订 ADR-0006 第 4 条；8.6 节 |
 | [0108](../adr/0108-pi-global-instructions.md) | （已取代 → 0145）Core 发现用户级 memory 时先读 Pi 的全局指令 `~/.pi/agent/AGENTS.md`，设置“智能体 › 指令”页经 Core 查看与编辑 | 修订 ADR-0033 第 3 条；6.6 节 |
+| [0146](../adr/0146-adaptive-edit-formats.md) | `Edit` 有三种输入格式：精确替换（Pi 的 edit，默认）、行锚点（Read 显示 `行号:标签`）与补丁；后两者由 Core 的 `piarc-edit` 经 `fs/edit` 执行，用授权中已批准的输入，写入经同一组文件不变量；格式按会话的模型选择（每模型设置优先，默认表内化 oh-my-pi 的路由），变化时会话重开并提醒模型 | 补充 ADR-0027 第 3 条与 ADR-0020；6.1.1、6.1.2、7.1、7.4 节，[设计增补](addenda/adaptive-edit.md) |
 | [0145](../adr/0145-piarc-global-instructions.md) | PiArc 的全局指令只在数据目录的 `AGENTS.md`：用户级来源依次为托管 `CLAUDE.md`、`~/.claude/CLAUDE.md` 及其 rules、`<数据目录>/AGENTS.md`，不读 `~/.pi/agent`；设置“智能体 › 指令”页编辑它；启动时把 T22 的 `MEMORY.md` 改名为 `AGENTS.md`；数据目录根不在 Agent Host 可写范围内 | 取代 ADR-0108，修订 ADR-0033 第 3 条；6.6、9.1 节 |
 | [0109](../adr/0109-keep-awake-while-working.md) | 会话运行时防止系统休眠：偏好 `power.keepAwake`（默认开）且 `core/activity` 报告有回合进行中时，主进程持有 `prevent-app-suspension` 阻止器，回合结束、关闭开关或退出时释放；只防闲置睡眠，后台命令与终端不计入 | 补充；8.1 节 |
 | [0110](../adr/0110-first-run-guide.md) | 首次运行的欢迎屏与连接模型：全窗口两步引导，宫格按服务商家族与变体，先保存后测试，密钥只在表单 state；用户级偏好 `onboarding.completed`，有服务商、账号或工作区时推导为已完成 | 补充；8.1 节 |
@@ -522,7 +523,7 @@ T16 落地（ADR-0027），每条不变量的 L2 场景在 `tests/scenarios/tool
 |---|---|
 | 先读后改 | 每会话的文件状态表 `piarc_fs::FileStates`（规范路径 → SHA-256、大小、mtime、Read 的范围），键在大小写不敏感的卷上折叠大小写；`fs/stat(read)` 只暂存范围和文件版本；Harness 完成读取及解析后用同一工具调用的 `completeRead` 提交，`fs/read` 带 `requireFresh`（Edit 读文件时）与 `fs/write` 替换已存在的文件时要求本会话读过或写过，否则 `fileNotRead` |
 | 外部修改检测 | 以内容哈希判断，不看 mtime；变化则 `fileModified`，消息要求重新 Read |
-| 唯一匹配 | Pi 的 edit 报出匹配次数或零匹配，PiArc 补上 `replaceAll` 的提示；`replaceAll: true` 由工具层精确匹配全部出现处 |
+| 唯一匹配 | Pi 的 edit 报出匹配次数或零匹配，PiArc 补上 `replaceAll` 的提示；`replaceAll: true` 由工具层精确匹配全部出现处。ADR-0146 的行锚点格式按行标签核对每个锚点（本会话自己改过的文件按版本历史移行，只有一种落点才写入），补丁格式的 hunk 多处匹配时拒绝并列出行号；两者由 Core 的 `fs/edit` 执行，经 `piarc_fs::rewrite` 共用写入的全部检查 |
 | 保真写入 | `piarc_fs::write`：路径锁内检查新鲜度，按旧文件的编码（`encoding_rs`，非 UTF-8 时才用 `chardetng` 检测）与 BOM 编码，Write 用旧文件的主要换行风格，同目录临时文件 + `fsync` + rename；新文件 UTF-8 无 BOM；编码表示不了的字符整次拒绝；大文本经 `upload` 分段，最后一段到达才写 |
 | 结构化 diff | `piarc-diff`（similar）随 `fs/write` 结果返回 `FileDiff`，经工具结果的 `details.fileDiff` 进入 `fileChange` 条目的 `diff` |
 | 输出截断 | Harness Kit 的 `tool-results.ts`：单个结果超过 50K 字符经 `fs/spill` 写入会话临时目录，模型收到约 2KB 头尾预览与路径（家目录下以 `~` 开头）；一次回复的结果合计超过 200K 字符时从最大的开始换成预览，按调用 id 记住；Read 不参与 |
@@ -1091,6 +1092,7 @@ crates/
 ├── piarc-sandbox      # macOS Seatbelt 配置生成、本地网络代理；Windows 隔离方案（M4 评估，第 6.10 节）
 ├── piarc-store        # SQLite（rusqlite）：索引、FTS5、审计；Pi JSONL 流式只读解析
 ├── piarc-diff         # diff 计算（similar）、hunk 结构、大 diff 降级、UTF-16 偏移
+├── piarc-edit         # Edit 的行锚点与补丁格式：解析、按行标签与本会话版本历史定位、按整行拼接（纯文本，ADR-0146）
 ├── piarc-git          # 状态、diff、worktree、分支
 ├── piarc-secrets      # 凭据保险箱：加密文件 + 系统凭据库中的主密钥（keyring-core：登录钥匙串 / 凭据管理器；格式与状态见 ADR-0021）
 ├── piarc-telemetry    # tracing、日志轮转、本地指标、诊断包导出
@@ -1105,7 +1107,7 @@ crates/
 
 依赖规则：
 
-- 有向无环：`piarc-napi → piarc-core → {host, policy, hooks, config, fs, checkpoint, exec, term, sandbox, store, diff, git, secrets, telemetry, web, browser-import, speech} → {piarc-protocol, piarc-ports}`。功能 crate 之间需要协作时经 `piarc-core` 编排，不互相依赖。明确的单向例外逐条登记在 `crates/deps-rules.json` 并附理由，例如 `fs → checkpoint`、`term → ghostty-sys`、`speech → sherpa-onnx-sys`。链外的 crate 按层放置：`piarc-napi` 除 `piarc-core` 外还可直接使用 `piarc-protocol`、`piarc-ports` 的类型；`piarc-testkit`（仅测试）可依赖 `piarc-core` 与这两个基础 crate，`piarc-devcli` 另可依赖 `piarc-testkit`，发布的 crate 不得依赖二者；`piarc-ghostty-sys` 不依赖任何 workspace crate，只有 `piarc-term` 可以依赖它；`sherpa-onnx-sys`（目录 `crates/piarc-sherpa-sys`）同样只给 `piarc-speech`。规则由 `scripts/ci/check-crate-deps.mjs` 在 `npm run verify` 中检查，对 normal、build、dev 三类依赖一视同仁。
+- 有向无环：`piarc-napi → piarc-core → {host, policy, hooks, config, fs, checkpoint, exec, term, sandbox, store, diff, edit, git, secrets, telemetry, web, browser-import, speech} → {piarc-protocol, piarc-ports}`。功能 crate 之间需要协作时经 `piarc-core` 编排，不互相依赖。明确的单向例外逐条登记在 `crates/deps-rules.json` 并附理由，例如 `fs → checkpoint`、`term → ghostty-sys`、`speech → sherpa-onnx-sys`。链外的 crate 按层放置：`piarc-napi` 除 `piarc-core` 外还可直接使用 `piarc-protocol`、`piarc-ports` 的类型；`piarc-testkit`（仅测试）可依赖 `piarc-core` 与这两个基础 crate，`piarc-devcli` 另可依赖 `piarc-testkit`，发布的 crate 不得依赖二者；`piarc-ghostty-sys` 不依赖任何 workspace crate，只有 `piarc-term` 可以依赖它；`sherpa-onnx-sys`（目录 `crates/piarc-sherpa-sys`）同样只给 `piarc-speech`。规则由 `scripts/ci/check-crate-deps.mjs` 在 `npm run verify` 中检查，对 normal、build、dev 三类依赖一视同仁。
 - 进程启动统一经 `ProcessSpawner`：`piarc-exec` 提供实现（进程组 / Job Object），`piarc-core` 把它注入 `piarc-host`（启动 Agent Host）、`piarc-hooks`（hooks 命令）与沙箱包装后的命令执行，避免各处各写一套进程树管理。
 - 平台相关代码收敛在 trait 后面，按 `cfg(target_os)` 提供实现；新增平台假设必须经 CI 的 Windows 构建检查。
 - I/O 边界用窄 trait 隔离（`ProcessSpawner`、`FileSystem`、`Clock`、`SecretStore`、`AgentHostTransport`），测试用内存实现驱动。
@@ -2000,6 +2002,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.106 | 2026-12-05 | 第 4 章决策表加入 ADR-0146；6.1.2 节"唯一匹配"一行补充行锚点与补丁格式；7.1 节 crate 划分与依赖规则加入 `piarc-edit`。设计见[设计增补](addenda/adaptive-edit.md)。 |
 | 2.105 | 2026-12-05 | 第 4 章决策表加入 ADR-0145（取代 ADR-0108）；6.6 节：PiArc 的全局指令改为 `<数据目录>/AGENTS.md`，不再读 `~/.pi/agent`；9.1 节目录树同步。 |
 | 2.104 | 2026-12-05 | 第 6.7 节加入技能创建、安装及用户指定 Claude 技能目录的有限写入。 |
 | 2.103 | 2026-12-03 | 智能提示词预测的用户偏好默认启用，已有显式关闭和管理员禁用优先。 |

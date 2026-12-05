@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 32,
+  "result": {
+    "path": "/Users/dev/work space/项目/src/main.rs",
+    "applied": false,
+    "message": "Edit not applied: the anchors do not match the file, so nothing was changed.",
+    "rejection": "mismatch",
+    "excerpt": [{ "line": 40, "tag": "zz", "text": "const long = 1;", "cut": true }]
+  }
+}

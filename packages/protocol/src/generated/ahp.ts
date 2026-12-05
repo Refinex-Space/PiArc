@@ -177,6 +177,8 @@ export type AhpMessage =
   | FsReadResponse
   | FsWriteRequest
   | FsWriteResponse
+  | FsEditRequest
+  | FsEditResponse
   | FsSpillRequest
   | FsSpillResponse
   | FsPdfRequest
@@ -413,6 +415,10 @@ export type ModelAlias = 'fast' | 'balanced' | 'strong' | 'haiku' | 'sonnet' | '
  * Selectable Pi thinking level (PiArc omits minimal).
  */
 export type EffortLevel = 'off' | 'low' | 'medium' | 'high' | 'xhigh' | 'max';
+/**
+ * The input format of an `Edit` call.
+ */
+export type EditFormat = 'replace' | 'anchored' | 'patch';
 /**
  * The Anthropic context-management edit a user can select in place of client compaction.
  */
@@ -1220,7 +1226,8 @@ export type ReminderType =
   | 'preparationResult'
   | 'automation'
   | 'goal'
-  | 'browserState';
+  | 'browserState'
+  | 'editFormat';
 /**
  * Why a review has no answer (T46).
  */
@@ -1263,6 +1270,21 @@ export type ReadMode = 'text' | 'blob';
  * How `fs/write` treats the line breaks of the new text when it replaces an existing file.
  */
 export type LineEndings = 'asWritten' | 'matchFile';
+/**
+ * Why `fs/edit` left the file unchanged.
+ */
+export type EditRejection =
+  | 'invalid'
+  | 'mismatch'
+  | 'stale'
+  | 'ambiguous'
+  | 'noMatch'
+  | 'ambiguousMatch'
+  | 'overlap'
+  | 'outOfRange'
+  | 'noChange'
+  | 'unsupported'
+  | 'fileModified';
 /**
  * A shell commands run with.
  */
@@ -3410,6 +3432,11 @@ export interface ModelOverride {
    */
   displayName?: string | null;
   /**
+   * The `Edit` tool's input format (ADR-0146); absent: the Agent Host's default for the
+   * model.
+   */
+  editFormat?: EditFormat | null;
+  /**
    * Whether the provider's own web search serves `WebSearch` (T38); absent: the catalog's
    * answer (Anthropic's own models).
    */
@@ -4357,6 +4384,11 @@ export interface CatalogModel {
    * The effort applied when the model is selected without one (per-model setting, T29).
    */
   defaultEffort?: EffortLevel | null;
+  /**
+   * The `Edit` tool's input format in effect for the model (ADR-0146); absent: the
+   * replacement format.
+   */
+  editFormat?: EditFormat | null;
   /**
    * Selectable efforts.
    */
@@ -7219,6 +7251,104 @@ export interface FsWriteResult {
    * Set for a piece that was collected, not written.
    */
   staged?: boolean | null;
+}
+/**
+ * Request for `fs/edit`.
+ */
+export interface FsEditRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'fs/edit';
+  params: FsEditParams;
+}
+/**
+ * Parameters of `fs/edit`.
+ */
+export interface FsEditParams {
+  /**
+   * The `Edit` call this request serves; Core applies that call's approved input.
+   */
+  origin: ToolOrigin;
+  /**
+   * The file to change, as the call names it.
+   */
+  path: string;
+  /**
+   * The session whose workspace and working directory apply.
+   */
+  sessionId: SessionId;
+  /**
+   * The turn the write belongs to: its checkpoint keeps the old content (T28, ADR-0044).
+   */
+  turnId?: TurnId | null;
+}
+/**
+ * Successful response to `fs/edit`.
+ */
+export interface FsEditResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: FsEditResult;
+}
+/**
+ * Result of `fs/edit`.
+ */
+export interface FsEditResult {
+  /**
+   * Whether the file was changed.
+   */
+  applied: boolean;
+  /**
+   * The change, when applied.
+   */
+  diff?: FileDiff | null;
+  /**
+   * The encoding the file was written in when it is not UTF-8.
+   */
+  encoding?: string | null;
+  /**
+   * The file's lines around the change (applied) or the ones the model needs to try again
+   * (rejected), in order; absent when there is nothing to show.
+   */
+  excerpt?: EditExcerptLine[] | null;
+  /**
+   * What changed, or why nothing did, written for the model.
+   */
+  message: string;
+  /**
+   * The resolved path.
+   */
+  path: string;
+  /**
+   * Set when nothing changed.
+   */
+  rejection?: EditRejection | null;
+  /**
+   * Recoveries and doubts worth telling the model.
+   */
+  warnings?: string[] | null;
+}
+/**
+ * One line of the file shown with a result.
+ */
+export interface EditExcerptLine {
+  /**
+   * Set when `text` was cut.
+   */
+  cut?: boolean | null;
+  /**
+   * 1-based line number.
+   */
+  line: number;
+  /**
+   * The line's tag (two letters, the line-anchor format's).
+   */
+  tag: string;
+  /**
+   * The line without its break, cut at 400 characters.
+   */
+  text: string;
 }
 /**
  * Request for `fs/spill`.

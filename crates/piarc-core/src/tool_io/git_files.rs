@@ -20,9 +20,12 @@ impl ToolIo {
         let sessions: Vec<_> = lock(&self.sessions).values().cloned().collect();
         for session in sessions {
             let mut states = lock(&session.files);
+            let mut edits = lock(&session.edits);
             for path in paths {
                 if path.starts_with(session.scope.root()) {
-                    states.forget(&session.scope.key(path));
+                    let key = session.scope.key(path);
+                    states.forget(&key);
+                    edits.forget(&key);
                 }
             }
         }
@@ -35,6 +38,7 @@ impl ToolIo {
         for session in sessions {
             if session.scope.root().starts_with(root) {
                 *lock(&session.files) = piarc_fs::FileStates::default();
+                lock(&session.edits).clear();
             }
         }
     }

@@ -627,6 +627,18 @@
     },
     {
       "kind": "request",
+      "method": "fs/edit",
+      "name": "fs/edit",
+      "schema": "FsEditRequest"
+    },
+    {
+      "kind": "response",
+      "method": "fs/edit",
+      "name": "fs/edit/result",
+      "schema": "FsEditResponse"
+    },
+    {
+      "kind": "request",
       "method": "fs/spill",
       "name": "fs/spill",
       "schema": "FsSpillRequest"

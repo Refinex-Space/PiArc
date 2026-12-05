@@ -15,6 +15,7 @@
 //
 // Nothing below `src/tools/` imports `fs` or `child_process` (ESLint `no-restricted-imports`).
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
+import type { EditFormat } from '@piarc/protocol';
 
 import type { CoreIo, Shells } from './core-io.js';
 import { createEditTool } from './edit.js';
@@ -78,6 +79,7 @@ export function createToolSet(
   workspacePreparation = false,
   checkoutNodePreparation = false,
   projectToolchains = false,
+  editFormat: EditFormat = 'replace',
 ): ToolDefinition[] {
   return CORE_TOOLS.filter(
     (tool) =>
@@ -92,6 +94,7 @@ export function createToolSet(
       checkoutNodePreparation,
       projectToolchains,
       autoResizeImages,
+      editFormat,
       ...(searched ? { searched } : {}),
     }),
   );
@@ -114,6 +117,7 @@ export function toolOptions(
   workspacePreparation = false,
   checkoutNodePreparation = false,
   projectToolchains = false,
+  editFormat: EditFormat = 'replace',
 ): {
   customTools: ToolDefinition[];
   noTools: 'builtin';
@@ -131,6 +135,7 @@ export function toolOptions(
         workspacePreparation,
         checkoutNodePreparation,
         projectToolchains,
+        editFormat,
       ),
       ...hostTools,
     ],

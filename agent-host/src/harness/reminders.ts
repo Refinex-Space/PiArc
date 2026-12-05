@@ -18,6 +18,7 @@
 // | `outputStyle`    | skills/session-skills.ts (style switched)   | `style`                |
 // | `browserVerify`  | AHP `session/remind` (ADR-0092 `autoVerify`) | `browserVerify`        |
 // | `browserState`   | AHP `session/remind` (B2.7.3, browser.ts)   | `browserState`         |
+// | `editFormat`     | edit-format.ts (Edit format changed)        | `editFormat`           |
 //
 // A delivery is a Pi custom message (`piarc.reminder`, not displayed) whose text starts with
 // `REMINDER_MARKER`, followed by the reminders' texts. `details.reminders` records each one's
@@ -131,6 +132,7 @@ const TYPES: readonly ReminderType[] = [
   'automation',
   'goal',
   'browserState',
+  'editFormat',
 ];
 const CATEGORIES: readonly ReminderCategory[] = ['memory', 'skills', 'conversation'];
 

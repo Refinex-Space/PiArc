@@ -67,6 +67,9 @@ pub enum ReminderType {
     /// user took a Space over or handed it back, or pages moved on. Environment state, not
     /// instructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].
     BrowserState,
+    /// The `Edit` tool's input format changed during the session (a model or setting change,
+    /// ADR-0146): earlier `Edit` calls in the conversation used another format.
+    EditFormat,
 }
 
 /// One reminder of a reminder message: its type and where it came from.

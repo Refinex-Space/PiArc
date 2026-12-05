@@ -1,0 +1,85 @@
+// Package server exposes a small HTTP API for health and metrics.
+package server
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+)
+
+// DefaultTimeout bounds every request.
+const DefaultTimeout = 5 * time.Second
+
+// Metrics counts requests by route.
+type Metrics struct {
+	mu     sync.Mutex
+	counts map[string]int
+}
+
+// NewMetrics returns empty metrics.
+func NewMetrics() *Metrics {
+	return &Metrics{counts: make(map[string]int)}
+}
+
+// Inc adds one request for route.
+func (m *Metrics) Inc(route string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.counts[route]++
+}
+
+// Snapshot copies the counts.
+func (m *Metrics) Snapshot() map[string]int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]int, len(m.counts))
+	for k, v := range m.counts {
+		out[k] = v
+	}
+	return out
+}
+
+// Server serves the API.
+type Server struct {
+	metrics *Metrics
+	started time.Time
+	mux     *http.ServeMux
+}
+
+// New builds a server with its routes.
+func New(metrics *Metrics) *Server {
+	s := &Server{metrics: metrics, started: time.Now(), mux: http.NewServeMux()}
+	s.mux.HandleFunc("/health", s.health)
+	s.mux.HandleFunc("/metrics", s.metricsHandler)
+	return s
+}
+
+func (s *Server) health(w http.ResponseWriter, r *http.Request) {
+	s.metrics.Inc("/health")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(w, map[string]any{"status": "ok", "uptime": time.Since(s.started).String()})
+}
+
+func (s *Server) metricsHandler(w http.ResponseWriter, r *http.Request) {
+	s.metrics.Inc("/metrics")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	writeJSON(w, s.metrics.Snapshot())
+}
+
+// ErrClosed is returned after Close.
+var ErrClosed = errors.New("server closed")
+
+func writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+	}
+}

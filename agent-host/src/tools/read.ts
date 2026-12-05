@@ -23,6 +23,7 @@ import { Type } from 'typebox';
 import { recoveryFromError, recoveryText } from '../protocol/recovery.js';
 import { asFileError, errorCode, FileError, type CoreIo, type Origin } from './core-io.js';
 import { formatNotebook, formatPdf } from './documents.js';
+import { anchoredChunks, anchoredText } from './anchors.js';
 import { numberedChunks, numberedText } from './line-numbers.js';
 import { readPathCandidates, resolveToolPath } from './paths.js';
 import { presentationOf, type ToolSetup } from './presentation.js';
@@ -59,7 +60,10 @@ export function createReadTool({
   io,
   presentation,
   autoResizeImages = true,
+  editFormat = 'replace',
 }: ToolSetup): ToolDefinition {
+  // The line-anchor format shows `12:kq<TAB>` instead of `cat -n` numbers (ADR-0146).
+  const prefixes = editFormat === 'anchored' ? ANCHORED : NUMBERED;
   return defineTool<typeof readSchema, ReadDetails | undefined>({
     ...presentationOf(presentation),
     parameters: readSchema,
@@ -118,7 +122,7 @@ export function createReadTool({
       const standIn = new StandIn(lookup.path);
       const pi = createReadToolDefinition(ctx.cwd, {
         autoResizeImages,
-        operations: operations(io, standIn, lookup, origin),
+        operations: operations(io, standIn, lookup, origin, prefixes),
       });
       try {
         // Pi's read takes the path and the line range; `pages` is this tool's own.
@@ -212,7 +216,22 @@ async function find(
   return { path: resolved };
 }
 
-function operations(io: CoreIo, standIn: StandIn, lookup: Lookup, origin: Origin): ReadOperations {
+/** How lines get their prefix: as a stream, and as one text. */
+interface Prefixes {
+  readonly chunks: (chunks: AsyncIterable<Uint8Array>) => AsyncGenerator<Uint8Array>;
+  readonly text: (text: string) => string;
+}
+
+const NUMBERED: Prefixes = { chunks: numberedChunks, text: numberedText };
+const ANCHORED: Prefixes = { chunks: anchoredChunks, text: anchoredText };
+
+function operations(
+  io: CoreIo,
+  standIn: StandIn,
+  lookup: Lookup,
+  origin: Origin,
+  prefixes: Prefixes,
+): ReadOperations {
   const real = (requested: string): string => standIn.resolve(requested);
   const image = lookup.stat?.imageMimeType !== undefined;
   return {
@@ -232,7 +251,7 @@ function operations(io: CoreIo, standIn: StandIn, lookup: Lookup, origin: Origin
       return Promise.resolve(lookup.stat?.imageMimeType ?? null);
     },
     createReadStream: (requested, { signal }) =>
-      numberedChunks(mapped(io.readChunks(real(requested), origin, signal), requested, real)),
+      prefixes.chunks(mapped(io.readChunks(real(requested), origin, signal), requested, real)),
     readFile: async (requested) => {
       const target = real(requested);
       try {
@@ -241,7 +260,7 @@ function operations(io: CoreIo, standIn: StandIn, lookup: Lookup, origin: Origin
         }
         // Text through the whole-file path (unusual ranges): numbered like the stream.
         const whole = await io.readText(target, origin);
-        return Buffer.from(numberedText(whole.toString('utf8')), 'utf8');
+        return Buffer.from(prefixes.text(whole.toString('utf8')), 'utf8');
       } catch (error) {
         throw asFileError(error, 'open', target);
       }

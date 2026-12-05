@@ -35,6 +35,7 @@
         "piarc-sandbox",
         "piarc-store",
         "piarc-diff",
+        "piarc-edit",
         "piarc-git",
         "piarc-secrets",
         "piarc-telemetry",

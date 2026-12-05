@@ -210,7 +210,7 @@ impl ToolIo {
         prepared: &mut Prepared,
     ) -> Result<Reviewed, ErrorObject> {
         let Call { s, services, p, .. } = *call;
-        prepared.add_preview(p).await?;
+        prepared.add_preview(p, s).await?;
         prepared.card.notification_allow = notify::allowed(&prepared.card);
         let root = super::super::subagents::rule_owner(s);
         let auto = piarc_config::auto_mode::read(call.settings);

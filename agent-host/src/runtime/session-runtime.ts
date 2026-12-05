@@ -3,7 +3,7 @@ import { goalNotice } from '../harness/prompts/goals.js';
 // for a main session (`SessionRegistry.#open`) and a subagent's child session
 // (`runtime/subagents.ts`). Split out of the registry (T31, file length).
 import type { Api, Model } from '@earendil-works/pi-ai';
-import type { ToolReview } from '@piarc/protocol';
+import type { EditFormat, ToolReview } from '@piarc/protocol';
 import {
   createAgentSessionFromServices,
   createAgentSessionRuntime,
@@ -41,6 +41,8 @@ export interface RuntimeSpec {
   readonly cwd: string;
   readonly profile: ToolProfile;
   readonly conservative: boolean;
+  /** The `Edit` tool's input format (ADR-0146). */
+  readonly editFormat?: EditFormat;
   readonly canonical: (tool: string) => string;
   readonly batches: ToolBatches;
   readonly harness: SessionHarness;
@@ -113,6 +115,7 @@ export async function createSessionRuntime(
                 options.workspacePreparation,
                 options.checkoutNodePreparation,
                 options.projectToolchains,
+                spec.editFormat,
               ),
               spec.conservative,
               canonical,

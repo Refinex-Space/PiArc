@@ -1,0 +1,65 @@
+id: edit-anchored-external-change
+description: After a Read, a change made outside the session makes the next line-anchor Edit fail without touching the file; the result shows the current lines around the edit and counts them as read, so the same edit sent again applies to the current content without another Read (ADR-0146).
+capabilities: [CAP-TOOL-EDIT-ANCHORED-001, CAP-TOOL-EDIT-EXTERNAL-001]
+workspace:
+  files:
+    'notes.md': "status: draft\nowner: ana\n"
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"models":{"mock-main/mock-model":{"editFormat":"anchored"}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: toolu_read, name: Read, input: { path: notes.md } }
+      - text: 'It is a draft.'
+      - tool_calls:
+          - {
+              id: toolu_stale,
+              name: Edit,
+              input: { path: notes.md, edits: [{ op: replace, start: '2:jh', text: 'owner: bo' }] },
+            }
+      - tool_calls:
+          - {
+              id: toolu_again,
+              name: Edit,
+              input: { path: notes.md, edits: [{ op: replace, start: '2:jh', text: 'owner: bo' }] },
+            }
+      - text: 'Done.'
+approvals:
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'What is the status?', turn: first }
+  - wait: { method: turn/completed, turn: first }
+  - write_file: { path: notes.md, content: "status: review\nowner: ana\n" }
+  - prompt: { text: 'Make bo the owner.', turn: second }
+expect:
+  events:
+    - {
+        method: item/completed,
+        turn: second,
+        params: { item: { itemId: toolu_stale, tool: Edit, status: failed } },
+      }
+    - {
+        method: item/completed,
+        turn: second,
+        params: { item: { itemId: toolu_again, tool: Edit, status: completed } },
+      }
+  files:
+    'notes.md': "status: review\nowner: bo\n"
+  requests:
+    - index: 4
+      tool_results:
+        - { id: toolu_read, is_error: false, contains: "1:kp\tstatus: draft" }
+        - {
+            id: toolu_stale,
+            is_error: true,
+            contains: 'changed since this session last read or wrote it',
+          }
+        - { id: toolu_again, is_error: false, contains: 'Edited notes.md' }
+    - index: 3
+      tool_results:
+        - { id: toolu_read, is_error: false, contains: "1:kp\tstatus: draft" }
+        - { id: toolu_stale, is_error: true, contains: "1:oe\tstatus: review" }
+  request_counts: { main: 5 }

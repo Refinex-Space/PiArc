@@ -332,6 +332,24 @@ capabilities:
     refs: [FR-TL-01, ARCH-6.1.2]
     task: T16
     status: active
+  - id: CAP-TOOL-EDIT-ANCHORED-001
+    title: 'Edit 的行锚点格式：Read 显示"行号:标签"，锚点按标签核对，自身先前编辑后的锚点随行移动；标签不符或文件被外部修改时不改文件，给出当前行'
+    milestone: M5
+    refs: [FR-TL-01, ARCH-6.1.2]
+    task: ADR-0146
+    status: active
+  - id: CAP-TOOL-EDIT-PATCH-001
+    title: 'Edit 的补丁格式：按上下文定位 hunk，宽松比较时保留文件原有的上下文行；多处匹配或找不到时不改文件并给出位置'
+    milestone: M5
+    refs: [FR-TL-01, ARCH-6.1.2]
+    task: ADR-0146
+    status: active
+  - id: CAP-TOOL-EDIT-FORMAT-001
+    title: '按模型选择 Edit 的输入格式（每模型设置优先于默认），切换模型后会话以新格式的工具重开并提醒模型格式已变'
+    milestone: M5
+    refs: [FR-TL-01, ARCH-6.1.1]
+    task: ADR-0146
+    status: active
   - id: CAP-TOOL-WRITE-FIDELITY-001
     title: 'Edit 与 Write 保留文件的换行风格、BOM 与编码，只改目标文本，原子替换'
     milestone: M1

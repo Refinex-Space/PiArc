@@ -1,0 +1,57 @@
+id: edit-anchored-mismatch
+description: A line-anchor Edit whose tag does not match the line it names changes nothing and shows the file's current lines with their anchors; resent with an anchor copied from them, it applies (ADR-0146).
+capabilities: [CAP-TOOL-EDIT-ANCHORED-001]
+workspace:
+  files:
+    'notes.md': "status: draft\nowner: ana\n"
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"models":{"mock-main/mock-model":{"editFormat":"anchored"}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: toolu_read, name: Read, input: { path: notes.md } }
+      - tool_calls:
+          - {
+              id: toolu_wrong,
+              name: Edit,
+              input: { path: notes.md, edits: [{ op: replace, start: '2:kp', text: 'owner: bo' }] },
+            }
+      - tool_calls:
+          - {
+              id: toolu_right,
+              name: Edit,
+              input: { path: notes.md, edits: [{ op: replace, start: '2:jh', text: 'owner: bo' }] },
+            }
+      - text: Done.
+approvals:
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'Make bo the owner.', turn: one }
+expect:
+  events:
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_wrong, tool: Edit, status: failed } },
+      }
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_right, tool: Edit, status: completed } },
+      }
+  files:
+    'notes.md': "status: draft\nowner: bo\n"
+  requests:
+    - index: 3
+      tool_results:
+        - { id: toolu_read, is_error: false, contains: "2:jh\towner: ana" }
+        - {
+            id: toolu_wrong,
+            is_error: true,
+            contains: 'Line 2 now reads `owner: ana` (tag jh), not the line tagged kp. A line with that tag is at line 1',
+          }
+        - { id: toolu_right, is_error: false, contains: "2:lz\towner: bo" }
+  request_counts: { main: 4 }

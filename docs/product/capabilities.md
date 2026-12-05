@@ -12,7 +12,7 @@
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 51 | 51 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
-| M5 | 31 | 31 | 0 | 0 |
+| M5 | 34 | 34 | 0 | 0 |
 
 ## M1
 
@@ -55,7 +55,7 @@
 | CAP-TOOL-DIFF-001 | 每次文件变更的 fileChange 条目带 Core 生成的 unified diff 与 hunk | FR-TL-01、ARCH-6.1.2、ARCH-7.7 | T16 | `tools-file-change-diff` | 已实现 |
 | CAP-TOOL-EDIT-001 | Edit 按文本替换修改文件 | FR-TL-01、ARCH-6.1.4 | T07 | `orchestration-direct`<br>`tools-canonical-via-core` | 已实现 |
 | CAP-TOOL-EDIT-002 | 编辑不变量：先读后写、外部修改检测、多处匹配拒绝、编码与换行保持 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-preserves-encoding`<br>`tools-edit-requires-read`<br>`tools-edit-unique-match` | 已实现 |
-| CAP-TOOL-EDIT-EXTERNAL-001 | 读取后文件被外部修改，Edit 报错并要求重新读取，文件保持外部修改后的内容 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-detects-external-change`<br>`tools-edit-single-site-retry` | 已实现 |
+| CAP-TOOL-EDIT-EXTERNAL-001 | 读取后文件被外部修改，Edit 报错并要求重新读取，文件保持外部修改后的内容 | FR-TL-01、ARCH-6.1.2 | T16 | `edit-anchored-external-change`<br>`tools-edit-detects-external-change`<br>`tools-edit-single-site-retry` | 已实现 |
 | CAP-TOOL-EDIT-READFIRST-001 | 对已存在的文件 Edit 或 Write 前，本会话必须读过它，否则报错并要求先 Read，文件不变 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-requires-read`<br>`tools-read-failed-retry` | 已实现 |
 | CAP-TOOL-EDIT-UNIQUE-001 | Edit 的旧文本必须唯一出现或显式 replaceAll；多处匹配报出次数、零匹配报错，都不改文件 | FR-TL-01、ARCH-6.1.2 | T16 | `tools-edit-single-site-retry`<br>`tools-edit-unique-match` | 已实现 |
 | CAP-TOOL-GLOB-001 | Glob 由 Core 按模式列出文件 | FR-TL-01、ARCH-6.1.4 | T07 | `tools-canonical-via-core` | 已实现 |
@@ -262,6 +262,9 @@
 | CAP-PERM-AUTO-SCOPE-001 | Auto 模式只在用户级设置开启；项目级的开关、审查模型、策略与可信基础设施不生效并在配置诊断中标为已忽略 | FR-PM-06、ARCH-6.2.1、ARCH-10.2 | T46 | `perm-auto-project-ignored` | 已实现 |
 | CAP-PERM-AUTO-SUBAGENT-001 | 子 agent 的调用按主会话的 Auto 模式送审，并行子 agent 的审查并发进行，审计标明来源 | FR-PM-06、ARCH-6.4 | T46 | `perm-auto-subagents` | 已实现 |
 | CAP-SKILL-FORK-001 | 带 `context: fork` 的 skill 在指定子 agent 中执行，主会话只接收结果 | FR-EX-01、ARCH-6.7 | T48 | `skill-fork`<br>`skill-fork-background` | 已实现 |
+| CAP-TOOL-EDIT-ANCHORED-001 | Edit 的行锚点格式：Read 显示"行号:标签"，锚点按标签核对，自身先前编辑后的锚点随行移动；标签不符或文件被外部修改时不改文件，给出当前行 | FR-TL-01、ARCH-6.1.2 | ADR-0146 | `edit-anchored-apply`<br>`edit-anchored-external-change`<br>`edit-anchored-mismatch`<br>`edit-format-model-switch` | 已实现 |
+| CAP-TOOL-EDIT-FORMAT-001 | 按模型选择 Edit 的输入格式（每模型设置优先于默认），切换模型后会话以新格式的工具重开并提醒模型格式已变 | FR-TL-01、ARCH-6.1.1 | ADR-0146 | `edit-anchored-apply`<br>`edit-format-model-switch`<br>`edit-patch-apply` | 已实现 |
+| CAP-TOOL-EDIT-PATCH-001 | Edit 的补丁格式：按上下文定位 hunk，宽松比较时保留文件原有的上下文行；多处匹配或找不到时不改文件并给出位置 | FR-TL-01、ARCH-6.1.2 | ADR-0146 | `edit-patch-apply` | 已实现 |
 
 ## 由客户端测试（L4）验证的需求
 

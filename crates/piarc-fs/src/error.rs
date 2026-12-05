@@ -104,6 +104,13 @@ pub enum Error {
         #[source]
         source: piarc_checkpoint::Error,
     },
+    /// The caller deriving the new text from the old one (`rewrite`) declined to write; it
+    /// keeps its own reason. The file is unchanged.
+    #[error("{path} was left unchanged")]
+    Declined {
+        /// The path as resolved.
+        path: String,
+    },
     /// The new text has a character the file's encoding cannot represent.
     #[error(
         "The new text for {path} has a character ({character:?} on line {line}) that the \
@@ -159,7 +166,9 @@ impl Error {
             Self::NotFound { .. } => ErrorKind::NotFound,
             Self::OutsideWorkspace { .. } => ErrorKind::OutsideWorkspace,
             Self::Io { .. } => ErrorKind::IoError,
-            Self::InvalidPattern { .. } | Self::InvalidRequest { .. } => ErrorKind::InvalidParams,
+            Self::InvalidPattern { .. } | Self::InvalidRequest { .. } | Self::Declined { .. } => {
+                ErrorKind::InvalidParams
+            }
             Self::NeedsApproval { .. } | Self::ApprovalMismatch { .. } => {
                 ErrorKind::PermissionDenied
             }
@@ -212,6 +221,7 @@ impl Error {
             | Self::NotRead { path }
             | Self::Modified { path }
             | Self::Changed { path }
+            | Self::Declined { path }
             | Self::Snapshot { path, .. } => Some(json!({ "path": path })),
             Self::Unencodable {
                 path,

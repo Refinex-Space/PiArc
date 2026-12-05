@@ -88,3 +88,81 @@ it('offers only the supported server strategies and preserves the other per-mode
     });
   }
 });
+
+it('shows the automatic Edit format and saves a chosen one with the other settings', () => {
+  Object.assign(window, { piarc: { onAppEvent: () => () => undefined } });
+  const dom = document.createElement('div');
+  const root = createRoot(dom);
+  const save = vi.fn();
+  const model: CatalogEntry = {
+    provider: 'anthropic',
+    id: 'claude-example',
+    name: 'Claude example',
+    contextWindow: 100000,
+    vision: false,
+    efforts: [],
+    toolReliability: 'verified',
+    editFormat: 'anchored',
+  };
+  const key = 'anthropic/claude-example';
+  const settings: ProviderSettings = {
+    providers: [],
+    builtinProviders: [],
+    loginProviders: [],
+    catalogModels: [model],
+    models: { [key]: { displayName: 'Work' } },
+    aliases: {},
+    disabled: [],
+    accounts: [],
+    auxiliary: null,
+    auxiliaryAlias: null,
+    catalogRefresh: false,
+  };
+  try {
+    act(() => {
+      root.render(
+        <AppProvider
+          initial={{
+            platform: 'win32',
+            preferences: DEFAULT_PREFERENCES,
+            locale: 'en',
+            focused: true,
+            notificationsSupported: true,
+          }}
+        >
+          <ModelSettingsSection settings={settings} save={save} busy={false} />
+        </AppProvider>,
+      );
+    });
+    act(() => {
+      dom.querySelector<HTMLButtonElement>(`[data-testid="model-edit-${key}"]`)?.click();
+    });
+    const select = dom.querySelector<HTMLSelectElement>('[data-testid="model-edit-format"]');
+    if (!select) throw new Error('Missing Edit format setting');
+    expect(Array.from(select.options, (option) => [option.value, option.text])).toEqual([
+      ['', 'Automatic (Line anchors)'],
+      ['replace', 'Exact replacement'],
+      ['anchored', 'Line anchors'],
+      ['patch', 'Patch (experimental)'],
+    ]);
+    act(() => {
+      select.value = 'replace';
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    act(() => {
+      dom
+        .querySelector('form')
+        ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(save).toHaveBeenCalledWith(
+      JSON.stringify({
+        models: { [key]: { displayName: 'Work', editFormat: 'replace' } },
+        aliases: {},
+      }),
+    );
+  } finally {
+    act(() => {
+      root.unmount();
+    });
+  }
+});

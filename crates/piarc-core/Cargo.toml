@@ -26,6 +26,7 @@ piarc-browser-import.workspace = true
 piarc-checkpoint.workspace = true
 piarc-config.workspace = true
 piarc-diff.workspace = true
+piarc-edit.workspace = true
 piarc-exec.workspace = true
 piarc-fs.workspace = true
 piarc-git.workspace = true

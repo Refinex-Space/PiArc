@@ -1,0 +1,84 @@
+{
+  "vectors": [
+    {
+      "line": "",
+      "tag": "tt"
+    },
+    {
+      "line": " ",
+      "tag": "tt"
+    },
+    {
+      "line": "\t",
+      "tag": "tt"
+    },
+    {
+      "line": "}",
+      "tag": "ge"
+    },
+    {
+      "line": "    }",
+      "tag": "jf"
+    },
+    {
+      "line": "\t}",
+      "tag": "xj"
+    },
+    {
+      "line": "fn main() {",
+      "tag": "ap"
+    },
+    {
+      "line": "fn main() {   ",
+      "tag": "ap"
+    },
+    {
+      "line": "fn main() {\r",
+      "tag": "ap"
+    },
+    {
+      "line": "fn main() {\t \u000b\f",
+      "tag": "ap"
+    },
+    {
+      "line": "    let x = 1;",
+      "tag": "vt"
+    },
+    {
+      "line": "import { readFile } from 'node:fs/promises';",
+      "tag": "uw"
+    },
+    {
+      "line": "// 中文注释：读取配置",
+      "tag": "hd"
+    },
+    {
+      "line": "    println!(\"{} 🚀\", name);",
+      "tag": "ev"
+    },
+    {
+      "line": "const a = \"tab\\tinside\";",
+      "tag": "le"
+    },
+    {
+      "line": "﻿leading byte order mark",
+      "tag": "qk"
+    },
+    {
+      "line": "trailing nbsp ",
+      "tag": "cw"
+    },
+    {
+      "line": "x ",
+      "tag": "ec"
+    },
+    {
+      "line": "12:kq\tlooks like an anchor",
+      "tag": "pm"
+    },
+    {
+      "line": "#!/usr/bin/env bash",
+      "tag": "oq"
+    }
+  ]
+}

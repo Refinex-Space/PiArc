@@ -134,6 +134,7 @@ impl HostConfig {
                 Capability::new("gitAssist"),
                 Capability::new("sessionTitle"),
                 Capability::new("promptPredictions"),
+                Capability::new("editEngine"),
             ],
             allow_model_network: None,
             model_preferences: None,

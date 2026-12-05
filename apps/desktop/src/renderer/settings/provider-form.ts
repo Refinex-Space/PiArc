@@ -66,7 +66,12 @@ export interface CatalogEntry {
   nativeWebSearch?: boolean;
   /** Meets the Auto mode reviewer bar (T46). */
   reviewer?: boolean;
+  /** The Edit tool's input format in effect (ADR-0146); absent: exact replacement. */
+  editFormat?: EditFormatChoice;
 }
+
+/** The Edit tool's input formats (ADR-0146). */
+export type EditFormatChoice = 'replace' | 'anchored' | 'patch';
 
 /** The user's settings for one model (T29). */
 export interface ModelOverride {
@@ -78,6 +83,8 @@ export interface ModelOverride {
   toolProfile?: 'default' | 'conservative';
   /** Whether the provider's own web search serves WebSearch (T38). */
   nativeWebSearch?: boolean;
+  /** The Edit tool's input format (ADR-0146); absent: the model's default. */
+  editFormat?: EditFormatChoice;
 }
 
 export interface ProviderSettings {

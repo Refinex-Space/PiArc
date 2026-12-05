@@ -37,6 +37,7 @@ mod checkpoints;
 mod computer;
 mod context;
 mod dev_servers;
+mod edits;
 mod exec;
 mod files;
 mod git_files;
@@ -228,6 +229,8 @@ struct SessionIo {
     tmp_dir: PathBuf,
     /// What the session read and wrote (architecture section 6.1.2).
     files: Mutex<FileStates>,
+    /// The versions the session produced of each file it changed (ADR-0146).
+    edits: Mutex<edits::Edits>,
     /// Texts arriving in pieces.
     uploads: Mutex<files::Uploads>,
     /// Detected encodings of the files the session reads.
@@ -648,6 +651,7 @@ impl ToolIo {
                 blob_dir,
                 tmp_dir,
                 files: Mutex::default(),
+                edits: Mutex::default(),
                 uploads: Mutex::default(),
                 encodings: EncodingCache::default(),
                 running: Mutex::default(),
@@ -1006,6 +1010,7 @@ impl ToolIo {
                 answer(move || files::read(scope.as_ref().unwrap_or(&s.scope), &s, &p)).await
             }
             "fs/write" => self.write_file(parse(method, params)?, permit, &peer).await,
+            "fs/edit" => self.edit_file(parse(method, params)?, permit, &peer).await,
             "fs/spill" => {
                 let p: FsSpillParams = parse(method, params)?;
                 let s = self.session(&p.session_id.0)?;
@@ -1079,6 +1084,29 @@ impl ToolIo {
         if result.is_ok() {
             // ADR-0092 rule 6: the agent changed a running server's front end.
             self.dev_file_written(&written.0, &session, &written.1);
+        }
+        result
+    }
+
+    /// `fs/edit` (ADR-0146): the approved `Edit` call in a format Core applies.
+    async fn edit_file(
+        &self,
+        p: piarc_protocol::edit::FsEditParams,
+        permit: Option<policy::FilePermit>,
+        peer: &Peer,
+    ) -> Result<Value, ErrorObject> {
+        self.track_effect(&p.session_id.0, peer).await?;
+        let (s, locks) = (self.session(&p.session_id.0)?, Arc::clone(&self.locks));
+        let checkpoints = self.checkpoints_for(&s).await;
+        let (edited, session) = ((p.session_id.0.clone(), p.path.clone()), Arc::clone(&s));
+        let result =
+            answer(move || edits::edit(permit, &s, &locks, checkpoints.as_ref(), &p)).await;
+        if result
+            .as_ref()
+            .is_ok_and(|v| v.get("applied") == Some(&Value::Bool(true)))
+        {
+            // ADR-0092 rule 6: the agent changed a running server's front end.
+            self.dev_file_written(&edited.0, &session, &edited.1);
         }
         result
     }

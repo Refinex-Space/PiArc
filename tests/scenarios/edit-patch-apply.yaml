@@ -1,0 +1,56 @@
+id: edit-patch-apply
+description: With the patch Edit format chosen for the model, Read keeps plain line numbers and Edit takes hunks; a hunk whose lines occur twice changes nothing and names both places, the same hunk with more context applies (ADR-0146).
+capabilities: [CAP-TOOL-EDIT-PATCH-001, CAP-TOOL-EDIT-FORMAT-001]
+workspace:
+  files:
+    'calc.py': "def first():\n    x = 1\n    y = 2\n\n\ndef second():\n    x = 1\n    y = 2\n"
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"models":{"mock-main/mock-model":{"editFormat":"patch"}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: toolu_read, name: Read, input: { path: calc.py } }
+      - tool_calls:
+          - {
+              id: toolu_twice,
+              name: Edit,
+              input: { path: calc.py, patch: "@@\n     x = 1\n-    y = 2\n+    y = 3\n" },
+            }
+      - tool_calls:
+          - {
+              id: toolu_placed,
+              name: Edit,
+              input:
+                { path: calc.py, patch: "@@ def second():\n     x = 1\n-    y = 2\n+    y = 3\n" },
+            }
+      - text: Done.
+approvals:
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'Set y to 3 in second.', turn: one }
+expect:
+  events:
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_twice, tool: Edit, status: failed } },
+      }
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_placed, tool: Edit, status: completed } },
+      }
+  files:
+    'calc.py': "def first():\n    x = 1\n    y = 2\n\n\ndef second():\n    x = 1\n    y = 3\n"
+  requests:
+    - index: 0
+      contains: ['a patch of hunks']
+    - index: 3
+      tool_results:
+        - { id: toolu_read, is_error: false, contains: "     1\tdef first():" }
+        - { id: toolu_twice, is_error: true, contains: 'occur 2 times (at lines 2, 7)' }
+        - { id: toolu_placed, is_error: false, contains: 'Edited calc.py: 1 hunk(s) applied.' }
+  request_counts: { main: 4 }

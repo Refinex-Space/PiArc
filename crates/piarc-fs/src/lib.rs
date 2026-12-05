@@ -94,5 +94,6 @@ pub use spill::create as create_spill;
 pub use spill::{SPILL_DIR, Spilled, model_path, spill};
 pub use state::{FileStates, Freshness, Metadata, PathGuard, PathLocks, Snapshot};
 pub use write::{
-    WriteSpec, Written, check_fresh, reported_encoding, stat_for_read, write, write_checked,
+    Derive, Observed, WriteSpec, Written, check_fresh, observe, reported_encoding, rewrite,
+    stat_for_read, write, write_checked,
 };

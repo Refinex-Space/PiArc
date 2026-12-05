@@ -8,8 +8,14 @@ pub(super) fn file_preview(
     target: &Path,
     label: &str,
     binding: &piarc_fs::DirectoryBinding,
+    history: &piarc_edit::History,
 ) -> Result<piarc_protocol::diff::FileDiff, ErrorObject> {
     Ok(match tool {
+        "Edit" if super::super::edits::applied_by_core(input) => {
+            let (old, digest) = original_bytes(target, binding)?
+                .ok_or_else(|| denied("The file does not exist."))?;
+            super::super::edits::preview(label, input, &old, history, &digest)
+        }
         "Write" => {
             let new = input
                 .get("content")
@@ -68,6 +74,14 @@ pub(super) fn original_text(
     target: &Path,
     binding: &piarc_fs::DirectoryBinding,
 ) -> Result<Option<String>, ErrorObject> {
+    Ok(original_bytes(target, binding)?.map(|(text, _)| text))
+}
+
+/// The file's decoded text and the SHA-256 of its bytes.
+fn original_bytes(
+    target: &Path,
+    binding: &piarc_fs::DirectoryBinding,
+) -> Result<Option<(String, [u8; 32])>, ErrorObject> {
     use std::io::Read as _;
     let file = match binding.open_file(target) {
         Ok(file) => file,
@@ -88,8 +102,9 @@ pub(super) fn original_text(
     if bytes.len() as u64 > max {
         return Err(denied("The target grew beyond the preview limit."));
     }
-    Ok(Some(piarc_fs::encoding::decode(
-        piarc_fs::encoding::detect(&bytes),
-        &bytes,
+    let digest = piarc_checkpoint::hash_of(&bytes);
+    Ok(Some((
+        piarc_fs::encoding::decode(piarc_fs::encoding::detect(&bytes), &bytes),
+        digest,
     )))
 }

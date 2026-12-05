@@ -2442,6 +2442,7 @@ dependencies = [
  "piarc-checkpoint",
  "piarc-config",
  "piarc-diff",
+ "piarc-edit",
  "piarc-exec",
  "piarc-fs",
  "piarc-git",
@@ -2500,6 +2501,16 @@ dependencies = [
  "office_oxide",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "piarc-edit"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "unicode-normalization",
 ]
 
 [[package]]

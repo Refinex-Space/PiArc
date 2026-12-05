@@ -63,6 +63,7 @@ pub mod contract;
 pub mod dev_server;
 pub mod dictation;
 pub mod diff;
+pub mod edit;
 pub mod environment;
 mod error;
 pub mod exec;

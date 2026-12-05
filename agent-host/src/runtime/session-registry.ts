@@ -46,7 +46,6 @@ import type {
   ModelPreferences,
   ModelRef,
   ModelsListResult,
-  ToolProfileKind,
   SessionModelSelection,
   PermissionMode,
   PromptAccepted,
@@ -77,6 +76,8 @@ import { reminderMessage } from '../harness/reminders.js';
 import { AhpError, describeError } from '../protocol/errors.js';
 import { DEFAULT_PROFILE, ToolNameMap } from '../tools/index.js';
 import { conservativeProfile } from '../tools/profile.js';
+import { withEditFormat } from '../tools/edit-presentations.js';
+import { noteEditFormat } from '../harness/edit-format.js';
 import { capabilities } from '../providers/catalog.js';
 import {
   branchPoints,
@@ -118,7 +119,13 @@ import {
 } from './session-helpers.js';
 import { createSessionRuntime } from './session-runtime.js';
 import { SubagentRunner } from './subagents.js';
-import type { HostedSession, Job, RegistryOptions } from './session-types.js';
+import {
+  sameChoice,
+  type HostedSession,
+  type Job,
+  type RegistryOptions,
+  type ToolChoice,
+} from './session-types.js';
 import type { Workspace } from './workspace.js';
 
 export type {
@@ -217,8 +224,9 @@ export class SessionRegistry {
       const selection = await selectModel(this.workspace, hosted.runtime.session, ref, requested);
       // The compaction threshold follows the model's window and output.
       hosted.harness.compaction.apply();
-      // Another Tool Profile means other tools: the session reopens with them (T29).
-      if (this.#profileKind(hosted.runtime.session.model) !== hosted.profileKind) {
+      // Another Tool Profile or Edit format means other tools: the session reopens with them
+      // (T29, ADR-0146).
+      if (!sameChoice(this.#choice(hosted.runtime.session.model), hosted)) {
         await this.#reopen(sessionId, hosted);
       }
       return selection;
@@ -236,7 +244,7 @@ export class SessionRegistry {
     this.workspace.preferences.set(preferences);
     for (const [sessionId, hosted] of [...this.#sessions]) {
       hosted.harness.compaction.apply();
-      if (this.#profileKind(hosted.runtime.session.model) === hosted.profileKind) continue;
+      if (sameChoice(this.#choice(hosted.runtime.session.model), hosted)) continue;
       if (hosted.projector.activeTurnId !== undefined || hosted.changingModel) {
         hosted.profileStale = true;
         continue;
@@ -245,10 +253,15 @@ export class SessionRegistry {
     }
   }
 
-  /** The Tool Profile of `model` (T29): the user's setting, else by tool reliability. */
-  #profileKind(model: Model<Api> | undefined): ToolProfileKind {
-    if (model === undefined) return 'default';
-    return this.workspace.preferences.profile(model, capabilities(model).toolReliability);
+  /** The Tool Profile of `model` (T29): the user's setting, else by tool reliability; and its
+   * Edit format (ADR-0146): the user's setting, else the benchmark-backed default. */
+  #choice(model: Model<Api> | undefined): ToolChoice {
+    const { preferences } = this.workspace;
+    const kind =
+      model === undefined
+        ? 'default'
+        : preferences.profile(model, capabilities(model).toolReliability);
+    return { kind, edit: preferences.editFormat(model, kind === 'conservative') };
   }
 
   setEffort(sessionId: string, requested: string): SessionModelSelection {
@@ -1006,7 +1019,7 @@ export class SessionRegistry {
     manager: SessionManager,
     model: ModelRef | undefined,
     source: 'startup' | 'resume' | 'fork' | 'branch' = 'startup',
-    profileKind?: ToolProfileKind,
+    chosen?: ToolChoice,
     offerWebSearch?: boolean,
     isolatedAutomation = false,
   ): Promise<SessionOpened> {
@@ -1025,21 +1038,24 @@ export class SessionRegistry {
     // The Tool Profile follows the model the session opens with (T29): the requested one, else
     // the one on its branch. A wrong guess (a new session on Pi's default model) reopens below.
     const restored = manager.buildSessionContext().model;
-    const kind =
-      profileKind ??
-      this.#profileKind(
+    // So does the Edit tool's input format (ADR-0146).
+    const choice =
+      chosen ??
+      this.#choice(
         selected ??
           (restored === null
             ? undefined
             : workspace.modelRuntime.getModel(restored.provider, restored.modelId)),
       );
+    const { kind, edit: editFormat } = choice;
     const conservative = tools.kind === 'core' && kind === 'conservative';
     const profile =
       tools.kind !== 'core'
         ? DEFAULT_PROFILE
-        : conservative
-          ? conservativeProfile(tools.profile)
-          : tools.profile;
+        : withEditFormat(
+            conservative ? conservativeProfile(tools.profile) : tools.profile,
+            editFormat,
+          );
     const batches = new ToolBatches((tool) => CONCURRENCY_SAFE_TOOLS.has(toCanonical(tool)));
     // The session object exists once the runtime is created; hooks read it lazily.
     const opened: { session?: AgentSession; projector?: Projector } = {};
@@ -1095,6 +1111,7 @@ export class SessionRegistry {
       ...(extensions === undefined ? {} : { extensions }),
       profile,
       conservative,
+      editFormat,
       canonical: toCanonical,
       batches,
       harness,
@@ -1119,21 +1136,14 @@ export class SessionRegistry {
       offerWebSearch === undefined && native(session.model) !== native(predicted)
         ? await harness.prepareWebSearch(session.model)
         : offered;
-    if (tools.kind === 'core' && (this.#profileKind(session.model) !== kind || offer !== offered)) {
+    const actual = this.#choice(session.model);
+    if (tools.kind === 'core' && (!sameChoice(actual, choice) || offer !== offered)) {
       // Open again with that model's tools. Nothing has run yet (extensions bind below), so no
       // hook saw this attempt.
       hooks?.mute();
       memory.cancel();
       await runtime.dispose();
-      return this.#open(
-        cwd,
-        manager,
-        model,
-        source,
-        this.#profileKind(session.model),
-        offer,
-        isolatedAutomation,
-      );
+      return this.#open(cwd, manager, model, source, actual, offer, isolatedAutomation);
     }
     opened.session = session;
     if (agents) trackForkContext(session);
@@ -1201,6 +1211,7 @@ export class SessionRegistry {
       changingModel: false,
       closed: false,
       profileKind: kind,
+      editFormat,
       ...(extensions === undefined ? {} : { extensions }),
     };
     hosted.unsubscribe = session.subscribe((event) => {
@@ -1340,6 +1351,9 @@ export class SessionRegistry {
         // Before an automatic compaction can append anything: a rewind continues from here.
         hosted.turnFrom = { turnId: next.turnId, from: session.sessionManager.getLeafId() };
         if (next.job.kind !== 'goal') await hosted.harness.compaction.prepare();
+        // Earlier `Edit` calls of the branch may use another format: tell the model (ADR-0146).
+        if (next.job.kind !== 'compact' && this.#options.tools.kind === 'core')
+          noteEditFormat(session.sessionManager, hosted.harness.reminders, hosted.editFormat);
         if (next.job.kind === 'compact') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,

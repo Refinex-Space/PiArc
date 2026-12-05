@@ -1,0 +1,65 @@
+id: edit-format-model-switch
+description: Switching to a model with another Edit format reopens the session with that format's tools; the conversation keeps its earlier line-anchor calls, the next request tells the model the format changed, and the new model's replacement Edit applies (ADR-0146).
+capabilities: [CAP-TOOL-EDIT-FORMAT-001, CAP-TOOL-EDIT-ANCHORED-001]
+workspace:
+  files:
+    'notes.md': "status: draft\nowner: ana\n"
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"models":{"mock-first/initial":{"editFormat":"anchored"}}}}'
+providers:
+  first:
+    wire: anthropic
+    model: initial
+    steps:
+      - tool_calls:
+          - { id: toolu_read, name: Read, input: { path: notes.md } }
+      - tool_calls:
+          - {
+              id: toolu_anchor,
+              name: Edit,
+              input: { path: notes.md, edits: [{ op: replace, start: '2:jh', text: 'owner: bo' }] },
+            }
+      - text: Owner set.
+  second:
+    wire: anthropic
+    model: other
+    steps:
+      - tool_calls:
+          - {
+              id: toolu_replace,
+              name: Edit,
+              input:
+                { path: notes.md, edits: [{ oldText: 'status: draft', newText: 'status: final' }] },
+            }
+      - text: Final.
+sessions:
+  main: { provider: first }
+approvals:
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'Make bo the owner.', turn: first }
+  - wait: { method: turn/completed, turn: first }
+  - set_model: { provider: second, preview: { cacheInvalidated: true } }
+  - prompt: { text: 'Mark it final.', turn: second }
+expect:
+  events:
+    - {
+        method: item/completed,
+        turn: first,
+        params: { item: { itemId: toolu_anchor, tool: Edit, status: completed } },
+      }
+    - {
+        method: item/completed,
+        turn: second,
+        params: { item: { itemId: toolu_replace, tool: Edit, status: completed } },
+      }
+  files:
+    'notes.md': "status: final\nowner: bo\n"
+  requests:
+    - { provider: first, index: 0, contains: ['`12:kq`'] }
+    - provider: second
+      index: 0
+      contains: ["The Edit tool's input changed for this model", 'replacing exact passages']
+      not_contains: ['`12:kq`']
+  request_counts: { first: 3, second: 2 }

@@ -8,6 +8,7 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Added
 
+- The Edit tool adapts to the model. Claude, GPT-5, Gemini, Grok, GLM and Qwen 3.6/3.7 models now name lines by the anchors Read shows next to each line number (`12:kq`) instead of retyping the old text; Kimi, DeepSeek, MiniMax, Qwen 3.8 and unknown or local models keep exact replacement. An anchor that no longer matches its line, or a file changed by another program, leaves the file untouched and shows the current lines. Choose a model's format, including an experimental patch format, in Settings › Models › the model's settings › Edit format.
 - Create and install Agent Skills from the composer with `/skill-creator` and `/skill-installer`. GitHub searches and downloads follow your proxy settings. Downloading skill files preserves your GitHub API quota. You can choose a destination for another agent.
 
 ### Changed

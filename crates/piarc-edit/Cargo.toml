@@ -1,0 +1,19 @@
+[package]
+name = "piarc-edit"
+description = "Edit engine for the Edit tool's line-anchor and patch formats: parsing, resolution, splicing, own-edit history."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+
+[lints]
+workspace = true

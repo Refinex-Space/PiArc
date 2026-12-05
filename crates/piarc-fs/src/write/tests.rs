@@ -333,3 +333,56 @@ fn a_read_only_file_or_a_directory_is_refused() {
     permissions.set_readonly(false);
     std::fs::set_permissions(&path, permissions).expect("writable again");
 }
+
+#[test]
+fn rewrite_derives_from_the_current_text_and_keeps_its_encoding() {
+    let f = Fixture::new("write-rewrite");
+    // UTF-8 with a byte order mark and CRLF breaks.
+    f.put("a.txt", b"\xef\xbb\xbfone\r\ntwo\r\n");
+    let seen = std::cell::RefCell::new(None);
+    let mut derive = |text: &str, hash: &[u8; 32]| {
+        *seen.borrow_mut() = Some((text.to_owned(), *hash));
+        None
+    };
+    let error =
+        rewrite(&f.scope, &f.states, &f.locks, "a.txt", None, &mut derive).expect_err("not read");
+    assert!(matches!(error, Error::NotRead { .. }), "{error}");
+    assert!(
+        seen.borrow().is_none(),
+        "derive must not run before the freshness check"
+    );
+    f.read("a.txt");
+    let error =
+        rewrite(&f.scope, &f.states, &f.locks, "a.txt", None, &mut derive).expect_err("declined");
+    assert!(matches!(error, Error::Declined { .. }), "{error}");
+    let (text, hash) = seen.borrow_mut().take().expect("derive ran");
+    assert_eq!(text, "one\r\ntwo\r\n", "no byte order mark");
+    assert_eq!(hash, piarc_checkpoint::hash_of(&f.bytes("a.txt")));
+    let mut change = |text: &str, _: &[u8; 32]| Some(text.replace("two", "2"));
+    let written =
+        rewrite(&f.scope, &f.states, &f.locks, "a.txt", None, &mut change).expect("rewritten");
+    assert_eq!(f.bytes("a.txt"), b"\xef\xbb\xbfone\r\n2\r\n");
+    assert_eq!(written.before.as_deref(), Some("one\r\ntwo\r\n"));
+    // The session's own write keeps the file fresh for the next rewrite.
+    let mut again = |text: &str, _: &[u8; 32]| Some(text.replace("one", "1"));
+    rewrite(&f.scope, &f.states, &f.locks, "a.txt", None, &mut again).expect("again");
+    assert_eq!(f.bytes("a.txt"), b"\xef\xbb\xbf1\r\n2\r\n");
+}
+
+#[test]
+fn observe_records_the_shown_lines_as_a_read() {
+    let f = Fixture::new("write-observe");
+    f.put("a.txt", b"one\ntwo\n");
+    let observed = observe(&f.scope, &f.states, "a.txt", |text| {
+        assert_eq!(text, "one\ntwo\n");
+        Some(ReadRange {
+            offset: Some(1),
+            limit: Some(2),
+            pages: None,
+        })
+    })
+    .expect("observed");
+    assert_eq!(observed.sha256, piarc_checkpoint::hash_of(b"one\ntwo\n"));
+    f.write("a.txt", "three\n", LineEndings::AsWritten)
+        .expect("fresh after the observation");
+}

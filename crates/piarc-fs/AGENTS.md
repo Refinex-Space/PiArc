@@ -42,6 +42,7 @@ Core 层的集成测试在 `crates/piarc-core/tests/tool_io.rs`（越界、会�
 
 - 文件工具调用 `Scope::bind` 核对授权并取得目录句柄。规范路径供策略与界面使用；实际打开、遍历和原子提交必须使用绑定的目录。命令的工作目录使用 `Scope::resolve`。
 - Core 在文件审批前用 `DirectoryBinding::capture` 持有目标最深的现存目录；每项获准操作通过 `Scope::for_bound_path` 绑定具体目标和读写方向。目录迁移或身份变化使旧授权失效。
+- `rewrite`（ADR-0146 的 `fs/edit`）与 `write` 共用 `write_inner`：新文本在锁内由回调从当前文本（去掉 BOM）与字节摘要推导，回调返回 `None` 时为 `Error::Declined`、文件不动；`observe` 读一次当前文本并把调用方选的行范围登记为读取（哈希取自同一份字节）。
 - 替换已存在的文件通过 `write` 与其共享实现 `write_checked`：路径锁内检查新鲜度 → 解码旧文本 → 核对批准的内容 → 编码新文本 → `atomic::replace_bound` → 登记写入。新鲜度以内容哈希判断，不看 mtime。不要另写直接 `std::fs::write` 的路径。
 - 写回用旧文件的编码与 BOM（`encoding::encode` 去掉文本开头的 U+FEFF，换成该编码的 BOM）；`LineEndings::MatchFile` 才改换行。新文件 UTF-8 无 BOM。编码检测只在不是 UTF-8 时启用；含 NUL 的内容按二进制，以 UTF-8 加 U+FFFD 读。
 - 按范围读不切断字符：UTF-8 按 `piarc_protocol::text`，其他编码按 `encoding::decode_range`（比较 `last` 与否的解码结果找出被切断的字符）。

@@ -162,3 +162,4 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0143](0143-persistent-session-goals.md) | 会话目标的执行准入与验收 | 已接受 |
 | [0144](0144-author-and-install-skills.md) | 创建、安装技能与跨智能体目标 | 已接受（修订 0005、0038 的写入范围） |
 | [0145](0145-piarc-global-instructions.md) | PiArc 的全局指令只在数据目录的 `AGENTS.md`，不读 `~/.pi/agent`；设置“指令”页编辑它，启动时把 `MEMORY.md` 改名 | 已接受（取代 0108，修订 0033 第 3 条） |
+| [0146](0146-adaptive-edit-formats.md) | Edit 的三种输入格式：精确替换、行锚点与补丁，按模型选择，后两者由 Core 的编辑引擎执行 | 已接受（补充 0027 第 3 条、0020） |

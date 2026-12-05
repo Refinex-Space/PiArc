@@ -1,0 +1,96 @@
+"""A small job scheduler with retries and priorities."""
+
+from __future__ import annotations
+
+import heapq
+import logging
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Optional
+
+log = logging.getLogger(__name__)
+
+MAX_RETRIES = 3
+RETRY_DELAY = 2.0
+
+
+@dataclass(order=True)
+class Job:
+    priority: int
+    run_at: float
+    name: str = field(compare=False)
+    action: Callable[[], None] = field(compare=False)
+    attempts: int = field(default=0, compare=False)
+
+
+class Scheduler:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
+        self._queue: list[Job] = []
+        self._clock = clock
+        self._failed: list[str] = []
+
+    def submit(self, name: str, action: Callable[[], None], priority: int = 5) -> Job:
+        job = Job(priority=priority, run_at=self._clock(), name=name, action=action)
+        heapq.heappush(self._queue, job)
+        log.info("submitted %s", name)
+        return job
+
+    def submit_later(self, name: str, action: Callable[[], None], delay: float) -> Job:
+        job = Job(priority=5, run_at=self._clock() + delay, name=name, action=action)
+        heapq.heappush(self._queue, job)
+        log.info("submitted %s", name)
+        return job
+
+    def next_due(self) -> Optional[Job]:
+        if not self._queue:
+            return None
+        job = self._queue[0]
+        if job.run_at > self._clock():
+            return None
+        return heapq.heappop(self._queue)
+
+    def run_once(self) -> bool:
+        job = self.next_due()
+        if job is None:
+            return False
+        try:
+            job.action()
+        except Exception:
+            job.attempts += 1
+            if job.attempts >= MAX_RETRIES:
+                log.error("giving up on %s", job.name)
+                self._failed.append(job.name)
+            else:
+                job.run_at = self._clock() + RETRY_DELAY
+                heapq.heappush(self._queue, job)
+                log.warning("retrying %s", job.name)
+        return True
+
+    def run_all(self) -> int:
+        count = 0
+        while self.run_once():
+            count += 1
+        return count
+
+    def pending(self) -> list[str]:
+        return [job.name for job in sorted(self._queue)]
+
+    def failed(self) -> list[str]:
+        return list(self._failed)
+
+    def cancel(self, name: str) -> bool:
+        for index, job in enumerate(self._queue):
+            if job.name == name:
+                self._queue.pop(index)
+                heapq.heapify(self._queue)
+                return True
+        return False
+
+
+def drain(scheduler: Scheduler, limit: int = 100) -> int:
+    done = 0
+    while done < limit:
+        if not scheduler.run_once():
+            break
+        done += 1
+    return done

@@ -1,0 +1,392 @@
+{
+  "$comment": "Edit benchmark tasks (ADR-0146). Each task names a source (sources/<file>.txt, written into the workspace as <file>), optional variants (crlf: CRLF line breaks; noFinalNewline: no break after the last line), the instruction and the exact changes that define the expected file: each change replaces the nth (1-based, default: the only) occurrence of `find` in the text the previous changes left. `external` is applied by the harness after the model's first successful Read of the file (another program edited it). See scripts/eval/edit-bench.mjs.",
+  "tasks": [
+    {
+      "id": "ts-const",
+      "category": "single",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, make reservations last 30 minutes instead of 15 (change RESERVATION_TTL_MS).",
+      "changes": [
+        {
+          "find": "const RESERVATION_TTL_MS = 15 * 60 * 1000;",
+          "replace": "const RESERVATION_TTL_MS = 30 * 60 * 1000;"
+        }
+      ]
+    },
+    {
+      "id": "ts-dup-ship",
+      "category": "duplicate",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, in the `ship` method only, change the error message `quantity must be positive` to `ship quantity must be positive`. The same message in `receive` stays as it is.",
+      "changes": [
+        {
+          "find": "throw new Error('quantity must be positive');",
+          "nth": 2,
+          "replace": "throw new Error('ship quantity must be positive');"
+        }
+      ]
+    },
+    {
+      "id": "ts-dup-reserve",
+      "category": "duplicate",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, in the `reserve` method only, change the not-enough-stock error to this template literal: `cannot reserve ${quantity} of ${sku}`. The same error in `ship` stays as it is.",
+      "changes": [
+        {
+          "find": "throw new Error(`not enough stock for ${sku}`);",
+          "nth": 2,
+          "replace": "throw new Error(`cannot reserve ${quantity} of ${sku}`);"
+        }
+      ]
+    },
+    {
+      "id": "ts-block",
+      "category": "block",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, replace the whole `needsRestock` method with exactly this code (same indentation):\n\n```ts\n  needsRestock(): Item[] {\n    return [...this.#items.values()]\n      .filter((item) => item.quantity - item.reserved < item.reorderLevel)\n      .sort((a, b) => a.sku.localeCompare(b.sku));\n  }\n```",
+      "changes": [
+        {
+          "find": "  needsRestock(): Item[] {\n    const low: Item[] = [];\n    for (const item of this.#items.values()) {\n      if (item.quantity - item.reserved <= item.reorderLevel) {\n        low.push(item);\n      }\n    }\n    return low.sort((a, b) => a.sku.localeCompare(b.sku));\n  }\n",
+          "replace": "  needsRestock(): Item[] {\n    return [...this.#items.values()]\n      .filter((item) => item.quantity - item.reserved < item.reorderLevel)\n      .sort((a, b) => a.sku.localeCompare(b.sku));\n  }\n"
+        }
+      ]
+    },
+    {
+      "id": "ts-insert",
+      "category": "insert",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, add this method to the class right after `totalUnits` (one blank line between the two methods; the class's closing brace stays last):\n\n```ts\n  totalReserved(): number {\n    let total = 0;\n    for (const item of this.#items.values()) {\n      total += item.reserved;\n    }\n    return total;\n  }\n```",
+      "changes": [
+        {
+          "find": "      total += item.quantity;\n    }\n    return total;\n  }\n}\n",
+          "replace": "      total += item.quantity;\n    }\n    return total;\n  }\n\n  totalReserved(): number {\n    let total = 0;\n    for (const item of this.#items.values()) {\n      total += item.reserved;\n    }\n    return total;\n  }\n}\n"
+        }
+      ]
+    },
+    {
+      "id": "ts-multi",
+      "category": "multi",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, rename the private field `#nextId` to `#counter` (its declaration and its use).",
+      "changes": [
+        { "find": "  #nextId = 1;", "replace": "  #counter = 1;" },
+        {
+          "find": "      id: `r-${this.#nextId++}`,",
+          "replace": "      id: `r-${this.#counter++}`,"
+        }
+      ]
+    },
+    {
+      "id": "ts-delete",
+      "category": "delete",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, remove the `expire` method entirely, together with the blank line before it, so that `release` is followed by one blank line and then `available`.",
+      "changes": [
+        {
+          "find": "\n  expire(now = Date.now()): number {\n    let expired = 0;\n    for (const reservation of [...this.#reservations.values()]) {\n      if (reservation.expiresAt <= now) {\n        this.release(reservation.id);\n        expired += 1;\n      }\n    }\n    return expired;\n  }\n",
+          "replace": ""
+        }
+      ]
+    },
+    {
+      "id": "py-const",
+      "category": "single",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, raise MAX_RETRIES from 3 to 5.",
+      "changes": [{ "find": "MAX_RETRIES = 3", "replace": "MAX_RETRIES = 5" }]
+    },
+    {
+      "id": "py-dup-log",
+      "category": "duplicate",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, in `submit_later` only, change the log call to exactly `log.info(\"scheduled %s in %.1fs\", name, delay)`. The log call in `submit` stays as it is.",
+      "changes": [
+        {
+          "find": "        log.info(\"submitted %s\", name)",
+          "nth": 2,
+          "replace": "        log.info(\"scheduled %s in %.1fs\", name, delay)"
+        }
+      ]
+    },
+    {
+      "id": "py-dup-priority",
+      "category": "duplicate",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, give `submit_later` a new parameter `priority: int = 5` after `delay`, and use it for the job's priority instead of the fixed 5.",
+      "changes": [
+        {
+          "find": "    def submit_later(self, name: str, action: Callable[[], None], delay: float) -> Job:",
+          "replace": "    def submit_later(self, name: str, action: Callable[[], None], delay: float, priority: int = 5) -> Job:"
+        },
+        {
+          "find": "        job = Job(priority=5, run_at=self._clock() + delay, name=name, action=action)",
+          "replace": "        job = Job(priority=priority, run_at=self._clock() + delay, name=name, action=action)"
+        }
+      ]
+    },
+    {
+      "id": "py-block",
+      "category": "block",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, replace the whole `cancel` method with exactly this code:\n\n```python\n    def cancel(self, name: str) -> bool:\n        remaining = [job for job in self._queue if job.name != name]\n        if len(remaining) == len(self._queue):\n            return False\n        self._queue = remaining\n        heapq.heapify(self._queue)\n        return True\n```",
+      "changes": [
+        {
+          "find": "    def cancel(self, name: str) -> bool:\n        for index, job in enumerate(self._queue):\n            if job.name == name:\n                self._queue.pop(index)\n                heapq.heapify(self._queue)\n                return True\n        return False\n",
+          "replace": "    def cancel(self, name: str) -> bool:\n        remaining = [job for job in self._queue if job.name != name]\n        if len(remaining) == len(self._queue):\n            return False\n        self._queue = remaining\n        heapq.heapify(self._queue)\n        return True\n"
+        }
+      ]
+    },
+    {
+      "id": "py-insert",
+      "category": "insert",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, add this method right after `failed` (one blank line before it):\n\n```python\n    def clear_failed(self) -> None:\n        self._failed.clear()\n```",
+      "changes": [
+        {
+          "find": "        return list(self._failed)\n",
+          "replace": "        return list(self._failed)\n\n    def clear_failed(self) -> None:\n        self._failed.clear()\n"
+        }
+      ]
+    },
+    {
+      "id": "py-delete",
+      "category": "delete",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, remove the module-level `drain` function and the two blank lines before it, so the file ends with the `cancel` method.",
+      "changes": [
+        {
+          "find": "\n\ndef drain(scheduler: Scheduler, limit: int = 100) -> int:\n    done = 0\n    while done < limit:\n        if not scheduler.run_once():\n            break\n        done += 1\n    return done\n",
+          "replace": ""
+        }
+      ]
+    },
+    {
+      "id": "py-rename-local",
+      "category": "multi",
+      "file": "scheduler.py",
+      "prompt": "In scheduler.py, in `run_once` only, rename the local variable `job` to `due` (every use inside `run_once`). Other methods keep `job`.",
+      "changes": [
+        {
+          "find": "        job = self.next_due()\n        if job is None:\n            return False\n        try:\n            job.action()\n        except Exception:\n            job.attempts += 1\n            if job.attempts >= MAX_RETRIES:\n                log.error(\"giving up on %s\", job.name)\n                self._failed.append(job.name)\n            else:\n                job.run_at = self._clock() + RETRY_DELAY\n                heapq.heappush(self._queue, job)\n                log.warning(\"retrying %s\", job.name)\n",
+          "replace": "        due = self.next_due()\n        if due is None:\n            return False\n        try:\n            due.action()\n        except Exception:\n            due.attempts += 1\n            if due.attempts >= MAX_RETRIES:\n                log.error(\"giving up on %s\", due.name)\n                self._failed.append(due.name)\n            else:\n                due.run_at = self._clock() + RETRY_DELAY\n                heapq.heappush(self._queue, due)\n                log.warning(\"retrying %s\", due.name)\n"
+        }
+      ]
+    },
+    {
+      "id": "py-nofinal",
+      "category": "single",
+      "file": "scheduler.py",
+      "variant": { "noFinalNewline": true },
+      "prompt": "In scheduler.py, change the default `limit` of `drain` from 100 to 500.",
+      "changes": [
+        {
+          "find": "def drain(scheduler: Scheduler, limit: int = 100) -> int:",
+          "replace": "def drain(scheduler: Scheduler, limit: int = 500) -> int:"
+        }
+      ]
+    },
+    {
+      "id": "rs-const",
+      "category": "single",
+      "file": "config.rs",
+      "prompt": "In config.rs, change DEFAULT_PORT from 8080 to 9090.",
+      "changes": [
+        {
+          "find": "pub const DEFAULT_PORT: u16 = 8080;",
+          "replace": "pub const DEFAULT_PORT: u16 = 9090;"
+        }
+      ]
+    },
+    {
+      "id": "rs-validate",
+      "category": "duplicate",
+      "file": "config.rs",
+      "prompt": "In config.rs, in `validate`, make the workers check reject values above 256 too (`self.workers == 0 || self.workers > 256`), and in that error report the actual count as the value: `value: self.workers.to_string(),`. The host check below stays as it is.",
+      "changes": [
+        {
+          "find": "        if self.workers == 0 {",
+          "replace": "        if self.workers == 0 || self.workers > 256 {"
+        },
+        {
+          "find": "                value: \"0\".to_owned(),",
+          "replace": "                value: self.workers.to_string(),"
+        }
+      ]
+    },
+    {
+      "id": "rs-block",
+      "category": "block",
+      "file": "config.rs",
+      "prompt": "In config.rs, replace the `address` method and its doc comment with exactly this code:\n\n```rust\n    /// The address to listen on; IPv6 hosts are bracketed.\n    pub fn address(&self) -> String {\n        if self.host.contains(':') {\n            format!(\"[{}]:{}\", self.host, self.port)\n        } else {\n            format!(\"{}:{}\", self.host, self.port)\n        }\n    }\n```",
+      "changes": [
+        {
+          "find": "    /// The address to listen on.\n    pub fn address(&self) -> String {\n        format!(\"{}:{}\", self.host, self.port)\n    }\n",
+          "replace": "    /// The address to listen on; IPv6 hosts are bracketed.\n    pub fn address(&self) -> String {\n        if self.host.contains(':') {\n            format!(\"[{}]:{}\", self.host, self.port)\n        } else {\n            format!(\"{}:{}\", self.host, self.port)\n        }\n    }\n"
+        }
+      ]
+    },
+    {
+      "id": "rs-variant",
+      "category": "multi",
+      "file": "config.rs",
+      "prompt": "In config.rs, add a variant to `ConfigError` after `Invalid`:\n\n```rust\n    /// The file cannot be read.\n    Io(String),\n```\n\nand the matching arm as the last arm of the `Display` match:\n\n```rust\n            Self::Io(message) => write!(f, \"cannot read configuration: {message}\"),\n```",
+      "changes": [
+        {
+          "find": "    Invalid { key: String, value: String },\n}",
+          "replace": "    Invalid { key: String, value: String },\n    /// The file cannot be read.\n    Io(String),\n}"
+        },
+        {
+          "find": "            Self::Invalid { key, value } => write!(f, \"invalid value {value:?} for {key}\"),\n",
+          "replace": "            Self::Invalid { key, value } => write!(f, \"invalid value {value:?} for {key}\"),\n            Self::Io(message) => write!(f, \"cannot read configuration: {message}\"),\n"
+        }
+      ]
+    },
+    {
+      "id": "rs-delete",
+      "category": "delete",
+      "file": "config.rs",
+      "prompt": "In config.rs, delete the line `impl std::error::Error for ConfigError {}` and the blank line after it.",
+      "changes": [{ "find": "impl std::error::Error for ConfigError {}\n\n", "replace": "" }]
+    },
+    {
+      "id": "go-const",
+      "category": "single",
+      "file": "server.go",
+      "prompt": "In server.go, change DefaultTimeout from 5 to 10 seconds.",
+      "changes": [
+        {
+          "find": "const DefaultTimeout = 5 * time.Second",
+          "replace": "const DefaultTimeout = 10 * time.Second"
+        }
+      ]
+    },
+    {
+      "id": "go-dup-head",
+      "category": "duplicate",
+      "file": "server.go",
+      "prompt": "In server.go, in `metricsHandler` only, also accept HEAD requests: its method check becomes `if r.Method != http.MethodGet && r.Method != http.MethodHead {`. The check in `health` stays as it is.",
+      "changes": [
+        {
+          "find": "\tif r.Method != http.MethodGet {",
+          "nth": 2,
+          "replace": "\tif r.Method != http.MethodGet && r.Method != http.MethodHead {"
+        }
+      ]
+    },
+    {
+      "id": "go-route",
+      "category": "multi",
+      "file": "server.go",
+      "prompt": "In server.go, register a third route in `New`, right after the /metrics route: `s.mux.HandleFunc(\"/version\", s.version)`. Then add this function at the end of the file (one blank line before it; the file uses tabs):\n\n```go\nfunc (s *Server) version(w http.ResponseWriter, r *http.Request) {\n\ts.metrics.Inc(\"/version\")\n\twriteJSON(w, map[string]string{\"version\": \"1.4.0\"})\n}\n```",
+      "changes": [
+        {
+          "find": "\ts.mux.HandleFunc(\"/metrics\", s.metricsHandler)\n",
+          "replace": "\ts.mux.HandleFunc(\"/metrics\", s.metricsHandler)\n\ts.mux.HandleFunc(\"/version\", s.version)\n"
+        },
+        {
+          "find": "\t\thttp.Error(w, err.Error(), http.StatusInternalServerError)\n\t}\n}\n",
+          "replace": "\t\thttp.Error(w, err.Error(), http.StatusInternalServerError)\n\t}\n}\n\nfunc (s *Server) version(w http.ResponseWriter, r *http.Request) {\n\ts.metrics.Inc(\"/version\")\n\twriteJSON(w, map[string]string{\"version\": \"1.4.0\"})\n}\n"
+        }
+      ]
+    },
+    {
+      "id": "cs-crlf-strict",
+      "category": "single",
+      "file": "Ledger.cs",
+      "variant": { "crlf": true },
+      "prompt": "In Ledger.cs, in the second `Balance` overload, compare with `e.Date < until` instead of `e.Date <= until`.",
+      "changes": [{ "find": "e.Date <= until", "replace": "e.Date < until" }]
+    },
+    {
+      "id": "cs-crlf-count",
+      "category": "insert",
+      "file": "Ledger.cs",
+      "variant": { "crlf": true },
+      "prompt": "In Ledger.cs, add this property to `Ledger` right after the `Accounts` method (one blank line before it):\n\n```csharp\n        public int Count => _entries.Count;\n```",
+      "changes": [
+        {
+          "find": "            return _entries.Select(e => e.Account).Distinct().OrderBy(a => a).ToList();\n        }\n",
+          "replace": "            return _entries.Select(e => e.Account).Distinct().OrderBy(a => a).ToList();\n        }\n\n        public int Count => _entries.Count;\n"
+        }
+      ]
+    },
+    {
+      "id": "cs-crlf-guard",
+      "category": "block",
+      "file": "Ledger.cs",
+      "variant": { "crlf": true },
+      "prompt": "In Ledger.cs, replace the zero-amount check in `Post` (the `if` and its block) with exactly:\n\n```csharp\n            if (amount == 0m || Math.Abs(amount) > 1_000_000m)\n            {\n                throw new ArgumentOutOfRangeException(nameof(amount), amount, \"amount must be non-zero and at most one million\");\n            }\n```",
+      "changes": [
+        {
+          "find": "            if (amount == 0m)\n            {\n                throw new ArgumentException(\"amount must not be zero\", nameof(amount));\n            }\n",
+          "replace": "            if (amount == 0m || Math.Abs(amount) > 1_000_000m)\n            {\n                throw new ArgumentOutOfRangeException(nameof(amount), amount, \"amount must be non-zero and at most one million\");\n            }\n"
+        }
+      ]
+    },
+    {
+      "id": "md-port",
+      "category": "single",
+      "file": "README.md",
+      "prompt": "In README.md, the Run section should say Relay listens on port 7070 by default (instead of 7000).",
+      "changes": [
+        { "find": "It listens on port 7000 unless", "replace": "It listens on port 7070 unless" }
+      ]
+    },
+    {
+      "id": "md-headers",
+      "category": "multi",
+      "file": "README.md",
+      "prompt": "In README.md, under Configure: add `headers = { \"X-Relay\" = \"1\" }` as the last line of the toml example, and add the bullet ``- `headers` adds static headers to every delivery.`` after the `timeout` bullet.",
+      "changes": [
+        {
+          "find": "timeout = \"10s\"\n```",
+          "replace": "timeout = \"10s\"\nheaders = { \"X-Relay\" = \"1\" }\n```"
+        },
+        {
+          "find": "- `timeout` bounds each attempt.\n",
+          "replace": "- `timeout` bounds each attempt.\n- `headers` adds static headers to every delivery.\n"
+        }
+      ]
+    },
+    {
+      "id": "ts-external",
+      "category": "external",
+      "file": "inventory.ts",
+      "prompt": "In inventory.ts, make `available` never return a negative number: it returns `Math.max(0, item.quantity - item.reserved)`.",
+      "external": {
+        "find": "const DEFAULT_REORDER_LEVEL = 10;",
+        "replace": "const DEFAULT_REORDER_LEVEL = 12;"
+      },
+      "changes": [
+        {
+          "find": "const DEFAULT_REORDER_LEVEL = 10;",
+          "replace": "const DEFAULT_REORDER_LEVEL = 12;"
+        },
+        {
+          "find": "    return item.quantity - item.reserved;\n  }\n\n  needsRestock",
+          "replace": "    return Math.max(0, item.quantity - item.reserved);\n  }\n\n  needsRestock"
+        }
+      ]
+    },
+    {
+      "id": "rs-external",
+      "category": "external",
+      "file": "config.rs",
+      "prompt": "In config.rs, make the default host \"0.0.0.0\" instead of \"127.0.0.1\" (in `Default for Config`).",
+      "external": {
+        "find": "pub const DEFAULT_WORKERS: usize = 4;",
+        "replace": "pub const DEFAULT_WORKERS: usize = 8;"
+      },
+      "changes": [
+        {
+          "find": "pub const DEFAULT_WORKERS: usize = 4;",
+          "replace": "pub const DEFAULT_WORKERS: usize = 8;"
+        },
+        {
+          "find": "            host: \"127.0.0.1\".to_owned(),",
+          "replace": "            host: \"0.0.0.0\".to_owned(),"
+        }
+      ]
+    }
+  ]
+}

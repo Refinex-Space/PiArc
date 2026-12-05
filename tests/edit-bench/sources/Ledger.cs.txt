@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Accounts
+{
+    public sealed class Entry
+    {
+        public Entry(string account, decimal amount, DateTime date)
+        {
+            Account = account;
+            Amount = amount;
+            Date = date;
+        }
+
+        public string Account { get; }
+        public decimal Amount { get; }
+        public DateTime Date { get; }
+    }
+
+    public sealed class Ledger
+    {
+        private readonly List<Entry> _entries = new List<Entry>();
+
+        public void Post(string account, decimal amount, DateTime date)
+        {
+            if (string.IsNullOrWhiteSpace(account))
+            {
+                throw new ArgumentException("account is required", nameof(account));
+            }
+            if (amount == 0m)
+            {
+                throw new ArgumentException("amount must not be zero", nameof(amount));
+            }
+            _entries.Add(new Entry(account, amount, date));
+        }
+
+        public decimal Balance(string account)
+        {
+            return _entries.Where(e => e.Account == account).Sum(e => e.Amount);
+        }
+
+        public decimal Balance(string account, DateTime until)
+        {
+            return _entries.Where(e => e.Account == account && e.Date <= until).Sum(e => e.Amount);
+        }
+
+        public IReadOnlyList<string> Accounts()
+        {
+            return _entries.Select(e => e.Account).Distinct().OrderBy(a => a).ToList();
+        }
+    }
+}

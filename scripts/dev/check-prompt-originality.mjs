@@ -37,6 +37,8 @@ function render() {
         import * as browserNotices from './agent-host/src/harness/prompts/browser-notices.ts';
         import { PREDICTION_SYSTEM, PREDICTION_EXAMPLES } from './agent-host/src/harness/prompts/prompt-prediction.ts';
         import { SESSION_TITLE_SYSTEM } from './agent-host/src/harness/prompts/session-title.ts';
+        import { withEditFormat } from './agent-host/src/tools/edit-presentations.ts';
+        import { editFormatChanged } from './agent-host/src/harness/prompts/edit-format.ts';
         const system = assembleSystem(CANONICAL_TOOLS, DEFAULT_PROFILE, [],
           {cwd: '', platform: '', date: '', gitStatus: ''}).text;
         const conservative = conservativeProfile(DEFAULT_PROFILE);
@@ -44,6 +46,12 @@ function render() {
           // T29: the conservative profile's own descriptions too.
           [...new Set([DEFAULT_PROFILE[tool].description, conservative[tool].description])]);
         descriptions.push(...Object.values(MEDIA_DESCRIPTIONS));
+        // ADR-0146: the Edit and Read presentations of the line-anchor and patch formats.
+        for (const format of ['anchored', 'patch']) {
+          const profile = withEditFormat(DEFAULT_PROFILE, format);
+          descriptions.push(profile.Edit.description, ...profile.Edit.guidelines, profile.Edit.snippet);
+          if (format === 'anchored') descriptions.push(profile.Read.description);
+        }
         const todo = [{ content: '', status: 'pending' }];
         const notices = [notice.PLAN_ON, CREATE_SCHEDULE, MANAGE_SCHEDULE,
           scheduledReminder({title:'',runId:'',scheduledAt:0,prompt:'',skillContext:[''],previous:'',condition:''}),
@@ -104,7 +112,9 @@ function render() {
           // ADR-0106: the request that names a new session from its first message.
           SESSION_TITLE_SYSTEM, PREDICTION_SYSTEM, ...Object.values(PREDICTION_EXAMPLES),
           // ADR-0092: the reminder after the agent changed a running dev server's front end.
-          browserNotices.browserVerifyNotice(' ' + String.fromCharCode(10) + ' ')];
+          browserNotices.browserVerifyNotice(' ' + String.fromCharCode(10) + ' '),
+          // ADR-0146: the reminder after the Edit format changed.
+          editFormatChanged('replace', 'anchored'), editFormatChanged('anchored', 'patch')];
         process.stdout.write([system, ...descriptions, ...notices].join(String.fromCharCode(10)));`,
       resolveDir: repoRoot,
     },

@@ -1,0 +1,63 @@
+id: edit-anchored-apply
+description: With the line-anchor Edit format chosen for the model, Read shows `line:tag` prefixes and the tool takes anchors; two Edit calls of one reply built on the same Read both apply, the second moved past the line the first inserted (ADR-0146).
+capabilities: [CAP-TOOL-EDIT-ANCHORED-001, CAP-TOOL-EDIT-FORMAT-001]
+workspace:
+  files:
+    'src/app.py': "def greet(name):\n    return \"Hello, \" + name\n\n\ndef main():\n    print(greet(\"world\"))\n"
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"models":{"mock-main/mock-model":{"editFormat":"anchored"}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: toolu_read, name: Read, input: { path: src/app.py } }
+      - tool_calls:
+          - {
+              id: toolu_doc,
+              name: Edit,
+              input:
+                {
+                  path: src/app.py,
+                  edits:
+                    [{ op: insert_after, start: '1:xn', text: '    """Return a greeting."""' }],
+                },
+            }
+          - {
+              id: toolu_call,
+              name: Edit,
+              input:
+                {
+                  path: src/app.py,
+                  edits: [{ op: replace, start: '6:ew', text: '    print(greet("team"))' }],
+                },
+            }
+      - text: Done.
+approvals:
+  - { tool: Edit, decision: allow }
+  - { tool: Edit, decision: allow }
+actions:
+  - prompt: { text: 'Document greet and greet the team.', turn: one }
+expect:
+  events:
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_doc, tool: Edit, status: completed } },
+      }
+    - {
+        method: item/completed,
+        turn: one,
+        params: { item: { itemId: toolu_call, tool: Edit, status: completed } },
+      }
+  files:
+    'src/app.py': "def greet(name):\n    \"\"\"Return a greeting.\"\"\"\n    return \"Hello, \" + name\n\n\ndef main():\n    print(greet(\"team\"))\n"
+  requests:
+    - index: 0
+      contains: ['`12:kq`', 'two-letter tag']
+    - index: 2
+      tool_results:
+        - { id: toolu_read, is_error: false, contains: "1:xn\tdef greet(name):" }
+        - { id: toolu_doc, is_error: false, contains: 'Edited src/app.py' }
+        - { id: toolu_call, is_error: false, contains: 'moved to the lines' }
+  request_counts: { main: 3 }

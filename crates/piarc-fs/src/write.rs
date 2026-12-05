@@ -116,7 +116,55 @@ pub(crate) fn write_with(
     matches: impl FnOnce(Option<&str>, &str) -> bool,
     put: impl FnOnce(&mut File, &[u8]) -> io::Result<()>,
 ) -> Result<Written> {
-    write_inner(scope, Writer::Agent(states), locks, spec, matches, put)
+    write_inner(
+        scope,
+        Writer::Agent(states),
+        locks,
+        spec,
+        None,
+        matches,
+        put,
+    )
+}
+
+/// Derives the new text of an existing file from its current text, under the lock.
+pub type Derive<'a> = &'a mut dyn FnMut(&str, &[u8; 32]) -> Option<String>;
+
+/// Rewrites an existing file with a text derived from its current one (the `Edit` formats
+/// Core applies, ADR-0146), under the same invariants as [`write`]: the lock, freshness, the
+/// old encoding and byte order mark, the snapshot, atomic replacement and the record of the
+/// write. `derive` gets the current text (decoded, without a byte order mark) and the SHA-256
+/// of its bytes; the text it returns is written with its line breaks as they are. When it
+/// returns `None` the file is left unchanged and the result is [`Error::Declined`] (the
+/// caller keeps its own reason).
+///
+/// # Errors
+///
+/// [`Error::Declined`], `notFound` for a missing file, and the errors from [`write`].
+pub fn rewrite(
+    scope: &Scope,
+    states: &Mutex<FileStates>,
+    locks: &PathLocks,
+    requested: &str,
+    snapshots: Option<&ObjectStore>,
+    derive: Derive<'_>,
+) -> Result<Written> {
+    let spec = WriteSpec {
+        requested,
+        text: "",
+        append: false,
+        line_endings: LineEndings::AsWritten,
+        snapshots,
+    };
+    write_inner(
+        scope,
+        Writer::Agent(states),
+        locks,
+        &spec,
+        Some(derive),
+        |_, _| true,
+        |file, bytes| file.write_all(bytes),
+    )
 }
 
 /// Uses the displayed byte revision as the editor's read snapshot. A human read or save never
@@ -138,6 +186,7 @@ pub(crate) fn write_editor(
         },
         locks,
         spec,
+        None,
         |_, _| true,
         |file, bytes| file.write_all(bytes),
     )
@@ -246,11 +295,16 @@ impl Writer<'_> {
     }
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one sequence under the file's lock; splitting it would pass the guard around"
+)]
 fn write_inner(
     scope: &Scope,
     writer: Writer<'_>,
     locks: &PathLocks,
     spec: &WriteSpec<'_>,
+    derive: Option<Derive<'_>>,
     matches: impl FnOnce(Option<&str>, &str) -> bool,
     put: impl FnOnce(&mut File, &[u8]) -> io::Result<()>,
 ) -> Result<Written> {
@@ -281,15 +335,29 @@ fn write_inner(
         }
         None => (TextEncoding::NEW_FILE, None),
     };
+    let derived = match (derive, before.as_deref(), before_sha256) {
+        (None, _, _) => None,
+        (Some(derive), Some(old), Some(hash)) => Some(
+            derive(old.strip_prefix('﻿').unwrap_or(old), &hash).ok_or_else(|| Error::Declined {
+                path: display(path),
+            })?,
+        ),
+        (Some(_), _, _) => {
+            return Err(Error::NotFound {
+                path: display(path),
+            });
+        }
+    };
+    let text = derived.as_deref().unwrap_or(spec.text);
     if matches!(writer, Writer::Editor { .. }) {
-        crate::project::check_editor_change(path, before.as_deref(), spec.text)?;
+        crate::project::check_editor_change(path, before.as_deref(), text)?;
     }
-    if !matches(before.as_deref(), spec.text) {
+    if !matches(before.as_deref(), text) {
         return Err(Error::ApprovalMismatch {
             path: display(path),
         });
     }
-    let after = replacement_text(spec, before.as_deref());
+    let after = replacement_text(spec, text, before.as_deref());
     let bytes = encode(encoding, &after).map_err(|u| Error::Unencodable {
         path: display(path),
         encoding: encoding.name(),
@@ -329,14 +397,12 @@ fn write_inner(
     })
 }
 
-fn replacement_text(spec: &WriteSpec<'_>, before: Option<&str>) -> String {
+fn replacement_text(spec: &WriteSpec<'_>, text: &str, before: Option<&str>) -> String {
     let ending = match spec.line_endings {
         LineEndings::MatchFile => before.and_then(dominant_line_ending),
         LineEndings::AsWritten => None,
     };
-    let addition = ending.map_or(Cow::Borrowed(spec.text), |e| {
-        with_line_endings(spec.text, e)
-    });
+    let addition = ending.map_or(Cow::Borrowed(text), |e| with_line_endings(text, e));
     match (before, spec.append) {
         (Some(old), true) => format!("{old}{addition}"),
         _ => addition.into_owned(),
@@ -397,6 +463,49 @@ pub fn stat_for_read(
         });
     }
     Ok(stat)
+}
+
+/// A file's current text as [`observe`] read it.
+#[derive(Debug)]
+pub struct Observed {
+    /// The text, decoded, without a byte order mark.
+    pub text: String,
+    /// SHA-256 of the bytes.
+    pub sha256: [u8; 32],
+}
+
+/// Reads a file's current text once to show the model part of it (an `Edit` that found the
+/// file changed, ADR-0146), and records the lines `shown` picks as a read of this session,
+/// like a `Read` of that range: the hash is of the same bytes the text came from. `shown`
+/// returning `None` records nothing.
+///
+/// # Errors
+///
+/// [`Error::NeedsApproval`] (reading), `notFound`, I/O errors.
+pub fn observe(
+    scope: &Scope,
+    states: &Mutex<FileStates>,
+    requested: &str,
+    shown: impl FnOnce(&str) -> Option<ReadRange>,
+) -> Result<Observed> {
+    let bound = scope.bind(requested, Access::Read)?;
+    let path = bound.path();
+    let mut file = bound.open_file()?;
+    let mut bytes = Vec::new();
+    (&mut file)
+        .take(piarc_protocol::fs::MAX_UPLOAD_BYTES)
+        .read_to_end(&mut bytes)
+        .map_err(|e| Error::io(path, e))?;
+    bound.verify()?;
+    let snapshot = Snapshot::of_bytes(&bytes, path);
+    let text = without_bom(decode(detect(&bytes), &bytes));
+    if let Some(range) = shown(&text) {
+        lock(states).record_read(scope.key(path), snapshot.clone(), range);
+    }
+    Ok(Observed {
+        text,
+        sha256: snapshot.sha256,
+    })
 }
 
 /// The encoding and text of a file about to be rewritten; malformed UTF-16 is refused so its

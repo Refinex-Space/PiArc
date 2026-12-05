@@ -809,7 +809,7 @@ impl ToolIo {
         peer: &Peer,
         generation: &CancellationToken,
     ) -> Result<Option<waits::Answered>, ErrorObject> {
-        prepared.add_preview(p).await?;
+        prepared.add_preview(p, s).await?;
         prepared.card.notification_allow = notify::allowed(&prepared.card);
         // `Notification` hooks: an approval waits for the user.
         let (io, id) = (self.clone(), p.session_id.clone());
@@ -1029,8 +1029,15 @@ impl Prepared {
         Ok((mode, ruling))
     }
 
-    async fn add_preview(&mut self, p: &PolicyEvaluateParams) -> Result<(), ErrorObject> {
+    async fn add_preview(
+        &mut self,
+        p: &PolicyEvaluateParams,
+        s: &SessionIo,
+    ) -> Result<(), ErrorObject> {
         if let Some((path, label)) = self.preview.take() {
+            // The own-edit history of the file, for anchors taken before the session's last
+            // edits (ADR-0146).
+            let history = lock(&s.edits).history(&s.scope.key(&path));
             let input = p.input.clone();
             let tool = p.tool.clone();
             let call = p.tool_call_id.clone();
@@ -1041,7 +1048,7 @@ impl Prepared {
                 .ok_or_else(|| denied("Missing file approval directory."))?;
             self.card.diff = Some(
                 tokio::task::spawn_blocking(move || {
-                    preview::file_preview(&tool, &call, &input, &path, &label, &binding)
+                    preview::file_preview(&tool, &call, &input, &path, &label, &binding, &history)
                 })
                 .await
                 .map_err(|e| denied(format!("Preview unavailable: {e}")))??,

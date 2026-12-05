@@ -1,0 +1,14 @@
+{
+  "jsonrpc": "2.0",
+  "id": 31,
+  "method": "fs/edit",
+  "params": {
+    "sessionId": "sess-7f3a",
+    "path": "src/应用 main.rs",
+    "origin": {
+      "tool": "Edit",
+      "toolCallId": "toolu_05"
+    },
+    "turnId": "turn-4"
+  }
+}

@@ -2723,6 +2723,17 @@
           ],
           "description": "The effort applied when the model is selected without one (per-model setting, T29)."
         },
+        "editFormat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The `Edit` tool's input format in effect for the model (ADR-0146); absent: the\nreplacement format."
+        },
         "efforts": {
           "description": "Selectable efforts.",
           "items": {
@@ -4903,6 +4914,111 @@
       "required": ["source", "archive", "size", "sha256", "destination", "route"],
       "type": "object"
     },
+    "EditExcerptLine": {
+      "description": "One line of the file shown with a result.",
+      "properties": {
+        "cut": {
+          "description": "Set when `text` was cut.",
+          "type": ["boolean", "null"]
+        },
+        "line": {
+          "description": "1-based line number.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "tag": {
+          "description": "The line's tag (two letters, the line-anchor format's).",
+          "type": "string"
+        },
+        "text": {
+          "description": "The line without its break, cut at 400 characters.",
+          "type": "string"
+        }
+      },
+      "required": ["line", "tag", "text"],
+      "type": "object"
+    },
+    "EditFormat": {
+      "description": "The input format of an `Edit` call.",
+      "oneOf": [
+        {
+          "const": "replace",
+          "description": "`edits` of exact passages (`oldText`, `newText`), Pi's edit.",
+          "type": "string"
+        },
+        {
+          "const": "anchored",
+          "description": "`edits` of line anchors from `Read` (`op`, `start`, `end`, `text`).",
+          "type": "string"
+        },
+        {
+          "const": "patch",
+          "description": "`patch`: hunks of context, removed and added lines.",
+          "type": "string"
+        }
+      ]
+    },
+    "EditRejection": {
+      "description": "Why `fs/edit` left the file unchanged.",
+      "oneOf": [
+        {
+          "const": "invalid",
+          "description": "The input does not follow the format.",
+          "type": "string"
+        },
+        {
+          "const": "mismatch",
+          "description": "An anchor's tag is not the tag of the line it names.",
+          "type": "string"
+        },
+        {
+          "const": "stale",
+          "description": "The anchors come from before the session's own later edit of the same lines.",
+          "type": "string"
+        },
+        {
+          "const": "ambiguous",
+          "description": "The anchors fit the file at more than one place.",
+          "type": "string"
+        },
+        {
+          "const": "noMatch",
+          "description": "A hunk's lines are not in the file.",
+          "type": "string"
+        },
+        {
+          "const": "ambiguousMatch",
+          "description": "A hunk's lines occur more than once.",
+          "type": "string"
+        },
+        {
+          "const": "overlap",
+          "description": "Two changes of the call overlap.",
+          "type": "string"
+        },
+        {
+          "const": "outOfRange",
+          "description": "A line number lies past the end of the file.",
+          "type": "string"
+        },
+        {
+          "const": "noChange",
+          "description": "The edit leaves the file as it is.",
+          "type": "string"
+        },
+        {
+          "const": "unsupported",
+          "description": "The input asks to create, delete or move files.",
+          "type": "string"
+        },
+        {
+          "const": "fileModified",
+          "description": "The file changed outside the session since it last read or wrote it.",
+          "type": "string"
+        }
+      ]
+    },
     "EffortLevel": {
       "description": "Selectable Pi thinking level (PiArc omits minimal).",
       "oneOf": [
@@ -6257,6 +6373,132 @@
         }
       },
       "required": ["files"],
+      "type": "object"
+    },
+    "FsEditParams": {
+      "description": "Parameters of `fs/edit`.",
+      "properties": {
+        "origin": {
+          "$ref": "#/$defs/ToolOrigin",
+          "description": "The `Edit` call this request serves; Core applies that call's approved input."
+        },
+        "path": {
+          "description": "The file to change, as the call names it.",
+          "type": "string"
+        },
+        "sessionId": {
+          "$ref": "#/$defs/SessionId",
+          "description": "The session whose workspace and working directory apply."
+        },
+        "turnId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The turn the write belongs to: its checkpoint keeps the old content (T28, ADR-0044)."
+        }
+      },
+      "required": ["sessionId", "path", "origin"],
+      "type": "object"
+    },
+    "FsEditRequest": {
+      "description": "Request for `fs/edit`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "fs/edit",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/FsEditParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "FsEditResponse": {
+      "description": "Successful response to `fs/edit`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/FsEditResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "FsEditResult": {
+      "description": "Result of `fs/edit`.",
+      "properties": {
+        "applied": {
+          "description": "Whether the file was changed.",
+          "type": "boolean"
+        },
+        "diff": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FileDiff"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The change, when applied."
+        },
+        "encoding": {
+          "description": "The encoding the file was written in when it is not UTF-8.",
+          "type": ["string", "null"]
+        },
+        "excerpt": {
+          "description": "The file's lines around the change (applied) or the ones the model needs to try again\n(rejected), in order; absent when there is nothing to show.",
+          "items": {
+            "$ref": "#/$defs/EditExcerptLine"
+          },
+          "type": ["array", "null"]
+        },
+        "message": {
+          "description": "What changed, or why nothing did, written for the model.",
+          "type": "string"
+        },
+        "path": {
+          "description": "The resolved path.",
+          "type": "string"
+        },
+        "rejection": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditRejection"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Set when nothing changed."
+        },
+        "warnings": {
+          "description": "Recoveries and doubts worth telling the model.",
+          "items": {
+            "type": "string"
+          },
+          "type": ["array", "null"]
+        }
+      },
+      "required": ["path", "applied", "message"],
       "type": "object"
     },
     "FsForgetReadsRequest": {
@@ -16012,6 +16254,17 @@
           "description": "Display name.",
           "type": ["string", "null"]
         },
+        "editFormat": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EditFormat"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The `Edit` tool's input format (ADR-0146); absent: the Agent Host's default for the\nmodel."
+        },
         "nativeWebSearch": {
           "description": "Whether the provider's own web search serves `WebSearch` (T38); absent: the catalog's\nanswer (Anthropic's own models).",
           "type": ["boolean", "null"]
@@ -19277,6 +19530,11 @@
         {
           "const": "browserState",
           "description": "The session's browser changed between the agent's calls (design addendum B2.7.3): the\nuser took a Space over or handed it back, or pages moved on. Environment state, not\ninstructions; `text` is a JSON [`crate::browser::BrowserStateSummary`].",
+          "type": "string"
+        },
+        {
+          "const": "editFormat",
+          "description": "The `Edit` tool's input format changed during the session (a model or setting change,\nADR-0146): earlier `Edit` calls in the conversation used another format.",
           "type": "string"
         }
       ]
@@ -27567,6 +27825,12 @@
     },
     {
       "$ref": "#/$defs/FsWriteResponse"
+    },
+    {
+      "$ref": "#/$defs/FsEditRequest"
+    },
+    {
+      "$ref": "#/$defs/FsEditResponse"
     },
     {
       "$ref": "#/$defs/FsSpillRequest"

@@ -81,6 +81,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'gitAssist',
   'sessionTitle',
   'promptPredictions',
+  'editEngine',
 ];
 
 /** Exit codes, for Core's log and restart decisions. */
@@ -947,6 +948,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
       predictionsEnabled = welcome.enabled.includes('promptPredictions');
       sessionTitleEnabled = welcome.enabled.includes('sessionTitle');
       if (welcome.modelPreferences != null) workspace.preferences.set(welcome.modelPreferences);
+      workspace.preferences.editEngine = welcome.enabled.includes('editEngine');
       if (options.testOAuthProvider !== undefined) {
         registerTestOAuthProvider(workspace.modelRuntime, options.testOAuthProvider);
         await testLogin(workspace.modelRuntime, options.testOAuthProvider, log);

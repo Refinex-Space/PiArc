@@ -21,6 +21,7 @@ use crate::context::{
     ContextSettingsGet, FsChanges, FsForgetReads, SessionGetContextUsage, SessionRemind,
     SessionUsage,
 };
+use crate::edit::FsEdit;
 use crate::environment::{EnvironmentCall, ModelsEnvironmentAnalysis};
 use crate::exec::{ExecKill, ExecOutput, ExecRun, ExecShells};
 use crate::fs::{FsGlob, FsGrep, FsList, FsMkdir, FsPdf, FsRead, FsSpill, FsStat, FsWrite};
@@ -283,6 +284,8 @@ pub static CONTRACTS: &[Contract] = &[
     response::<FsRead>("fs/read/result"),
     request::<FsWrite>(FsWrite::NAME),
     response::<FsWrite>("fs/write/result"),
+    request::<FsEdit>(FsEdit::NAME),
+    response::<FsEdit>("fs/edit/result"),
     request::<FsSpill>(FsSpill::NAME),
     response::<FsSpill>("fs/spill/result"),
     request::<FsPdf>(FsPdf::NAME),
