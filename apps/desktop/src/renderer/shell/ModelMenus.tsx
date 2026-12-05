@@ -1,5 +1,6 @@
-import { useId, useRef, useState, type Ref } from 'react';
+import { Fragment, useId, useRef, useState, type Ref } from 'react';
 import { useApp } from '../app/app-context.js';
+import type { MessageId } from '../../shared/i18n/index.js';
 import { ProviderMark } from './icons.js';
 import { Dialog } from './Dialog.js';
 import { ComposerModelPicker } from './ComposerModelPicker.js';
@@ -12,6 +13,19 @@ import {
   type Effort,
   type SwitchPreview,
 } from './model-catalog.js';
+
+const HARNESS_VALUE_LABELS: Readonly<Record<string, MessageId>> = {
+  replace: 'models.settings.editFormatReplace',
+  anchored: 'models.settings.editFormatAnchored',
+  patch: 'models.settings.editFormatPatch',
+  default: 'models.settings.profileDefault',
+  conservative: 'models.settings.profileConservative',
+};
+
+/** The label of a harness value a switch changes (ADR-0147). */
+function harnessValueLabel(_dimension: string, value: string): MessageId {
+  return HARNESS_VALUE_LABELS[value] ?? 'models.unknown';
+}
 
 export function ModelMenus({
   id,
@@ -158,6 +172,43 @@ export function ModelMenus({
             </dd>
             <dt>{t('models.thinking')}</dt>
             <dd>{t(chosen.preview.dropsThinking ? 'models.dropped' : 'models.retained')}</dd>
+            {chosen.preview.harnessChanges.map((change) => (
+              <Fragment key={change.dimension}>
+                <dt>
+                  {t(
+                    change.dimension === 'editFormat'
+                      ? 'models.settings.editFormat'
+                      : 'models.settings.profile',
+                  )}
+                </dt>
+                <dd data-testid={`model-switch-${change.dimension}`}>
+                  {t('models.changesTo', {
+                    from: t(harnessValueLabel(change.dimension, change.from)),
+                    to: t(harnessValueLabel(change.dimension, change.to)),
+                  })}
+                </dd>
+              </Fragment>
+            ))}
+            {chosen.preview.imagesDescribed > 0 && (
+              <>
+                <dt>{t('models.images')}</dt>
+                <dd data-testid="model-switch-images-described">
+                  {t('models.imagesDescribed', { count: chosen.preview.imagesDescribed })}
+                </dd>
+              </>
+            )}
+            {chosen.preview.imagesOmitted && (
+              <>
+                <dt>{t('models.images')}</dt>
+                <dd data-testid="model-switch-images">{t('models.imagesOmitted')}</dd>
+              </>
+            )}
+            {chosen.preview.compactsFirst && (
+              <>
+                <dt>{t('models.compaction')}</dt>
+                <dd data-testid="model-switch-compacts">{t('models.compactsFirst')}</dd>
+              </>
+            )}
           </dl>
           <label className="model-switch-level">
             {t('models.effort')}

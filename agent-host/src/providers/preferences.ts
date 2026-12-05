@@ -6,12 +6,17 @@
 // compaction threshold and the usage ring (`SessionCompaction`); image input in `models/list`
 // (the composer refuses images) and the request policy (providers/policy.ts); the default effort
 // when the model is selected (session-models.ts); the Tool Profile when a session opens on the
-// model (tools/profile.ts).
+// model (tools/profile.ts). The Tool Profile and the Edit format are decisions of the model
+// harness (ADR-0147, `harness-policy.ts`): this store gives it the user's settings and Core's
+// endpoint assessment, and `apply` reports every decision with its source in `models/list`.
 import type { Api, Model } from '@earendil-works/pi-ai';
+import { getBuiltinProviders } from '@earendil-works/pi-ai/providers/all';
 import type {
   CatalogModel,
   EditFormat,
   EffortLevel,
+  HarnessDecision,
+  ModelHarnessView,
   ModelOverride,
   ModelPreferences,
   ModelRef,
@@ -20,8 +25,10 @@ import type {
 } from '@piarc/protocol';
 
 import { AhpError } from '../protocol/errors.js';
-import { defaultEditFormat, isEditFormat } from '../tools/edit-format.js';
+import { isEditFormat } from '../tools/edit-format.js';
 import { isObject } from '../runtime/items.js';
+import { resolveHarness, type Decision, type ModelHarness } from './harness-policy.js';
+import { identify } from './identity.js';
 import { nativeSearchKnown } from './web-search.js';
 
 const EFFORTS = new Set<string>(['off', 'low', 'medium', 'high', 'xhigh', 'max']);
@@ -38,7 +45,16 @@ function parseOverride(key: string, value: unknown): ModelOverride {
   if (!isObject(value)) fail(`models.${key}`);
   const out: { -readonly [K in keyof ModelOverride]: ModelOverride[K] } = {};
   const { displayName, contextWindow, vision, defaultEffort, toolProfile, toolReliability } = value;
-  const { nativeWebSearch, editFormat } = value;
+  const { nativeWebSearch, editFormat, reasoning, maxOutput } = value;
+  if (reasoning != null) {
+    if (typeof reasoning !== 'boolean') fail(`${key}.reasoning`);
+    out.reasoning = reasoning;
+  }
+  if (maxOutput != null) {
+    if (typeof maxOutput !== 'number' || !Number.isSafeInteger(maxOutput) || maxOutput < 1)
+      fail(`${key}.maxOutput`);
+    out.maxOutput = maxOutput;
+  }
   if (editFormat != null) {
     if (!isEditFormat(editFormat)) fail(`${key}.editFormat`);
     out.editFormat = editFormat;
@@ -103,6 +119,13 @@ export function parsePreferences(value: unknown): ModelPreferences {
       fail('auxiliary');
     auxiliary = { provider: aux.provider, id: aux.id };
   }
+  let vision: ModelRef | undefined;
+  if (value.vision !== undefined && value.vision !== null) {
+    const chosen = value.vision;
+    if (!isObject(chosen) || typeof chosen.provider !== 'string' || typeof chosen.id !== 'string')
+      fail('vision');
+    vision = { provider: chosen.provider, id: chosen.id };
+  }
   let disabledProviders: string[] | undefined;
   if (value.disabledProviders !== undefined) {
     const list = value.disabledProviders;
@@ -114,10 +137,59 @@ export function parsePreferences(value: unknown): ModelPreferences {
     models,
     ...(auxiliary === undefined ? {} : { auxiliary }),
     ...(disabledProviders === undefined ? {} : { disabledProviders }),
+    ...(vision === undefined ? {} : { vision }),
   };
 }
 
 type ModelKey = Pick<Model<Api>, 'provider' | 'id'>;
+
+/** A model as the harness identifies it: the endpoint's address tells local servers apart. */
+export type HarnessRef = ModelKey & { readonly baseUrl?: string | undefined };
+
+let builtinProviders: ReadonlySet<string> | undefined;
+
+/** Whether `provider` is one of Pi's built-in providers (others are the user's endpoints). */
+export function isBuiltinProvider(provider: string): boolean {
+  builtinProviders ??= new Set(getBuiltinProviders());
+  return builtinProviders.has(provider);
+}
+
+function decision(
+  dimension: HarnessDecision['dimension'],
+  made: Decision<string | number | boolean>,
+): HarnessDecision {
+  return {
+    dimension,
+    value: String(made.value),
+    source: made.source,
+    ...(made.rule === undefined ? {} : { rule: made.rule }),
+    ...(made.validation === undefined ? {} : { validation: made.validation }),
+  };
+}
+
+/** The `models/list` form of a resolved harness, with the window and image facts it used. */
+export function harnessView(
+  harness: ModelHarness,
+  facts: { readonly contextWindow: Decision<number>; readonly imageInput: Decision<boolean> },
+): ModelHarnessView {
+  const { identity } = harness;
+  return {
+    identity: {
+      ...(identity.vendor === undefined ? {} : { vendor: identity.vendor }),
+      ...(identity.family === undefined ? {} : { family: identity.family }),
+      ...(identity.version.length === 0 ? {} : { version: identity.version.join('.') }),
+      name: identity.name,
+      host: identity.host,
+    },
+    decisions: [
+      decision('toolReliability', harness.toolReliability),
+      decision('toolProfile', harness.toolProfile),
+      decision('editFormat', harness.editFormat),
+      decision('contextWindow', facts.contextWindow),
+      decision('imageInput', facts.imageInput),
+    ],
+  };
+}
 
 /** The current preferences of one Agent Host. */
 export class ModelPreferencesStore {
@@ -133,6 +205,12 @@ export class ModelPreferencesStore {
   /** The auxiliary model the user chose, if any. */
   get auxiliary(): ModelRef | undefined {
     return this.#prefs.auxiliary ?? undefined;
+  }
+
+  /** The vision model the user chose (ADR-0147), if any: it describes images for models that
+   * take none. */
+  get visionModel(): ModelRef | undefined {
+    return this.#prefs.vision ?? undefined;
   }
 
   override(model: ModelKey): ModelOverride | undefined {
@@ -161,42 +239,63 @@ export class ModelPreferencesStore {
     return effort != null && supported.includes(effort) ? effort : undefined;
   }
 
-  /** The Tool Profile of a model with catalog reliability `reliability`: the user's choice, else
-   * conservative for low reliability. */
-  profile(model: ModelKey | undefined, reliability: ToolReliability): ToolProfileKind {
-    if (model === undefined) return 'default';
+  /**
+   * The model harness of `model` (ADR-0147): its identity, and the Tool Profile and Edit format
+   * decided from the user's settings, Core's endpoint assessment, the harness rules and the
+   * catalog's tool reliability `reliability`.
+   */
+  harness(model: HarnessRef, reliability: ToolReliability): ModelHarness {
     const override = this.override(model);
-    const effective = override?.toolReliability ?? reliability;
-    return override?.toolProfile ?? (effective === 'low' ? 'conservative' : 'default');
+    return resolveHarness({
+      identity: identify(model, isBuiltinProvider),
+      catalogReliability: reliability,
+      endpointReliability: override?.toolReliability ?? undefined,
+      userProfile: override?.toolProfile ?? undefined,
+      userEditFormat: override?.editFormat ?? undefined,
+      editEngine: this.editEngine,
+    });
   }
 
-  /** The `Edit` tool's input format for `model` (ADR-0146): the user's setting, else the
-   * default table; the replacement format without Core's edit engine, and for a model on the
-   * conservative Tool Profile that has no setting. */
-  editFormat(model: ModelKey | undefined, conservative = false): EditFormat {
-    if (model === undefined || !this.editEngine) return 'replace';
-    const chosen = this.override(model)?.editFormat;
-    if (chosen != null) return chosen;
-    return conservative ? 'replace' : defaultEditFormat(model);
+  /** The Tool Profile of a model with catalog reliability `reliability`. */
+  profile(model: HarnessRef | undefined, reliability: ToolReliability): ToolProfileKind {
+    return model === undefined ? 'default' : this.harness(model, reliability).toolProfile.value;
   }
 
-  /** `entry` with the user's settings applied. */
-  apply(entry: CatalogModel): CatalogModel {
+  /** The `Edit` tool's input format of a model with catalog reliability `reliability`. */
+  editFormat(model: HarnessRef | undefined, reliability: ToolReliability = 'unknown'): EditFormat {
+    return model === undefined ? 'replace' : this.harness(model, reliability).editFormat.value;
+  }
+
+  /** `entry` (the catalog's facts of the model served at `baseUrl`) with the user's settings
+   * and the harness decisions applied. */
+  apply(entry: CatalogModel, baseUrl?: string): CatalogModel {
     const override = this.override(entry);
-    const toolReliability = override?.toolReliability ?? entry.toolReliability;
+    const harness = this.harness(
+      { provider: entry.provider, id: entry.id, baseUrl },
+      entry.toolReliability,
+    );
     const defaultEffort = this.defaultEffort(entry, entry.efforts);
-    const profile = this.profile(entry, toolReliability);
-    const editFormat = this.editFormat(entry, profile === 'conservative');
+    const profile = harness.toolProfile.value;
+    const editFormat = harness.editFormat.value;
+    const contextWindow: Decision<number> =
+      override?.contextWindow == null
+        ? { value: entry.contextWindow, source: 'catalog' }
+        : { value: override.contextWindow, source: 'user' };
+    const imageInput: Decision<boolean> =
+      override?.vision == null
+        ? { value: entry.vision, source: 'catalog' }
+        : { value: override.vision, source: 'user' };
     return {
       ...entry,
       ...(override?.displayName == null ? {} : { name: override.displayName }),
-      ...(override?.contextWindow == null ? {} : { contextWindow: override.contextWindow }),
-      ...(override?.vision == null ? {} : { vision: override.vision }),
+      contextWindow: contextWindow.value,
+      vision: imageInput.value,
       ...(override?.nativeWebSearch == null ? {} : { nativeWebSearch: override.nativeWebSearch }),
-      toolReliability,
+      toolReliability: harness.toolReliability.value,
       ...(defaultEffort === undefined ? {} : { defaultEffort }),
       ...(profile === 'default' ? {} : { toolProfile: profile }),
       ...(editFormat === 'replace' ? {} : { editFormat }),
+      harness: harnessView(harness, { contextWindow, imageInput }),
     };
   }
 }

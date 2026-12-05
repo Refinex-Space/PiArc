@@ -168,10 +168,15 @@ impl Hub {
             }
             Operation::Preferences(prefs) => {
                 let prefs = *prefs;
+                settings.check_declarations(&prefs.models)?;
                 settings.models = prefs.models;
                 settings.auxiliary = prefs.auxiliary;
                 settings.auxiliary_alias = prefs.auxiliary_alias;
+                settings.vision = prefs.vision;
                 settings.aliases = prefs.aliases;
+                // Custom endpoints' model declarations live in Pi's catalog (ADR-0147): write
+                // them before the Agent Hosts reload it.
+                settings.project_declarations(dir)?;
                 settings.persist(dir, self.ctx.storage.dirs().managed())?;
                 self.publish_preferences(&settings);
                 self.reload_models(self.ctx.catalog_network.load(Ordering::Acquire))

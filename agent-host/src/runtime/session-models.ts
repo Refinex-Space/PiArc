@@ -4,7 +4,13 @@
 import type { Api, Model } from '@earendil-works/pi-ai';
 import { getBuiltinProviders } from '@earendil-works/pi-ai/providers/all';
 import type { AgentSession } from '@earendil-works/pi-coding-agent';
-import type { ModelRef, ModelsListResult, SessionModelSelection } from '@piarc/protocol';
+import type {
+  HarnessChange,
+  ModelRef,
+  ModelSwitchPreviewResult,
+  ModelsListResult,
+  SessionModelSelection,
+} from '@piarc/protocol';
 
 import {
   capabilities,
@@ -15,6 +21,8 @@ import {
 } from '../providers/catalog.js';
 import { AhpError } from '../protocol/errors.js';
 import { loginProviders } from '../providers/login.js';
+import { imagesIn } from '../harness/vision-fallback.js';
+import { describesImages } from '../providers/vision.js';
 import type { Workspace } from './workspace.js';
 
 /** The configured providers and models, with `session`'s selection when given. */
@@ -27,9 +35,27 @@ export async function listModels(
     const provider = runtime.getProvider(id);
     return provider?.auth.apiKey ? [{ id, name: provider.name }] : [];
   });
-  const models = (await runtime.getAvailable()).map((m) =>
-    withReviewer(workspace.preferences.apply(capabilities(m))),
-  );
+  const models = (await runtime.getAvailable()).map((m) => {
+    const applied = withReviewer(workspace.preferences.apply(capabilities(m), m.baseUrl));
+    // A model that takes no images gets them described by the user's vision model (ADR-0147).
+    const entry = describesImages(runtime, workspace.preferences, m)
+      ? { ...applied, imageDescriptions: true }
+      : applied;
+    // What this Agent Host measured of the model's tokens (ADR-0147).
+    const measured = workspace.tokens.measured(`${m.provider}/${m.id}`);
+    return measured === undefined || entry.harness == null
+      ? entry
+      : {
+          ...entry,
+          harness: {
+            ...entry.harness,
+            measuredTokens: {
+              perThousand: Math.round(measured.ratio * 1000),
+              samples: measured.samples,
+            },
+          },
+        };
+  });
   const model = session?.model;
   return {
     providers,
@@ -50,9 +76,68 @@ function target(workspace: Workspace, ref: ModelRef) {
   return model;
 }
 
-export function previewSwitch(workspace: Workspace, session: AgentSession, ref: ModelRef) {
+/** The distinct images of the conversation a model would be sent. */
+function distinctImages(messages: AgentSession['messages']): number {
+  return new Set(imagesIn(messages, (tool) => tool).map((image) => image.hash)).size;
+}
+
+/**
+ * What moving `session` to `to` changes for the conversation besides cost (ADR-0147): harness
+ * decisions that differ (the session reopens with the target's tools), images the target will
+ * get as a note, and a context at or above the target's compaction threshold `threshold`.
+ */
+export function switchEffects(
+  workspace: Workspace,
+  session: Pick<AgentSession, 'model' | 'messages' | 'getContextUsage'>,
+  to: Model<Api>,
+  threshold: number | undefined,
+): Pick<
+  ModelSwitchPreviewResult,
+  'harnessChanges' | 'imagesOmitted' | 'imagesDescribed' | 'compactsFirst'
+> {
+  const { preferences } = workspace;
+  const from: Model<Api> | undefined = session.model;
+  const harnessChanges: HarnessChange[] = [];
+  if (from !== undefined) {
+    const before = preferences.harness(from, capabilities(from).toolReliability);
+    const after = preferences.harness(to, capabilities(to).toolReliability);
+    for (const dimension of ['toolProfile', 'editFormat'] as const) {
+      if (before[dimension].value !== after[dimension].value) {
+        harnessChanges.push({
+          dimension,
+          from: before[dimension].value,
+          to: after[dimension].value,
+        });
+      }
+    }
+  }
+  // Images the target cannot take: described by the vision model, or omitted (ADR-0147).
+  const images = preferences.vision(to) ? 0 : distinctImages(session.messages);
+  const described =
+    images > 0 && describesImages(workspace.modelRuntime, preferences, to) ? images : 0;
+  const imagesOmitted = images > 0 && described === 0;
+  const tokens = session.getContextUsage()?.tokens ?? null;
+  const compactsFirst = tokens !== null && threshold !== undefined && tokens >= threshold;
+  return {
+    ...(harnessChanges.length === 0 ? {} : { harnessChanges }),
+    ...(imagesOmitted ? { imagesOmitted } : {}),
+    ...(described > 0 ? { imagesDescribed: described } : {}),
+    ...(compactsFirst ? { compactsFirst } : {}),
+  };
+}
+
+export function previewSwitch(
+  workspace: Workspace,
+  session: AgentSession,
+  ref: ModelRef,
+  thresholdFor?: (model: Model<Api>) => number,
+) {
   const current: Model<Api> | undefined = session.model;
-  const preview = switchPreview(session, target(workspace, ref), workspace.unpriced);
+  const to = target(workspace, ref);
+  const preview = {
+    ...switchPreview(session, to, workspace.unpriced),
+    ...switchEffects(workspace, session, to, thresholdFor?.(to)),
+  };
   const last = session.messages.findLast(
     (message) =>
       message.role === 'assistant' &&

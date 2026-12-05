@@ -10,6 +10,7 @@ import { ModelRuntime } from '@earendil-works/pi-coding-agent';
 import { unpricedModels } from '../providers/catalog.js';
 import { installProviderPolicy } from '../providers/policy.js';
 import { ModelPreferencesStore } from '../providers/preferences.js';
+import { TokenCalibration } from '../harness/token-calibration.js';
 
 export interface Workspace {
   readonly root: string;
@@ -20,6 +21,8 @@ export interface Workspace {
   readonly unpriced: ReadonlySet<string>;
   /** Per-model settings and the auxiliary model from Core (T29). */
   readonly preferences: ModelPreferencesStore;
+  /** Measured tokens per estimated token, by model (ADR-0147). */
+  readonly tokens: TokenCalibration;
   reload(allowNetwork: boolean): Promise<void>;
 }
 
@@ -70,6 +73,7 @@ export async function openWorkspace(
     modelRuntime,
     credentials,
     preferences,
+    tokens: new TokenCalibration(),
     get unpriced() {
       return unpriced;
     },

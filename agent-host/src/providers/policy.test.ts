@@ -10,6 +10,8 @@ import { SessionRegistry } from '../runtime/session-registry.js';
 import { supportedEfforts } from './catalog.js';
 import { openWorkspace } from '../runtime/workspace.js';
 import { credentialStatus, saveCredential } from './settings.js';
+import { withImageInput } from './policy.js';
+import { parsePreferences } from './preferences.js';
 import { loginProviders, Logins } from './login.js';
 import type { CoreBridge } from '../runtime/core-bridge.js';
 import { listModels } from '../runtime/session-models.js';
@@ -185,6 +187,107 @@ describe('the workspace model runtime', () => {
     await expect(runtime.getAuth(model)).rejects.toMatchObject({ kind: 'permissionDenied' });
     await saveCredential(runtime, store, 'relay', undefined, false);
     expect(await credentialStatus(store, 'relay')).toEqual({ hasCredential: false });
+  });
+
+  it("reads what Core declares for a custom endpoint's model in Pi's catalog (ADR-0147)", async () => {
+    await writeFile(
+      path.join(dir, 'models.json'),
+      JSON.stringify({
+        providers: {
+          relay: {
+            ...endpoint,
+            models: [
+              {
+                id: 'chat',
+                reasoning: true,
+                maxTokens: 65_536,
+                contextWindow: 131_072,
+                input: ['text', 'image'],
+              },
+              { id: 'plain' },
+            ],
+          },
+        },
+      }),
+    );
+    const store = new InMemoryCredentialStore();
+    await store.modify('relay', () => Promise.resolve({ type: 'api_key', key }));
+    const { modelRuntime } = await openWorkspace(dir, dir, store);
+    const declared = modelRuntime.getModel('relay', 'chat');
+    const plain = modelRuntime.getModel('relay', 'plain');
+    assert.isDefined(declared);
+    assert.isDefined(plain);
+    expect(declared).toMatchObject({
+      reasoning: true,
+      maxTokens: 65_536,
+      contextWindow: 131_072,
+      input: ['text', 'image'],
+    });
+    // Efforts become selectable only for the model declared as reasoning.
+    expect(supportedEfforts(declared).length).toBeGreaterThan(1);
+    expect(supportedEfforts(plain)).toEqual(['off']);
+    // An undescribed model keeps Pi's defaults.
+    expect(plain).toMatchObject({ reasoning: false, maxTokens: 16_384, contextWindow: 128_000 });
+  });
+
+  it('sends images to a model the user declared image-capable, and a note when turned off (ADR-0147)', async () => {
+    const store = new InMemoryCredentialStore();
+    await store.modify('relay', () => Promise.resolve({ type: 'api_key', key }));
+    const workspace = await openWorkspace(dir, dir, store);
+    const bodies: string[] = [];
+    vi.stubGlobal('fetch', (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      bodies.push(typeof init?.body === 'string' ? init.body : '');
+      return Promise.resolve(Response.json({ error: 'stop here' }, { status: 400 }));
+    });
+    const model = workspace.modelRuntime.getModel('relay', 'chat');
+    assert.isDefined(model);
+    // The custom endpoint's catalog entry takes text only.
+    expect(model.input).toEqual(['text']);
+    const image = { type: 'image' as const, data: 'iVBORw0KGgo=', mimeType: 'image/png' };
+    const ask = (content: string) => [
+      {
+        role: 'user' as const,
+        content: [{ type: 'text' as const, text: 'Look' }, image],
+        timestamp: 0,
+      },
+      {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: 'Seen.' }],
+        api: model.api,
+        provider: model.provider,
+        model: model.id,
+        usage: {
+          input: 0,
+          output: 0,
+          cacheRead: 0,
+          cacheWrite: 0,
+          totalTokens: 0,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+        },
+        stopReason: 'stop' as const,
+        timestamp: 0,
+      },
+      { role: 'user' as const, content, timestamp: 0 },
+    ];
+    workspace.preferences.set(parsePreferences({ models: { 'relay/chat': { vision: true } } }));
+    await workspace.modelRuntime.completeSimple(
+      model,
+      { messages: ask('Again') },
+      { maxRetries: 0 },
+    );
+    expect(bodies[0]).toContain('iVBORw0KGgo=');
+    expect(bodies[0]).not.toContain('image omitted');
+    // Turned off again: the earlier image reaches the model as pi-ai's note.
+    workspace.preferences.set(parsePreferences({ models: { 'relay/chat': { vision: false } } }));
+    await workspace.modelRuntime.completeSimple(
+      model,
+      { messages: ask('Again') },
+      { maxRetries: 0 },
+    );
+    expect(bodies[1]).not.toContain('iVBORw0KGgo=');
+    expect(bodies[1]).toContain('image omitted');
+    expect(withImageInput(model, false)).toBe(model);
+    expect(withImageInput(model, true).input).toEqual(['text', 'image']);
   });
 
   it('redacts the provider key echoed by an HTTP error before the Pi session can persist it', async () => {

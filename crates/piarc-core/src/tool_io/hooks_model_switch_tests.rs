@@ -18,6 +18,10 @@ fn preview() -> ModelSwitchPreviewResult {
         drops_thinking: false,
         prompt_cache_warm: true,
         cache_ttl: Some(300),
+        harness_changes: Vec::new(),
+        images_omitted: false,
+        images_described: None,
+        compacts_first: false,
     }
 }
 

@@ -1,0 +1,24 @@
+id: model-harness-malformed-call
+description: A model returns a tool call whose name no tool can have (a command line with spaces); Pi answers it as an unknown tool, and the next request replays that call under a provider-safe name instead of the original, so the strict provider accepts it and the turn finishes (ADR-0147).
+capabilities: [CAP-MODEL-HARNESS-ANOMALY-001]
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          - { id: toolu_bad, name: 'bash -lc ls', input: {} }
+      - text: Done.
+sessions:
+  main: { provider: main }
+actions:
+  - prompt: { text: 'List the files.', turn: first }
+  - wait: { method: turn/completed, turn: first }
+expect:
+  events:
+    - { method: turn/completed, turn: first, params: { status: completed } }
+  requests:
+    - provider: main
+      index: 1
+      contains: ['invalid_tool_name']
+      not_contains: ['"name":"bash -lc ls"']
+  request_counts: { main: 2 }

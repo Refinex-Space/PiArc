@@ -48,6 +48,13 @@ Harness Kit：PiArc 写的 Pi 扩展（system prompt 与 memory、权限预检�
 - **熔断**：`SessionCompaction.ended()` 在注册表 `#onEvent` 中先于投影器处理 `compaction_end`（`harness.observe`），压缩条目由此带上失败原因、压缩后估算与 `autoCompactStopped`；上限 `AUTO_COMPACT_FAILURE_LIMIT` = 3，状态在内存中：手动压缩成功、会话重开（回退、切换分支、Profile 变化、空闲回收）与新进程都复位（R3 维持不持久化，I107）。
 - **用量**：`context-usage.ts` 在 `context_with_system` 估算（Pi 在这之后才把 system 换成冻结的 `forceSystemPrompt`，所以 system 文本取 `SessionMemory.systemText`，工具取 `getCurrentTools`），回复的 `message_end` 以服务商报告为合计；估算函数只用 `tokens.ts`。恢复后还没发过请求的会话，`session/getContextUsage` 取分支上最后一条成功回复的报告值（覆盖其之前消息的估算），并先读一次 `context/settings`。`session/usage` 只在 Core 启用 `context` 时发。
 
+## 模型 Harness 的会话部分（ADR-0147）
+
+- `model-harness.ts`：每次运行前（与 `noteEditFormat` 同处）在 harness 变化时追加分支条目 `piarc.modelHarness`（模型、身份、决定与来源），会话打开时日志记 `describeHarness`；它不进模型上下文。
+- `malformed-calls.ts`：`context` 处理器排在 `interruptedContext` 之后，把空、含空白或控制字符、超过 64 字符的工具名换成 `invalid_tool_name`，缺失的调用 id 换成稳定的替代 id 并按顺序配对结果；只改请求副本，会话文件不动。L2 `model-harness-malformed-call`。
+- `vision-fallback.ts`：`VisionFallback` 由 `session-parts.ts` 为每个会话（含子 agent）创建，扩展排在 `harness.extensions()` 最前；会话模型不收图片且视觉模型可用时，`context` 处理器把请求副本里的图片换成视觉模型的描述（经辅助通道，用途 `vision`，提示词在 `prompts/vision.ts`，改后跑原创性检查），按内容哈希缓存并写分支条目 `piarc.imageDescription`；会话文件保留原图。上限与并发只在该文件。
+- `token-calibration.ts`：工作区一份 `TokenCalibration`（`Workspace.tokens`），`ContextUsageTracker.responded` 以同一模型相邻两次请求的估算增量与报告增量采样（压缩后重新开始）；`estimate()` 按比值放大（H04 的恢复预算也用它，与压缩检查同一口径），`SessionCompaction.apply()`（运行开始与每个 `turn_end`）在比值大于 1 时把 `unreportedTail` 的差额加进预留。常量只在该文件；比值只在内存。
+
 ## 回合不变量：Pi 已满足 / Harness Kit 补齐（架构第 6.15 节）
 
 | 不变量 | Pi 1.5.2 已满足 | Harness Kit 补齐 |

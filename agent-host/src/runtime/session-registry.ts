@@ -78,6 +78,7 @@ import { DEFAULT_PROFILE, ToolNameMap } from '../tools/index.js';
 import { conservativeProfile } from '../tools/profile.js';
 import { withEditFormat } from '../tools/edit-presentations.js';
 import { noteEditFormat } from '../harness/edit-format.js';
+import { describeHarness, noteModelHarness } from '../harness/model-harness.js';
 import { capabilities } from '../providers/catalog.js';
 import {
   branchPoints,
@@ -209,7 +210,10 @@ export class SessionRegistry {
   }
 
   previewModelSwitch(sessionId: string, ref: ModelRef) {
-    return previewSwitch(this.workspace, this.#get(sessionId).runtime.session, ref);
+    const hosted = this.#get(sessionId);
+    return previewSwitch(this.workspace, hosted.runtime.session, ref, (model) =>
+      hosted.harness.compaction.thresholdFor(model),
+    );
   }
 
   async setModel(
@@ -253,15 +257,12 @@ export class SessionRegistry {
     }
   }
 
-  /** The Tool Profile of `model` (T29): the user's setting, else by tool reliability; and its
-   * Edit format (ADR-0146): the user's setting, else the benchmark-backed default. */
+  /** The Tool Profile (T29) and Edit format (ADR-0146) of `model`, as its model harness decides
+   * them (ADR-0147): the user's settings, Core's endpoint assessment, the harness rules. */
   #choice(model: Model<Api> | undefined): ToolChoice {
-    const { preferences } = this.workspace;
-    const kind =
-      model === undefined
-        ? 'default'
-        : preferences.profile(model, capabilities(model).toolReliability);
-    return { kind, edit: preferences.editFormat(model, kind === 'conservative') };
+    if (model === undefined) return { kind: 'default', edit: 'replace' };
+    const harness = this.workspace.preferences.harness(model, capabilities(model).toolReliability);
+    return { kind: harness.toolProfile.value, edit: harness.editFormat.value, harness };
   }
 
   setEffort(sessionId: string, requested: string): SessionModelSelection {
@@ -1212,8 +1213,10 @@ export class SessionRegistry {
       closed: false,
       profileKind: kind,
       editFormat,
+      ...(choice.harness === undefined ? {} : { modelHarness: choice.harness }),
       ...(extensions === undefined ? {} : { extensions }),
     };
+    if (choice.harness !== undefined) log(describeHarness(choice.harness));
     hosted.unsubscribe = session.subscribe((event) => {
       this.#onEvent(sessionId, hosted, event);
     });
@@ -1354,6 +1357,14 @@ export class SessionRegistry {
         // Earlier `Edit` calls of the branch may use another format: tell the model (ADR-0146).
         if (next.job.kind !== 'compact' && this.#options.tools.kind === 'core')
           noteEditFormat(session.sessionManager, hosted.harness.reminders, hosted.editFormat);
+        // Which identity and strategy this run used (ADR-0147), for evaluations and diagnostics.
+        const model = session.model;
+        if (hosted.modelHarness !== undefined && model !== undefined)
+          noteModelHarness(
+            session.sessionManager,
+            `${model.provider}/${model.id}`,
+            hosted.modelHarness,
+          );
         if (next.job.kind === 'compact') {
           session.sessionManager.appendCustomEntry(INPUT_ENTRY, {
             turnId: next.turnId,

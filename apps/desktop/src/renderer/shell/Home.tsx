@@ -340,7 +340,7 @@ function HomeForm({
           running={false}
           disabled={busy || !workspace || (tree.enabled && tree.branches === undefined)}
           limits={ui.composer?.limits}
-          supportsImages={resolved?.vision}
+          supportsImages={resolved?.vision === true || resolved?.imageDescriptions === true}
           environmentMenu={environment.menu}
           onContextOpen={environment.reload}
           mentions={mentions}

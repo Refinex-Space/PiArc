@@ -149,6 +149,141 @@ pub struct CatalogModel {
     /// least 64,000 tokens and output of at least 1,024.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reviewer: bool,
+    /// How the harness adapts to the model (ADR-0147): the identity it recognized and each
+    /// decision with where it came from.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub harness: Option<ModelHarnessView>,
+    /// The model takes no images, and the user's vision model describes them for it
+    /// (ADR-0147): image attachments are accepted and reach it as descriptions.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub image_descriptions: bool,
+}
+
+/// Where a model is served (ADR-0147).
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum ModelHost {
+    /// The vendor's own API.
+    Vendor,
+    /// A subscription or coding plan reselling models.
+    Subscription,
+    /// A router or inference host serving many vendors' models.
+    Aggregator,
+    /// A cloud platform (Bedrock, Vertex AI, Azure).
+    Cloud,
+    /// An endpoint the user configured.
+    Custom,
+    /// An endpoint on this machine.
+    Local,
+}
+
+/// The model identity the harness recognized from the catalog's `provider/id`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelIdentityView {
+    /// Who trained the model; absent when not recognized.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vendor: Option<String>,
+    /// The model line (`claude`, `gpt`, `glm`, ...); absent when not recognized.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub family: Option<String>,
+    /// The release, dotted (`4.8`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub version: Option<String>,
+    /// The normalized name rules matched against.
+    pub name: String,
+    /// Where the model is served.
+    pub host: ModelHost,
+}
+
+/// A strategy dimension the harness decides per model.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum HarnessDimension {
+    /// How reliably the model calls tools.
+    ToolReliability,
+    /// The Tool Profile.
+    ToolProfile,
+    /// The `Edit` tool's input format.
+    EditFormat,
+    /// The context window compaction and usage measure against.
+    ContextWindow,
+    /// Whether images reach the model.
+    ImageInput,
+}
+
+/// Where a decision came from, by precedence.
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum DecisionSource {
+    /// The user's per-model setting.
+    User,
+    /// Core's knowledge of the endpoint (keyless local servers).
+    Endpoint,
+    /// Another decision or a missing capability forces the value.
+    Dependency,
+    /// A harness rule matched the model's identity.
+    Rule,
+    /// The model catalog declares it.
+    Catalog,
+    /// Nothing applied: the value for an unknown model.
+    Default,
+}
+
+/// How far a rule's evidence was validated (ADR-0147).
+#[derive(Debug, Clone, Copy, Eq, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub enum RuleValidation {
+    /// Measured with PiArc's own benchmark.
+    Measured,
+    /// Stated in the vendor's documentation.
+    Documented,
+    /// Taken from another harness's routing, not measured with PiArc.
+    Reference,
+    /// Reasoned from other facts.
+    Inferred,
+}
+
+/// One resolved decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessDecision {
+    /// What was decided.
+    pub dimension: HarnessDimension,
+    /// The value, as the dimension spells it (`anchored`, `conservative`, `200000`, `true`).
+    pub value: String,
+    /// Where it came from.
+    pub source: DecisionSource,
+    /// The rule id, when a rule decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rule: Option<String>,
+    /// The rule's validation, when a rule decided.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub validation: Option<RuleValidation>,
+}
+
+/// The model harness of one catalog entry (ADR-0147).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ModelHarnessView {
+    /// The recognized identity.
+    pub identity: ModelIdentityView,
+    /// Every decision, in dimension order.
+    pub decisions: Vec<HarnessDecision>,
+    /// Tokens the provider reported per 1,000 tokens PiArc estimated for the same requests,
+    /// measured in this Agent Host; absent before a measurable request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_tokens: Option<MeasuredTokens>,
+}
+
+/// A measured token ratio (ADR-0147).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct MeasuredTokens {
+    /// Reported tokens per 1,000 estimated tokens.
+    pub per_thousand: u64,
+    /// Requests measured.
+    pub samples: u64,
 }
 
 /// The user's settings for one model (T29), each replacing the catalog value.
@@ -181,6 +316,15 @@ pub struct ModelOverride {
     /// Opt into one server-side context edit. Absent selects client compaction.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub server_context_edit: Option<ServerContextEdit>,
+    /// A custom endpoint's model reasons (ADR-0147): Core declares it in Pi's `models.json`, so
+    /// efforts become selectable and requests carry the reasoning parameters. Only for models
+    /// of custom and local endpoints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning: Option<bool>,
+    /// A custom endpoint's largest response in tokens (ADR-0147), declared in `models.json`.
+    /// Only for models of custom and local endpoints.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_output: Option<u64>,
     /// Tool reliability Core derives from the provider configuration (keyless local
     /// endpoints are `low`); not a user setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -209,6 +353,11 @@ pub struct ModelPreferences {
     /// Providers the user turned off (ADR-0083): the Agent Host treats them as unconfigured.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub disabled_providers: Vec<String>,
+    /// The vision model (ADR-0147): it describes the images a session's model cannot take, so
+    /// they reach that model as text. Absent: no descriptions; images are sent to this model
+    /// only because the user chose it here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vision: Option<ModelRef>,
 }
 
 /// A provider that offers sign-in (OAuth or device code) in the settings window (T29).
@@ -323,6 +472,33 @@ pub struct ModelSwitchPreviewResult {
     pub cache_write_usd: Option<f64>,
     /// Thinking content may be discarded during conversion.
     pub drops_thinking: bool,
+    /// Harness decisions that differ on the target model (ADR-0147), such as the `Edit`
+    /// format or the Tool Profile; the session reopens with the target's tools.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub harness_changes: Vec<HarnessChange>,
+    /// The conversation has images and the target takes none: they reach it as a note.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub images_omitted: bool,
+    /// The conversation has this many distinct images and the target takes none: the user's
+    /// vision model describes them for it (ADR-0147).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub images_described: Option<u64>,
+    /// The context is at or above the target's automatic compaction threshold: the next
+    /// request compacts first.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub compacts_first: bool,
+}
+
+/// One harness decision that changes with a model switch (ADR-0147).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct HarnessChange {
+    /// What changes.
+    pub dimension: HarnessDimension,
+    /// The current model's value.
+    pub from: String,
+    /// The target model's value.
+    pub to: String,
 }
 
 /// Model and effort now in effect in Pi.

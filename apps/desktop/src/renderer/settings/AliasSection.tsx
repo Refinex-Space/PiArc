@@ -9,6 +9,7 @@ import {
   MODEL_ALIASES,
   type CatalogEntry,
   type ProviderSettings,
+  preferencesJson,
 } from './provider-form.js';
 
 const keyOf = (m: { provider: string; id: string }) => `${m.provider}/${m.id}`;
@@ -30,17 +31,7 @@ export function AliasSection({
       Object.entries(settings.aliases).filter(([name]) => name !== alias),
     );
     if (target !== '') aliases[alias] = target;
-    save(
-      JSON.stringify({
-        models: settings.models,
-        ...(settings.auxiliaryAlias === null
-          ? settings.auxiliary === null
-            ? {}
-            : { auxiliary: settings.auxiliary }
-          : { auxiliaryAlias: settings.auxiliaryAlias }),
-        aliases,
-      }),
-    );
+    save(preferencesJson(settings, { aliases }));
   };
   const summary = (model: CatalogEntry | undefined) =>
     model === undefined

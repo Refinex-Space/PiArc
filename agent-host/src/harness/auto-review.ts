@@ -89,7 +89,7 @@ function reviewer(
       message: `The reviewer model ${provider}/${id} is not configured or has no credentials.`,
     };
   }
-  if (!meetsReviewerBar(context.preferences.apply(capabilities(model)))) {
+  if (!meetsReviewerBar(context.preferences.apply(capabilities(model), model.baseUrl))) {
     return {
       failure: 'belowBar',
       message: `The reviewer model ${provider}/${id} does not meet the reviewer bar.`,

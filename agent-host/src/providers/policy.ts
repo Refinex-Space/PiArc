@@ -89,6 +89,17 @@ function newestInputHasImage(context: Context): boolean {
   return false;
 }
 
+/** `model` declaring image input exactly when `images` (the effective setting) says so. */
+export function withImageInput<M extends Pick<Model<Api>, 'input'>>(model: M, images: boolean): M {
+  if (model.input.includes('image') === images) return model;
+  return {
+    ...model,
+    input: images
+      ? [...model.input, 'image']
+      : model.input.filter((modality) => modality !== 'image'),
+  };
+}
+
 /** `vision` says whether a model accepts images (the user's per-model setting, T29). */
 export function installProviderPolicy(
   runtime: ModelRuntime,
@@ -141,7 +152,8 @@ export function installProviderPolicy(
       model,
       () => {
         const live = runtime.getModel(model.provider, model.id);
-        if ((live === undefined || !vision(live)) && newestInputHasImage(context)) {
+        const images = live !== undefined && vision(live);
+        if (!images && newestInputHasImage(context)) {
           return Promise.reject(
             new AhpError(
               'invalidParams',
@@ -149,7 +161,10 @@ export function installProviderPolicy(
             ),
           );
         }
-        const source = requestSecrets.run(secrets, () => stream(model, context, options));
+        // pi-ai replaces images with a note for a model whose catalog entry takes none; the
+        // user's per-model image setting decides instead (ADR-0147), both ways.
+        const target = withImageInput(model, images);
+        const source = requestSecrets.run(secrets, () => stream(target, context, options));
         return Promise.resolve(redactErrors(source, secrets));
       },
       undefined,

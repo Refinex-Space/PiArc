@@ -19,6 +19,7 @@ import {
   retryAssistantCall,
   type Api,
   type CacheRetention,
+  type ImageContent,
   type Model,
   type Tool,
   type ToolCall,
@@ -50,6 +51,8 @@ export interface AuxiliaryRequest {
   readonly cacheRetention?: CacheRetention;
   /** The longest answer, in tokens; the model's own limit when absent. */
   readonly maxTokens?: number;
+  /** Images after the prompt (ADR-0147: the vision model's request). */
+  readonly images?: readonly ImageContent[];
 }
 
 export interface AuxiliaryResult {
@@ -99,7 +102,11 @@ export class AuxiliaryModel {
     const context = normalizeContext({
       systemPrompt: request.system,
       messages: [
-        { role: 'user', content: [{ type: 'text', text: request.prompt }], timestamp: Date.now() },
+        {
+          role: 'user',
+          content: [{ type: 'text', text: request.prompt }, ...(request.images ?? [])],
+          timestamp: Date.now(),
+        },
       ],
       ...(request.tools === undefined ? {} : { tools: [...request.tools] }),
     });

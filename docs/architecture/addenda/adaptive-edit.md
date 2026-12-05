@@ -66,7 +66,7 @@ Read 在行锚点格式下把每行显示为 `12:kq<TAB>文本`。标签是行�
 
 ## 5. 格式的选择与切换
 
-`ModelPreferencesStore.editFormat(model, conservative)`：Core 没有 `editEngine` 能力时为 `replace`；否则用户的 `ModelOverride.editFormat`；再否则保守 Tool Profile 的模型为 `replace`；再否则 `EDIT_FORMAT_DEFAULTS` 中第一个匹配 `provider/id` 的条目；最后 `replace`。默认表内化 oh-my-pi 的路由（调研第 6.1 节）：它退回替换格式的模型族（Codex Spark、Kimi、MiMo、MiniMax、DeepSeek、StepFun、GLM-5.3-Flash、Qwen 3.8）在前，用 `replace`；它默认用锚点格式的 Claude、GPT-5 与 Codex、Gemini、Grok、GLM-4/5、Qwen 3.6/3.7 用 `anchored`；表外的模型用 `replace`。`models/list` 的 `CatalogModel.editFormat` 给出生效值，设置页的"自动"选项显示它。
+`ModelPreferencesStore.editFormat(model, reliability)`：Core 没有 `editEngine` 能力时为 `replace`；否则用户的 `ModelOverride.editFormat`；再否则保守 Tool Profile 的模型为 `replace`；再否则 `providers/harness-policy.ts` 中第一条按模型身份命中的 `editFormat` 规则（ADR-0147 起取代按 `provider/id` 正则的 `EDIT_FORMAT_DEFAULTS`，见[模型 Harness](model-harness.md)第 3 节）；最后 `replace`。默认表内化 oh-my-pi 的路由（调研第 6.1 节）：它退回替换格式的模型族（Codex Spark、Kimi、MiMo、MiniMax、DeepSeek、StepFun、GLM-5.3-Flash、Qwen 3.8）在前，用 `replace`；它默认用锚点格式的 Claude、GPT-5 与 Codex、Gemini、Grok、GLM-4/5、Qwen 3.6/3.7 用 `anchored`；表外的模型用 `replace`。`models/list` 的 `CatalogModel.editFormat` 给出生效值，设置页的"自动"选项显示它。
 
 会话打开时按模型确定 Tool Profile 与格式（`ToolChoice`），两者任一变化都重开会话（与 T29 的 Profile 相同：空闲立即，运行中标 `profileStale`）。每次运行开始前 `noteEditFormat` 比较分支条目 `piarc.editFormat` 与当前格式：没有记录且分支里没有 Edit 调用时只记录；不同则记录并排一条 `editFormat` 提醒，说明现在的参数形状、旧调用用的形状已不可用、需要新前缀时重新 Read。没有记录但分支里有 Edit 调用的旧会话视为 `replace`。
 

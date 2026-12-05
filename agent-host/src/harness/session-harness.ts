@@ -6,6 +6,8 @@
 //   hooks, files changed outside the session and background tasks all go through.
 // - Context engineering (T27, capability `context`): compaction (settings, summary, restore,
 //   circuit breaker; compaction.ts) and context usage (context-usage.ts).
+import type { VisionFallback } from './vision-fallback.js';
+import type { TokenCalibration } from './token-calibration.js';
 import type { Api, Model } from '@earendil-works/pi-ai';
 import type {
   AgentSession,
@@ -120,6 +122,8 @@ export interface SessionHarnessOptions {
   /** The context window of a model per the user's setting (T29). */
   readonly serverContextEdit?: (model: Model<Api>) => ServerContextEdit | null | undefined;
   readonly contextWindow?: (model: Model<Api>) => number;
+  /** The workspace's measured token ratios (ADR-0147). */
+  readonly tokens?: TokenCalibration;
   /** The auxiliary model channel (T29): WebFetch's extraction. */
   readonly auxiliary?: AuxiliaryModel;
   /** The session opened with the conservative Tool Profile (T29). */
@@ -128,6 +132,8 @@ export interface SessionHarnessOptions {
   readonly agents?: AgentToolHost;
   /** Whether a model searches natively (T38, the catalog and the user's setting). */
   readonly nativeWebSearch?: (model: Model<Api>) => boolean;
+  /** Images described for a model that takes none (ADR-0147). */
+  readonly vision?: VisionFallback;
 }
 
 /** The effort levels Claude Code's hooks name. */
@@ -196,6 +202,15 @@ export class SessionHarness {
       system: () => this.#memory?.systemText,
       tools: () => options.session()?.agent.state.tools ?? [],
       serverBlockChars: (message) => this.compaction.serverBlockChars(message),
+      ratio: () => {
+        const model = options.session()?.model;
+        return model === undefined || options.tokens === undefined
+          ? 1
+          : options.tokens.ratio(`${model.provider}/${model.id}`);
+      },
+      observe: (model, estimated, reported) => {
+        options.tokens?.observe(model, estimated, reported);
+      },
     });
   }
 
@@ -219,6 +234,12 @@ export class SessionHarness {
       log: o.log,
       ...(o.serverContextEdit === undefined ? {} : { serverContextEdit: o.serverContextEdit }),
       ...(o.contextWindow === undefined ? {} : { contextWindow: o.contextWindow }),
+      ...(o.tokens === undefined
+        ? {}
+        : {
+            tokenRatio: (model: Model<Api>) =>
+              o.tokens?.ratio(`${model.provider}/${model.id}`) ?? 1,
+          }),
     });
   }
 
@@ -353,6 +374,8 @@ export class SessionHarness {
    * observe, then the reminders deliver. */
   extensions(childTools?: ReadonlySet<string>): ExtensionFactory[] {
     return [
+      // Images become descriptions before anything else reads the request (ADR-0147).
+      ...(this.#o.vision === undefined ? [] : [this.#o.vision.extension]),
       // Index and style changes are queued before the reminders deliver (T37).
       ...(this.skills === undefined ? [] : [this.skills.extension]),
       ...(childTools === undefined || childTools.has('TodoWrite')

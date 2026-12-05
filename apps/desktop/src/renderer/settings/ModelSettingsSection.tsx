@@ -6,9 +6,13 @@ import { useId, useState, type ReactNode } from 'react';
 import { useApp, useT } from '../app/app-context.js';
 import type { MessageId } from '../../shared/i18n/index.js';
 import {
+  harnessDecision,
+  hasEndpoint,
   MODEL_ALIASES,
+  preferencesJson,
   type CatalogEntry,
   type EditFormatChoice,
+  type HarnessDecision,
   type ModelOverride,
   type ProviderSettings,
 } from './provider-form.js';
@@ -32,6 +36,13 @@ const EDIT_FORMAT_LABELS: Record<EditFormatChoice, MessageId> = {
   patch: 'models.settings.editFormatPatch',
 };
 
+const VALIDATION_LABELS: Record<string, MessageId> = {
+  measured: 'models.settings.validationMeasured',
+  documented: 'models.settings.validationDocumented',
+  reference: 'models.settings.validationReference',
+  inferred: 'models.settings.validationInferred',
+};
+
 const RELIABILITY_LABELS: Record<string, MessageId> = {
   verified: 'models.settings.reliabilityVerified',
   unknown: 'models.settings.reliabilityUnknown',
@@ -47,6 +58,8 @@ interface Draft {
   defaultEffort: string;
   toolProfile: '' | 'default' | 'conservative';
   editFormat: '' | EditFormatChoice;
+  reasoning: '' | 'on' | 'off';
+  maxOutput: string;
 }
 
 function draftOf(o: ModelOverride | undefined): Draft {
@@ -59,6 +72,8 @@ function draftOf(o: ModelOverride | undefined): Draft {
     defaultEffort: o?.defaultEffort ?? '',
     toolProfile: o?.toolProfile ?? '',
     editFormat: o?.editFormat ?? '',
+    reasoning: o?.reasoning === undefined ? '' : o.reasoning ? 'on' : 'off',
+    maxOutput: o?.maxOutput === undefined ? '' : String(o.maxOutput),
   };
 }
 
@@ -80,18 +95,43 @@ export function overrideOf(draft: Draft): ModelOverride | MessageId {
   if (draft.defaultEffort !== '') out.defaultEffort = draft.defaultEffort;
   if (draft.toolProfile !== '') out.toolProfile = draft.toolProfile;
   if (draft.editFormat !== '') out.editFormat = draft.editFormat;
+  if (draft.reasoning !== '') out.reasoning = draft.reasoning === 'on';
+  if (draft.maxOutput.trim() !== '') {
+    const tokens = Number(draft.maxOutput.replaceAll(',', '').trim());
+    if (!Number.isSafeInteger(tokens) || tokens < 1 || tokens > 10_000_000) {
+      return 'models.settings.invalidMaxOutput';
+    }
+    out.maxOutput = tokens;
+  }
   return out;
+}
+
+/** The info text of an automatic choice a harness rule made (ADR-0147), if one did. */
+function ruleNote(
+  t: ReturnType<typeof useT>,
+  decision: HarnessDecision | undefined,
+): string | undefined {
+  if (decision?.source !== 'rule' || decision.rule === undefined) return undefined;
+  const label =
+    decision.validation === undefined ? undefined : VALIDATION_LABELS[decision.validation];
+  return t('models.settings.ruleNote', {
+    rule: decision.rule,
+    validation: label === undefined ? '' : t(label),
+  });
 }
 
 function ModelForm({
   model,
   current,
+  endpoint,
   busy,
   onSave,
   onCancel,
 }: {
   readonly model: CatalogEntry;
   readonly current: ModelOverride | undefined;
+  /** The model is served by a custom or local endpoint: its capabilities can be declared. */
+  readonly endpoint: boolean;
   readonly busy: boolean;
   readonly onSave: (override: ModelOverride) => void;
   readonly onCancel: () => void;
@@ -112,6 +152,12 @@ function ModelForm({
   const id = (name: string) => `${base}-${name}`;
   const label = RELIABILITY_LABELS[model.toolReliability];
   const reliabilityText = label === undefined ? model.toolReliability : t(label);
+  const editNote = ruleNote(t, harnessDecision(model, 'editFormat'));
+  const identity = model.harness?.identity;
+  const recognized =
+    identity?.family === undefined
+      ? undefined
+      : [identity.family, identity.version].filter((part) => part !== undefined).join(' ');
   return (
     <form
       className="settings-section model-form"
@@ -127,6 +173,11 @@ function ModelForm({
       }}
     >
       <fieldset className="settings-section provider-form" disabled={busy}>
+        {recognized === undefined ? null : (
+          <p className="muted small" data-testid="model-identity">
+            {t('models.settings.recognized', { model: recognized })}
+          </p>
+        )}
         <div className="setting">
           <label className="setting-label" htmlFor={id('name')}>
             {t('models.settings.displayName')}
@@ -152,18 +203,70 @@ function ModelForm({
             inputMode="numeric"
             data-testid="model-context-window"
             placeholder={String(model.contextWindow)}
-            aria-invalid={invalid !== undefined}
+            aria-invalid={invalid === 'models.settings.invalidWindow'}
             value={draft.contextWindow}
             onChange={(e) => {
               set('contextWindow', e.currentTarget.value);
             }}
           />
-          {invalid === undefined ? null : (
+          {invalid !== 'models.settings.invalidWindow' ? null : (
             <span className="error-text small" role="alert">
               {t(invalid)}
             </span>
           )}
         </div>
+        {endpoint && (
+          <div className="setting">
+            <label className="setting-label" htmlFor={id('reasoning')}>
+              {t('models.settings.reasoning')}
+            </label>
+            <select
+              id={id('reasoning')}
+              className="input"
+              data-testid="model-reasoning"
+              value={draft.reasoning}
+              onChange={(e) => {
+                set('reasoning', e.currentTarget.value as Draft['reasoning']);
+              }}
+            >
+              <option value="">
+                {t('models.settings.catalog', {
+                  value: t(
+                    model.efforts.some((effort) => effort !== 'off')
+                      ? 'models.settings.on'
+                      : 'models.settings.off',
+                  ),
+                })}
+              </option>
+              <option value="on">{t('models.settings.on')}</option>
+              <option value="off">{t('models.settings.off')}</option>
+            </select>
+          </div>
+        )}
+        {endpoint && (
+          <div className="setting">
+            <label className="setting-label" htmlFor={id('max-output')}>
+              {t('models.settings.maxOutput')}
+            </label>
+            <input
+              id={id('max-output')}
+              className="input"
+              inputMode="numeric"
+              data-testid="model-max-output"
+              placeholder={model.maxOutput === undefined ? '' : String(model.maxOutput)}
+              aria-invalid={invalid === 'models.settings.invalidMaxOutput'}
+              value={draft.maxOutput}
+              onChange={(e) => {
+                set('maxOutput', e.currentTarget.value);
+              }}
+            />
+            {invalid !== 'models.settings.invalidMaxOutput' ? null : (
+              <span className="error-text small" role="alert">
+                {t(invalid)}
+              </span>
+            )}
+          </div>
+        )}
         <div className="setting">
           <label className="setting-label" htmlFor={id('vision')}>
             {t('models.settings.vision')}
@@ -286,6 +389,9 @@ function ModelForm({
         <div className="setting">
           <label className="setting-label" htmlFor={id('edit-format')}>
             {t('models.settings.editFormat')}
+            {editNote === undefined ? null : (
+              <SettingsInfo text={editNote} testId="model-edit-format-rule" />
+            )}
           </label>
           <select
             id={id('edit-format')}
@@ -337,18 +443,14 @@ export function ModelSettingsSection({
 }) {
   const { t, format } = useApp();
   const auxId = useId();
+  const visionId = useId();
   const [editing, setEditing] = useState<string>();
-  // Every save sends the whole preferences, the alias table included (T31).
+  // Every save sends the whole preferences, the alias table and vision model included.
   const preferences = (
     models: Record<string, ModelOverride>,
     auxiliary: ProviderSettings['auxiliary'],
     auxiliaryAlias: string | null = settings.auxiliaryAlias,
-  ) =>
-    JSON.stringify({
-      models,
-      ...(auxiliaryAlias === null ? (auxiliary === null ? {} : { auxiliary }) : { auxiliaryAlias }),
-      aliases: settings.aliases,
-    });
+  ) => preferencesJson(settings, { models, auxiliary, auxiliaryAlias });
   const models = settings.catalogModels;
   const chosen = models.find((m) => editing === keyOf(m));
   return (
@@ -404,6 +506,40 @@ export function ModelSettingsSection({
           ))}
         </select>
       </SettingsRow>
+      <SettingsRow
+        label={t('models.vision')}
+        htmlFor={visionId}
+        description={t('models.vision.hint')}
+      >
+        <select
+          id={visionId}
+          className="input"
+          data-testid="vision-model"
+          disabled={busy}
+          value={settings.vision === null ? '' : keyOf(settings.vision)}
+          onChange={(e) => {
+            const model = models.find((m) => keyOf(m) === e.currentTarget.value);
+            save(
+              preferencesJson(settings, {
+                vision: model === undefined ? null : { provider: model.provider, id: model.id },
+              }),
+            );
+          }}
+        >
+          <option value="">{t('models.vision.none')}</option>
+          {models
+            .filter(
+              (m) =>
+                (settings.models[keyOf(m)]?.vision ?? m.vision) ||
+                keyOf(m) === (settings.vision === null ? '' : keyOf(settings.vision)),
+            )
+            .map((m) => (
+              <option key={keyOf(m)} value={keyOf(m)}>
+                {settings.models[keyOf(m)]?.displayName ?? m.name} ({m.provider})
+              </option>
+            ))}
+        </select>
+      </SettingsRow>
       {models.length === 0 ? (
         <p className="settings-row-note">{t('models.settings.none')}</p>
       ) : chosen === undefined ? (
@@ -436,6 +572,7 @@ export function ModelSettingsSection({
         <ModelForm
           model={chosen}
           current={settings.models[keyOf(chosen)]}
+          endpoint={settings.providers.some((p) => p.id === chosen.provider && hasEndpoint(p.kind))}
           busy={busy}
           onCancel={() => {
             setEditing(undefined);

@@ -1,3 +1,4 @@
+import type { ModelHarness } from '../providers/harness-policy.js';
 import type { GoalRunParams } from '@piarc/protocol';
 import type { McpSession } from '../mcp/session.js';
 // Types of the session registry (session-registry.ts): its options, the tool backends and what
@@ -128,6 +129,8 @@ export interface HostedSession {
   readonly profileKind: ToolProfileKind;
   /** The Edit format the session's tools were made with (ADR-0146). */
   readonly editFormat: EditFormat;
+  /** The model harness these were decided with (ADR-0147); undefined without a model. */
+  readonly modelHarness?: ModelHarness;
   /** The model's profile changed while a turn ran: reopen once the session is idle. */
   profileStale?: boolean;
   /** The package Pi extensions the runtime loaded (T40); undefined without `plugins`. */
@@ -139,6 +142,8 @@ export interface HostedSession {
 export interface ToolChoice {
   readonly kind: ToolProfileKind;
   readonly edit: EditFormat;
+  /** The model harness both come from (ADR-0147); undefined without a model. */
+  readonly harness?: ModelHarness;
 }
 
 /** Whether a session made with `made` has the tools of `choice`. */

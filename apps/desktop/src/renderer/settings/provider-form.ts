@@ -68,6 +68,33 @@ export interface CatalogEntry {
   reviewer?: boolean;
   /** The Edit tool's input format in effect (ADR-0146); absent: exact replacement. */
   editFormat?: EditFormatChoice;
+  /** Largest response in tokens. */
+  maxOutput?: number;
+  /** How the harness adapts to the model (ADR-0147). */
+  harness?: ModelHarness;
+}
+
+/** One harness decision (ADR-0147): the value and where it came from. */
+export interface HarnessDecision {
+  dimension: string;
+  value: string;
+  source: string;
+  rule?: string;
+  validation?: 'measured' | 'documented' | 'reference' | 'inferred';
+}
+
+/** The model harness of a catalog entry (ADR-0147). */
+export interface ModelHarness {
+  identity: { vendor?: string; family?: string; version?: string; name: string; host: string };
+  decisions: HarnessDecision[];
+}
+
+/** The decision of `dimension` in `entry`'s harness, if reported. */
+export function harnessDecision(
+  entry: CatalogEntry,
+  dimension: string,
+): HarnessDecision | undefined {
+  return entry.harness?.decisions.find((d) => d.dimension === dimension);
 }
 
 /** The Edit tool's input formats (ADR-0146). */
@@ -85,6 +112,10 @@ export interface ModelOverride {
   nativeWebSearch?: boolean;
   /** The Edit tool's input format (ADR-0146); absent: the model's default. */
   editFormat?: EditFormatChoice;
+  /** A custom endpoint's model reasons (ADR-0147); absent: Pi's catalog value. */
+  reasoning?: boolean;
+  /** A custom endpoint's largest response in tokens (ADR-0147). */
+  maxOutput?: number;
 }
 
 export interface ProviderSettings {
@@ -97,12 +128,39 @@ export interface ProviderSettings {
   auxiliary: { provider: string; id: string } | null;
   /** The auxiliary model as an alias (T31). */
   auxiliaryAlias: string | null;
+  /** The vision model (ADR-0147): describes images for models that take none. */
+  vision: { provider: string; id: string } | null;
   /** The user's model alias table: alias → `<provider>/<model id>` (T31). */
   aliases: Record<string, string>;
   /** Providers turned off (ADR-0083). */
   disabled: string[];
   /** Signed-in accounts (ADR-0083). */
   accounts: Account[];
+}
+
+/** What the settings send to `setModelPreferences`: the whole preferences with `change` applied
+ * (Core replaces them all, so every save carries the auxiliary model, the alias table and the
+ * vision model). */
+export function preferencesJson(
+  settings: Pick<
+    ProviderSettings,
+    'models' | 'auxiliary' | 'auxiliaryAlias' | 'aliases' | 'vision'
+  >,
+  change: Partial<
+    Pick<ProviderSettings, 'models' | 'auxiliary' | 'auxiliaryAlias' | 'aliases' | 'vision'>
+  > = {},
+): string {
+  const next = { ...settings, ...change };
+  return JSON.stringify({
+    models: next.models,
+    ...(next.auxiliaryAlias === null
+      ? next.auxiliary === null
+        ? {}
+        : { auxiliary: next.auxiliary }
+      : { auxiliaryAlias: next.auxiliaryAlias }),
+    aliases: next.aliases,
+    ...(next.vision === null ? {} : { vision: next.vision }),
+  });
 }
 
 /** The aliases in the order the settings page lists them (T31). */
@@ -194,6 +252,12 @@ export function parseSettings(text: string): ProviderSettings {
       typeof auxiliary.provider === 'string' &&
       typeof auxiliary.id === 'string'
         ? { provider: auxiliary.provider, id: auxiliary.id }
+        : null,
+    vision:
+      record(extra.vision) &&
+      typeof extra.vision.provider === 'string' &&
+      typeof extra.vision.id === 'string'
+        ? { provider: extra.vision.provider, id: extra.vision.id }
         : null,
     auxiliaryAlias:
       typeof extra.auxiliaryAlias === 'string' &&

@@ -37,6 +37,7 @@ function render() {
         import * as browserNotices from './agent-host/src/harness/prompts/browser-notices.ts';
         import { PREDICTION_SYSTEM, PREDICTION_EXAMPLES } from './agent-host/src/harness/prompts/prompt-prediction.ts';
         import { SESSION_TITLE_SYSTEM } from './agent-host/src/harness/prompts/session-title.ts';
+        import * as vision from './agent-host/src/harness/prompts/vision.ts';
         import { withEditFormat } from './agent-host/src/tools/edit-presentations.ts';
         import { editFormatChanged } from './agent-host/src/harness/prompts/edit-format.ts';
         const system = assembleSystem(CANONICAL_TOOLS, DEFAULT_PROFILE, [],
@@ -71,6 +72,10 @@ function render() {
           // T29: the task list nudge of the conservative profile and WebFetch's extraction.
           notice.startListNotice(0), web.EXTRACT_SYSTEM, web.extractionPrompt('', '', '', true),
           web.crossHostRedirect('', '', 301),
+          // ADR-0147: the vision model's request and what replaces an image for the session's model.
+          vision.VISION_SYSTEM, vision.visionPrompt(vision.IMAGE_SOURCE.user),
+          vision.visionPrompt(vision.IMAGE_SOURCE.tool('')), vision.describedImage('', ''),
+          vision.undescribedImage(vision.UNDESCRIBED.failed('')), vision.undescribedImage(vision.UNDESCRIBED.limit),
           // T31: the built-in subagent types, the Agent tool's type list and the run notices.
           ...[sub.GENERAL_PURPOSE, sub.EXPLORE, sub.PLAN].flatMap((t) => [t.description, t.identity]),
           sub.withTypes('', [{ name: '', description: '' }]),

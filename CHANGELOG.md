@@ -8,10 +8,17 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Added
 
+- Model settings explain what PiArc chose for a model: the model it recognized (also under a gateway's or cloud platform's spelling) and the rule behind the automatic Edit format, marked as measured, documented or borrowed from another agent. For models of a custom or local endpoint you can now declare reasoning and the largest response, so efforts become selectable and long answers are not cut at 16,384 tokens.
+- Choose a vision model in Settings › Models to let models that cannot see images work with screenshots and image attachments: before each request, the vision model describes the images and the session's model reads the descriptions. Images go to that model only when you choose one; the conversation keeps the original images for models that can see them.
+- Before switching models, the preview tells when the Edit format or tool profile will change, when earlier images will reach the new model as a note, and when the conversation will be compacted before the next request.
+
 - The Edit tool adapts to the model. Claude, GPT-5, Gemini, Grok, GLM and Qwen 3.6/3.7 models now name lines by the anchors Read shows next to each line number (`12:kq`) instead of retyping the old text; Kimi, DeepSeek, MiniMax, Qwen 3.8 and unknown or local models keep exact replacement. An anchor that no longer matches its line, or a file changed by another program, leaves the file untouched and shows the current lines. Choose a model's format, including an experimental patch format, in Settings › Models › the model's settings › Edit format.
 - Create and install Agent Skills from the composer with `/skill-creator` and `/skill-installer`. GitHub searches and downloads follow your proxy settings. Downloading skill files preserves your GitHub API quota. You can choose a destination for another agent.
 
 ### Changed
+
+- Context usage and automatic compaction follow each model's own token counts as reported by the provider, so conversations in Chinese or with dense code compact before the next request instead of overflowing the window.
+- GLM-5.3 Flash served by Mistral and Qwen 3.7/3.8 served by Fireworks now get the same Edit format as from their own vendors.
 
 - Settings › Instructions now edits PiArc’s own global instructions, `AGENTS.md` in the PiArc data folder. PiArc no longer reads `~/.pi/agent/AGENTS.md` from a separate Pi install; copy anything you still need into the Instructions page. An existing `MEMORY.md` in the data folder is renamed to `AGENTS.md`.
 - A running subagent's card now has a stop icon next to its status, and "Show its transcript" is a small link instead of a large one beside a button.
@@ -20,6 +27,8 @@ Each version's entries are also the release notes shown in the app. How to write
 
 ### Fixed
 
+- Turning on image input for a model whose catalog entry lists none now sends the images instead of a placeholder.
+- A response with a malformed tool call (an empty name, a command line as the name, or no call ID) no longer makes every later request fail.
 - A browser call that reuses a task space which no longer exists, for example one opened by a subagent that has finished, now tells the agent why it is gone and how to start a new one, instead of failing with "task space not found".
 
 ## [1.3.0] - 2026-12-04

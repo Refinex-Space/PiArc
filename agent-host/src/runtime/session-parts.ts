@@ -5,6 +5,8 @@
 import type { AgentSession, SessionManager } from '@earendil-works/pi-coding-agent';
 import type { McpServerDefinition } from '@piarc/protocol';
 
+import { VisionFallback } from '../harness/vision-fallback.js';
+import { visionModel } from '../providers/vision.js';
 import { AUXILIARY_USAGE_ENTRY, AuxiliaryModel } from '../harness/auxiliary.js';
 import { SessionHooks } from '../harness/hooks.js';
 import { memoryReader } from '../harness/memory-io.js';
@@ -68,6 +70,27 @@ export function sessionParts(input: SessionPartsInput): SessionParts {
     },
     log: sessionLog,
   });
+  // Images for a model that takes none, described by the user's vision model (ADR-0147).
+  const vision = new VisionFallback({
+    manager,
+    sessionModel: () => opened.session?.model,
+    takesImages: (model) => workspace.preferences.vision(model),
+    visionModel: () => visionModel(workspace.modelRuntime, workspace.preferences),
+    describe: async (request) =>
+      (
+        await auxiliary.complete({
+          purpose: 'vision',
+          system: request.system,
+          prompt: request.prompt,
+          images: [request.image],
+          model: request.model,
+          maxTokens: request.maxTokens,
+          signal: request.signal,
+        })
+      ).text,
+    canonical: toCanonical,
+    log: sessionLog,
+  });
   const harness = new SessionHarness({
     sessionId: manager.getSessionId(),
     manager,
@@ -85,7 +108,9 @@ export function sessionParts(input: SessionPartsInput): SessionParts {
     log: sessionLog,
     serverContextEdit: (model) => workspace.preferences.override(model)?.serverContextEdit,
     contextWindow: (model) => workspace.preferences.contextWindow(model),
+    tokens: workspace.tokens,
     nativeWebSearch: (model) => workspace.preferences.nativeWebSearch(model),
+    vision,
     ...(input.agents === undefined ? {} : { agents: input.agents }),
   });
   const memory = new SessionMemory(

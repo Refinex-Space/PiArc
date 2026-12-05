@@ -14,6 +14,7 @@ const PURPOSES: Readonly<Record<string, MessageId>> = {
   webSearch: 'usage.purpose.webSearch',
   hookPrompt: 'usage.purpose.hookPrompt',
   autoReview: 'usage.purpose.autoReview',
+  vision: 'usage.purpose.vision',
   commitMessage: 'usage.purpose.commitMessage',
   promptPrediction: 'usage.purpose.promptPrediction',
   sessionTitle: 'usage.purpose.sessionTitle',

@@ -1,4 +1,5 @@
 // Small helpers of the session registry (session-registry.ts).
+import { describesImages } from '../providers/vision.js';
 import type { ToolDefinition } from '@earendil-works/pi-coding-agent';
 import type { QueueItem, SessionStopped } from '@piarc/protocol';
 
@@ -95,7 +96,12 @@ export function checkImageInput(
 ): void {
   if (!input.attachments.some((attachment) => attachment.kind === 'image')) return;
   const live = model && workspace.modelRuntime.getModel(model.provider, model.id);
-  if (live === undefined || !workspace.preferences.vision(live)) {
+  // A model that takes no images gets them described by the user's vision model (ADR-0147).
+  if (
+    live === undefined ||
+    (!workspace.preferences.vision(live) &&
+      !describesImages(workspace.modelRuntime, workspace.preferences, live))
+  ) {
     throw new AhpError(
       'invalidParams',
       'Image attachments are not supported by the selected model',

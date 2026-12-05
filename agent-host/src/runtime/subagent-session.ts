@@ -214,13 +214,13 @@ export class ChildSession {
       ...(spec.background ? { background: true } : {}),
     });
     if (spec.inherited) seedFork(manager, spec.inherited);
-    const kind = workspace.preferences.profile(
+    // The child's own model decides its Tool Profile and Edit format (ADR-0146, ADR-0147).
+    const modelHarness = workspace.preferences.harness(
       spec.model,
       capabilities(spec.model).toolReliability,
     );
-    const conservative = kind === 'conservative';
-    // The Edit format follows the child's own model too (ADR-0146).
-    const editFormat = workspace.preferences.editFormat(spec.model, conservative);
+    const conservative = modelHarness.toolProfile.value === 'conservative';
+    const editFormat = modelHarness.editFormat.value;
     const profile = withEditFormat(
       conservative ? conservativeProfile(tools.profile) : tools.profile,
       editFormat,

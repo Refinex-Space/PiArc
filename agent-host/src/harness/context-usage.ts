@@ -231,6 +231,11 @@ export interface ContextUsageOptions {
   /** The session's active tools, for a transcript that declares none yet. */
   readonly tools: () => readonly unknown[];
   readonly serverBlockChars?: (message: unknown) => number;
+  /** Reported tokens per estimated token measured for the session's model (ADR-0147). */
+  readonly ratio?: () => number;
+  /** A response of `model` reported `reported` input tokens for a request estimated at
+   * `estimated`. */
+  readonly observe?: (model: string, estimated: number, reported: number) => void;
 }
 
 /** What a model response reported as its request's input, 0 for none (failed, interrupted, or
@@ -245,11 +250,22 @@ function reportedInput(message: unknown): number {
   );
 }
 
+/** `categories` in a model's measured tokens: each scaled by `ratio`, rounded. */
+export function scaleCategories(categories: ContextCategories, ratio: number): ContextCategories {
+  if (ratio === 1) return categories;
+  const scaled = { ...categories };
+  for (const category of CATEGORIES) scaled[category] = Math.round(categories[category] * ratio);
+  return scaled;
+}
+
 /** One session's context usage. */
 export class ContextUsageTracker {
   readonly #o: ContextUsageOptions;
   /** The estimate of the latest request's context. */
   #request: ContextCategories | undefined;
+  /** The previous reported request: model, its estimate and its report (ADR-0147). */
+  #previous:
+    { readonly model: string; readonly estimated: number; readonly reported: number } | undefined;
   #last: ContextUsage | undefined;
 
   constructor(options: ContextUsageOptions) {
@@ -277,12 +293,15 @@ export class ContextUsageTracker {
     this.#o.sink.event('session/usage', { usage });
   }
 
-  /** The estimate of the context as it is now. */
+  /** The estimate of the context as it is now, in the model's measured tokens (ADR-0147). */
   estimate(pending?: ReminderMessage): ContextUsage {
     const messages = this.#o.messages();
     return this.#usage(
-      this.#estimate(
-        pending === undefined ? messages : [...messages, { role: 'custom', ...pending }],
+      scaleCategories(
+        this.#estimate(
+          pending === undefined ? messages : [...messages, { role: 'custom', ...pending }],
+        ),
+        this.#o.ratio?.() ?? 1,
       ),
       'estimate',
     );
@@ -331,6 +350,16 @@ export class ContextUsageTracker {
       (sum, value) => sum + (typeof value === 'number' && value > 0 ? value : 0),
       0,
     );
+    // A calibration sample: how much this request grew over the previous one of the same model,
+    // estimated and reported (the shared prefix and the provider's fixed overhead cancel out).
+    if (reported > 0 && typeof message.provider === 'string' && typeof message.model === 'string') {
+      const model = `${message.provider}/${message.model}`;
+      const estimated = totalOf(categories);
+      const before = this.#previous;
+      if (before?.model === model && estimated > before.estimated && reported > before.reported)
+        this.#o.observe?.(model, estimated - before.estimated, reported - before.reported);
+      this.#previous = { model, estimated, reported };
+    }
     this.#publish(
       reported > 0
         ? this.#usage(withReportedTotal(categories, reported), 'provider')
@@ -340,6 +369,8 @@ export class ContextUsageTracker {
 
   /** After a compaction: the estimate of the compacted context. */
   compacted(): ContextUsage {
+    // The next request no longer extends the previous one.
+    this.#previous = undefined;
     const usage = this.estimate();
     this.#publish(usage);
     return usage;

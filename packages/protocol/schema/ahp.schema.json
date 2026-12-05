@@ -2741,9 +2741,24 @@
           },
           "type": "array"
         },
+        "harness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelHarnessView"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How the harness adapts to the model (ADR-0147): the identity it recognized and each\ndecision with where it came from."
+        },
         "id": {
           "description": "Model id within its provider.",
           "type": "string"
+        },
+        "imageDescriptions": {
+          "description": "The model takes no images, and the user's vision model describes them for it\n(ADR-0147): image attachments are accepted and reach it as descriptions.",
+          "type": "boolean"
         },
         "maxOutput": {
           "description": "Maximum response tokens.",
@@ -4339,6 +4354,41 @@
           },
           "required": ["kind", "table", "matchColumn", "matchValue"],
           "type": "object"
+        }
+      ]
+    },
+    "DecisionSource": {
+      "description": "Where a decision came from, by precedence.",
+      "oneOf": [
+        {
+          "const": "user",
+          "description": "The user's per-model setting.",
+          "type": "string"
+        },
+        {
+          "const": "endpoint",
+          "description": "Core's knowledge of the endpoint (keyless local servers).",
+          "type": "string"
+        },
+        {
+          "const": "dependency",
+          "description": "Another decision or a missing capability forces the value.",
+          "type": "string"
+        },
+        {
+          "const": "rule",
+          "description": "A harness rule matched the model's identity.",
+          "type": "string"
+        },
+        {
+          "const": "catalog",
+          "description": "The model catalog declares it.",
+          "type": "string"
+        },
+        {
+          "const": "default",
+          "description": "Nothing applied: the value for an unknown model.",
+          "type": "string"
         }
       ]
     },
@@ -11851,6 +11901,89 @@
       "required": ["path", "lineNumber", "text", "isMatch"],
       "type": "object"
     },
+    "HarnessChange": {
+      "description": "One harness decision that changes with a model switch (ADR-0147).",
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/HarnessDimension",
+          "description": "What changes."
+        },
+        "from": {
+          "description": "The current model's value.",
+          "type": "string"
+        },
+        "to": {
+          "description": "The target model's value.",
+          "type": "string"
+        }
+      },
+      "required": ["dimension", "from", "to"],
+      "type": "object"
+    },
+    "HarnessDecision": {
+      "description": "One resolved decision.",
+      "properties": {
+        "dimension": {
+          "$ref": "#/$defs/HarnessDimension",
+          "description": "What was decided."
+        },
+        "rule": {
+          "description": "The rule id, when a rule decided.",
+          "type": ["string", "null"]
+        },
+        "source": {
+          "$ref": "#/$defs/DecisionSource",
+          "description": "Where it came from."
+        },
+        "validation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/RuleValidation"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The rule's validation, when a rule decided."
+        },
+        "value": {
+          "description": "The value, as the dimension spells it (`anchored`, `conservative`, `200000`, `true`).",
+          "type": "string"
+        }
+      },
+      "required": ["dimension", "value", "source"],
+      "type": "object"
+    },
+    "HarnessDimension": {
+      "description": "A strategy dimension the harness decides per model.",
+      "oneOf": [
+        {
+          "const": "toolReliability",
+          "description": "How reliably the model calls tools.",
+          "type": "string"
+        },
+        {
+          "const": "toolProfile",
+          "description": "The Tool Profile.",
+          "type": "string"
+        },
+        {
+          "const": "editFormat",
+          "description": "The `Edit` tool's input format.",
+          "type": "string"
+        },
+        {
+          "const": "contextWindow",
+          "description": "The context window compaction and usage measure against.",
+          "type": "string"
+        },
+        {
+          "const": "imageInput",
+          "description": "Whether images reach the model.",
+          "type": "string"
+        }
+      ]
+    },
     "HarnessEntryNotification": {
       "description": "Notification `harness/entry`.",
       "properties": {
@@ -15714,6 +15847,25 @@
         }
       ]
     },
+    "MeasuredTokens": {
+      "description": "A measured token ratio (ADR-0147).",
+      "properties": {
+        "perThousand": {
+          "description": "Reported tokens per 1,000 estimated tokens.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "samples": {
+          "description": "Requests measured.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": ["perThousand", "samples"],
+      "type": "object"
+    },
     "MediaBilling": {
       "description": "The provider's final credits and estimates still held for attempts without a final bill.",
       "properties": {
@@ -16230,6 +16382,97 @@
         }
       ]
     },
+    "ModelHarnessView": {
+      "description": "The model harness of one catalog entry (ADR-0147).",
+      "properties": {
+        "decisions": {
+          "description": "Every decision, in dimension order.",
+          "items": {
+            "$ref": "#/$defs/HarnessDecision"
+          },
+          "type": "array"
+        },
+        "identity": {
+          "$ref": "#/$defs/ModelIdentityView",
+          "description": "The recognized identity."
+        },
+        "measuredTokens": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MeasuredTokens"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Tokens the provider reported per 1,000 tokens PiArc estimated for the same requests,\nmeasured in this Agent Host; absent before a measurable request."
+        }
+      },
+      "required": ["identity", "decisions"],
+      "type": "object"
+    },
+    "ModelHost": {
+      "description": "Where a model is served (ADR-0147).",
+      "oneOf": [
+        {
+          "const": "vendor",
+          "description": "The vendor's own API.",
+          "type": "string"
+        },
+        {
+          "const": "subscription",
+          "description": "A subscription or coding plan reselling models.",
+          "type": "string"
+        },
+        {
+          "const": "aggregator",
+          "description": "A router or inference host serving many vendors' models.",
+          "type": "string"
+        },
+        {
+          "const": "cloud",
+          "description": "A cloud platform (Bedrock, Vertex AI, Azure).",
+          "type": "string"
+        },
+        {
+          "const": "custom",
+          "description": "An endpoint the user configured.",
+          "type": "string"
+        },
+        {
+          "const": "local",
+          "description": "An endpoint on this machine.",
+          "type": "string"
+        }
+      ]
+    },
+    "ModelIdentityView": {
+      "description": "The model identity the harness recognized from the catalog's `provider/id`.",
+      "properties": {
+        "family": {
+          "description": "The model line (`claude`, `gpt`, `glm`, ...); absent when not recognized.",
+          "type": ["string", "null"]
+        },
+        "host": {
+          "$ref": "#/$defs/ModelHost",
+          "description": "Where the model is served."
+        },
+        "name": {
+          "description": "The normalized name rules matched against.",
+          "type": "string"
+        },
+        "vendor": {
+          "description": "Who trained the model; absent when not recognized.",
+          "type": ["string", "null"]
+        },
+        "version": {
+          "description": "The release, dotted (`4.8`).",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["name", "host"],
+      "type": "object"
+    },
     "ModelOverride": {
       "description": "The user's settings for one model (T29), each replacing the catalog value.",
       "properties": {
@@ -16265,8 +16508,18 @@
           ],
           "description": "The `Edit` tool's input format (ADR-0146); absent: the Agent Host's default for the\nmodel."
         },
+        "maxOutput": {
+          "description": "A custom endpoint's largest response in tokens (ADR-0147), declared in `models.json`.\nOnly for models of custom and local endpoints.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
         "nativeWebSearch": {
           "description": "Whether the provider's own web search serves `WebSearch` (T38); absent: the catalog's\nanswer (Anthropic's own models).",
+          "type": ["boolean", "null"]
+        },
+        "reasoning": {
+          "description": "A custom endpoint's model reasons (ADR-0147): Core declares it in Pi's `models.json`, so\nefforts become selectable and requests carry the reasoning parameters. Only for models\nof custom and local endpoints.",
           "type": ["boolean", "null"]
         },
         "serverContextEdit": {
@@ -16354,6 +16607,17 @@
           },
           "description": "Per-model settings keyed by `<provider>/<model id>`.",
           "type": "object"
+        },
+        "vision": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelRef"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The vision model (ADR-0147): it describes the images a session's model cannot take, so\nthey reach that model as text. Absent: no descriptions; images are sent to this model\nonly because the user chose it here."
         }
       },
       "type": "object"
@@ -16440,6 +16704,10 @@
           "format": "double",
           "type": ["number", "null"]
         },
+        "compactsFirst": {
+          "description": "The context is at or above the target's automatic compaction threshold: the next\nrequest compacts first.",
+          "type": "boolean"
+        },
         "contextTokens": {
           "description": "Estimated context tokens, null when unknown.",
           "format": "uint64",
@@ -16460,6 +16728,23 @@
             }
           ],
           "description": "The model being left, if the session already has a model."
+        },
+        "harnessChanges": {
+          "description": "Harness decisions that differ on the target model (ADR-0147), such as the `Edit`\nformat or the Tool Profile; the session reopens with the target's tools.",
+          "items": {
+            "$ref": "#/$defs/HarnessChange"
+          },
+          "type": "array"
+        },
+        "imagesDescribed": {
+          "description": "The conversation has this many distinct images and the target takes none: the user's\nvision model describes them for it (ADR-0147).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "imagesOmitted": {
+          "description": "The conversation has images and the target takes none: they reach it as a note.",
+          "type": "boolean"
         },
         "promptCacheWarm": {
           "description": "The current model has a recent cached response. Absent means cold.",
@@ -20311,6 +20596,31 @@
         }
       },
       "type": "object"
+    },
+    "RuleValidation": {
+      "description": "How far a rule's evidence was validated (ADR-0147).",
+      "oneOf": [
+        {
+          "const": "measured",
+          "description": "Measured with PiArc's own benchmark.",
+          "type": "string"
+        },
+        {
+          "const": "documented",
+          "description": "Stated in the vendor's documentation.",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "Taken from another harness's routing, not measured with PiArc.",
+          "type": "string"
+        },
+        {
+          "const": "inferred",
+          "description": "Reasoned from other facts.",
+          "type": "string"
+        }
+      ]
     },
     "SandboxDenial": {
       "description": "One thing the sandbox refused.",

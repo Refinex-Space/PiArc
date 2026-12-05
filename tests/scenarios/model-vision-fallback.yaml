@@ -1,0 +1,47 @@
+id: model-vision-fallback
+description: The session's model takes no images and the user chose a vision model; an image attachment is accepted, the vision model gets the image, and the session's model gets the vision model's description in its place. The next turn reuses the description without asking the vision model again (ADR-0147).
+capabilities: [CAP-MODEL-VISION-001]
+workspace:
+  run_files:
+    data 数据/settings.json: '{"modelProviders":{"vision":{"provider":"mock-eyes","id":"eyes"}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - text: It is a single pixel.
+      - text: Still one pixel.
+  eyes:
+    wire: anthropic
+    model: eyes
+    vision: true
+    steps:
+      - text: A single red pixel on a white background.
+sessions:
+  main: { provider: main }
+actions:
+  - prompt:
+      text: What is in this picture?
+      attachments: [{ fixture: pixel.png, mime_type: image/png }]
+      turn: one
+  - wait: { method: turn/completed, turn: one }
+  - prompt: { text: And now?, turn: two }
+  - wait: { method: turn/completed, turn: two }
+expect:
+  events:
+    - { method: turn/completed, turn: one, params: { status: completed } }
+    - { method: turn/completed, turn: two, params: { status: completed } }
+  requests:
+    - provider: eyes
+      index: 0
+      contains: ['Describe this image. It was attached to a message by the user.', '"type":"image"']
+    - provider: main
+      index: 0
+      contains:
+        - 'described by the vision model mock-eyes/eyes'
+        - 'A single red pixel on a white background.'
+      not_contains: ['"type":"image"']
+    - provider: main
+      index: 1
+      contains: ['A single red pixel on a white background.']
+      not_contains: ['"type":"image"']
+  request_counts: { main: 2, eyes: 1 }

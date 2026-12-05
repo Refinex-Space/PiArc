@@ -258,6 +258,24 @@ capabilities:
     refs: [ARCH-6.13]
     task: T31
     status: active
+  - id: CAP-MODEL-HARNESS-001
+    title: '按模型身份与带验证状态的规则决定 Tool Profile 与 Edit 格式，模型目录与切换预览给出每个决定的来源与变化'
+    milestone: M5
+    refs: [FR-MD-04, ARCH-6.13]
+    task: ADR-0147
+    status: active
+  - id: CAP-MODEL-VISION-001
+    title: '会话模型不收图片时，用户选择的视觉模型把对话中的图片描述成文字交给会话模型；会话文件保留原图，描述按图片缓存'
+    milestone: M5
+    refs: [FR-MD-04, ARCH-6.13]
+    task: ADR-0147
+    status: active
+  - id: CAP-MODEL-HARNESS-ANOMALY-001
+    title: '模型返回服务商不接受的工具调用（空名、超长名、缺调用 id）时，后续请求以安全形式重放，会话不因此中断'
+    milestone: M5
+    refs: [ARCH-6.13, ARCH-6.15]
+    task: ADR-0147
+    status: active
   - id: CAP-USAGE-COST-001
     title: '按会话、按模型统计用量与成本'
     milestone: M4

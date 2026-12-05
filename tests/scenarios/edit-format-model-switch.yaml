@@ -1,6 +1,6 @@
 id: edit-format-model-switch
 description: Switching to a model with another Edit format reopens the session with that format's tools; the conversation keeps its earlier line-anchor calls, the next request tells the model the format changed, and the new model's replacement Edit applies (ADR-0146).
-capabilities: [CAP-TOOL-EDIT-FORMAT-001, CAP-TOOL-EDIT-ANCHORED-001]
+capabilities: [CAP-TOOL-EDIT-FORMAT-001, CAP-TOOL-EDIT-ANCHORED-001, CAP-MODEL-HARNESS-001]
 workspace:
   files:
     'notes.md': "status: draft\nowner: ana\n"
@@ -40,7 +40,11 @@ approvals:
 actions:
   - prompt: { text: 'Make bo the owner.', turn: first }
   - wait: { method: turn/completed, turn: first }
-  - set_model: { provider: second, preview: { cacheInvalidated: true } }
+  - set_model:
+      provider: second
+      preview:
+        cacheInvalidated: true
+        harnessChanges: [{ dimension: editFormat, from: anchored, to: replace }]
   - prompt: { text: 'Mark it final.', turn: second }
 expect:
   events:

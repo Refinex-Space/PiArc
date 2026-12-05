@@ -640,6 +640,23 @@ export type WorkspaceCapabilitiesResult1 =
     };
 export type WrapperKind = 'maven' | 'gradle';
 /**
+ * A strategy dimension the harness decides per model.
+ */
+export type HarnessDimension =
+  'toolReliability' | 'toolProfile' | 'editFormat' | 'contextWindow' | 'imageInput';
+/**
+ * Where a decision came from, by precedence.
+ */
+export type DecisionSource = 'user' | 'endpoint' | 'dependency' | 'rule' | 'catalog' | 'default';
+/**
+ * How far a rule's evidence was validated (ADR-0147).
+ */
+export type RuleValidation = 'measured' | 'documented' | 'reference' | 'inferred';
+/**
+ * Where a model is served (ADR-0147).
+ */
+export type ModelHost = 'vendor' | 'subscription' | 'aggregator' | 'cloud' | 'custom' | 'local';
+/**
  * Acknowledges a successful provider operation.
  */
 export type ModelsUpdated = Record<string, never>;
@@ -3401,6 +3418,12 @@ export interface ModelPreferences {
   models?: {
     [k: string]: ModelOverride;
   };
+  /**
+   * The vision model (ADR-0147): it describes the images a session's model cannot take, so
+   * they reach that model as text. Absent: no descriptions; images are sent to this model
+   * only because the user chose it here.
+   */
+  vision?: ModelRef | null;
 }
 /**
  * Selects a model by provider id and model id, for example `anthropic` / `claude-opus-5-5`.
@@ -3437,10 +3460,21 @@ export interface ModelOverride {
    */
   editFormat?: EditFormat | null;
   /**
+   * A custom endpoint's largest response in tokens (ADR-0147), declared in `models.json`.
+   * Only for models of custom and local endpoints.
+   */
+  maxOutput?: number | null;
+  /**
    * Whether the provider's own web search serves `WebSearch` (T38); absent: the catalog's
    * answer (Anthropic's own models).
    */
   nativeWebSearch?: boolean | null;
+  /**
+   * A custom endpoint's model reasons (ADR-0147): Core declares it in Pi's `models.json`, so
+   * efforts become selectable and requests carry the reasoning parameters. Only for models
+   * of custom and local endpoints.
+   */
+  reasoning?: boolean | null;
   /**
    * Opt into one server-side context edit. Absent selects client compaction.
    */
@@ -4394,9 +4428,19 @@ export interface CatalogModel {
    */
   efforts: EffortLevel[];
   /**
+   * How the harness adapts to the model (ADR-0147): the identity it recognized and each
+   * decision with where it came from.
+   */
+  harness?: ModelHarnessView | null;
+  /**
    * Model id within its provider.
    */
   id: string;
+  /**
+   * The model takes no images, and the user's vision model describes them for it
+   * (ADR-0147): image attachments are accepted and reach it as descriptions.
+   */
+  imageDescriptions?: boolean;
   /**
    * Maximum response tokens.
    */
@@ -4490,6 +4534,87 @@ export interface PriceTier {
   output: number;
 }
 /**
+ * The model harness of one catalog entry (ADR-0147).
+ */
+export interface ModelHarnessView {
+  /**
+   * Every decision, in dimension order.
+   */
+  decisions: HarnessDecision[];
+  /**
+   * The recognized identity.
+   */
+  identity: ModelIdentityView;
+  /**
+   * Tokens the provider reported per 1,000 tokens PiArc estimated for the same requests,
+   * measured in this Agent Host; absent before a measurable request.
+   */
+  measuredTokens?: MeasuredTokens | null;
+}
+/**
+ * One resolved decision.
+ */
+export interface HarnessDecision {
+  /**
+   * What was decided.
+   */
+  dimension: HarnessDimension;
+  /**
+   * The rule id, when a rule decided.
+   */
+  rule?: string | null;
+  /**
+   * Where it came from.
+   */
+  source: DecisionSource;
+  /**
+   * The rule's validation, when a rule decided.
+   */
+  validation?: RuleValidation | null;
+  /**
+   * The value, as the dimension spells it (`anchored`, `conservative`, `200000`, `true`).
+   */
+  value: string;
+}
+/**
+ * The model identity the harness recognized from the catalog's `provider/id`.
+ */
+export interface ModelIdentityView {
+  /**
+   * The model line (`claude`, `gpt`, `glm`, ...); absent when not recognized.
+   */
+  family?: string | null;
+  /**
+   * Where the model is served.
+   */
+  host: ModelHost;
+  /**
+   * The normalized name rules matched against.
+   */
+  name: string;
+  /**
+   * Who trained the model; absent when not recognized.
+   */
+  vendor?: string | null;
+  /**
+   * The release, dotted (`4.8`).
+   */
+  version?: string | null;
+}
+/**
+ * A measured token ratio (ADR-0147).
+ */
+export interface MeasuredTokens {
+  /**
+   * Reported tokens per 1,000 estimated tokens.
+   */
+  perThousand: number;
+  /**
+   * Requests measured.
+   */
+  samples: number;
+}
+/**
  * A built-in provider accepting API key credentials.
  */
 export interface CatalogProvider {
@@ -4581,6 +4706,11 @@ export interface ModelSwitchPreviewResult {
    */
   cacheWriteUsd?: number | null;
   /**
+   * The context is at or above the target's automatic compaction threshold: the next
+   * request compacts first.
+   */
+  compactsFirst?: boolean;
+  /**
    * Estimated context tokens, null when unknown.
    */
   contextTokens?: number | null;
@@ -4593,9 +4723,40 @@ export interface ModelSwitchPreviewResult {
    */
   fromModel?: ModelRef | null;
   /**
+   * Harness decisions that differ on the target model (ADR-0147), such as the `Edit`
+   * format or the Tool Profile; the session reopens with the target's tools.
+   */
+  harnessChanges?: HarnessChange[];
+  /**
+   * The conversation has this many distinct images and the target takes none: the user's
+   * vision model describes them for it (ADR-0147).
+   */
+  imagesDescribed?: number | null;
+  /**
+   * The conversation has images and the target takes none: they reach it as a note.
+   */
+  imagesOmitted?: boolean;
+  /**
    * The current model has a recent cached response. Absent means cold.
    */
   promptCacheWarm?: boolean;
+}
+/**
+ * One harness decision that changes with a model switch (ADR-0147).
+ */
+export interface HarnessChange {
+  /**
+   * What changes.
+   */
+  dimension: HarnessDimension;
+  /**
+   * The current model's value.
+   */
+  from: string;
+  /**
+   * The target model's value.
+   */
+  to: string;
 }
 /**
  * Request for `session/setModel`.

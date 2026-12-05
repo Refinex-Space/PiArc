@@ -723,7 +723,7 @@ export function Conversation({
           mentions={mentions}
           commands={commandsList.commands}
           limits={ui.composer?.limits}
-          supportsImages={model?.vision}
+          supportsImages={model?.vision === true || model?.imageDescriptions === true}
           error={
             error ?? (catalogFailure ? t('models.failed', { reason: catalogFailure }) : undefined)
           }

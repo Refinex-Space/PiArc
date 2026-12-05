@@ -55,6 +55,7 @@ function settings(partial: Partial<ProviderSettings>): ProviderSettings {
     models: {},
     auxiliary: null,
     auxiliaryAlias: null,
+    vision: null,
     aliases: {},
     disabled: [],
     accounts: [],

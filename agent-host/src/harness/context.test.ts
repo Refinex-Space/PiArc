@@ -679,4 +679,46 @@ describe('session settings overrides', () => {
     // Pi compacts when tokens > window − reserve: exactly from the threshold 14,904.
     expect(32_000 - applied.reserveTokens).toBe(14_904 - 1);
   });
+
+  it('reserve the unreported tail a model is measured to undercount (ADR-0147)', () => {
+    const dir = path.join(os.tmpdir(), `piarc-h-tokens-${String(process.pid)}`);
+    const settings = SettingsManager.create(dir, dir, { projectTrusted: false });
+    const model = { contextWindow: 32_000, maxTokens: 4096, provider: 'p', id: 'm' };
+    // A response reported its input; a 8,000-character tool result came after it.
+    const messages = [
+      { role: 'assistant', content: [], usage: { totalTokens: 5_000 }, stopReason: 'toolUse' },
+      { role: 'toolResult', content: [{ type: 'text', text: 'x'.repeat(8_000) }] },
+    ];
+    let ratio = 1;
+    const manager = SessionManager.inMemory('/w');
+    const reminders = new Reminders();
+    const compaction = new SessionCompaction({
+      sessionId: 's',
+      manager,
+      cwd: '/w',
+      session: () => ({ model, settingsManager: settings, messages }) as never,
+      reminders,
+      memory: new SessionMemory(manager, '/w', DEFAULT_PROFILE, undefined, same, reminders),
+      canonical: same,
+      usage: () => {
+        throw new Error('not used');
+      },
+      bridge: undefined,
+      io: undefined,
+      hooks: undefined,
+      appended: () => undefined,
+      log: () => undefined,
+      tokenRatio: () => ratio,
+    });
+    compaction.apply();
+    const plain = settings.getCompactionSettings(model).reserveTokens;
+    // The model counts 1.5 times the estimate: the 2,000 estimated tail tokens fall 1,000 short.
+    ratio = 1.5;
+    compaction.apply();
+    expect(settings.getCompactionSettings(model).reserveTokens).toBe(plain + 1_000);
+    // A model counting fewer tokens than estimated keeps the plain threshold.
+    ratio = 0.8;
+    compaction.apply();
+    expect(settings.getCompactionSettings(model).reserveTokens).toBe(plain);
+  });
 });

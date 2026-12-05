@@ -4,6 +4,7 @@ import {
   parseSettings,
   fieldErrors,
   makeForm,
+  preferencesJson,
   type ProviderSettings,
   type Provider,
 } from './provider-form.js';
@@ -19,6 +20,7 @@ const settings: ProviderSettings = {
   models: {},
   auxiliary: null,
   auxiliaryAlias: null,
+  vision: null,
   aliases: {},
   disabled: [],
   accounts: [],
@@ -143,5 +145,20 @@ describe('sign-in and model settings in the provider view (T29)', () => {
     );
     expect(old.loginProviders).toEqual([]);
     expect(old.auxiliary).toBeNull();
+  });
+});
+
+describe('the whole preferences a save sends (ADR-0147)', () => {
+  it('carries the vision model through saves that change something else', () => {
+    const current = { ...settings, vision: { provider: 'relay', id: 'eyes' } };
+    expect(JSON.parse(preferencesJson(current, { aliases: { fast: 'relay/small' } }))).toEqual({
+      models: {},
+      aliases: { fast: 'relay/small' },
+      vision: { provider: 'relay', id: 'eyes' },
+    });
+    expect(JSON.parse(preferencesJson(current, { vision: null }))).toEqual({
+      models: {},
+      aliases: {},
+    });
   });
 });

@@ -26,7 +26,19 @@ const entry: CatalogModel = {
 describe('model preferences (T29)', () => {
   it('apply the per-model settings over the catalog', () => {
     const store = new ModelPreferencesStore();
-    expect(store.apply(entry)).toEqual(entry);
+    const { harness, ...rest } = store.apply(entry);
+    expect(rest).toEqual(entry);
+    // Every decision says where it came from (ADR-0147).
+    expect(harness).toEqual({
+      identity: { name: 'example', host: 'custom' },
+      decisions: [
+        { dimension: 'toolReliability', value: 'unknown', source: 'catalog' },
+        { dimension: 'toolProfile', value: 'default', source: 'default' },
+        { dimension: 'editFormat', value: 'replace', source: 'dependency' },
+        { dimension: 'contextWindow', value: '128000', source: 'catalog' },
+        { dimension: 'imageInput', value: 'true', source: 'catalog' },
+      ],
+    });
     store.set(
       parsePreferences({
         models: {
@@ -46,6 +58,10 @@ describe('model preferences (T29)', () => {
       vision: false,
       defaultEffort: 'high',
     });
+    expect(store.apply(entry).harness?.decisions.slice(3)).toEqual([
+      { dimension: 'contextWindow', value: '64000', source: 'user' },
+      { dimension: 'imageInput', value: 'false', source: 'user' },
+    ]);
     expect(store.contextWindow(model)).toBe(64_000);
     expect(store.vision(model)).toBe(false);
     expect(store.auxiliary).toEqual({ provider: 'shop', id: 'small' });
@@ -64,6 +80,11 @@ describe('model preferences (T29)', () => {
       toolReliability: 'low',
       toolProfile: 'conservative',
     });
+    // Core's assessment of a keyless local endpoint is the source, not the user.
+    expect(store.harness(model, 'verified').toolProfile).toEqual({
+      value: 'conservative',
+      source: 'endpoint',
+    });
     store.set(
       parsePreferences({
         models: { 'shop/example': { toolReliability: 'low', toolProfile: 'default' } },
@@ -81,8 +102,13 @@ describe('model preferences (T29)', () => {
       { models: { 'a/b': { toolProfile: 'strict' } } },
       { models: { 'a/b': { defaultEffort: 'minimal' } } },
       { auxiliary: { provider: 'a' } },
+      { models: { 'a/b': { reasoning: 'yes' } } },
+      { models: { 'a/b': { maxOutput: 0 } } },
     ]) {
       expect(() => parsePreferences(bad)).toThrow(/Invalid model preferences/u);
     }
+    expect(
+      parsePreferences({ models: { 'a/b': { reasoning: true, maxOutput: 65_536 } } }).models,
+    ).toEqual({ 'a/b': { reasoning: true, maxOutput: 65_536 } });
   });
 });

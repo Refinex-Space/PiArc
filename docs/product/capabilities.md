@@ -12,7 +12,7 @@
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 51 | 51 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
-| M5 | 34 | 34 | 0 | 0 |
+| M5 | 37 | 37 | 0 | 0 |
 
 ## M1
 
@@ -253,6 +253,9 @@
 | CAP-MCP-ELICITATION-001 | MCP 表单与 URL 请求从所属会话接收接受、拒绝、取消结果，打开 URL 需原生确认 | FR-EX-03、ARCH-6.8 | T48 | `mcp-elicitation`<br>`mcp-elicitation-hooks` | 已实现 |
 | CAP-MEM-AUTO-001 | 自动记忆：模型经 `Memory` 工具由 Core 保存笔记并审计，新会话第 4 段带索引，笔记正文读取后才进上下文，压缩后恢复 | FR-CX-05、ARCH-6.6.2 | T47 | `memory-auto-compact`<br>`memory-auto-save` | 已实现 |
 | CAP-MEM-AUTO-OFF-001 | 自动记忆关闭或项目未受信任时没有 `Memory` 工具（关闭时也没有索引）；项目文件只能关闭自动记忆 | FR-CX-05、ARCH-10.2 | T47 | `memory-auto-off`<br>`memory-auto-untrusted` | 已实现 |
+| CAP-MODEL-HARNESS-001 | 按模型身份与带验证状态的规则决定 Tool Profile 与 Edit 格式，模型目录与切换预览给出每个决定的来源与变化 | FR-MD-04、ARCH-6.13 | ADR-0147 | `edit-format-model-switch` | 已实现 |
+| CAP-MODEL-HARNESS-ANOMALY-001 | 模型返回服务商不接受的工具调用（空名、超长名、缺调用 id）时，后续请求以安全形式重放，会话不因此中断 | ARCH-6.13、ARCH-6.15 | ADR-0147 | `model-harness-malformed-call` | 已实现 |
+| CAP-MODEL-VISION-001 | 会话模型不收图片时，用户选择的视觉模型把对话中的图片描述成文字交给会话模型；会话文件保留原图，描述按图片缓存 | FR-MD-04、ARCH-6.13 | ADR-0147 | `model-vision-fallback` | 已实现 |
 | CAP-PERM-AUTO-001 | 自动审查模式：可配置的审查模型代替人审批，决策可审计 | FR-PM-06、ARCH-6.0 | T46 | `perm-auto-allow` | 已实现 |
 | CAP-PERM-AUTO-ALLOW-001 | 审查模型答允许、拒绝、不确定时分别执行一次、拒绝并把理由回给模型、转人工审批卡 | FR-PM-06、ARCH-6.2.3 | T46 | `perm-auto-allow`<br>`perm-auto-deny`<br>`perm-auto-unsure` | 已实现 |
 | CAP-PERM-AUTO-FALLBACK-001 | 审查超时、服务商错误、输出无法解析、结论不在枚举内、审查模型不可用一律转人工，工具不执行 | FR-PM-06、ARCH-6.2.3 | T46 | `perm-auto-invalid-verdict`<br>`perm-auto-provider-error`<br>`perm-auto-timeout`<br>`perm-auto-unavailable`<br>`perm-auto-unparsable` | 已实现 |

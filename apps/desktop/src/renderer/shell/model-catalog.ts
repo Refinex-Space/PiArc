@@ -59,6 +59,7 @@ export function parseCatalog(text: string): Catalog {
       maxOutput: m.maxOutput,
       toolReliability: m.toolReliability,
       promptCache: m.promptCache,
+      ...(m.imageDescriptions === true ? { imageDescriptions: true } : {}),
     };
   });
   const providerNames: Record<string, string> = {};
@@ -205,9 +206,31 @@ export function useModelCatalog(target: string | undefined, session: boolean, ag
 export type SwitchPreview = Required<
   Pick<
     ModelSwitchPreviewResult,
-    'contextTokens' | 'cacheWriteUsd' | 'cacheInvalidated' | 'dropsThinking'
+    | 'contextTokens'
+    | 'cacheWriteUsd'
+    | 'cacheInvalidated'
+    | 'dropsThinking'
+    | 'harnessChanges'
+    | 'imagesOmitted'
+    | 'compactsFirst'
   >
->;
+> & { readonly imagesDescribed: number };
+
+function harnessChanges(value: unknown): SwitchPreview['harnessChanges'] {
+  if (value == null) return [];
+  if (!Array.isArray(value)) throw new Error('Invalid model switch preview');
+  return value.map((change: unknown) => {
+    if (
+      !record(change) ||
+      (change.dimension !== 'toolProfile' && change.dimension !== 'editFormat') ||
+      typeof change.from !== 'string' ||
+      typeof change.to !== 'string'
+    )
+      throw new Error('Invalid model switch preview');
+    return { dimension: change.dimension, from: change.from, to: change.to };
+  });
+}
+
 export function parsePreview(text: string): SwitchPreview {
   const v: unknown = JSON.parse(text);
   if (
@@ -215,7 +238,10 @@ export function parsePreview(text: string): SwitchPreview {
     (v.contextTokens != null && typeof v.contextTokens !== 'number') ||
     (v.cacheWriteUsd != null && typeof v.cacheWriteUsd !== 'number') ||
     typeof v.cacheInvalidated !== 'boolean' ||
-    typeof v.dropsThinking !== 'boolean'
+    typeof v.dropsThinking !== 'boolean' ||
+    (v.imagesOmitted != null && typeof v.imagesOmitted !== 'boolean') ||
+    (v.imagesDescribed != null && typeof v.imagesDescribed !== 'number') ||
+    (v.compactsFirst != null && typeof v.compactsFirst !== 'boolean')
   )
     throw new Error('Invalid model switch preview');
   return {
@@ -223,5 +249,9 @@ export function parsePreview(text: string): SwitchPreview {
     cacheWriteUsd: v.cacheWriteUsd ?? null,
     cacheInvalidated: v.cacheInvalidated,
     dropsThinking: v.dropsThinking,
+    harnessChanges: harnessChanges(v.harnessChanges),
+    imagesOmitted: v.imagesOmitted === true,
+    imagesDescribed: typeof v.imagesDescribed === 'number' ? v.imagesDescribed : 0,
+    compactsFirst: v.compactsFirst === true,
   };
 }

@@ -1,5 +1,7 @@
 import { goalScope } from '../runtime/goal.js';
 import { goalNotice } from './prompts/goals.js';
+import { tailShortfall } from './token-calibration.js';
+import { contentChars, tokensOfChars } from './tokens.js';
 // Compaction (architecture section 6.6.4, T27, ADR-0043 rules 4–7). Pi 1.5.2 decides when to
 // compact (manual `/compact`, the threshold, a context overflow) and where to cut; this module
 // makes the rest PiArc's:
@@ -130,6 +132,29 @@ export interface SessionCompactionOptions {
   /** The context window of a model per the user's setting (T29); absent: the catalog's. */
   readonly serverContextEdit?: (model: Model<Api>) => ServerContextEdit | null | undefined;
   readonly contextWindow?: (model: Model<Api>) => number;
+  /** Reported tokens per estimated token measured for a model (ADR-0147); absent: 1. */
+  readonly tokenRatio?: (model: Model<Api>) => number;
+}
+
+/** Estimated tokens of the messages after the last response that reported its input: the part
+ * of the context Pi's compaction check estimates instead of reading from a report. */
+export function unreportedTail(messages: readonly unknown[]): number {
+  let chars = 0;
+  for (let i = messages.length - 1; i >= 0; i -= 1) {
+    const message = messages[i];
+    if (!isObject(message)) continue;
+    if (
+      message.role === 'assistant' &&
+      message.stopReason !== 'error' &&
+      message.stopReason !== 'aborted' &&
+      isObject(message.usage) &&
+      typeof message.usage.totalTokens === 'number' &&
+      message.usage.totalTokens > 0
+    )
+      break;
+    chars += contentChars(message.content);
+  }
+  return tokensOfChars(chars);
 }
 
 function parseSettings(value: unknown): ContextSettings | undefined {
@@ -289,6 +314,20 @@ export class SessionCompaction {
     };
   }
 
+  /** The automatic compaction threshold the session would have on `model` (a switch preview,
+   * ADR-0147): the same settings and per-model window, the target's own limits. */
+  thresholdFor(model: Model<Api>): number {
+    const window = this.#o.contextWindow?.(model) ?? model.contextWindow;
+    return autoCompactThreshold({
+      contextWindow: model.contextWindow,
+      maxOutput: model.maxTokens,
+      ...(window === model.contextWindow ? {} : { contextWindowOverride: window }),
+      ...(this.#settings?.autoCompactWindow == null
+        ? {}
+        : { autoCompactWindow: this.#settings.autoCompactWindow }),
+    });
+  }
+
   /** What the context usage is measured against. */
   limits(): UsageLimits {
     const input = this.#input();
@@ -346,7 +385,14 @@ export class SessionCompaction {
     }
     const enabled = this.#settings?.autoCompactEnabled !== false;
     const strategy = this.#server.select(model, this.#o.serverContextEdit?.(model), enabled);
-    const reserveTokens = piReserveTokens(model.contextWindow, autoCompactThreshold(input));
+    // Pi checks the last report plus an estimate of what came after it: when this model counts
+    // more tokens than estimated (ADR-0147), the tail's shortfall comes off the threshold.
+    const ratio = this.#o.tokenRatio?.(model) ?? 1;
+    const shortfall = ratio > 1 ? tailShortfall(unreportedTail(session.messages), ratio) : 0;
+    const reserveTokens = piReserveTokens(
+      model.contextWindow,
+      autoCompactThreshold(input) - shortfall,
+    );
     session.settingsManager.applyOverrides({
       retry,
       compaction: {
@@ -555,6 +601,11 @@ export class SessionCompaction {
   }
 
   extension: ExtensionFactory = (pi) => {
+    // A step's tool results grow the unreported tail before the next request's check.
+    pi.on('turn_end', () => {
+      this.apply();
+      return undefined;
+    });
     pi.on('before_agent_start', () => {
       if (this.#noLegacyFileHistory) return;
       const { manager, canonical, cwd, reminders } = this.#o;

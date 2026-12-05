@@ -178,6 +178,23 @@ fn model_preferences_are_validated_and_local_models_graded_low() {
     assert_eq!(out.models["relay/one"].tool_reliability, None);
     assert_eq!(out.auxiliary.as_ref().map(|m| m.id.as_str()), Some("one"));
     assert!(settings.view(&[])["models"]["relay/one"].is_object());
+
+    // ADR-0147: the vision model is checked like the auxiliary one and reaches the Agent Hosts.
+    let Operation::Preferences(with_vision) =
+        Operation::preferences(&json!({"vision":{"provider":"relay","id":"eyes"}}).to_string())
+            .unwrap()
+    else {
+        panic!("preferences")
+    };
+    settings.vision = with_vision.vision;
+    assert_eq!(
+        settings.preferences().vision.map(|m| m.id),
+        Some("eyes".to_owned())
+    );
+    assert_eq!(settings.view(&[])["vision"]["id"], "eyes");
+    assert!(
+        Operation::preferences(&json!({"vision":{"provider":"","id":"eyes"}}).to_string()).is_err()
+    );
 }
 
 /// T31: the alias table is saved as the user's `modelAliases`, read back with the provider
@@ -233,4 +250,64 @@ fn aliases_are_saved_and_an_auxiliary_alias_resolves() {
         assert!(Operation::preferences(&bad.to_string()).is_err(), "{bad}");
     }
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// ADR-0147: what the user declares about a custom endpoint's model (reasoning, largest
+/// response, window, image input) is written into Pi's catalog for that model only; built-in
+/// models and models the endpoint does not list cannot carry these declarations.
+#[test]
+fn custom_model_declarations_reach_pis_catalog_and_only_for_custom_endpoints() {
+    let dir = dir();
+    let imported = json!({"providers":{"imported":{"api":"openai-completions","baseUrl":"https://imported.example/v1","models":[{"id":"x"}]}}});
+    std::fs::write(dir.join("pi/models.json"), imported.to_string()).unwrap();
+    let mut settings = Settings::default();
+    let relay: Provider = serde_json::from_value(json!({"kind":"custom","id":"relay","api":"openai-completions","baseUrl":"https://relay.example/v1","models":["deepseek-v4-pro","plain"]})).unwrap();
+    settings.providers.push(Stored {
+        provider: relay,
+        has_credential: true,
+    });
+    let Operation::Preferences(prefs) = Operation::preferences(
+        &json!({"models":{
+            "relay/deepseek-v4-pro":{"reasoning":true,"maxOutput":65536,"contextWindow":131072,"vision":false},
+            "anthropic/claude-sonnet-5":{"displayName":"Sonnet"}
+        }})
+        .to_string(),
+    )
+    .unwrap() else {
+        panic!("preferences")
+    };
+    settings.check_declarations(&prefs.models).unwrap();
+    settings.models = prefs.models;
+    settings.project_declarations(&dir).unwrap();
+    let models = read_models(&dir).unwrap();
+    assert_eq!(
+        models["providers"]["relay"]["models"],
+        json!([
+            {"id":"deepseek-v4-pro","reasoning":true,"maxTokens":65536,"contextWindow":131072,"input":["text"]},
+            {"id":"plain"}
+        ])
+    );
+    assert_eq!(
+        models["providers"]["imported"],
+        imported["providers"]["imported"]
+    );
+    for bad in [
+        json!({"anthropic/claude-sonnet-5":{"reasoning":true}}),
+        json!({"relay/unlisted":{"maxOutput":1024}}),
+        json!({"imported/x":{"reasoning":false}}),
+    ] {
+        let models = serde_json::from_value(bad.clone()).unwrap();
+        assert!(
+            matches!(
+                settings.check_declarations(&models),
+                Err(Error::InvalidArgument { .. })
+            ),
+            "{bad}"
+        );
+    }
+    assert!(
+        Operation::preferences(&json!({"models":{"relay/plain":{"maxOutput":0}}}).to_string())
+            .is_err()
+    );
+    std::fs::remove_dir_all(dir).unwrap();
 }

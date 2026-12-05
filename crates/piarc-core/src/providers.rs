@@ -130,6 +130,9 @@ impl Operation {
             if o.tool_reliability.is_some() {
                 return Err(invalid("toolReliability", "not a user setting"));
             }
+            if o.max_output.is_some_and(|w| !(1..=10_000_000).contains(&w)) {
+                return Err(invalid("maxOutput", "expected 1 to 10,000,000 tokens"));
+            }
         }
         if prefs
             .auxiliary
@@ -137,6 +140,13 @@ impl Operation {
             .is_some_and(|m| !text_ok(&m.provider, 96) || !text_ok(&m.id, 512))
         {
             return Err(invalid("auxiliary", "choose a configured model"));
+        }
+        if prefs
+            .vision
+            .as_ref()
+            .is_some_and(|m| !text_ok(&m.provider, 96) || !text_ok(&m.id, 512))
+        {
+            return Err(invalid("vision", "choose a configured model"));
         }
         if prefs.aliases.values().any(|target| {
             !text_ok(target, 600)
@@ -462,6 +472,9 @@ pub(crate) struct Settings {
     /// The auxiliary model as an alias (T31), resolved with `aliases`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) auxiliary_alias: Option<ModelAlias>,
+    /// The vision model (ADR-0147): describes images for models that take none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) vision: Option<ModelRef>,
     /// The user's model alias table: `modelAliases` of the same file (T31), written with these
     /// settings.
     #[serde(skip)]
@@ -483,6 +496,7 @@ impl Default for Settings {
             models: BTreeMap::new(),
             auxiliary: None,
             auxiliary_alias: None,
+            vision: None,
             aliases: BTreeMap::new(),
             disabled: vec![],
             accounts: vec![],
@@ -558,7 +572,7 @@ impl Settings {
         }
     }
     pub(crate) fn view(&self, builtins: &[CatalogProvider]) -> Value {
-        json!({"catalogRefresh":self.catalog_refresh,"providers":self.providers,"builtinProviders":builtins,"models":self.models,"auxiliary":self.auxiliary,"auxiliaryAlias":self.auxiliary_alias,"aliases":self.aliases,"disabled":self.disabled})
+        json!({"catalogRefresh":self.catalog_refresh,"providers":self.providers,"builtinProviders":builtins,"models":self.models,"auxiliary":self.auxiliary,"auxiliaryAlias":self.auxiliary_alias,"vision":self.vision,"aliases":self.aliases,"disabled":self.disabled})
     }
 
     /// What the Agent Hosts get (T29): the user's per-model settings, and low tool reliability
@@ -586,6 +600,7 @@ impl Settings {
             auxiliary_alias: None,
             aliases: BTreeMap::new(),
             disabled_providers: self.disabled.clone(),
+            vision: self.vision.clone(),
         }
     }
 
@@ -657,9 +672,54 @@ impl Settings {
         if self.disabled.iter().any(|d| d == id) {
             providers.remove(id);
         } else {
-            providers.insert(id.to_owned(), definition(stored));
+            providers.insert(id.to_owned(), definition(stored, &self.models));
         }
         write_models(dir, &models)
+    }
+
+    /// Model declarations (ADR-0147): `reasoning` and `maxOutput` describe what a custom
+    /// endpoint serves, so they are accepted only for the models of a configured custom or
+    /// local provider; built-in models take these facts from the catalog.
+    pub(crate) fn check_declarations(
+        &self,
+        models: &BTreeMap<String, ModelOverride>,
+    ) -> Result<()> {
+        for (key, o) in models {
+            if o.reasoning.is_none() && o.max_output.is_none() {
+                continue;
+            }
+            let custom = key.split_once('/').is_some_and(|(provider, model)| {
+                self.providers.iter().any(|s| {
+                    s.provider.id == provider
+                        && s.provider.custom()
+                        && s.provider.models.iter().any(|m| m == model)
+                })
+            });
+            if !custom {
+                let field = if o.reasoning.is_some() {
+                    "reasoning"
+                } else {
+                    "maxOutput"
+                };
+                return Err(invalid(field, "only for models of custom endpoints"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Writes every custom provider's `models.json` entry again, with the model declarations
+    /// of the current per-model settings (ADR-0147).
+    pub(crate) fn project_declarations(&self, dir: &Path) -> Result<()> {
+        let ids: Vec<String> = self
+            .providers
+            .iter()
+            .filter(|s| s.provider.custom())
+            .map(|s| s.provider.id.clone())
+            .collect();
+        for id in ids {
+            self.project_one(dir, &id)?;
+        }
+        Ok(())
     }
     pub(crate) fn prepare(
         &mut self,
@@ -754,7 +814,7 @@ impl Settings {
         // A provider the user turned off stays out of Pi's catalog (ADR-0083).
         let off = self.disabled.iter().any(|d| d == &p.id);
         if let Some(stored) = target.filter(|s| s.provider.custom() && !off) {
-            providers.insert(p.id.clone(), definition(stored));
+            providers.insert(p.id.clone(), definition(stored, &self.models));
         } else {
             providers.remove(&p.id);
         }
@@ -812,10 +872,38 @@ pub(crate) fn ensure_pi_defaults(dir: &Path) -> Result<()> {
     }
     Ok(())
 }
-/// The `models.json` definition of a custom provider.
-fn definition(stored: &Stored) -> Value {
+/// The `models.json` definition of a custom provider. Each model carries what the user declared
+/// about it (ADR-0147): Pi, pi-ai and PiArc then read the same facts (reasoning, largest
+/// response, context window, image input) instead of Pi's defaults for an undescribed model.
+fn definition(stored: &Stored, overrides: &BTreeMap<String, ModelOverride>) -> Value {
     let config = &stored.provider;
-    let mut def = json!({"api":config.api,"baseUrl":config.base_url,"models":config.models.iter().map(|id|json!({"id":id})).collect::<Vec<_>>()});
+    let models = config
+        .models
+        .iter()
+        .map(|id| {
+            let mut model = json!({ "id": id });
+            if let Some(o) = overrides.get(&format!("{}/{id}", config.id)) {
+                if let Some(reasoning) = o.reasoning {
+                    model["reasoning"] = json!(reasoning);
+                }
+                if let Some(max_output) = o.max_output {
+                    model["maxTokens"] = json!(max_output);
+                }
+                if let Some(window) = o.context_window {
+                    model["contextWindow"] = json!(window);
+                }
+                if let Some(vision) = o.vision {
+                    model["input"] = if vision {
+                        json!(["text", "image"])
+                    } else {
+                        json!(["text"])
+                    };
+                }
+            }
+            model
+        })
+        .collect::<Vec<_>>();
+    let mut def = json!({"api": config.api, "baseUrl": config.base_url, "models": models});
     if !stored.has_credential {
         def["apiKey"] = json!("piarc-no-key");
     }

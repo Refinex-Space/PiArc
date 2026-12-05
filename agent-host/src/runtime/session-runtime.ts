@@ -25,6 +25,7 @@ import type { SessionMemory } from '../harness/session-memory.js';
 import { hidingOthers, toolGate } from '../harness/subagents/tool-filter.js';
 import { selectedInputContext } from './selected-input-context.js';
 import { interruptedContext } from '../harness/interruption.js';
+import { malformedCallsExtension } from '../harness/malformed-calls.js';
 import { takeOverProjectTrust, type TrustTakeover } from '../harness/project-trust.js';
 import type { ToolBatches } from '../harness/tool-batches.js';
 import type { McpSession } from '../mcp/session.js';
@@ -192,6 +193,8 @@ export async function createSessionRuntime(
           // After the budget: hooks see (and may replace) what the model would read.
           ...(hooks === undefined ? [] : [hooks.extension]),
           interruptedContext,
+          // After the interruption filter: what remains is replayed in a provider-safe form.
+          malformedCallsExtension(spec.log),
           selectedInputContext,
           memory.extension,
           ...(tools.kind === 'core' ? harness.extensions(childTools) : []),
