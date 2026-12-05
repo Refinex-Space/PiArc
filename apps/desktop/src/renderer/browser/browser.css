@@ -24,8 +24,13 @@
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Room for the agent groups' line under the tabs, inside the scroller. */
+  padding-bottom: 3px;
+  margin-bottom: -3px;
 }
 .browser-space {
+  --space-color: var(--piarc-agent-status-running);
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -38,22 +43,99 @@
   gap: var(--piarc-space-1);
 }
 .browser-space + .browser-space {
-  border-left: 1px solid var(--piarc-border-subtle);
-  padding-left: var(--piarc-space-1);
+  margin-left: var(--piarc-space-1);
 }
-.browser-space-label {
-  background: transparent;
-  border: 0;
-  cursor: pointer;
+/* An agent's Space reads as a group by color: a pointer mark, a tint on its selected tab and a
+   line under the group (Chrome's tab groups), all in the agent-running color. Waiting for the
+   user turns it to the awaiting color; a Space the agent finished goes quiet. */
+.browser-space[data-space-kind='agent'][data-ownership='agentDelegatedToUser'] {
+  --space-color: var(--piarc-agent-status-awaiting);
+}
+.browser-space[data-space-kind='agent'][data-ownership='user'] {
+  --space-color: var(--piarc-border-strong);
+}
+.browser-space[data-space-kind='agent']::after {
+  content: '';
+  position: absolute;
+  inset: auto 2px -3px;
+  height: 2px;
+  border-radius: var(--piarc-radius-pill);
+  background: color-mix(in srgb, var(--space-color) 55%, transparent);
+  transition: background-color var(--piarc-motion-normal) var(--piarc-motion-easing);
+}
+/* While the agent acts: a glint runs along the line. */
+.browser-space[data-running='true']::before {
+  content: '';
+  position: absolute;
+  inset: auto 2px -3px;
+  height: 2px;
+  z-index: 1;
+  border-radius: var(--piarc-radius-pill);
+  background: linear-gradient(90deg, transparent 0%, var(--space-color) 50%, transparent 100%);
+  background-size: 40% 100%;
+  background-repeat: no-repeat;
+  animation: browser-space-glint 1.6s var(--piarc-motion-easing) infinite;
+}
+@keyframes browser-space-glint {
+  from {
+    background-position: -60% 0;
+  }
+  to {
+    background-position: 160% 0;
+  }
+}
+.browser-space[data-space-kind='agent'] .browser-tab[aria-selected='true'] {
+  background: color-mix(in srgb, var(--space-color) 12%, var(--piarc-surface-selected));
+}
+/* Every tab in an agent's group is the agent's: the per-tab dot is for the user's group. */
+.browser-space[data-space-kind='agent'] .browser-tab-agent {
+  display: none;
+}
+:root[data-app] .browser-space-mark {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: var(--piarc-radius-pill);
+  background: color-mix(in srgb, var(--space-color) 14%, transparent);
+  color: var(--space-color);
   font-size: var(--piarc-font-size-caption);
-  color: var(--piarc-text-secondary);
-  padding: 0 var(--piarc-space-1);
-  border-radius: var(--piarc-radius-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    background-color var(--piarc-motion-fast) var(--piarc-motion-easing),
+    color var(--piarc-motion-normal) var(--piarc-motion-easing);
 }
-.browser-space-label[data-running='true'] {
-  color: var(--piarc-text-accent);
-  background: var(--piarc-accent-subtle);
+:root[data-app] .browser-space-mark:hover {
+  background: color-mix(in srgb, var(--space-color) 24%, transparent);
+}
+.browser-space-mark .icon {
+  flex: none;
+}
+/* The pointer nudges toward the page while the agent acts. */
+.browser-space[data-running='true'] .browser-space-mark .icon {
+  animation: browser-space-nudge 1.2s var(--piarc-motion-easing) infinite;
+}
+@keyframes browser-space-nudge {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  45% {
+    transform: translate(1.5px, 1.5px);
+  }
+}
+.browser-space-count {
+  line-height: 1;
+}
+:root[data-reduce-motion='true'] .browser-space[data-running='true']::before,
+:root[data-reduce-motion='true'] .browser-space[data-running='true'] .browser-space-mark .icon {
+  animation: none;
 }
 .browser-tab {
   display: flex;

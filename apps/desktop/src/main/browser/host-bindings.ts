@@ -146,7 +146,16 @@ export interface BindingPorts {
   /** Starts configuration `name` for the agent; the first start of its fingerprint asks. */
   startServer(run: HostRun, name: string): Promise<BrowserServerInfo>;
   /** Shows the agent's cursor and action label in a page (B2.5.1). */
-  highlight(contents: WebContents, x: number, y: number, label: string | undefined): void;
+  /** Moves the agent cursor; `owner` (the run) gets it taken away by `hideCursors`. */
+  highlight(
+    contents: WebContents,
+    x: number,
+    y: number,
+    label: string | undefined,
+    owner: string,
+  ): void;
+  /** The run `owner` ended: its cursors fade out. */
+  hideCursors?(owner: string): void;
   /** Decodes PNG or JPEG bytes (`nativeImage`); undefined when they are not an image. */
   decodeImage(bytes: Buffer): DecodedImage | undefined;
   readonly browserVersion: Record<string, string>;
@@ -246,6 +255,7 @@ export class HostBindings {
   close(run: HostRun): void {
     for (const proxy of run.proxies.values()) proxy.dispose();
     run.proxies.clear();
+    this.ports.hideCursors?.(run.runId);
   }
 
   async #dispatch(run: HostRun, op: string, r: Record<string, unknown>): Promise<unknown> {
@@ -264,6 +274,8 @@ export class HostBindings {
           need(int(r.id), 'id'),
           r.name === undefined ? undefined : need(text(r.name, 200), 'name'),
         );
+      case 'explainTaskSpace':
+        return { reason: (await this.spaces.explain(caller, need(int(r.id), 'id'))) ?? null };
       case 'closeTaskSpace':
         return this.spaces.close(caller, space());
       case 'completeTaskSpace':
@@ -385,7 +397,14 @@ export class HostBindings {
       need(text(r.targetId, 256), 'targetId'),
     );
     if (label !== undefined) await this.spaces.setState(run.caller, id, label);
-    this.ports.highlight(contents, x, y, label);
+    // The SDK moves the cursor without a label: it carries what the agent said it is doing.
+    this.ports.highlight(
+      contents,
+      x,
+      y,
+      label ?? (await this.spaces.action(run.caller, id)),
+      run.runId,
+    );
     return `${String(id)} mouse highlight shown.`;
   }
 

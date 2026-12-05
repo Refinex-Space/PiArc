@@ -41,6 +41,8 @@ export interface EgoBindings {
   claimTaskSpace(id: number, name?: string): Promise<EgoResult<TaskSpaceInfo>>;
   /** Selects the Space later task-scoped calls use; local to this host. */
   useTaskSpace(id: number): number;
+  /** PiArc addition: why Space `id` is unavailable (how it ended), or null. */
+  explainTaskSpace?: (id: number) => Promise<EgoResult<{ readonly reason: string | null }>>;
   closeTaskSpace(): Promise<EgoResult<string>>;
   completeTaskSpace(): Promise<EgoResult<string>>;
   verifyText?: (targetId: string, selector: string, expected: string) => Promise<EgoResult<string>>;

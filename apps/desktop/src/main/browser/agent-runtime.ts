@@ -11,7 +11,7 @@ import { AgentGate } from './agent-gate.js';
 import { quarantine } from './quarantine.js';
 import { StateReminders } from './state-reminders.js';
 import { AgentSpaces, SpaceError } from './agent-spaces.js';
-import { showCursor } from './cursor.js';
+import { hideCursors, showCursor } from './cursor.js';
 import { FrameTracker } from './frames.js';
 import { HostBindings, notePermission, type BindingPorts } from './host-bindings.js';
 import { setUpHostSession } from './host-session.js';
@@ -201,9 +201,10 @@ export function startAgentRuntime(deps: AgentRuntimeDeps): AgentRuntime {
       );
       return serverInfo(undefined, state, name);
     },
-    highlight: (contents, x, y, label) => {
-      showCursor(contents, x, y, label);
+    highlight: (contents, x, y, label, owner) => {
+      showCursor(contents, x, y, label, owner);
     },
+    hideCursors,
     decodeImage: (bytes) => {
       const image = nativeImage.createFromBuffer(bytes);
       return image.isEmpty() ? undefined : image;

@@ -60,7 +60,7 @@
 
 整体：
 
-- v1 兼容层不移植：`helpers.ts` 只导出 v2 的 `profiles`、`listTaskSpaces`、`taskSpace`、`claimTaskSpace`、`takeOverTaskSpace`、`help`，另加 PiArc 的 `requestAccess(hosts, reason)`（B2.6.4，`public-api-schema.ts` 有对应条目）。只被 v1 助手用到的代码随之删除：`driver/pointer`、`keyboard`、`nav`、`waits`、`files`、`load`、`element-ops`、`ref-state`；`observe` 的 `drainEvents`、`snapshotText`、`elementCenter`、`captureScreenshot`；`cdp-eval` 的 `cdp()`、`js()`、`hasReturnStatement`（acorn）；`element-resolver` 的 `resolveElementCenter`、`isRawSelector` 及其内部函数；`browser-runtime` 的 `drainBrowserEvents`、`isNetworkDomainEnabled`、`browserSnapshotRefsToRefMap`。
+- v1 兼容层不移植：`helpers.ts` 只导出 v2 的 `profiles`、`listTaskSpaces`、`taskSpace`、`claimTaskSpace`、`takeOverTaskSpace`、`help`，另加 PiArc 的 `requestAccess(hosts, reason)`（B2.6.4，`public-api-schema.ts` 有对应条目）。找不到 Space 时（`taskSpaceNotFound`）经 PiArc 的可选绑定 `explainTaskSpace(id)` 取主进程记录的原因，并列出可用的 Space 与新建写法（上游只有一句 `task space not found`）。只被 v1 助手用到的代码随之删除：`driver/pointer`、`keyboard`、`nav`、`waits`、`files`、`load`、`element-ops`、`ref-state`；`observe` 的 `drainEvents`、`snapshotText`、`elementCenter`、`captureScreenshot`；`cdp-eval` 的 `cdp()`、`js()`、`hasReturnStatement`（acorn）；`element-resolver` 的 `resolveElementCenter`、`isRawSelector` 及其内部函数；`browser-runtime` 的 `drainBrowserEvents`、`isNetworkDomainEnabled`、`browserSnapshotRefsToRefMap`。
 - 全部改为严格类型：CDP 经 `CdpCall` 与 `Wire<T>`，绑定经 `EgoBindings`；上游读 `x.result || x` 的信封兜底在服务已解包的地方去掉；`a || b` 遇到空串或 0 时保持上游语义（各文件的 `present`、`nonEmpty` 等）。
 - Node 替换：`process.platform` → `state.platform`（取自 `navigator.platform`）；`EGO_BROWSER_RESPONSE_TIMEOUT_MS`、`EGO_BROWSER_PAGE_BUDGET` → `state.responseTimeoutMs`、`state.pageBudget`；`node:path` 的绝对路径判断 → 字符串规则（`/…`、`C:\…`、`C:/…`、`\\…`）；`Buffer` → `atob`/`btoa`。
 

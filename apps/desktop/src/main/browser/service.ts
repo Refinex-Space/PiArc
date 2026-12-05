@@ -39,6 +39,7 @@ import {
 import type { Translator } from '../../shared/i18n/index.js';
 import type { BrowserObservation } from '../../shared/test-hooks.js';
 import { APP_EVENT_CHANNEL, type AppEvent } from '../../shared/ipc.js';
+import { paintGlow } from './agent-glow.js';
 import { local, parseAddress, searchUrl, type SearchEngine } from './address.js';
 import { setUpGuestSession } from './guest-session.js';
 import { previewKey } from './keymap.js';
@@ -2081,6 +2082,7 @@ function createShield(partitions: BrowserPartitions): Electron.WebContentsView {
     },
   });
   shield.setBackgroundColor('#00000000');
+  paintGlow(shield.webContents);
   return shield;
 }
 

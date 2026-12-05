@@ -122,6 +122,15 @@ export function createEgoBindings(api: BrowserHostApi, options: BindingsOptions 
       );
     },
 
+    async explainTaskSpace(id: number) {
+      requireArgument(typeof id === 'number' && Number.isFinite(id), 'explainTaskSpace', 'id');
+      return checked(
+        'explainTaskSpace',
+        await request({ op: 'explainTaskSpace', id }),
+        parseReason,
+      );
+    },
+
     useTaskSpace(id: number) {
       requireArgument(typeof id === 'number' && Number.isFinite(id), 'useTaskSpace', 'id');
       selected = id;
@@ -326,6 +335,12 @@ function requireArgument(valid: boolean, op: string, name: string): void {
       error_code: 'EGO_INVALID_ARGUMENT',
     });
   }
+}
+
+function parseReason(value: unknown): { readonly reason: string | null } | undefined {
+  if (!isRecord(value)) return undefined;
+  const reason = value.reason;
+  return typeof reason === 'string' || reason === null ? { reason } : undefined;
 }
 
 function parseStatus(value: unknown): string | undefined {

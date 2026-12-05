@@ -121,6 +121,40 @@ describe('taking a Space back (B2.5.2, B2.5.3)', () => {
   });
 });
 
+describe('explaining a Space that is gone', () => {
+  it('says the subagent that opened it finished, and keeps the reason for later calls', async () => {
+    const { spaces, caller } = fixture();
+    const worker = { ...caller(), executor: 'child-a', agentType: 'Explore' };
+    const { id } = await spaces.create(worker, 'layout');
+    // The parent does not see a running worker's Space, and hears why.
+    expect(await spaces.explain(caller(), id)).toMatch(/another agent/);
+    await spaces.retire('s', 'child-a');
+    expect(await spaces.explain(caller(), id)).toMatch(/subagent that opened it finished/);
+    const error = await refusal(spaces.setState(caller(), id, 'typing'));
+    expect(error.code).toBe('EGO_TASK_SPACE_NOT_FOUND');
+    expect(error.message).toMatch(/subagent that opened it finished/);
+  });
+
+  it('tells a closed Space from one whose last tab was closed, and from an unknown id', async () => {
+    const { spaces, model, caller } = fixture();
+    const closed = await spaces.create(caller(), 'one');
+    await spaces.close(caller(), closed.id);
+    expect(await spaces.explain(caller(), closed.id)).toMatch(/was closed earlier/);
+
+    const emptied = await spaces.create(caller(), 'two');
+    (model.tabs as BrowserTab[]).splice(0, model.tabs.length);
+    spaces.closeEmpty(model, `agent-${String(emptied.id)}`);
+    expect(await spaces.explain(caller(), emptied.id)).toMatch(/last tab was closed/);
+
+    expect(await spaces.explain(caller(), 99)).toMatch(/no task space 99/);
+    const live = await spaces.create(caller(), 'three');
+    expect(await spaces.explain(caller(), live.id)).toBeUndefined();
+
+    spaces.forget('s');
+    expect(await spaces.explain(caller(), closed.id)).toMatch(/no task space/);
+  });
+});
+
 describe('agentHolds (B1.3.2)', () => {
   it('is true for an agent Space the agent controls, running or between calls', () => {
     expect(agentHolds({ kind: 'agent', ownership: 'agent' })).toBe(true);

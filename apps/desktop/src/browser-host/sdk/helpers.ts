@@ -140,7 +140,7 @@ async function resolveTaskSpace(
   const existing = findMatchingTaskSpace(spaces, nameOrId);
   if (!existing) {
     if (typeof nameOrId === 'number') {
-      throw new Error(`task space not found: ${String(nameOrId)}`);
+      throw await taskSpaceNotFound(nameOrId, spaces);
     }
     return createTaskSpaceResolution(nameOrId, undefined, {
       ...(options.select === undefined ? {} : { select: options.select }),
@@ -415,8 +415,42 @@ async function findTaskSpace(nameOrId: unknown, op: string): Promise<TaskSpaceEn
   assertTaskSpaceLocator(op, nameOrId);
   const spaces = await listTaskSpaces();
   const match = findMatchingTaskSpace(spaces, nameOrId);
-  if (!match) throw new Error(`task space not found: ${String(nameOrId)}`);
+  if (!match) throw await taskSpaceNotFound(nameOrId, spaces);
   return match;
+}
+
+/**
+ * PiArc addition: a missing Space names why it is gone (asked of the main process for a numeric
+ * id), the Spaces there are, and the call that starts a new one, so the model recovers in one
+ * step instead of guessing.
+ */
+async function taskSpaceNotFound(
+  nameOrId: string | number,
+  spaces: readonly TaskSpaceEntry[],
+): Promise<Error> {
+  const lines = [`task space not found: ${String(nameOrId)}`];
+  const id =
+    typeof nameOrId === 'number' ? nameOrId : /^\d+$/.test(nameOrId) ? Number(nameOrId) : NaN;
+  const ego = globalThis.ego;
+  if (Number.isSafeInteger(id) && typeof ego?.explainTaskSpace === 'function') {
+    try {
+      const answer = await ego.explainTaskSpace(id);
+      if ('reason' in answer && typeof answer.reason === 'string') lines.push(answer.reason);
+    } catch {
+      // The explanation is a courtesy; the error stands without it.
+    }
+  }
+  lines.push(
+    spaces.length === 0
+      ? 'This agent has no task spaces now.'
+      : `Task spaces you can use: ${spaces
+          .map((s) => `${String(s.id)} ${JSON.stringify(s.name)} (${s.ownership ?? 'agent'})`)
+          .join(', ')}.`,
+    'Start a new one with `const task = await taskSpace("<short task name>")` and open the page again.',
+  );
+  const error: Error & { error_code?: string } = new Error(lines.join('\n'));
+  error.error_code = 'EGO_TASK_SPACE_NOT_FOUND';
+  return error;
 }
 
 // Reject bad locators before any native call: an unmatched string name falls

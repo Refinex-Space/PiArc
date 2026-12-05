@@ -584,6 +584,24 @@ test('claimTaskSpace throws on an unknown task space', async () => {
   expect(callsTo(ego, ['listTaskSpaces', 'claimTaskSpace'])).toEqual([['listTaskSpaces']]);
 });
 
+test('taskSpace names why a numeric space is gone and how to start a new one', async () => {
+  const ego = fakeEgo({
+    listTaskSpaces: () =>
+      answer({ taskSpaces: [{ taskId: 'checkout', id: 3, name: 'checkout', ownership: 'agent' }] }),
+  });
+  Reflect.set(ego, 'explainTaskSpace', (id: number) =>
+    Promise.resolve({ reason: `Task space ${String(id)} was closed when its subagent finished.` }),
+  );
+  await withEgo(ego, async () => {
+    const failure = taskSpace(2);
+    await expect(failure).rejects.toThrow(/task space not found: 2/);
+    await expect(failure).rejects.toThrow(/closed when its subagent finished/);
+    await expect(failure).rejects.toThrow(/3 "checkout" \(agent\)/);
+    await expect(failure).rejects.toThrow(/taskSpace\("<short task name>"\)/);
+    await expect(failure).rejects.toMatchObject({ error_code: 'EGO_TASK_SPACE_NOT_FOUND' });
+  });
+});
+
 test('requestAccess validates its arguments before asking the user', async () => {
   const ego = fakeEgo({});
   await withEgo(ego, async () => {

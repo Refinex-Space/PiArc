@@ -34,6 +34,14 @@ const STATE_CHARS = 120;
 const TITLE_CHARS = 80;
 const RECENT_TITLES = 3;
 const USER_SPACE = 'user';
+/** Ended Spaces whose ids a later call can still ask about. */
+const MAX_ENDED = 64;
+
+/**
+ * Why a Space left the session: the agent closed or finished it, its last tab was closed by the
+ * user or the page, or the subagent that opened it ended (its temporary tabs go with it).
+ */
+export type SpaceEnd = 'closed' | 'tabsClosed' | 'workerEnded';
 
 /** What PiArc knows about an agent Space beyond the panel's view of it. */
 interface SpaceData {
@@ -81,6 +89,8 @@ export class AgentSpaces {
   #next = 1;
   readonly #creating = new Set<Space>();
   readonly #awaiting = new Map<string, (returned: boolean) => void>();
+  /** Numeric id → how that Space ended, newest last (B2.3: the model hears why, not just "gone"). */
+  readonly #ended = new Map<number, { readonly sessionId: string; readonly end: SpaceEnd }>();
 
   /** A child has no top-level follow-up actor. Keep its own Browser call as its continuation. */
   waitForHandBack(session: string, space: string): Promise<boolean> {
@@ -256,14 +266,15 @@ export class AgentSpaces {
         model.changed();
       } else {
         for (const tab of model.tabs.filter((t) => t.space === space.id)) model.closeTab(tab.id);
-        this.#remove(model, space);
+        this.#remove(model, space, 'workerEnded');
       }
     }
   }
 
   closeEmpty(model: AgentModel, spaceId: string): void {
     const s = model.spaces.find((space) => space.id === spaceId);
-    if (s?.kind === 'agent' && !model.tabs.some((t) => t.space === spaceId)) this.#remove(model, s);
+    if (s?.kind === 'agent' && !model.tabs.some((t) => t.space === spaceId))
+      this.#remove(model, s, 'tabsClosed');
   }
 
   forget(session: string): void {
@@ -275,19 +286,49 @@ export class AgentSpaces {
       }
     for (const key of this.#ledgers.keys())
       if (key.startsWith(`${session}/`)) this.#ledgers.delete(key);
+    for (const [id, ended] of this.#ended) if (ended.sessionId === session) this.#ended.delete(id);
+  }
+
+  /**
+   * Why Space `id` is not available to `caller`, for the model: how it ended, or that another
+   * agent of the session holds it. Undefined when the caller can use it.
+   */
+  async explain(caller: SpaceCaller, id: number): Promise<string | undefined> {
+    const model = await this.deps.model(caller.sessionId, caller.workspace);
+    const located = this.#numeric.get(id);
+    const space =
+      located?.sessionId === model.sessionId
+        ? model.spaces.find((s) => s.id === located.space)
+        : undefined;
+    if (space !== undefined && !space.cancelled) {
+      if (space.executor !== undefined && space.executor !== (caller.executor ?? caller.sessionId))
+        return `Task space ${String(id)} belongs to another agent of this session that is still working in it; use a task space of your own.`;
+      return undefined;
+    }
+    const ended = this.#ended.get(id);
+    switch (ended?.sessionId === model.sessionId ? ended.end : undefined) {
+      case 'workerEnded':
+        return `Task space ${String(id)} was closed when the subagent that opened it finished; its tabs went with it. Open the page again in a task space of your own.`;
+      case 'tabsClosed':
+        return `Task space ${String(id)} ended because its last tab was closed (by the user or the page). Open the page again in a new task space.`;
+      case 'closed':
+        return `Task space ${String(id)} was closed earlier in this session (task.close(), task.finish({ keep: [] }), or closing its last tab). Open the page again in a new task space.`;
+      default:
+        return `This session has no task space ${String(id)}. Ids are not reused, so an id from another session or an earlier app run does not apply here.`;
+    }
   }
 
   async close(caller: SpaceCaller, id: number): Promise<string> {
     const { model, space } = await this.#controlled(caller, id);
     for (const tab of model.tabs.filter((t) => t.space === space.id)) model.closeTab(tab.id);
-    this.#remove(model, space);
+    this.#remove(model, space, 'closed');
     return `${String(id)} task space closed.`;
   }
 
   async complete(caller: SpaceCaller, id: number): Promise<string> {
     const { model, space } = await this.#controlled(caller, id);
     if (!model.tabs.some((t) => t.space === space.id)) {
-      this.#remove(model, space);
+      this.#remove(model, space, 'closed');
     } else {
       space.ownership = 'user';
       space.running = false;
@@ -406,6 +447,11 @@ export class AgentSpaces {
     space.ownership = 'user';
     space.running = false;
     model.changed();
+  }
+
+  /** What the agent said it is doing in Space `id` (`setAgentTaskState`), shown by its cursor. */
+  async action(caller: SpaceCaller, id: number): Promise<string | undefined> {
+    return (await this.#find(caller, id)).space.action;
   }
 
   async setState(caller: SpaceCaller, id: number, state: string): Promise<string> {
@@ -554,7 +600,7 @@ export class AgentSpaces {
         const { tab } = await this.tab(caller, id, targetId);
         model.closeTab(tab.id);
         // ego closes a task space with its last tab.
-        if (!model.tabs.some((t) => t.space === space.id)) this.#remove(model, space);
+        if (!model.tabs.some((t) => t.space === space.id)) this.#remove(model, space, 'closed');
         return true;
       },
       activate: (targetId) => {
@@ -707,7 +753,10 @@ export class AgentSpaces {
       data === undefined ||
       (space.executor !== undefined && space.executor !== (caller.executor ?? caller.sessionId))
     ) {
-      throw new SpaceError('EGO_TASK_SPACE_NOT_FOUND', `Task space not found: ${String(id)}`);
+      throw new SpaceError(
+        'EGO_TASK_SPACE_NOT_FOUND',
+        (await this.explain(caller, id)) ?? `Task space not found: ${String(id)}`,
+      );
     }
     return { model, space, data };
   }
@@ -738,13 +787,23 @@ export class AgentSpaces {
     return found;
   }
 
-  #remove(model: AgentModel, space: Space): void {
+  #remove(model: AgentModel, space: Space, end?: SpaceEnd): void {
     this.releaseWait(model.sessionId, space.id);
     model.release?.(space);
     const index = model.spaces.indexOf(space);
     if (index >= 0) model.spaces.splice(index, 1);
     const data = this.#data.get(this.#key(model, space.id));
-    if (data !== undefined) this.#numeric.delete(data.numeric);
+    if (data !== undefined) {
+      this.#numeric.delete(data.numeric);
+      if (end !== undefined) {
+        this.#ended.set(data.numeric, { sessionId: model.sessionId, end });
+        for (const old of [...this.#ended.keys()].slice(
+          0,
+          Math.max(0, this.#ended.size - MAX_ENDED),
+        ))
+          this.#ended.delete(old);
+      }
+    }
     this.#data.delete(this.#key(model, space.id));
     model.changed();
   }

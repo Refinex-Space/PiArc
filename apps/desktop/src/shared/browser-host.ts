@@ -103,6 +103,8 @@ export type BrowserHostRequest =
     }
   | { readonly op: 'createTaskSpace'; readonly name: string }
   | { readonly op: 'claimTaskSpace'; readonly id: number; readonly name?: string }
+  /** Why Space `id` is unavailable to this run (how it ended); answers `{ reason: string | null }`. */
+  | { readonly op: 'explainTaskSpace'; readonly id: number }
   | { readonly op: 'closeTaskSpace'; readonly space: number }
   | { readonly op: 'completeTaskSpace'; readonly space: number }
   | { readonly op: 'handOffTaskSpace'; readonly space: number; readonly reason?: string }

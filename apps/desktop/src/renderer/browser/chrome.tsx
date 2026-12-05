@@ -13,6 +13,7 @@ import { isImeComposing } from '../composer/ime-guard.js';
 import { MenuPopup, useMenu, type MenuItem } from '../shell/Menu.js';
 import { SuggestionList, useSuggestions, type SuggestFetch } from './suggest.js';
 import {
+  AgentPointerMark,
   BackIcon,
   ChevronRightIcon,
   CloseIcon,
@@ -92,6 +93,7 @@ export function TabStrip({
   readonly actions: ChromeActions;
 }) {
   const t = useT();
+  const { format } = useApp();
   const dragged = useRef<string | null>(null);
   const [folded, setFolded] = useState<ReadonlySet<string>>(() => new Set());
   const menu = useMenu();
@@ -179,11 +181,23 @@ export function TabStrip({
             (tab) => !grouped || !folded.has(space.id) || tab.id === state.activeTab,
           );
           return (
-            <div key={space.id} className="browser-space" data-space-kind={space.kind}>
-              {grouped && (
+            <div
+              key={space.id}
+              className="browser-space"
+              data-space-kind={space.kind}
+              data-ownership={space.ownership}
+              data-running={space.kind === 'agent' && space.ownership === 'agent' && space.running}
+            >
+              {/* An agent's Space is marked by its pointer and color, not a text label: the name
+                is the mark's tooltip and accessible name, and the mark folds the group. */}
+              {grouped && space.kind === 'agent' && (
                 <button
                   type="button"
+                  className="browser-space-mark"
                   aria-expanded={!folded.has(space.id)}
+                  aria-label={spaceLabel(space, t)}
+                  data-tooltip={spaceLabel(space, t)}
+                  data-testid="browser-space-mark"
                   onClick={() => {
                     setFolded((prev) => {
                       const next = new Set(prev);
@@ -192,12 +206,11 @@ export function TabStrip({
                       return next;
                     });
                   }}
-                  className="browser-space-label"
-                  data-running={space.running}
-                  data-ownership={space.ownership}
                 >
-                  {spaceLabel(space, t)}
-                  {folded.has(space.id) ? ` (${String(tabs.length)})` : null}
+                  <AgentPointerMark size={12} />
+                  {folded.has(space.id) && tabs.length > 1 ? (
+                    <span className="browser-space-count">{format.number(tabs.length)}</span>
+                  ) : null}
                 </button>
               )}
               <div

@@ -14,7 +14,12 @@ Each version's entries are also the release notes shown in the app. How to write
 
 - Settings › Instructions now edits PiArc’s own global instructions, `AGENTS.md` in the PiArc data folder. PiArc no longer reads `~/.pi/agent/AGENTS.md` from a separate Pi install; copy anything you still need into the Instructions page. An existing `MEMORY.md` in the data folder is renamed to `AGENTS.md`.
 - A running subagent's card now has a stop icon next to its status, and "Show its transcript" is a small link instead of a large one beside a button.
+- When PiArc drives the built-in browser, its tabs form a colored group marked by a pointer instead of an "Agent ·" label, the page shows a rounded cursor that glides to each action with its label, and a soft glow runs around the page until the call ends.
 - Links on plan and approval cards, such as "Open plan", are small secondary links again.
+
+### Fixed
+
+- A browser call that reuses a task space which no longer exists, for example one opened by a subagent that has finished, now tells the agent why it is gone and how to start a new one, instead of failing with "task space not found".
 
 ## [1.3.0] - 2026-12-04
 

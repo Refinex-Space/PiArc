@@ -337,6 +337,28 @@ export function StopIcon() {
   );
 }
 
+/**
+ * The agent's pointer: a filled, rounded arrow (Lucide has no filled form). The browser's agent
+ * cursor (`main/browser/cursor.ts`) draws the same shape on the page.
+ */
+export function AgentPointerMark({ size = 12 }: { readonly size?: GlyphSize }) {
+  return (
+    <svg
+      className="icon"
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M5.6 4.3 19.5 10.1c.9.4.8 1.7-.1 2L13.6 13.9l-1.8 5.8c-.3.9-1.6 1-2 .1L4 5.9c-.4-1 .6-2 1.6-1.6Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
 // ---- Session pane glyphs ----
 
 export const CopyGlyph = glyph(Copy);

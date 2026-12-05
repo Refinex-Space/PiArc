@@ -17,11 +17,12 @@
 | `agent-bridge.ts` | 启动时 `attachBrowserClient`；`core/browser` 的 `run` 交给脚本宿主、答复经 `answerBrowserRun`，`cancel` 结束宿主 |
 | `script-host.ts`、`host-session.ts` | 每次调用一个新的沙箱宿主（预热一个），超时与崩溃结束运行并带回已打印的输出，用户可停止；宿主分区只服务自己的页面，其余请求全部取消 |
 | `host-bindings.ts` | 宿主每个绑定请求的校验与分派（脚本能直接调用 `window.piarcBrowserHost`，按不可信输入处理）；截图附件经 `nativeImage` 解码后按真实尺寸缩到长边 1,568 px，超过 3.75 MiB 降质为 JPEG（`fitImage`，B2.6.7）；被拒的 CDP 方法与页面被拒的权限记进本次调用（审计行、工具结果） |
-| `agent-spaces.ts` | ego 语义的 Space：数字 id、`agent` / `agentDelegatedToUser` / `user`、每会话至多 4 个、用户自己的标签只报数量；用户接管、交还；页面账本（按会话与 id，与 Space 的存续无关） |
+| `agent-spaces.ts` | ego 语义的 Space：数字 id、`agent` / `agentDelegatedToUser` / `user`、每会话至多 4 个、用户自己的标签只报数量；用户接管、交还；页面账本（按会话与 id，与 Space 的存续无关）；记住 Space 的结束方式，`explain` 告诉模型某个 id 为什么不可用 |
 | `cdp-proxy.ts`、`cdp-policy.ts` | 给 SDK 的浏览器级 CDP：只答本 Space 的 `Target.*` 与 `Browser.getVersion`，页面命令经允许名单（B2.6.5）后转给标签的 debugger，OOPIF 子会话映射为虚拟 id |
 | `agent-gate.ts` | 请求闸门（B2.6.1–B2.6.4）：智能体控制的 Space 里每个请求按会话与本次调用的授权、本会话的本机端口（用户打开过的、会话进程树监听的、启动配置声明的）判断，文档与框架问 Core（站点卡），其余拦截并记入本次调用的结果 |
 | `snapshot.ts`、`frames.ts` | ego 规格的快照（DOMSnapshot + 无障碍树，OOPIF 拼接）；标签的 OOPIF 会话自动附着 |
-| `cursor.ts` | 智能体光标与动作标签（隔离 world、closed shadow root、`pointer-events: none`） |
+| `cursor.ts` | 智能体光标与动作标签（隔离 world、closed shadow root、`pointer-events: none`）：圆角指针，颜色取 `agentStatus.running`，按距离定时长、到点涟漪；按运行登记，`hideCursors(runId)` 在运行结束时收起，文档切换后重画 |
+| `agent-glow.ts` | 遮罩视图上的"正在操控"光边：`about:blank` 加 `insertCSS`，纯 CSS，只动 transform 与 opacity |
 | `browser-ipc.ts` | 面板命令的校验（含 `control`：接管、交还、停止） |
 | `chrome-import.ts`、`import-ipc.ts` | 从 Chrome 导入登录（B5.1–B5.4，ADR-0090）：设置页的命令、原生确认（`NativeConfirm`）、经 Core 解密后写入工作区的持久分区（`cookies.set`），页面只拿到每站点的条数；移除先删分区里的 cookie 再删 Core 的记录；"退出即清空"模式下答 `unavailable`；导入站点（含子域名）给闸门的 `importedHost`，按工作区缓存 |
 | `throttling.ts` | B5.6：隐藏的页面节流（`setBackgroundThrottling`），只有调用正在运行的智能体 Space 不节流；`service.ts` 在 Space 状态变化时施加 |

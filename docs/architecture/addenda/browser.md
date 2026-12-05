@@ -401,6 +401,10 @@ testkit 的假客户端实现 `BrowserClient`：订阅 `core/browser`，按场�
 | B1.3.1 | 本地连接被拒时退避重试 | 回环地址也经浏览器代理（THR-16），目标拒绝连接时代理答 `502` 并带 `x-piarc-proxy-error: connection-refused`；guest 分区的 `onHeadersReceived` 认出主框架的这种答复后取消它，标签把这次失败当作 `ERR_CONNECTION_REFUSED`，沿用同样的重试 | 走代理后 Chromium 不再给出 -102 |
 | B1.4.3 | console 抽屉列出页面输出 | Electron 从自身二进制运行时（开发构建、L4）往页面里打印的 `Electron Security Warning`、`Electron Deprecation Warning` 不进抽屉 | 不是页面的输出；发布构建本来没有 |
 | B2.6.6 | 下载以 CDP 事件报给 SDK | CDP 代理丢掉 Chromium 自己的 `Page.download*`、`Browser.download*` 事件，SDK 只看到主进程用暂存 guid 发的；`saveAs()` 遇到仍在下载的文件时主进程等它结束（至多 2 分钟，仍受本次调用的超时约束） | 两套 guid 会让保存找不到下载 |
+| B2.5.1 | 页面上显示智能体光标与动作标签 | 光标是带圆角的三角指针，颜色取令牌 `agentStatus.running`（不随强调色变化），白色描边加投影；移动用 transform 动画，时长随距离在 160–560 ms 之间，移动中略微倾斜，首次出现从左上方滑入，到点时有按压和涟漪；标签跟在光标旁，SDK 没给标签时显示 Space 当前的动作文字；空闲 6 s 淡出，运行结束（含停止、接管）立即淡出；文档切换后按上次位置直接重画；系统开启减少动态效果时不做动画（`cursor.ts`） | 圆点看不出指向，也看不出何时点击；导航后光标会丢 |
+| B2.5.1 | 遮罩视图挡住用户输入 | 遮罩视图同时显示"正在操控"的光边：停在 `about:blank`，用 `insertCSS` 在根元素的伪元素上画一圈沿边缘流动的 2 px 光带和内侧呼吸的柔光，只动 transform 与 opacity，不运行脚本、不发请求、不改变页面尺寸；遮罩随运行结束移除，光边一起消失（`agent-glow.ts`） | 只靠控制条的文字，用户看页面时察觉不到智能体在操作 |
+| B2.3.3 | 子 agent 的 Space 归父会话显示并标注来源 | 标签条不再在 Space 前放"智能体 · 名称"文字：智能体的 Space 用指针标记（折叠开关，名称在提示与可访问名称里，折叠时显示标签数）、选中标签的淡色底和组下方的分组线表示，颜色同光标；运行中分组线上有流光、标记轻微移动；等待用户时换成 `agentStatus.awaiting`，完成后变为中性色；"我的标签"组不再显示标签 | 文字标签占位且与标签条的视觉层级冲突 |
+| B2.3.1 | 数字 id 找不到时报 `task space not found` | 主进程记住 Space 的结束方式（智能体关闭或 `finish({ keep: [] })`、最后一个标签被关、创建它的子 agent 结束），SDK 经只读绑定 `explainTaskSpace(id)` 取原因，错误里同时列出当前可用的 Space 与新建写法，代码 `EGO_TASK_SPACE_NOT_FOUND`；另一个仍在运行的 agent 持有的 Space 也说明归属 | 模型拿到子 agent 报告的 Space id 后再用，只得到一句"找不到"，无法自行恢复 |
 
 ## 附录：评审裁决（2026-11-26）
 
