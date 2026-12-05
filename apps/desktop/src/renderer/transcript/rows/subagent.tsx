@@ -258,7 +258,7 @@ export function SubagentCard({
           <div className="subagent-actions">
             <button
               type="button"
-              className="subagent-link"
+              className="approval-link"
               data-testid="subagent-toggle"
               aria-expanded={open}
               onClick={() => {

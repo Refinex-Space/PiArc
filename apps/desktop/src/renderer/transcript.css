@@ -1789,27 +1789,6 @@
   align-items: center;
   margin-top: var(--piarc-space-1);
 }
-/* Above `:root[data-app] button` (0,2,1), which would reset the font and color. */
-.row-subagent .subagent-actions .subagent-link {
-  padding: 0;
-  border: 0;
-  border-radius: 3px;
-  background: none;
-  color: var(--piarc-text-secondary);
-  font-size: var(--piarc-session-footnote);
-  line-height: inherit;
-  text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, currentColor 35%, transparent);
-  text-underline-offset: 3px;
-  cursor: pointer;
-  transition:
-    color var(--piarc-motion-fast) var(--piarc-motion-easing),
-    text-decoration-color var(--piarc-motion-fast) var(--piarc-motion-easing);
-}
-.row-subagent .subagent-actions .subagent-link:hover {
-  color: var(--piarc-text-primary);
-  text-decoration-color: currentColor;
-}
 .subagent-transcript {
   max-height: 480px;
   margin-top: var(--piarc-space-2);
@@ -2653,7 +2632,9 @@
   max-height: 240px;
 }
 
-.approval-link {
+/* Under `:root[data-app]` so it outranks `:root[data-app] button` (0,2,1), which resets the
+   font and color of every button. */
+:root[data-app] .approval-link {
   align-self: flex-start;
   padding: 0 2px;
   border: 0;
@@ -2666,9 +2647,12 @@
   text-decoration-color: color-mix(in srgb, currentColor 40%, transparent);
   text-underline-offset: 2px;
   cursor: pointer;
+  transition:
+    color var(--piarc-motion-fast) var(--piarc-motion-easing),
+    text-decoration-color var(--piarc-motion-fast) var(--piarc-motion-easing);
 }
 
-.approval-link:hover {
+:root[data-app] .approval-link:hover {
   color: var(--piarc-text-primary);
   text-decoration-color: currentColor;
 }
