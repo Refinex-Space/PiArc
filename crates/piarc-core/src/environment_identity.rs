@@ -8,9 +8,12 @@ use std::time::UNIX_EPOCH;
 
 // The catalog stores the spelling used by Git and Node. DirectoryBinding verifies the
 // native canonical path, which includes the Windows verbatim prefix for drives and UNC.
+// Callers reach this from both spellings: the session catalog holds the plain one, the file
+// scope keeps its roots verbatim (W2). Both are compared plain, so only a directory that
+// really moved, was replaced or is spelled differently on disk counts as changed.
 fn native_directory(path: &Path) -> Result<PathBuf> {
     let native = std::fs::canonicalize(path).map_err(|_| denied("workspaceIdentityUnavailable"))?;
-    if piarc_git::strip_verbatim(native.clone()) != path {
+    if piarc_git::strip_verbatim(native.clone()) != piarc_git::strip_verbatim(path.to_owned()) {
         return Err(denied("workspaceIdentityChanged"));
     }
     Ok(native)
@@ -72,4 +75,26 @@ pub(crate) fn fingerprint(path: &Path) -> Result<String> {
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fingerprint;
+
+    /// The session catalog holds the plain spelling of a workspace, the file scope the native
+    /// one, which on Windows carries the `\\?\` prefix (W2). A goal drafted through the scope
+    /// is read back through the catalog, so both have to name the same identity.
+    #[test]
+    fn the_native_and_plain_spellings_of_a_directory_have_one_identity() {
+        let dir = std::env::temp_dir().join(format!("piarc identity {}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("directory");
+        let native = std::fs::canonicalize(&dir).expect("native spelling");
+        let plain = piarc_git::strip_verbatim(native.clone());
+        assert_eq!(
+            fingerprint(&plain).expect("plain spelling"),
+            fingerprint(&native).expect("native spelling")
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
