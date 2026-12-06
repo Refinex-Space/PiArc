@@ -58,6 +58,7 @@ import type { SessionSkills } from './skills/session-skills.js';
 import { createSkillTool, createPublishSkillTool } from './skills/skill-tool.js';
 import { createMemoryTool } from './auto-memory.js';
 import { createLspTool, lspDiagnosticsExtension } from './lsp.js';
+import { createAstEditTool, createAstGrepTool } from './ast.js';
 
 /** What Core enabled for the host tools in the handshake. */
 export interface HostToolCapabilities {
@@ -87,6 +88,8 @@ export interface HostToolCapabilities {
   readonly autoMemory?: boolean;
   /** `lsp` (ADR-0148): Core's language servers (`lsp/status`, `lsp/run`, `lsp/diagnostics`). */
   readonly lsp?: boolean;
+  /** `ast` (ADR-0149): Core's structural search and rewriting (`ast/search`, `ast/edit`). */
+  readonly ast?: boolean;
 }
 
 /** The plan and task list at the head of a branch, or undefined when it has neither. */
@@ -387,6 +390,13 @@ export class SessionHarness {
       // Code intelligence (ADR-0148): decided when the session opens.
       ...(this.lspOffered && this.#o.io !== undefined
         ? [createLspTool(profile.LSP, this.#o.io)]
+        : []),
+      // Structural search and rewriting (ADR-0149): Core has the grammars, so always.
+      ...(this.#o.core?.ast === true && this.#o.io !== undefined
+        ? [
+            createAstGrepTool(profile.AstGrep, this.#o.io),
+            createAstEditTool(profile.AstEdit, this.#o.io),
+          ]
         : []),
       // Auto memory (T47): decided when the session opens, like the skills.
       ...(this.memoryOffered && this.#o.io !== undefined

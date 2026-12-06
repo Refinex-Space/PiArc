@@ -118,7 +118,9 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
               ? t('computer.confirmAction')
               : request.kind === 'command'
                 ? t('approval.title.command')
-                : request.tool === 'LSP' && request.files !== undefined && request.files.length > 1
+                : (request.tool === 'LSP' || request.tool === 'AstEdit') &&
+                    request.files !== undefined &&
+                    request.files.length > 1
                   ? t('approval.title.lsp', { count: request.files.length })
                   : request.kind === 'fileChange' && request.path
                     ? t('approval.title.edit', { name: revealBidi(baseName(request.path)) })

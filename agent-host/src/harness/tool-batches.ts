@@ -26,6 +26,7 @@ export const CONCURRENCY_SAFE_TOOLS: ReadonlySet<string> = new Set([
   'Read',
   'Glob',
   'Grep',
+  'AstGrep',
   'Agent',
 ]);
 

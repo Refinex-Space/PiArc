@@ -1,6 +1,6 @@
 # piarc-fs
 
-Core 侧的文件操作：AHP `fs/*` 背后的实现（架构第 6.1.2、6.1.3 节，ADR-0027），以会话 `Scope` 为单位的阻塞函数，由 `piarc-core::tool_io` 放到 tokio 的阻塞线程池上调用。文件工具经 `bound` 持有获准目录，使用 `cap-std` 与 `cap-fs-ext` 的句柄 API（ADR-0036）。负责：路径边界与受保护路径的标记（`access`）、文件状态表与路径锁（`state`）、编码检测与编解码（`encoding`）、保真的原子写入（`write`、`atomic`）、过长结果落盘（`spill`）、PDF 文本（`pdf`）、glob 与 grep、`watch`（notify 的目录监听，T13）。不负责权限裁决（需要询问的操作只标记，Core 的 `tool_io::policy` 裁决）、快照（`piarc-checkpoint`）、diff（`piarc-diff`）。
+Core 侧的文件操作：AHP `fs/*` 背后的实现（架构第 6.1.2、6.1.3 节，ADR-0027），以会话 `Scope` 为单位的阻塞函数，由 `piarc-core::tool_io` 放到 tokio 的阻塞线程池上调用。文件工具经 `bound` 持有获准目录，使用 `cap-std` 与 `cap-fs-ext` 的句柄 API（ADR-0036）。负责：路径边界与受保护路径的标记（`access`）、文件状态表与路径锁（`state`）、编码检测与编解码（`encoding`）、保真的原子写入（`write`、`atomic`）、过长结果落盘（`spill`）、PDF 文本（`pdf`）、glob 与 grep、`watch`（notify 的目录监听，T13）。`visit_sources`（ADR-0149）按 Grep 的忽略规则遍历并经目录句柄读出调用方要的源文件（带大小上限），给 `AstGrep`、`AstEdit`。不负责权限裁决（需要询问的操作只标记，Core 的 `tool_io::policy` 裁决）、快照（`piarc-checkpoint`）、diff（`piarc-diff`）。
 
 ## 命令
 

@@ -67,6 +67,7 @@ mod pdf;
 pub mod project;
 mod restore;
 mod scope;
+mod sources;
 mod spill;
 mod state;
 #[cfg(test)]
@@ -89,6 +90,7 @@ pub use pdf::{
 };
 pub use restore::{Current, Replaced, Replacement, current_sha256, read_current, replace};
 pub use scope::{Scope, display};
+pub use sources::{SourceContent, SourceFile, SourceWalk, visit_sources};
 /// Streaming spill files (`spill::create`).
 pub use spill::create as create_spill;
 pub use spill::{SPILL_DIR, Spilled, model_path, spill};

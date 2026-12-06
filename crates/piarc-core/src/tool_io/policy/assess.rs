@@ -471,9 +471,13 @@ pub(super) fn other_call(
         | "GenerateImage" | "EditImage" | "GenerateVideo" | "EditVideo" | "GenerateSpeech" // Execution requires separate native consent.
         | "Computer"
         | "PublishSkill" // Actual publication asks about the checked destination and bytes.
-        // `LSP` (ADR-0148) queries a language server; the files an edit would change are
-        // decided while it runs, each as an `Edit` of that file (`policy/lsp.rs`).
+        // `LSP` (ADR-0148) queries a language server; `AstGrep` and `AstEdit` (ADR-0149) parse
+        // the workspace's files (Core applies `Read` deny rules to them). The files an edit
+        // would change are decided while it runs, each as an `Edit` of that file
+        // (`policy/planned.rs`).
         | "LSP"
+        | "AstGrep"
+        | "AstEdit"
         | "PrepareWorkspace"
         | "WorkspaceCapabilities" => {
             ladder.read_only = true;

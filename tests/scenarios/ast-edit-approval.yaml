@@ -1,0 +1,46 @@
+id: ast-edit-approval
+description: An AstEdit rewrite across files opens one card listing every file; after the user allows it once, Core writes all of them (comments and strings untouched) and records the permission and astEdit audit rows (ADR-0149).
+capabilities: [CAP-AST-EDIT-001]
+workspace:
+  trusted: true
+  files:
+    src/a.ts: "// legacyLog(x) stays in the comment\nexport function a(x: number) {\n  legacyLog('a', x);\n}\n"
+    src/b.ts: "export const b = () => legacyLog('b');\nexport const s = 'legacyLog(1)';\n"
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            { id: migrate, name: AstEdit, input: { pattern: 'legacyLog($$$ARGS)', rewrite: 'logger.info($$$ARGS)' } },
+          ]
+      - text: Migrated.
+actions:
+  - prompt: { text: Replace legacyLog with logger.info., turn: one }
+approvals:
+  # A planned edit is reviewed every time: no "always allow".
+  - { tool: AstEdit, kind: fileChange, decision: allow, rules: [] }
+expect:
+  request_counts: { main: 2 }
+  core_io:
+    - { call: migrate, method: ast/edit }
+  requests:
+    - index: 1
+      tool_results:
+        - { id: migrate, is_error: false, contains: 'Rewrote 2 matches in 2 files.' }
+  files:
+    src/a.ts: "// legacyLog(x) stays in the comment\nexport function a(x: number) {\n  logger.info('a', x);\n}\n"
+    src/b.ts: "export const b = () => logger.info('b');\nexport const s = 'legacyLog(1)';\n"
+  audit:
+    - kind: permission
+      detail:
+        {
+          tool: AstEdit,
+          decision: approved,
+          step: user,
+          summary: 'Rewrote `legacyLog($$$ARGS)` as `logger.info($$$ARGS)` (2 replacements in 2 files)',
+          files: [src/a.ts, src/b.ts],
+        }
+      count: 1
+    - kind: astEdit
+      count: 1

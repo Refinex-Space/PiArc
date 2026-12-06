@@ -33,6 +33,7 @@ export const READ_ONLY_TOOLS: readonly string[] = [
   'Read',
   'Glob',
   'Grep',
+  'AstGrep',
   'Bash',
   'PowerShell',
   'WebFetch',

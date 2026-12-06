@@ -270,9 +270,9 @@ export function toolItem(
         tool === 'TodoWrite' && status === 'completed' && isObject(details)
           ? readTodos(details.todos)
           : undefined;
-      // An `LSP` edit's files (ADR-0148): each with the diff Core wrote.
+      // An `LSP` or `AstEdit` edit's files (ADR-0148, ADR-0149): each with the diff Core wrote.
       const changes =
-        tool === 'LSP' &&
+        (tool === 'LSP' || tool === 'AstEdit') &&
         status === 'completed' &&
         isObject(details) &&
         Array.isArray(details.fileDiffs)

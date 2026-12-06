@@ -22,6 +22,7 @@ hmac.workspace = true
 http.workspace = true
 jsonschema.workspace = true
 minisign-verify.workspace = true
+piarc-ast.workspace = true
 piarc-browser-import.workspace = true
 piarc-checkpoint.workspace = true
 piarc-config.workspace = true

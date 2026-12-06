@@ -1,0 +1,38 @@
+id: ast-search
+description: AstGrep finds code by its syntax tree across files (the comment and the string with the same text do not match), lists captures, leaves out files a Read deny rule covers, and a rewrite preview writes nothing (ADR-0149).
+capabilities: [CAP-AST-SEARCH-001]
+workspace:
+  trusted: true
+  files:
+    .piarc/settings.json: '{"permissions":{"deny":["Read(secret/**)"]}}'
+    src/client.ts: "import { request } from './http';\n// request.get(url) is the old way\nexport const note = 'request.get(x)';\nexport function load(url: string) {\n  return request.get(url, { retries: 2 });\n}\n"
+    src/page.py: "def page(client):\n    return client.get('/p', timeout=3)\n"
+    secret/keys.ts: "request.get(SECRET_URL);\n"
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            { id: find, name: AstGrep, input: { pattern: 'request.get($URL, $$$REST)' } },
+            { id: preview, name: AstGrep, input: { pattern: '$C.get($PATH, timeout=$T)', rewrite: '$C.get($PATH, timeout=$T, retries=1)', lang: python } },
+          ]
+      - text: Found them.
+actions:
+  - prompt: { text: Where do we call request.get?, turn: one }
+expect:
+  request_counts: { main: 2 }
+  core_io:
+    - { call: find, method: ast/search }
+    - { call: preview, method: ast/search }
+  requests:
+    - index: 1
+      tool_results:
+        - { id: find, is_error: false, contains: "1 match in 1 file" }
+        - { id: find, is_error: false, contains: "src/client.ts\n  5:10    return request.get(url, { retries: 2 });" }
+        - { id: find, is_error: false, contains: '$URL = url · $REST = { retries: 2 }' }
+        - { id: find, is_error: false, contains: '1 file left out by Read deny rules.' }
+        - { id: preview, is_error: false, contains: 'Preview: 1 replacement in 1 file' }
+        - { id: preview, is_error: false, contains: "+ client.get('/p', timeout=3, retries=1)" }
+  files:
+    src/page.py: "def page(client):\n    return client.get('/p', timeout=3)\n"

@@ -1,0 +1,31 @@
+id: ast-edit-denied
+description: When an Edit deny rule covers one of the files an AstEdit would change, the whole edit is refused and no file is written (ADR-0149).
+capabilities: [CAP-AST-EDIT-DENY-001]
+workspace:
+  trusted: true
+  files:
+    .piarc/settings.json: '{"permissions":{"deny":["Edit(generated/**)"]}}'
+    src/a.go: "package a\n\nfunc A() { legacy(1) }\n"
+    generated/b.go: "package b\n\nfunc B() { legacy(2) }\n"
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            { id: migrate, name: AstEdit, input: { pattern: 'legacy($N)', rewrite: 'modern($N)' } },
+          ]
+      - text: Could not change them.
+actions:
+  - prompt: { text: Replace legacy with modern., turn: one }
+expect:
+  request_counts: { main: 2 }
+  core_io:
+    - { call: migrate, method: ast/edit }
+  requests:
+    - index: 1
+      tool_results:
+        - { id: migrate, is_error: true, contains: 'Permission rules deny editing generated/b.go' }
+  files:
+    src/a.go: "package a\n\nfunc A() { legacy(1) }\n"
+    generated/b.go: "package b\n\nfunc B() { legacy(2) }\n"

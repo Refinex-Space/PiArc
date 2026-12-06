@@ -165,3 +165,4 @@ ADR 记录 PiArc 中影响全局、难以回退的决策：选了什么、为什
 | [0146](0146-adaptive-edit-formats.md) | Edit 的三种输入格式：精确替换、行锚点与补丁，按模型选择，后两者由 Core 的编辑引擎执行 | 已接受（补充 0027 第 3 条、0020） |
 | [0147](0147-model-harness.md) | 模型 Harness：按模型身份与带验证状态的规则适配交互策略，端点能力写入 Pi 的目录，token 按服务商报告校准 | 已接受（补充 0045、0146 第 6 条） |
 | [0148](0148-lsp-code-intelligence.md) | 代码智能：Core 运行语言服务器，`LSP` 工具查询与重构，编辑按文件裁决后由 Core 写入 | 已接受（补充架构第 6.1.4、6.10、7.1、7.4 节） |
+| [0149](0149-structural-search-and-rewrite.md) | 结构化代码搜索与改写：Core 用 tree-sitter 语法与 ast-grep 匹配，`AstGrep` 查询与预览，`AstEdit` 全有或全无地改写，按文件裁决后由 Core 写入 | 已接受（补充架构第 6.1.4、7.1、7.4 节） |

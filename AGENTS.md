@@ -37,6 +37,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 | `node scripts/dev/check-prompt-originality.mjs` | 修改 Harness 英文提示词或工具指引后，在含本地参考副本的机器上做连续 10 词比对，更新 `docs/engineering/prompt-originality.md` |
 | `cargo test -p piarc-edit` 与 `cargo test -p piarc-core --lib -- tool_io::policy::tests::edit_engine tool_io::edits` | Edit 的行锚点与补丁格式（ADR-0146）：引擎、行标签共享向量（改算法时 `PIARC_UPDATE_EDIT_VECTORS=1` 重写）、`fs/edit` 经真实预检的应用、外部修改后的摘录与重发、授权按格式绑定写入路径、审批卡预览；L2 为 `cargo test -p piarc-testkit --test scenarios -- edit-anchored-apply edit-anchored-mismatch edit-anchored-external-change edit-patch-apply edit-format-model-switch` |
 | `node scripts/harness-eval/edit-bench.mjs --mode offline` | 编辑基准：在 `tests/edit-bench/` 的 30 个任务上比较三种 Edit 格式的载荷与常见错误下的结果（确定性，报告在 `tmp/edit-bench/`）；`--mode live --models <provider:模型> --key-env <变量>` 调用真实模型，先征得用户同意 |
+| `cargo test -p piarc-ast`、`cargo test -p piarc-core --lib tool_io::policy::tests::ast` 与 `cargo test -p piarc-testkit --test scenarios -- ast-` | 结构化搜索与改写（ADR-0149）：引擎在 15 种语言上的匹配、元变量、`selector`、改写与校验、Vue 脚本块；Core 经真实闸门的搜索、Read deny、预览与 `previewId`、多文件卡、整体拒绝（deny、plan 模式、语法错误、模板错误、计划后外部修改）、检查点整体回退；Agent Host 侧 `npx vitest run agent-host/src/harness/ast.test.ts`。`cargo run --release -p piarc-ast --example ast-probe -- <目录> [模式] [模板]` 在真实源码树上统计语法覆盖与匹配，不写文件 |
 | `cargo test -p piarc-lsp` 与 `cargo test -p piarc-core --lib tool_io::policy::tests::lsp` | 代码智能（ADR-0148）：协议层的分帧、位置编码、符号定位、WorkspaceEdit、目录与项目根、启动解析和进程内服务器夹具；Core 经玩具语言服务器（`crate::lsp::mock`）走真实闸门、按文件裁决、多文件审批卡、`replace` 写入与审计；Agent Host 侧 `npx vitest run agent-host/src/harness/lsp.test.ts` |
 | `PIARC_LSP_REAL=rust,typescript,python,go,cpp,java,vue cargo test -p piarc-core --lib tool_io::policy::tests::lsp_servers -- --nocapture --test-threads 1` | 真实语言服务器验收：每种语言一个多模块工程的跨模块定义、跨文件引用、悬停、外部改动、诊断与跨文件重命名；服务器取自 `PATH`，jdtls 用 `PIARC_LSP_JDTLS` 与 `PIARC_LSP_JAVA_HOME`，Vue 的模板检查要 `PIARC_LSP_VUE_RUNTIME` 指向装了 `vue` 的 `node_modules`；未列出的语言打印 NOT RUN。`cargo run -p piarc-lsp --example lsp-probe` 是单个服务器的探针 |
 | `npm run gen:protocol` | 由 `piarc-protocol` 重新生成 `packages/protocol/schema/` 与 `src/generated/`；改了协议类型后运行并提交 |
@@ -121,7 +122,7 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 
 - `design/tokens/`：设计令牌的单一来源（色板、明暗阶梯、语义层、组件层、尺度、对比度对，ADR-0029）；`design/brand/` 是图标。
 - `apps/desktop/`：Electron 应用（主进程、preload、渲染进程，安全基线与 L4 见其 `AGENTS.md`）；`agent-host/`：Agent Host；`packages/protocol/`：由 `piarc-protocol` 生成的 TS 类型；`packages/testkit/`：仅测试，用 pi-ai 驱动 mock provider。四者是 npm workspaces。
-- `crates/`：Rust workspace，22 个 crate，职责见各 crate 的 `src/lib.rs` 顶部文档与架构第 7.1 节。
+- `crates/`：Rust workspace，23 个 crate，职责见各 crate 的 `src/lib.rs` 顶部文档与架构第 7.1 节。
 - `tests/scenarios/`：L2 场景（`schema.json` 是格式）；`tests/capabilities.yaml`：M1–M5 能力清单，生成 `docs/product/capabilities.md`（`testing.md` 第 12、13 节）。
 - `tests/l3/scenarios/`：L3 场景（`tests/l3/schema.json`），`tests/l3-allowlist.yaml` 是有意偏离与排除清单；脚本在 `scripts/l3/`（`testing.md` 第 14 节）。
 - `tests/contracts/`：L1 契约样本（`<契约名>/` 与 `invalid/`）和帧编解码共享用例（`framing/`），流程见 `docs/engineering/testing.md` 第 7 节。
@@ -206,6 +207,8 @@ PiArc 是 macOS 与 Windows 上的桌面编码智能体：Electron + React 客�
 - Git 工具（ADR-0084、ADR-0085、ADR-0086）：右上角的 `changes` 工具是 Git 工具，git 只在 Core 经 `piarc-git` 运行（`gitRequest`、`cancelGit`、事件 `core/git`）。只读查询走 `Reader`（命令行覆盖关掉仓库可配置的程序），写入走 `Writer` 且要求项目受信任、该仓库没有运行中的会话并取仓库写锁；丢失工作的操作在主进程原生确认（`src/main/core/git-ipc.ts`），受保护分支只在 Core 判断。Git 设置只读用户级 `git` 对象（项目层被移除并进诊断）。提交信息经 `session/commitMessage`、PR 描述与审查经 `session/gitAssist`（ADR-0087）由辅助模型生成，语言由主进程按界面语言填入，diff 的选择、裁剪与脱敏在 Core，审查结论由 Core 按发出的文件与行号过滤。GitHub 只经用户的 `gh`（`piarc_git::gh` 的 `pr view`、`pr create`、`pr merge`，`--repo` 取自远端 URL，只认 `github.com` 与登录环境的 `GH_HOST`），未信任项目不运行 `gh`；合并 PR 在主进程原生确认。渲染进程在 `apps/desktop/src/renderer/changes/git/`（见 `changes/AGENTS.md`）。
 
 - 内置 skill-creator、skill-installer（ADR-0144）默认发布到应用数据目录的 `skills/`。显式为 Claude 发布技能只放行所选 `.claude/skills/` 技能树；设置写入的只读约束照旧。发布经 Core `skills/publish` 绑定当前调用、暂存内容和实际目标；GitHub 查找与取回用随包 Node 和当前会话的命令代理。
+
+- 结构化搜索与改写（ADR-0149，设计增补 `docs/architecture/addenda/structural-search.md`）：解析与匹配只在 Core（`piarc-ast` 引擎，`piarc-fs::visit_sources` 找文件，`tool_io::ast` 编排）；`AstEdit` 全有或全无，计划的文件经 `policy/planned.rs` 按 `Edit` 的阶梯裁决、经 `tool_io/planned.rs` 按计划时的哈希写入并进检查点（与 `LSP` 共用这两处，不另写写入路径）。新增语言按 `crates/piarc-ast/AGENTS.md` 的清单。
 
 - 代码智能（ADR-0148，设计增补 `docs/architecture/addenda/lsp-code-intelligence.md`）：语言服务器只在 Core 运行（`piarc-lsp` 协议层、`piarc-core::lsp` 实例池、`tool_io::lsp` 应答 `lsp/status`、`lsp/run`、`lsp/diagnostics`），只为受信任的项目启动，在 Bash 沙箱之外；服务器配置只读用户级 `lsp`（项目层移除并报 `projectLsp`）。`LSP` 的编辑在 Core 计划、按文件走 `Edit` 的阶梯（`tool_io/policy/lsp.rs`）、经 `piarc_fs::replace` 按计划时的哈希写入并进检查点；不要在 Agent Host 应用编辑，也不要让服务器自己应用（`workspace/applyEdit` 只被收集）。Core 写文件后经 `lsp_file_written` 通知服务器，命令执行后 `lsp_command_ran` 标记扫描；不要为此加文件监听。Vue 项目另起一个 TypeScript 伴随实例应答 `.vue` 与项目的 `.ts`、`.js` 并转发 Vue 服务器的 `tsserver/request`（设计增补第 5 节）。
 

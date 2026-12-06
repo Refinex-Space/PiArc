@@ -21,9 +21,16 @@
 ## 代码智能（ADR-0148）
 
 - `tool_io/lsp/`：`lsp_status`（会话打开时；`available` 要求开启、受信任、至少一个已安装的服务器）、`lsp_run`（`claim_native_tool` 消费同一 `LSP` 调用、同一输入的授权；查询在 `query.rs`，编辑在 `edits.rs`）、`lsp_diagnostics`（只回答会话文件状态表里的文件、只用已运行且空闲的实例、至多 3 秒）。文件经 `lsp_file` 定位：文件根内、`Read` deny 不覆盖、是普通文件；渲染时会话不可读的位置删去并计数，文件根外的位置不读源码行。
-- 编辑：服务器的 WorkspaceEdit 在 `plan` 里按顺序模拟（编码与 BOM 保持，哈希记下），`approve_lsp_edit`（`policy/lsp.rs`）对每个路径用 `assess::file_call(.., "Edit", ..)` 与 `State::ruling` 裁决，文件根外整体拒绝，需要询问时发 `protected_path` 的多文件卡（只有仅本次允许与拒绝；给模型的拒绝理由用 `scope.label` 的相对路径，不是本机绝对路径）；`write` 先核对全部哈希再逐个 `piarc_fs::replace`，失败时放回已写的文件；`record` 一次登记全部检查点记录；审计是 `kind: "permission"` 的一行（`detail.tool` 为 `LSP`，带结论、阶梯步骤、摘要与文件清单），不另建审计类别。没有检查点存储时用 `<数据目录>/lsp/replaced` 的对象库，仍能回滚。
+- 编辑：服务器的 WorkspaceEdit 在 `plan` 里按顺序模拟（编码与 BOM 保持，哈希记下），`approve_planned_edit`（`policy/planned.rs`，与 `AstEdit` 共用）对每个路径用 `assess::file_call(.., "Edit", ..)` 与 `State::ruling` 裁决，文件根外整体拒绝，需要询问时发 `protected_path` 的多文件卡（只有仅本次允许与拒绝；给模型的拒绝理由用 `scope.label` 的相对路径，不是本机绝对路径）；`tool_io/planned.rs` 的 `write_planned`（与 `AstEdit` 共用）先核对全部哈希再逐个 `piarc_fs::replace`，失败时放回已写的文件，再一次登记全部检查点记录；审计是 `kind: "permission"` 的一行（`detail.tool` 为 `LSP`，带结论、阶梯步骤、摘要与文件清单），不另建审计类别。没有检查点存储时用 `<数据目录>/lsp/replaced` 的对象库，仍能回滚。
 - 同步：`write_file`、`edit_file` 成功后 `lsp_file_written`（已打开的文档 `didChange`+`didSave`，否则 `didChangeWatchedFiles`）；`exec/run` 结束后 `lsp_command_ran` 标记项目，下一次查询前 `Instance::changes` 扫描；`lsp_sync` 在查询前对账打开的文档，磁盘上变了的另发 watched-files 与 `didSave`（jdtls 的资源树靠它，否则重命名报 out of sync）。
 - Vue（设计增补第 5 节）：`vue_route` 为 `.vue` 文件与 Vue 项目的 `.ts`、`.js` 起一个 TypeScript 伴随实例（`typescript-vue`，`typescript-language-server` 加 `@vue/typescript-plugin` 与 TypeScript ≤ 6）并以它作为应答实例，Vue 实例只管模板；`bridge_vue` 把 Vue 的 `tsserver/request` 经 `typescript.tsserverRequest` 转给伴随实例，回答按 vscode-jsonrpc 的包装回 `[[id, body]]`（扁平的回答会让 Vue 服务器永远不答复）。伴随实例起不来时回 `null`，Vue 服务器退回推断项目，原因进状态的 `detail`。两个实例在状态与 `lsp/restart` 里同属 `vue` 一行（`crate::lsp::in_row`）。
+
+## 结构化搜索与改写（ADR-0149）
+
+- `tool_io/ast/`：`ast_search`（`AstGrep`）与 `ast_edit`（`AstEdit`）先 `claim_native_tool` 消费同一调用、同一输入的授权，路径只收会话 scope 内可读的（`scope.check`，越界给模型说明），`Read` deny 规则在遍历时排除文件并计数。`scan.rs`：`piarc_fs::visit_sources` 在一个线程上遍历并读文件（Grep 的忽略规则、目录句柄），至多 8 个工作线程用 `piarc-ast` 解析，结果按遍历顺序排回；扫描登记在会话的 `running`（键 `ast:<调用 id>`），回合中断或连接断开时在下一个文件处停止。上限只在 `scan::LIMITS`（单文件 4 MiB、候选文件 10 万、搜索 2 万处匹配）。给模型的文字在 `render.rs`（每页默认 50、至多 500）。
+- 预览与 `previewId`：`AstGrep` 带 `rewrite` 时不写文件，`change_id` 是全部改动文件的标签、原字节哈希与新文本哈希按路径顺序的哈希前 12 位；`AstEdit` 带 `previewId` 时重新计算并比对，不同就整体拒绝。
+- `ast/edit.rs`：范围没搜完、有被拒的文件（有匹配处有语法错误或改写后不能解析）、编码装不下、改动文件超过 500 个或 `previewId` 不符都整体拒绝；否则按 `PlannedChange { tool: "AstEdit" }` 走 `approve_planned_edit`，`write_planned`（没有检查点存储时用 `<数据目录>/ast/replaced`），`lsp_file_written` 通知语言服务器，写 `kind: "astEdit"` 审计，再经 `lsp_errors` 向已运行的服务器取前 10 个文件的错误（合计 5 秒）。
+- 单测：`cargo test -p piarc-core --lib tool_io::policy::tests::ast`（注释与字符串不匹配、Read deny、分页、预览不写且 `previewId` 防过期、多文件卡与拒绝、Edit deny 与 plan 模式整体拒绝、语法错误与模板错误整体拒绝、计划后外部修改、检查点整体回退、Vue 与嵌套）；L2 为 `cargo test -p piarc-testkit --test scenarios -- ast-`。
 
 ## 开发服务器（ADR-0092）
 

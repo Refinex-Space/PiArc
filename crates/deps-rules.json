@@ -24,6 +24,7 @@
       "description": "Feature crates. They do not depend on each other except through registered exceptions.",
       "crates": [
         "piarc-document-reader",
+        "piarc-ast",
         "piarc-host",
         "piarc-policy",
         "piarc-hooks",

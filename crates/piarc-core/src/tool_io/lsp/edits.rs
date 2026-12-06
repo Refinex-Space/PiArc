@@ -5,12 +5,12 @@
 //! 2. Core plans it on the files' current bytes: every text edit, creation, rename and
 //!    deletion in the server's order, in memory, keeping each file's encoding and byte order
 //!    mark. The plan records the hash of every file it read.
-//! 3. The planned files are decided like `Edit`s of them (`policy/lsp.rs`); the card shows
+//! 3. The planned files are decided like `Edit`s of them (`policy/planned.rs`); the card shows
 //!    every file's diff.
-//! 4. Core writes the plan with `piarc_fs::replace`: first every file is checked against its
+//! 4. Core writes the plan (`tool_io/planned.rs`): first every file is checked against its
 //!    planned hash (a file changed since the plan stops the whole edit), then the files are
-//!    replaced one by one, each old content kept in the turn's checkpoint; when one fails, the
-//!    files already written are put back.
+//!    replaced one by one with `piarc_fs::replace`, each old content kept in the turn's
+//!    checkpoint; when one fails, the files already written are put back.
 //! 5. The servers hear of every change; the result lists the files with their diffs.
 
 use std::collections::HashMap;
@@ -21,28 +21,14 @@ use piarc_fs::encoding::TextEncoding;
 use piarc_host::Peer;
 use piarc_lsp::edit::{self, Change};
 use piarc_lsp::{Encoding, uri};
-use piarc_protocol::diff::FileDiff;
 use piarc_protocol::lsp::{LspInput, LspOperation, LspRunParams, LspRunResult};
 use serde_json::{Value, json};
 
 use super::query::{Pointed, at_params, code_actions, request};
 use super::{MAX_FILE_BYTES, Refusal, Session};
-use crate::tool_io::policy::lsp::{PlannedChange, Verdict};
-use crate::tool_io::{SessionIo, ToolIo, lock};
-
-/// One file of a plan.
-#[derive(Debug, Clone)]
-struct Planned {
-    path: PathBuf,
-    label: String,
-    /// The hash of the bytes the plan read; `None`: there was no file.
-    expected: Option<[u8; 32]>,
-    /// The bytes read, for putting them back when a later file fails.
-    before: Option<Vec<u8>>,
-    /// The bytes to write; `None`: remove the file.
-    after: Option<Vec<u8>>,
-    diff: FileDiff,
-}
+use crate::tool_io::planned::PlannedFile as Planned;
+use crate::tool_io::policy::planned::{PlannedChange, Verdict};
+use crate::tool_io::{SessionIo, ToolIo};
 
 /// What the server proposed, before planning.
 struct Proposal {
@@ -78,6 +64,7 @@ impl ToolIo {
             return Err("The language server proposed no change.".into());
         }
         let change = PlannedChange {
+            tool: "LSP",
             session_id: &p.session_id,
             call_id: &p.tool_call_id,
             summary: format!("{} ({})", proposal.summary, files_text(plan.len())),
@@ -85,7 +72,7 @@ impl ToolIo {
             diffs: plan.iter().map(|f| f.diff.clone()).collect(),
         };
         match self
-            .approve_lsp_edit(change, peer)
+            .approve_planned_edit(change, peer)
             .await
             .map_err(|e| Refusal(e.message))?
         {
@@ -339,38 +326,23 @@ impl ToolIo {
         })
     }
 
-    /// Writes a decided plan, rolling back on failure, and records it in the checkpoint.
+    /// Writes a decided plan (`tool_io/planned.rs`) and records it in the audit log.
     async fn write_plan(
         &self,
         session: &Session,
         p: &LspRunParams,
         plan: &[Planned],
     ) -> Result<(), Refusal> {
-        let io = std::sync::Arc::clone(&session.io);
-        // The replaced bytes go to the checkpoint store; without one (checkpoints off, no data
-        // directory) to a store of their own, so a failed edit can still be put back.
-        let store = match &self.checkpoints {
-            Some(checkpoints) => checkpoints.store().clone(),
-            None => piarc_checkpoint::ObjectStore::open(
-                &self.lsp.data_dir().join("lsp").join("replaced"),
-            )
-            .map_err(|e| Refusal(format!("The edit was not written: {e}")))?,
-        };
-        let recorded = self.checkpoints_for(&io).await;
-        let locks = std::sync::Arc::clone(&self.locks);
-        let files = plan.to_vec();
-        let written = tokio::task::spawn_blocking(move || write(&io, &locks, &store, &files))
-            .await
-            .map_err(|e| Refusal(format!("Writing the edit failed: {e}")))??;
-        if let Some(checkpoints) = recorded {
-            record(
-                &checkpoints,
-                &session.io,
-                &p.session_id,
-                p.turn_id.as_ref(),
-                &written,
-            );
-        }
+        let spare = self.lsp.data_dir().join("lsp").join("replaced");
+        self.write_planned(
+            &session.io,
+            &p.session_id,
+            p.turn_id.as_ref(),
+            plan,
+            &spare,
+        )
+        .await
+        .map_err(Refusal)?;
         let services = self.services().map_err(|e| Refusal(e.message))?;
         let detail = json!({
             "tool": "LSP",
@@ -670,100 +642,6 @@ fn read_entry(io: &SessionIo, path: &Path) -> Result<Entry, Refusal> {
         piarc_fs::Current::TooLarge { .. } => {
             Err(format!("{shown} is too large to edit through LSP.").into())
         }
-    }
-}
-
-/// Writes the plan: checks every file first, then replaces them in order, putting the written
-/// ones back when one fails (blocking).
-fn write(
-    io: &SessionIo,
-    locks: &crate::tool_io::files::Locks,
-    store: &piarc_checkpoint::ObjectStore,
-    plan: &[Planned],
-) -> Result<Vec<piarc_fs::Replaced>, Refusal> {
-    for file in plan {
-        let now = piarc_fs::current_sha256(&io.scope, &piarc_fs::display(&file.path))
-            .map_err(|e| Refusal(e.to_string()))?;
-        if now != file.expected {
-            return Err(format!(
-                "{} changed after the edit was planned; nothing was changed. Run the operation again.",
-                file.label
-            )
-            .into());
-        }
-    }
-    let mut done: Vec<(piarc_fs::Replaced, &Planned)> = Vec::new();
-    for file in plan {
-        let requested = piarc_fs::display(&file.path);
-        let spec = piarc_fs::Replacement {
-            requested: &requested,
-            expected: file.expected,
-            content: file.after.as_deref(),
-            snapshots: store,
-        };
-        match piarc_fs::replace(&io.scope, &io.files, locks, &spec) {
-            Ok(replaced) => done.push((replaced, file)),
-            Err(error) => {
-                let mut restored = Vec::new();
-                for (replaced, earlier) in done.iter().rev() {
-                    let back = piarc_fs::Replacement {
-                        requested: &piarc_fs::display(&earlier.path),
-                        expected: replaced.after_sha256,
-                        content: earlier.before.as_deref(),
-                        snapshots: store,
-                    };
-                    let ok = piarc_fs::replace(&io.scope, &io.files, locks, &back).is_ok();
-                    restored.push(format!(
-                        "{}{}",
-                        earlier.label,
-                        if ok { "" } else { " (could not be restored)" }
-                    ));
-                }
-                let undone = if restored.is_empty() {
-                    String::new()
-                } else {
-                    format!(" Restored: {}.", restored.join(", "))
-                };
-                return Err(format!(
-                    "Writing {} failed: {error}. The edit was not applied.{undone}",
-                    file.label
-                )
-                .into());
-            }
-        }
-    }
-    Ok(done.into_iter().map(|(r, _)| r).collect())
-}
-
-/// Adds the written files to the turn's checkpoint (one record per file).
-fn record(
-    checkpoints: &crate::checkpoints::Checkpoints,
-    session: &SessionIo,
-    session_id: &str,
-    turn: Option<&piarc_protocol::turn::TurnId>,
-    written: &[piarc_fs::Replaced],
-) {
-    let (session_id, owner, subagent) =
-        crate::tool_io::subagents::checkpoint_owner(session, session_id);
-    let current = lock(&owner.turn).clone();
-    let turn = turn.map(|t| t.0.as_str()).or(current.as_deref());
-    let records: Vec<crate::checkpoints::NewRecord> = written
-        .iter()
-        .filter(|r| r.changed)
-        .map(|r| crate::checkpoints::NewRecord {
-            path: piarc_fs::display(&r.path),
-            before: r.before_sha256,
-            after: r.after_sha256,
-            operation: if r.before_sha256.is_none() {
-                piarc_checkpoint::Operation::Create
-            } else {
-                piarc_checkpoint::Operation::Modify
-            },
-            subagent: subagent.map(str::to_owned),
-        })
-        .collect();
-    if let Err(error) = checkpoints.record(session_id, turn, &records, None) {
-        tracing::warn!(target: "piarc_core::checkpoints", session = %session_id, "recording an LSP edit failed: {error}");
     }
 }
 

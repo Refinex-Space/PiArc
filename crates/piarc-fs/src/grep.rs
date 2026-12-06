@@ -102,29 +102,7 @@ fn search_directory(
     collector: &mut Collector,
 ) -> Result<()> {
     let root = bound.path();
-    let overrides = if let Some(glob) = query.glob {
-        let (negate, rest) = glob
-            .strip_prefix('!')
-            .map_or((false, glob), |rest| (true, rest));
-        let mut rest = rest;
-        while let Some(stripped) = rest.strip_prefix("./") {
-            rest = stripped;
-        }
-        let glob = if negate {
-            format!("!{rest}")
-        } else {
-            rest.to_owned()
-        };
-        let mut overrides = OverrideBuilder::new(root);
-        overrides.add(&glob).map_err(|e| Error::InvalidPattern {
-            message: e.to_string(),
-        })?;
-        Some(overrides.build().map_err(|e| Error::InvalidPattern {
-            message: e.to_string(),
-        })?)
-    } else {
-        None
-    };
+    let overrides = query.glob.map(|g| glob_override(root, g)).transpose()?;
     let mut searcher = searcher(query.context, BinaryDetection::quit(b'\0'));
     crate::walk::visit(
         scope,
@@ -146,6 +124,29 @@ fn search_directory(
         },
     )?;
     Ok(())
+}
+
+/// A directory search's `glob`: a leading `./` is dropped, `!` negates (ripgrep's `--glob`).
+pub(crate) fn glob_override(root: &std::path::Path, glob: &str) -> Result<ignore::overrides::Override> {
+    let (negate, rest) = glob
+        .strip_prefix('!')
+        .map_or((false, glob), |rest| (true, rest));
+    let mut rest = rest;
+    while let Some(stripped) = rest.strip_prefix("./") {
+        rest = stripped;
+    }
+    let glob = if negate {
+        format!("!{rest}")
+    } else {
+        rest.to_owned()
+    };
+    let mut overrides = OverrideBuilder::new(root);
+    overrides.add(&glob).map_err(|e| Error::InvalidPattern {
+        message: e.to_string(),
+    })?;
+    overrides.build().map_err(|e| Error::InvalidPattern {
+        message: e.to_string(),
+    })
 }
 
 fn searcher(context: u64, binary: BinaryDetection) -> Searcher {

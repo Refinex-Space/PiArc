@@ -2,7 +2,7 @@
 
 | 项 | 内容 |
 |---|---|
-| 版本 | 2.108（2026-12-06） |
+| 版本 | 2.109（2026-12-06） |
 | 状态 | 已接受。后续修改遵循第 18 章的维护规则 |
 | 适用范围 | macOS 与 Windows，同一代码库；每个里程碑 macOS 先达标，Windows 最多滞后一个里程碑 |
 | 配套文档 | [需求规格](../product/REQUIREMENTS.md)、[架构决策记录](../adr/README.md)、[调研资料](../research/) |
@@ -267,6 +267,7 @@ PiArc/
 | [0108](../adr/0108-pi-global-instructions.md) | （已取代 → 0145）Core 发现用户级 memory 时先读 Pi 的全局指令 `~/.pi/agent/AGENTS.md`，设置“智能体 › 指令”页经 Core 查看与编辑 | 修订 ADR-0033 第 3 条；6.6 节 |
 | [0147](../adr/0147-model-harness.md) | 模型 Harness：模型目录给事实、pi-ai 处理线协议、Harness 策略按模型身份与带验证状态的规则决定 Tool Profile 与 Edit 格式、用户设置优先，每个决定带来源；自定义端点的推理与最大输出由 Core 写入 `pi/models.json`；用户的图片设置在请求出口生效；畸形工具调用以安全形式重放；token 按服务商报告校准；切换预览列出 harness 变化 | 补充 6.13 节、ADR-0045 与 ADR-0146 第 6 条；[设计增补](addenda/model-harness.md) |
 | [0148](../adr/0148-lsp-code-intelligence.md) | 代码智能：Core 运行语言服务器（只为受信任的项目、在沙箱外），`LSP` 工具查询定义、引用、类型、符号、调用层级与诊断；重命名、代码操作与移动文件在 Core 计划、按文件走 `Edit` 的阶梯、经 `replace` 按计划时的哈希写入并进检查点 | Agent Host 不起子进程；文件写入的不变量只在 Core；服务器运行项目的构建脚本 |
+| [0149](../adr/0149-structural-search-and-rewrite.md) | 结构化代码搜索与改写：Core 用 tree-sitter 语法与 ast-grep 匹配代码模式（不受注释、字符串与排版影响），`AstGrep` 查询并可预览改写，`AstEdit` 全有或全无地改写：每个文件改写后重新解析，按文件走 `Edit` 的阶梯、经 `replace` 按计划时的哈希写入并进检查点 | Agent Host 不碰文件；文件写入的不变量只在 Core；批量修改不能只改一部分 |
 | [0146](../adr/0146-adaptive-edit-formats.md) | `Edit` 有三种输入格式：精确替换（Pi 的 edit，默认）、行锚点（Read 显示 `行号:标签`）与补丁；后两者由 Core 的 `piarc-edit` 经 `fs/edit` 执行，用授权中已批准的输入，写入经同一组文件不变量；格式按会话的模型选择（每模型设置优先，默认表内化 oh-my-pi 的路由），变化时会话重开并提醒模型 | 补充 ADR-0027 第 3 条与 ADR-0020；6.1.1、6.1.2、7.1、7.4 节，[设计增补](addenda/adaptive-edit.md) |
 | [0145](../adr/0145-piarc-global-instructions.md) | PiArc 的全局指令只在数据目录的 `AGENTS.md`：用户级来源依次为托管 `CLAUDE.md`、`~/.claude/CLAUDE.md` 及其 rules、`<数据目录>/AGENTS.md`，不读 `~/.pi/agent`；设置“智能体 › 指令”页编辑它；启动时把 T22 的 `MEMORY.md` 改名为 `AGENTS.md`；数据目录根不在 Agent Host 可写范围内 | 取代 ADR-0108，修订 ADR-0033 第 3 条；6.6、9.1 节 |
 | [0109](../adr/0109-keep-awake-while-working.md) | 会话运行时防止系统休眠：偏好 `power.keepAwake`（默认开）且 `core/activity` 报告有回合进行中时，主进程持有 `prevent-app-suspension` 阻止器，回合结束、关闭开关或退出时释放；只防闲置睡眠，后台命令与终端不计入 | 补充；8.1 节 |
@@ -492,6 +493,7 @@ PiArc.app/Contents/
 | 多模型适配 | M1 已交付服务商设置、凭据保险箱、模型与 effort 选择及切换代价提示；M2 已交付 OAuth 与设备码登录、每模型设置、辅助模型通道与保守 Tool Profile（R3）；模型别名已随子 agent 交付（T31）；按会话、按模型的用量与成本已交付（T41，R5） | K + C + U | pi-ai 模型目录、`calculateCost` 的规则 | M1–M4 |
 | Auto 模式（分类器） | 可配置的审查模型代替人审批，决策可审计 | C + K | 辅助模型调用 | M5 |
 | 代码智能（LSP） | 语言服务器的定义、引用、类型、符号、调用层级、诊断与重构（重命名、代码操作、移动文件）；编辑按文件裁决、多文件审批卡、检查点；写入后附语言服务器的错误（ADR-0148） | C + K + U | `registerTool`、`tool_result` | 增补 |
+| 结构化搜索与改写 | 按语法树匹配代码模式（元变量、`selector`），跨文件改写全有或全无、改写后重新解析、预览与 `previewId`、按文件裁决、多文件审批卡、检查点；15 种语言与 Vue 脚本块（ADR-0149） | C + K + U | `registerTool` | 增补 |
 
 ### 6.1 工具体系
 
@@ -580,6 +582,8 @@ T07 实测（S4，ADR-0020）：Pi 1.5.2 的 Operations 覆盖 bash、find（给
 | WorkspaceCapabilities | 经 `workspace/capabilities` 查询本次任务需要的 checkout、Git、运行时或 Wrapper 事实 | 按查询的实际操作裁决 | Harness H07/H11 |
 | PrepareWorkspace | 经 `workspace/prepare` 向 Core 提议具体准备操作。Core 绑定目标、版本、来源和副作用，处理批准、拒绝和重检 | 改变环境须本机用户确认 | Harness H09–H11 |
 | LSP | 经 `lsp/run` 查询语言服务器；`rename`、`applyCodeAction`、`moveFile` 由 Core 计划、按每个文件的 `Edit` 规则裁决后写入（ADR-0148，[设计增补](addenda/lsp-code-intelligence.md)） | 查询否；编辑按文件裁决 | 增补 |
+| AstGrep | 经 `ast/search` 按语法树搜索代码模式；带 `rewrite` 时只预览改写并给出 `previewId`（ADR-0149，[设计增补](addenda/structural-search.md)） | 否（`Read` deny 规则排除文件） | 增补 |
+| AstEdit | 经 `ast/edit` 把模式的全部匹配改写为模板：Core 计划、重新解析、按每个文件的 `Edit` 规则裁决后写入，全有或全无（ADR-0149） | 按文件裁决 | 增补 |
 
 T42 落地（ADR-0060）：`NotebookEdit` 的参数沿用 Claude Code（`notebook_path`、`cell_id`、`new_source`、`cell_type`、`edit_mode`），`Edit(...)` 规则覆盖它。编辑只替换、插入或删除一个 cell 的字节区间（`piarc_fs::notebook`，Agent Host 的 `tools/notebook-text.ts` 是同一算法，两边跑 `tests/notebook/` 的共享向量），cell 之外逐字节不变；替换代码 cell 的源码清空它的输出与执行计数。没有 id 的旧版 notebook 按序号定位，新 cell 的 id 由工具调用 id 派生。先读后改、外部修改、检查点、`fileChange` diff 与受保护路径同 `Write`/`Edit`。
 
@@ -1099,6 +1103,7 @@ crates/
 ├── piarc-store        # SQLite（rusqlite）：索引、FTS5、审计；Pi JSONL 流式只读解析
 ├── piarc-diff         # diff 计算（similar）、hunk 结构、大 diff 降级、UTF-16 偏移
 ├── piarc-edit         # Edit 的行锚点与补丁格式：解析、按行标签与本会话版本历史定位、按整行拼接（纯文本，ADR-0146）
+├── piarc-ast          # 结构化搜索与改写的引擎：15 种语言的 tree-sitter 语法、ast-grep 模式的校验与编译、单文件搜索与带语法检查的改写、Vue 脚本块（ADR-0149）
 ├── piarc-lsp         # 代码智能的协议层：分帧、语言服务器客户端（经注入的 ProcessSpawner）、服务器目录、项目根、位置换算、WorkspaceEdit、结果呈现、无 shell 的启动解析（ADR-0148）
 ├── piarc-git          # 状态、diff、worktree、分支
 ├── piarc-secrets      # 凭据保险箱：加密文件 + 系统凭据库中的主密钥（keyring-core：登录钥匙串 / 凭据管理器；格式与状态见 ADR-0021）
@@ -1114,7 +1119,7 @@ crates/
 
 依赖规则：
 
-- 有向无环：`piarc-napi → piarc-core → {host, policy, hooks, config, fs, checkpoint, exec, term, sandbox, store, diff, edit, lsp, git, secrets, telemetry, web, browser-import, speech} → {piarc-protocol, piarc-ports}`。功能 crate 之间需要协作时经 `piarc-core` 编排，不互相依赖。明确的单向例外逐条登记在 `crates/deps-rules.json` 并附理由，例如 `fs → checkpoint`、`term → ghostty-sys`、`speech → sherpa-onnx-sys`。链外的 crate 按层放置：`piarc-napi` 除 `piarc-core` 外还可直接使用 `piarc-protocol`、`piarc-ports` 的类型；`piarc-testkit`（仅测试）可依赖 `piarc-core` 与这两个基础 crate，`piarc-devcli` 另可依赖 `piarc-testkit`，发布的 crate 不得依赖二者；`piarc-ghostty-sys` 不依赖任何 workspace crate，只有 `piarc-term` 可以依赖它；`sherpa-onnx-sys`（目录 `crates/piarc-sherpa-sys`）同样只给 `piarc-speech`。规则由 `scripts/ci/check-crate-deps.mjs` 在 `npm run verify` 中检查，对 normal、build、dev 三类依赖一视同仁。
+- 有向无环：`piarc-napi → piarc-core → {host, policy, hooks, config, fs, checkpoint, exec, term, sandbox, store, diff, edit, lsp, ast, git, secrets, telemetry, web, browser-import, speech} → {piarc-protocol, piarc-ports}`。功能 crate 之间需要协作时经 `piarc-core` 编排，不互相依赖。明确的单向例外逐条登记在 `crates/deps-rules.json` 并附理由，例如 `fs → checkpoint`、`term → ghostty-sys`、`speech → sherpa-onnx-sys`。链外的 crate 按层放置：`piarc-napi` 除 `piarc-core` 外还可直接使用 `piarc-protocol`、`piarc-ports` 的类型；`piarc-testkit`（仅测试）可依赖 `piarc-core` 与这两个基础 crate，`piarc-devcli` 另可依赖 `piarc-testkit`，发布的 crate 不得依赖二者；`piarc-ghostty-sys` 不依赖任何 workspace crate，只有 `piarc-term` 可以依赖它；`sherpa-onnx-sys`（目录 `crates/piarc-sherpa-sys`）同样只给 `piarc-speech`。规则由 `scripts/ci/check-crate-deps.mjs` 在 `npm run verify` 中检查，对 normal、build、dev 三类依赖一视同仁。
 - 进程启动统一经 `ProcessSpawner`：`piarc-exec` 提供实现（进程组 / Job Object），`piarc-core` 把它注入 `piarc-host`（启动 Agent Host）、`piarc-hooks`（hooks 命令）与沙箱包装后的命令执行，避免各处各写一套进程树管理。
 - 平台相关代码收敛在 trait 后面，按 `cfg(target_os)` 提供实现；新增平台假设必须经 CI 的 Windows 构建检查。
 - I/O 边界用窄 trait 隔离（`ProcessSpawner`、`FileSystem`、`Clock`、`SecretStore`、`AgentHostTransport`），测试用内存实现驱动。
@@ -1190,6 +1195,8 @@ crates/
 `turn/started`、`turn/retrying`、`turn/usage`、`turn/completed`、`item/started`、`item/agentMessage/delta`、`item/reasoning/delta`、`item/updated`、`item/completed`、`session/queueChanged`、`session/usage`、`session/stateChanged`、`harness/entry`、`harness/todo`、`harness/plan`、`subagent/*`、`mcp/statusChanged`、`log`。
 
 ADR-0148 已实现（能力 `lsp`）：Agent Host → Core 的请求 `lsp/status`（会话工作区的语言服务器与是否提供 `LSP` 工具）、`lsp/run`（一次获准的 `LSP` 调用：会话、调用 id、输入、可选的 `turnId`；结果为给模型的文本、`isError` 与编辑改动的文件 `changes`）、`lsp/diagnostics`（会话刚写过的文件在已运行的服务器上的错误，至多等 3 秒）。`ApprovalRequest` 新增 `files`（多文件编辑的逐文件 diff），`Item::DynamicToolCall` 新增 `changes`。Core API 新增 `lspStatus(workspace)`、`lspRestart(workspace, id)`、`lspSetEnabled(server?, enabled)` 与路由 `core/lsp`（`LspWorkspaceStatus`）。
+
+ADR-0149 已实现（能力 `ast`）：Agent Host → Core 的请求 `ast/search`（一次获准的 `AstGrep` 调用：会话、调用 id、输入）与 `ast/edit`（一次获准的 `AstEdit` 调用，另有可选的 `turnId`）；结果同 `lsp/run`：给模型的文本、`isError` 与改写的文件 `changes`。多文件卡与 transcript 复用 `ApprovalRequest.files`、`DynamicToolCall.changes`。
 
 T21 增加 `session/previewModelSwitch`、`session/setModel`、`session/setEffort`，凭据锁的续约和连接绑定见 ADR-0032。
 
@@ -2011,6 +2018,7 @@ M0 结论（R1）：没有不通过的项，没有触发 ADR 的重新评估。m
 | 2.89 | 2026-11-30 | 第 4 章决策表加入 ADR-0112；12.1 节 L4 与性能的运行时机、13.3 节 PR 与 Nightly 流水线按 CI 分层改写（PR 按变更范围验证，L4 全量、打包、四目标 Core 与发布构建检查移到 Nightly 与发布）。 |
 | 2.90 | 2026-11-30 | 按 ADR-0113 更新 8.2 节的默认对话视图和设置入口。 |
 | 2.91 | 2026-11-30 | 按 ADR-0114 修订 8.4 节流式节奏与会话滚动条。 |
+| 2.109 | 2026-12-06 | 第 4 章决策表加入 ADR-0149；6.0 节能力矩阵加结构化搜索与改写一行；6.1.4 节工具清单加 `AstGrep`、`AstEdit`；7.1 节 crate 划分与依赖链加 `piarc-ast`；7.4 节 `ast/*` 方法与能力 `ast`；基线决策未变（写入沿用 ADR-0148 的按文件裁决、按哈希写入与检查点） |
 | 2.108 | 2026-12-06 | 第 4 章决策表加入 ADR-0148；6.0 节能力矩阵加代码智能一行；6.1.4 节工具清单加 `LSP`；7.1 节 crate 划分与依赖链加 `piarc-lsp`；7.4 节 `lsp/*` 方法、能力 `lsp`、`ApprovalRequest.files`、`DynamicToolCall.changes` 与 Core API；基线决策未变（6.10 节已定 LSP 在沙箱外、受信任与权限约束） |
 | 2.107 | 2026-12-05 | 第 4 章决策表加入 ADR-0147；6.13 节加入模型 Harness 的分工、身份与规则、端点声明、请求出口的图片设置、畸形工具调用、token 校准、切换预览、角色对应与视觉模型。设计见[设计增补](addenda/model-harness.md)。 |
 | 2.106 | 2026-12-05 | 第 4 章决策表加入 ADR-0146；6.1.2 节"唯一匹配"一行补充行锚点与补丁格式；7.1 节 crate 划分与依赖规则加入 `piarc-edit`。设计见[设计增补](addenda/adaptive-edit.md)。 |

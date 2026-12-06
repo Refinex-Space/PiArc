@@ -52,6 +52,20 @@ describe('tool summaries', () => {
     ]);
   });
 
+  it('names structural searches and rewrites by their pattern (ADR-0149)', () => {
+    const call = (id: string, tool: string, pattern: string): Item => ({
+      type: 'dynamicToolCall',
+      itemId: id,
+      status: 'completed',
+      tool,
+      arguments: { pattern, rewrite: 'x' },
+    });
+    const grep = call('1', 'AstGrep', 'fetchJson($URL)');
+    const rewrite = call('2', 'AstEdit', 'legacy($$$A)');
+    expect([verbOf(grep), targetOf(grep)]).toEqual(['search', 'fetchJson($URL)']);
+    expect([verbOf(rewrite), targetOf(rewrite)]).toEqual(['refactor', 'legacy($$$A)']);
+  });
+
   it('counts commands and web searches, and leaves thinking out (ADR-0079)', () => {
     const summary = summarize([
       { type: 'reasoning', itemId: 't', status: 'completed', text: 'hmm' },

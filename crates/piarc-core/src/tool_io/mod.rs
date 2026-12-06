@@ -30,6 +30,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+mod ast;
 mod auto_memory;
 mod browser;
 mod browser_state;
@@ -48,6 +49,7 @@ mod lsp;
 mod memory;
 mod memory_reader;
 mod model_switch;
+mod planned;
 pub(crate) use memory::memory_documents;
 pub(crate) mod media;
 pub(crate) mod policy;
@@ -459,6 +461,8 @@ impl ToolIo {
                     | "lsp/status"
                     | "lsp/run"
                     | "lsp/diagnostics"
+                    | "ast/search"
+                    | "ast/edit"
             )
     }
 
@@ -942,7 +946,11 @@ impl ToolIo {
                 .or_else(|| {
                     matches!(
                         method,
-                        "workspace/capabilities" | "workspace/prepare" | "lsp/run"
+                        "workspace/capabilities"
+                            | "workspace/prepare"
+                            | "lsp/run"
+                            | "ast/search"
+                            | "ast/edit"
                     )
                     .then(|| params.get("toolCallId"))
                     .flatten()
@@ -982,6 +990,8 @@ impl ToolIo {
             "lsp/status" => return self.lsp_status(parse(method, params)?).await,
             "lsp/run" => return self.lsp_run(parse(method, params)?, &peer).await,
             "lsp/diagnostics" => return self.lsp_diagnostics(parse(method, params)?).await,
+            "ast/search" => return self.ast_search(parse(method, params)?, &peer).await,
+            "ast/edit" => return self.ast_edit(parse(method, params)?, &peer).await,
             "context/settings" => return self.context_settings(&parse(method, params)?).await,
             "fs/changes" => return self.external_changes(&parse(method, params)?).await,
             "fs/forgetReads" => return self.forget_reads(&parse(method, params)?),

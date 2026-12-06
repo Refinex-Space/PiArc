@@ -705,6 +705,7 @@ async fn completion_only_retires_memory_for_its_own_turn() {
     );
 }
 
+mod ast;
 mod browser;
 mod browser_files;
 mod browser_import;

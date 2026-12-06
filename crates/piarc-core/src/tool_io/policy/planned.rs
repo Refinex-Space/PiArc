@@ -1,12 +1,13 @@
-//! Approval of the files an `LSP` edit would change (ADR-0148).
+//! Approval of the files an edit Core planned would change: an `LSP` rename, code action or
+//! move (ADR-0148) and an `AstEdit` rewrite (ADR-0149).
 //!
-//! The `LSP` call passes the tool gate as a host tool (its own `LSP` deny and ask rules and
-//! PreToolUse hooks still apply). Its edits are known only after the server computed them, so
-//! Core decides them here, on the planned files: each path goes through the ladder exactly as
-//! an `Edit` of that path would (deny, ask and allow rules, the mode, protected paths), the
-//! strictest answer wins, and a card shows every file's diff when the user has to decide. The
-//! card offers only "allow once" and "deny": an allowance saved for one rename would cover
-//! edits the user never saw.
+//! The call passes the tool gate as a host tool (its own deny and ask rules and PreToolUse
+//! hooks still apply). Its edits are known only once Core computed them, so Core decides them
+//! here, on the planned files: each path goes through the ladder exactly as an `Edit` of that
+//! path would (deny, ask and allow rules, the mode, protected paths), the strictest answer
+//! wins, and a card shows every file's diff when the user has to decide. The card offers only
+//! "allow once" and "deny": an allowance saved for one change would cover edits the user never
+//! saw.
 
 use piarc_protocol::diff::FileDiff;
 
@@ -23,10 +24,12 @@ pub(in crate::tool_io) enum Verdict {
 
 /// What the card shows.
 pub(in crate::tool_io) struct PlannedChange<'a> {
-    /// The session and the `LSP` call.
+    /// The tool whose call planned the change (`LSP`, `AstEdit`).
+    pub tool: &'static str,
+    /// The session and the call.
     pub session_id: &'a str,
     pub call_id: &'a str,
-    /// One line naming the change (`Rename addNumbers to sum in 3 files`).
+    /// One line naming the change (`Renamed addNumbers to sum (3 files)`).
     pub summary: String,
     /// The files written, removed or created, resolved.
     pub paths: Vec<PathBuf>,
@@ -37,7 +40,7 @@ pub(in crate::tool_io) struct PlannedChange<'a> {
 impl ToolIo {
     /// The permission ladder on every planned file: whether a card is needed (`Ok(true)`), or
     /// the refusal that ends the whole edit.
-    async fn rule_lsp_edit(
+    async fn rule_planned_edit(
         &self,
         s: &Arc<SessionIo>,
         services: &Services,
@@ -66,7 +69,7 @@ impl ToolIo {
                         "planMode" => "The session is in plan mode: present the plan with ExitPlanMode before editing.".to_owned(),
                         _ => format!("Permission rules deny editing {label}."),
                     };
-                    self.audit_lsp(s, change, "denied", ruling.step).await?;
+                    self.audit_planned(s, change, "denied", ruling.step).await?;
                     return Ok(Err(Verdict::Denied(format!("{why} Nothing was changed."))));
                 }
                 Outcome::Ask => ask = true,
@@ -76,12 +79,12 @@ impl ToolIo {
         Ok(Ok(ask))
     }
 
-    /// Decides the planned files of an `LSP` edit, asking the user when any file needs it.
+    /// Decides the planned files of an edit, asking the user when any file needs it.
     ///
     /// # Errors
     ///
     /// The session is unknown, settings cannot be read, or the audit fails.
-    pub(in crate::tool_io) async fn approve_lsp_edit(
+    pub(in crate::tool_io) async fn approve_planned_edit(
         &self,
         change: PlannedChange<'_>,
         peer: &Peer,
@@ -89,18 +92,18 @@ impl ToolIo {
         let s = self.session(change.session_id)?;
         let services = self.services()?;
         let settings = session_settings(services, &s).await?;
-        let ask = match self.rule_lsp_edit(&s, services, &settings, &change).await? {
+        let ask = match self.rule_planned_edit(&s, services, &settings, &change).await? {
             Ok(ask) => ask,
             Err(denied) => return Ok(denied),
         };
         if !ask {
-            self.audit_lsp(&s, &change, "allowed", "rules").await?;
+            self.audit_planned(&s, &change, "allowed", "rules").await?;
             return Ok(Verdict::Allowed);
         }
         let params = PolicyEvaluateParams {
             session_id: change.session_id.to_owned(),
             tool_call_id: change.call_id.to_owned(),
-            tool: "LSP".into(),
+            tool: change.tool.into(),
             input: Default::default(),
             staged_input_bytes: None,
             parent_session_id: None,
@@ -108,7 +111,7 @@ impl ToolIo {
             requires_user_interaction: true,
             effort: None,
         };
-        let mut card = new_request(change.session_id, "LSP", peer)?;
+        let mut card = new_request(change.session_id, change.tool, peer)?;
         card.kind = ApprovalKind::FileChange;
         card.command = Some(change.summary.clone());
         card.path = change.paths.first().map(|p| display(p));
@@ -125,7 +128,7 @@ impl ToolIo {
         let accepted = answer.decision != ApprovalDecision::Deny;
         let _ = ack.send(Ok(()));
         let alive = !generation.is_cancelled() && !peer.is_closed();
-        self.audit_lsp(
+        self.audit_planned(
             &s,
             &change,
             if accepted && alive {
@@ -151,7 +154,7 @@ impl ToolIo {
         }
     }
 
-    async fn audit_lsp(
+    async fn audit_planned(
         &self,
         s: &SessionIo,
         change: &PlannedChange<'_>,
@@ -160,7 +163,7 @@ impl ToolIo {
     ) -> Result<(), ErrorObject> {
         let files: Vec<String> = change.diffs.iter().map(|d| d.path.clone()).collect();
         let detail = json!({
-            "tool": "LSP",
+            "tool": change.tool,
             "toolCallId": change.call_id,
             "decision": decision,
             "step": step,

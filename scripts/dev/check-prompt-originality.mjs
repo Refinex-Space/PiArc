@@ -39,6 +39,7 @@ function render() {
         import { SESSION_TITLE_SYSTEM } from './agent-host/src/harness/prompts/session-title.ts';
         import * as vision from './agent-host/src/harness/prompts/vision.ts';
         import { LSP_PARAMETERS } from './agent-host/src/harness/prompts/lsp.ts';
+        import { AST_PARAMETERS } from './agent-host/src/harness/prompts/ast.ts';
         import { withEditFormat } from './agent-host/src/tools/edit-presentations.ts';
         import { editFormatChanged } from './agent-host/src/harness/prompts/edit-format.ts';
         const system = assembleSystem(CANONICAL_TOOLS, DEFAULT_PROFILE, [],
@@ -76,6 +77,9 @@ function render() {
           // ADR-0148: the LSP tool's parameter descriptions (its description and guidance come with
           // the profile above).
           ...Object.values(LSP_PARAMETERS),
+          // ADR-0149: AstGrep and AstEdit's parameter descriptions (descriptions and guidance come
+          // with the profile above).
+          ...Object.values(AST_PARAMETERS),
           // ADR-0147: the vision model's request and what replaces an image for the session's model.
           vision.VISION_SYSTEM, vision.visionPrompt(vision.IMAGE_SOURCE.user),
           vision.visionPrompt(vision.IMAGE_SOURCE.tool('')), vision.describedImage('', ''),

@@ -38,6 +38,14 @@ use crate::lsp::{Instance, Start, WorkspaceInfo};
 /// Files larger than this are not opened in a server.
 const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
 
+/// What a running language server reported for a file just written.
+pub(super) struct FileErrors {
+    /// The errors (and the count of warnings) for the model; `None` without errors.
+    pub text: Option<String>,
+    pub errors: usize,
+    pub warnings: usize,
+}
+
 /// A failure explained to the model (the tool result, not a protocol error).
 pub(super) struct Refusal(pub String);
 
@@ -453,8 +461,26 @@ impl ToolIo {
         if !super::lock(&io.files).contains(&io.scope.key(&located)) {
             return none();
         }
-        let path = uri::plain(&located);
         let budget = Duration::from_millis(p.timeout_ms.unwrap_or(3_000).min(3_000));
+        match self.lsp_errors(&io, &located, budget).await {
+            None => none(),
+            Some(found) => to_value(&LspDiagnosticsResult {
+                text: found.text,
+                errors: Some(found.errors as u64),
+                warnings: Some(found.warnings as u64),
+            }),
+        }
+    }
+
+    /// The errors a language server already running and idle for `file` reports, waiting at
+    /// most `budget`; `None` when no server answers. Never starts a server.
+    pub(super) async fn lsp_errors(
+        &self,
+        io: &SessionIo,
+        file: &Path,
+        budget: Duration,
+    ) -> Option<FileErrors> {
+        let path = uri::plain(file);
         // Only servers already running for the file answer: an edit never waits for a start.
         let name = path
             .file_name()
@@ -468,34 +494,27 @@ impl ToolIo {
             .filter(|i| i.spec.language_for(&name).is_some())
             .collect();
         serving.sort_by_key(|i| i.spec.id != piarc_lsp::catalog::TYPESCRIPT_VUE);
-        let Some(instance) = serving.into_iter().next() else {
-            return none();
-        };
-        let Some(client) = instance.client() else {
-            return none();
-        };
+        let instance = serving.into_iter().next()?;
+        let client = instance.client()?;
         if client.busy().is_some() {
-            return none();
+            return None;
         }
-        let Some(text) = read_text(&io, &path) else {
-            return none();
-        };
-        let items = query::fresh_diagnostics(&instance, &client, &path, &text, budget).await;
-        let Some(items) = items else { return none() };
+        let text = read_text(io, &path)?;
+        let items = query::fresh_diagnostics(&instance, &client, &path, &text, budget).await?;
         let (errors, warnings, _) = piarc_lsp::present::counts(&items);
         if errors == 0 {
-            return to_value(&LspDiagnosticsResult {
+            return Some(FileErrors {
                 text: None,
-                errors: Some(0),
-                warnings: Some(warnings as u64),
+                errors,
+                warnings,
             });
         }
         let label = io.scope.label(&path);
         let out = errors_after_edit(&instance, &client, &path, &label, &text, items);
-        to_value(&LspDiagnosticsResult {
+        Some(FileErrors {
             text: Some(out),
-            errors: Some(errors as u64),
-            warnings: Some(warnings as u64),
+            errors,
+            warnings,
         })
     }
 

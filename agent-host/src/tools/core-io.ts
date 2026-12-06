@@ -14,6 +14,7 @@ import type {
   BrowserImage,
   BrowserRunResult,
   BrowserScriptError,
+  AstRunResult,
   LspDiagnosticsResult,
   LspRunResult,
   LspStatusResult,
@@ -703,6 +704,40 @@ export class CoreIo {
     );
   }
 
+  /**
+   * Runs one `AstGrep` call in Core (`ast/search`, ADR-0149): a structural search, or a
+   * rewrite preview that writes nothing. No deadline: a large workspace takes as long as it
+   * takes to parse; the call's signal stops it.
+   */
+  async astSearch(
+    input: Record<string, unknown>,
+    toolCallId: string,
+    signal?: AbortSignal,
+  ): Promise<AstRunResult> {
+    return this.#request('ast/search', { toolCallId, input }, parseAstRun, signal, null);
+  }
+
+  /**
+   * Runs one `AstEdit` call in Core (`ast/edit`, ADR-0149): Core plans the rewrite, decides
+   * every file (the user may be asked, so the request declares the call for `policy/pending`)
+   * and writes them into the turn's checkpoint.
+   */
+  async astEdit(
+    input: Record<string, unknown>,
+    toolCallId: string,
+    signal?: AbortSignal,
+  ): Promise<AstRunResult> {
+    const turnId = this.#options.turn?.();
+    return this.#request(
+      'ast/edit',
+      { toolCallId, input, ...(turnId === undefined ? {} : { turnId }) },
+      parseAstRun,
+      signal,
+      null,
+      toolCallId,
+    );
+  }
+
   /** The language-server errors of a file this session just wrote (`lsp/diagnostics`). */
   async lspDiagnostics(path: string, signal?: AbortSignal): Promise<LspDiagnosticsResult> {
     return this.#request(
@@ -1263,6 +1298,12 @@ export function parseLspRun(v: unknown): LspRunResult | undefined {
     ...(v.isError === true ? { isError: true } : {}),
     ...(changes.length === 0 ? {} : { changes }),
   } satisfies LspRunResult;
+}
+
+/** An `ast/search` or `ast/edit` result (the shape of `lsp/run`'s), or undefined when it is
+ * malformed. */
+export function parseAstRun(v: unknown): AstRunResult | undefined {
+  return parseLspRun(v);
 }
 
 /** An `lsp/diagnostics` result, or undefined when it is malformed. */

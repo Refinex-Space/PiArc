@@ -9,6 +9,7 @@
 // (Pi's tool implementations behind Core's I/O), not Claude Code's.
 
 import { MEMORY_DESCRIPTION } from '../harness/prompts/auto-memory.js';
+import { AST_EDIT_DESCRIPTION, AST_GREP_DESCRIPTION } from '../harness/prompts/ast.js';
 import { LSP_DESCRIPTION } from '../harness/prompts/lsp.js';
 import { BROWSER_DESCRIPTION } from '../harness/prompts/browser.js';
 import { SKILL_DESCRIPTION } from '../harness/prompts/skills.js';
@@ -53,8 +54,9 @@ export const AGENT_TOOLS = ['Agent'] as const;
 /** The skill tool (T37, `harness/skills/skill-tool.ts`): Core loads the skill. */
 export const SKILL_TOOLS = ['Skill', 'PublishSkill'] as const;
 
-/** Code intelligence (ADR-0148, `harness/lsp.ts`): Core runs the language servers. */
-export const CODE_TOOLS = ['LSP'] as const;
+/** Code intelligence: Core runs the language servers (ADR-0148, `harness/lsp.ts`) and parses
+ * code for structural search and rewriting (ADR-0149, `harness/ast.ts`). */
+export const CODE_TOOLS = ['LSP', 'AstGrep', 'AstEdit'] as const;
 
 /** The auto memory tool (T47, `harness/auto-memory.ts`): Core keeps the notes. */
 export const MEMORY_TOOLS = ['Memory'] as const;
@@ -352,6 +354,16 @@ export const DEFAULT_PROFILE: ToolProfile = {
     name: 'LSP',
     description: LSP_DESCRIPTION,
     ...TOOL_GUIDANCE.LSP,
+  },
+  AstGrep: {
+    name: 'AstGrep',
+    description: AST_GREP_DESCRIPTION,
+    ...TOOL_GUIDANCE.AstGrep,
+  },
+  AstEdit: {
+    name: 'AstEdit',
+    description: AST_EDIT_DESCRIPTION,
+    ...TOOL_GUIDANCE.AstEdit,
   },
   Memory: {
     name: 'Memory',

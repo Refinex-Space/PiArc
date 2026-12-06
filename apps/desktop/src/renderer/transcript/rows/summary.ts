@@ -103,7 +103,10 @@ export function verbOf(item: Item, compact = false): ToolVerb {
     case 'Read':
       return 'read';
     case 'Grep':
+    case 'AstGrep':
       return 'search';
+    case 'AstEdit':
+      return 'refactor';
     case 'Glob':
       return 'find';
     case 'Memory':
@@ -240,6 +243,8 @@ export function targetOf(item: Item): string {
     case 'diagnose':
     case 'refactor': {
       const path = argument(item, 'path');
+      // A structural rewrite (ADR-0149) is named by its pattern, like a search.
+      if (toolOf(item) === 'AstEdit') return argument(item, 'pattern') ?? toolOf(item);
       return (
         argument(item, 'symbol') ??
         argument(item, 'query') ??

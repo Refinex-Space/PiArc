@@ -1441,6 +1441,25 @@ capabilities:
     refs: [ARCH-6.0, ARCH-10.2]
     task: CodeIntelligence
     status: active
+  # Structural search and rewriting (ADR-0149)
+  - id: CAP-AST-SEARCH-001
+    title: 'AstGrep 按语法树跨文件匹配代码（注释与字符串里的同名文字不匹配），Read 拒绝规则覆盖的文件不出现；带 rewrite 时只预览不写入'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-6.1.4]
+    task: StructuralSearch
+    status: active
+  - id: CAP-AST-EDIT-001
+    title: 'AstEdit 的跨文件结构化改写逐文件裁决、一张卡列出全部文件，用户批准后由 Core 写入并记入审计'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-6.1.2]
+    task: StructuralSearch
+    status: active
+  - id: CAP-AST-EDIT-DENY-001
+    title: 'AstEdit 计划中任一文件被 Edit 拒绝规则命中时整个改写被拒，一个文件都不写'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-10.2]
+    task: StructuralSearch
+    status: active
 client_only:
   - ref: FR-CH-05
     reason: 三档视图只改变客户端的展示
