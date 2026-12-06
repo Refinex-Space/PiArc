@@ -5,6 +5,10 @@
 //! since a given time (useful for shared directories such as the system temp directory), and
 //! reports every file containing one of the needles. Files it cannot read are listed, not
 //! silently ignored. Findings name the needle by index, never by value.
+//!
+//! An empty file is passed over without opening it: it holds no needle, and a running Core
+//! keeps empty lock files (the automation owner) which Windows byte-range locks make
+//! unreadable to every other handle.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -58,7 +62,9 @@ pub fn scan(roots: &[&Path], needles: &[&[u8]], modified_since: Option<SystemTim
             }
             continue;
         }
-        if !metadata.is_file() {
+        // No needle is empty, so an empty file cannot hold one: nothing is missed by never
+        // opening it, and it is not counted as a file the scan proved it could read.
+        if !metadata.is_file() || metadata.len() == 0 {
             continue;
         }
         if let (Some(since), Ok(modified)) = (modified_since, metadata.modified())
@@ -113,6 +119,32 @@ mod tests {
                 .findings
                 .is_empty()
         );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    /// A running Core holds an empty lock file in its data directory (the automation owner).
+    /// On Windows the byte-range lock makes it unreadable to every other handle, so the scan
+    /// has to pass over it on its size rather than report it as a file it could not read.
+    #[test]
+    fn an_empty_locked_file_is_passed_over_instead_of_reported_unreadable() {
+        let root =
+            std::env::temp_dir().join(format!("piarc plaintext locked {}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        fs::create_dir_all(&root).expect("dirs");
+        fs::write(root.join("log.txt"), b"x secret-1 y").expect("write");
+        let lock = fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.join("owner.lock"))
+            .expect("lock file");
+        lock.try_lock().expect("lock");
+        let report = scan(&[&root], &[b"secret-1"], None);
+        assert!(report.unreadable.is_empty(), "{:?}", report.unreadable);
+        assert_eq!(report.files, 1);
+        assert_eq!(report.findings.len(), 1);
+        drop(lock);
         let _ = fs::remove_dir_all(&root);
     }
 }
