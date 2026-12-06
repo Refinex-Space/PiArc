@@ -712,6 +712,8 @@ mod browser_site;
 mod browser_state;
 mod dev_servers;
 mod edit_engine;
+mod lsp;
+mod lsp_servers;
 mod media_routing;
 mod t23;
 mod t26;

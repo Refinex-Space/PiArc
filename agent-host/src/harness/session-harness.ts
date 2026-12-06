@@ -57,6 +57,7 @@ import { createWebSearchTool } from './web-search.js';
 import type { SessionSkills } from './skills/session-skills.js';
 import { createSkillTool, createPublishSkillTool } from './skills/skill-tool.js';
 import { createMemoryTool } from './auto-memory.js';
+import { createLspTool, lspDiagnosticsExtension } from './lsp.js';
 
 /** What Core enabled for the host tools in the handshake. */
 export interface HostToolCapabilities {
@@ -84,6 +85,8 @@ export interface HostToolCapabilities {
   readonly plugins?: boolean;
   /** `autoMemory` (T47): `memory/status` and `memory/apply` for the `Memory` tool. */
   readonly autoMemory?: boolean;
+  /** `lsp` (ADR-0148): Core's language servers (`lsp/status`, `lsp/run`, `lsp/diagnostics`). */
+  readonly lsp?: boolean;
 }
 
 /** The plan and task list at the head of a branch, or undefined when it has neither. */
@@ -151,6 +154,9 @@ export class SessionHarness {
   /** Whether the session offers the `Memory` tool (T47); decided by `prepareMemory` before
    * `tools()`. */
   memoryOffered = false;
+  /** Whether the session offers the `LSP` tool (ADR-0148); decided by `prepareLsp` before
+   * `tools()`. */
+  lspOffered = false;
   readonly #o: SessionHarnessOptions;
   #compaction: SessionCompaction | undefined;
   #memory: SessionMemory | undefined;
@@ -304,6 +310,26 @@ export class SessionHarness {
     return this.memoryOffered;
   }
 
+  /**
+   * Decides whether the session offers the `LSP` tool (ADR-0148): Core runs language servers,
+   * the project is trusted and its languages have an installed server (`lsp/status`). The tool
+   * set stays for the session. Call before `tools()`.
+   */
+  async prepareLsp(): Promise<boolean> {
+    const io = this.#o.io;
+    if (this.#o.core?.lsp !== true || io === undefined) {
+      this.lspOffered = false;
+      return false;
+    }
+    try {
+      this.lspOffered = (await io.lspStatus()).available;
+    } catch (error) {
+      this.#o.log(`lsp/status failed; no LSP tool: ${String(error)}`);
+      this.lspOffered = false;
+    }
+    return this.lspOffered;
+  }
+
   /** The host tools this session gets. */
   tools(): ToolDefinition[] {
     const profile = this.#o.profile;
@@ -358,6 +384,10 @@ export class SessionHarness {
       ...(this.skills?.canPublish === true
         ? [createPublishSkillTool(profile.PublishSkill, this.skills)]
         : []),
+      // Code intelligence (ADR-0148): decided when the session opens.
+      ...(this.lspOffered && this.#o.io !== undefined
+        ? [createLspTool(profile.LSP, this.#o.io)]
+        : []),
       // Auto memory (T47): decided when the session opens, like the skills.
       ...(this.memoryOffered && this.#o.io !== undefined
         ? [
@@ -387,6 +417,10 @@ export class SessionHarness {
               () => this.#o.conservative === true,
             ),
           ]
+        : []),
+      // A write's new language-server errors join its result (ADR-0148).
+      ...(this.#o.core?.lsp === true && this.#o.io !== undefined
+        ? [lspDiagnosticsExtension(this.#o.io, this.#o.canonical, this.#o.log)]
         : []),
       this.usage.extension,
       this.compaction.extension,

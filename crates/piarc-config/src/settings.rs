@@ -120,6 +120,9 @@ pub struct Settings {
     pub(crate) ignored_memory: Vec<&'static str>,
     /// Project layers whose `git` object was removed (ADR-0085: user and managed only).
     pub(crate) ignored_git: Vec<&'static str>,
+    /// Project layers that set code intelligence (`lsp`, ADR-0148), read from the user's file
+    /// only.
+    pub(crate) ignored_lsp: Vec<&'static str>,
     /// Project layers whose `browser` object was removed (B5.5: user-level only).
     pub(crate) ignored_browser: Vec<&'static str>,
     /// Project layers whose `voiceDictation` object was removed (ADR-0094: user-level only).
@@ -153,6 +156,7 @@ impl Settings {
             ignored_managed_only: Vec::new(),
             ignored_memory: Vec::new(),
             ignored_git: Vec::new(),
+            ignored_lsp: Vec::new(),
             ignored_browser: Vec::new(),
             ignored_voice: Vec::new(),
             packages: crate::plugins::Packages::default(),
@@ -325,6 +329,7 @@ impl Settings {
         self.ignored_sandbox.clear();
         self.ignored_auto.clear();
         self.ignored_git.clear();
+        self.ignored_lsp.clear();
         self.ignored_browser.clear();
         self.ignored_voice.clear();
         for (layer, removed) in stripped {
@@ -334,6 +339,9 @@ impl Settings {
                 .extend(removed.auto.into_iter().map(|p| (layer, p)));
             if removed.git {
                 self.ignored_git.push(layer);
+            }
+            if removed.lsp {
+                self.ignored_lsp.push(layer);
             }
             if removed.browser {
                 self.ignored_browser.push(layer);
@@ -659,6 +667,7 @@ struct Stripped {
     sandbox: Vec<String>,
     auto: Vec<String>,
     git: bool,
+    lsp: bool,
     browser: bool,
     voice: bool,
 }
@@ -683,10 +692,14 @@ fn strip_project(value: &mut Value) -> Stripped {
     remove_pointer(value, "/browser");
     let voice = value.pointer("/voiceDictation").is_some();
     remove_pointer(value, "/voiceDictation");
+    // Language server commands are executables (ADR-0148): a project must not choose them.
+    let lsp = value.pointer("/lsp").is_some();
+    remove_pointer(value, "/lsp");
     Stripped {
         sandbox,
         auto,
         git,
+        lsp,
         browser,
         voice,
     }

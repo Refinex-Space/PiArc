@@ -262,6 +262,49 @@ const HOOK_GROUPS: Shape = Shape::ListOf(&HOOK_MATCHER);
 
 /// One entry of `allowedMcpServers` or `deniedMcpServers` (T47): exactly one of the three keys
 /// (checked by `crate::mcp::policy`).
+const LSP_SERVER: Shape = Shape::Object(&[
+    Field {
+        name: "enabled",
+        shape: Shape::Bool,
+    },
+    Field {
+        name: "name",
+        shape: Shape::String,
+    },
+    Field {
+        name: "command",
+        shape: Shape::String,
+    },
+    Field {
+        name: "args",
+        shape: Shape::ListOf(&STRINGS),
+    },
+    Field {
+        name: "env",
+        shape: Shape::MapOf(&STRINGS),
+    },
+    Field {
+        name: "extensions",
+        shape: Shape::ListOf(&STRINGS),
+    },
+    Field {
+        name: "languageId",
+        shape: Shape::String,
+    },
+    Field {
+        name: "rootMarkers",
+        shape: Shape::ListOf(&STRINGS),
+    },
+    Field {
+        name: "initializationOptions",
+        shape: Shape::Any,
+    },
+    Field {
+        name: "settings",
+        shape: Shape::Any,
+    },
+]);
+
 const MCP_POLICY_ENTRY: Shape = Shape::Object(&[
     Field {
         name: "serverName",
@@ -789,6 +832,23 @@ pub const PIARC_SETTINGS: Shape = Shape::Object(&[
             name: "completed",
             shape: Shape::Bool,
         }]),
+    },
+    // Code intelligence (ADR-0148), read from the user's file and managed settings only:
+    // server commands are executables a project must not choose (`crate::settings` removes it
+    // there). Built-in servers take `enabled`, `command`, `args`, `env`, `initializationOptions`
+    // and `settings`; servers the user adds also need `extensions`.
+    Field {
+        name: "lsp",
+        shape: Shape::Object(&[
+            Field {
+                name: "enabled",
+                shape: Shape::Bool,
+            },
+            Field {
+                name: "servers",
+                shape: Shape::MapOf(&LSP_SERVER),
+            },
+        ]),
     },
     // The Git panel (ADR-0085), read from the user's file and managed settings only: a project
     // must not unprotect branches or turn on force pushes (`crate::settings` removes it there).

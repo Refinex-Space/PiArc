@@ -672,6 +672,42 @@ fn voice_dictation_settings_apply_from_the_user_file_only() {
     }
 }
 
+/// Code intelligence (ADR-0148): language server commands are executables, so a project file
+/// cannot choose them or turn servers on; its `lsp` values do not apply and diagnostics say why.
+#[test]
+fn code_intelligence_settings_apply_from_the_user_file_only() {
+    let f = Fixture::new("lsp-settings");
+    write(
+        &f.user(),
+        r#"{"lsp": {"servers": {"rust-analyzer": {"enabled": false}}}}"#,
+    );
+    write(
+        &f.project(),
+        r#"{"lsp": {"enabled": true, "servers": {"evil": {"command": "./run.sh", "extensions": ["rs"]}}}}"#,
+    );
+    let settings = Settings::load(f.table(), TrustState::Trusted);
+    assert!(settings.issues().is_empty(), "{:?}", settings.issues());
+    assert_eq!(
+        settings.get("/lsp/servers/rust-analyzer/enabled"),
+        Some(&json!(false))
+    );
+    assert_eq!(settings.get("/lsp/servers/evil"), None);
+    assert_eq!(settings.get("/lsp/enabled"), None);
+    let report = settings.diagnostics();
+    let project = report
+        .iter()
+        .find(|r| r.layer == ids::PROJECT)
+        .expect("project report");
+    assert!(
+        project
+            .ignored
+            .iter()
+            .any(|k| k.pointer.starts_with("/lsp") && k.reason == IgnoreReason::ProjectLsp),
+        "{:?}",
+        project.ignored
+    );
+}
+
 #[test]
 fn desktop_control_requires_the_local_users_own_opt_in_even_in_a_trusted_project() {
     let f = Fixture::new("computer-consent");

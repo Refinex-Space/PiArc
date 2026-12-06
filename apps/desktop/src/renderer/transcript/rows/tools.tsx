@@ -5,7 +5,7 @@
 // are Core's; nothing is judged here from an exit code or the output. Each is a step row
 // (ADR-0078): the verb in the secondary ink, the object in the primary ink, a caret at the end.
 import { ComputerControls } from './ComputerControls.js';
-import type { DiffHunk, Item, ItemStatus } from '@piarc/protocol';
+import type { DiffHunk, FileDiff, Item, ItemStatus } from '@piarc/protocol';
 import { memo, type ReactNode } from 'react';
 
 import { useApp, useT } from '../../app/app-context.js';
@@ -290,6 +290,9 @@ function CallBody({ id, item }: { readonly id: string; readonly item: Item }) {
           {readSkill ? output : lastLines(output, OUTPUT_PREVIEW_LINES)}
         </pre>
       )}
+      {item.type === 'dynamicToolCall' && item.changes !== undefined && item.changes.length > 0 ? (
+        <ChangedFiles id={id} changes={item.changes} />
+      ) : null}
       {item.type === 'dynamicToolCall' && item.tool === 'Computer' && fileLinks?.sessionId ? (
         <ComputerControls sessionId={fileLinks.sessionId} />
       ) : null}
@@ -714,6 +717,44 @@ function FileChangeBody({ id, item }: { readonly id: string; readonly item: File
           }}
         />
       )}
+    </div>
+  );
+}
+
+/** The files one call changed through Core (an `LSP` rename, code action or move, ADR-0148):
+ * each path with its line counts and diff. */
+function ChangedFiles({
+  id,
+  changes,
+}: {
+  readonly id: string;
+  readonly changes: readonly FileDiff[];
+}) {
+  const t = useT();
+  const [all, setAll] = useExpanded(`changes:${id}`, false);
+  return (
+    <div className="changed-files" data-testid="changed-files">
+      {changes.map((diff) => (
+        <div key={diff.path} className="file-change-body" data-testid="changed-file">
+          <div className="file-change-head">
+            <span className="file-change-path" title={diff.path}>
+              {revealBidi(diff.path)}
+            </span>
+            <DiffPill added={diff.added} removed={diff.removed} />
+          </div>
+          {diff.degraded === true || diff.hunks.length === 0 ? (
+            <div className="step-note">{t('transcript.file.degraded')}</div>
+          ) : (
+            <DiffView
+              hunks={diff.hunks}
+              limit={all ? Number.MAX_SAFE_INTEGER : DIFF_PREVIEW_LINES}
+              onShowAll={() => {
+                setAll(true);
+              }}
+            />
+          )}
+        </div>
+      ))}
     </div>
   );
 }

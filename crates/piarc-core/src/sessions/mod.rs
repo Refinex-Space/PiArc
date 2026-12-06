@@ -49,6 +49,7 @@ mod hooks;
 mod inbound;
 mod instructions;
 mod login;
+mod lsp;
 mod market;
 mod mcp;
 mod memory;
@@ -304,6 +305,8 @@ impl Hub {
             let _ = session.close().await;
         }
         workspace.close().await;
+        // ADR-0148: the workspace's language servers stop with it.
+        self.ctx.tool_io.lsp_close_workspace(&path).await;
     }
 
     /// The configuration diagnostics of a workspace (T24).
@@ -974,6 +977,8 @@ impl Hub {
         self.ctx.tool_io.computer.stop().await;
         // Background tasks end with PiArc and are recorded as interrupted (T32).
         self.ctx.tool_io.tasks().shutdown().await;
+        // Language servers get `shutdown` and `exit` before their process trees go (ADR-0148).
+        self.ctx.tool_io.lsp_shutdown().await;
         let workspaces: Vec<workspace::WorkspaceHandle> = {
             let mut routes = lock(&self.routes);
             routes.closed = true;

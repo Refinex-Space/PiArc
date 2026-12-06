@@ -336,6 +336,10 @@ pub enum Item {
         /// Committed checklist from a successful TodoWrite result.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         todos: Option<Vec<crate::harness::TodoItem>>,
+        /// The files the call changed through Core (an `LSP` rename, code action or file
+        /// move, ADR-0148), each with its diff, in `item/completed`.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        changes: Vec<FileDiff>,
         /// The reviewer model decided the call in Auto mode (T46).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         review: Option<crate::policy::ToolReview>,

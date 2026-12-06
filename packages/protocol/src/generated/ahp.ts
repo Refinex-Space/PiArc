@@ -21,6 +21,7 @@ export type ProtocolValue =
   | MarketInstallRequest
   | MarketEvent
   | UsageReport
+  | LspWorkspaceStatus
   | AutomationRecord
   | AutomationRun
   | UpdateStatus
@@ -171,6 +172,12 @@ export type AhpMessage =
   | MemoryStatusResponse
   | MemoryApplyRequest
   | MemoryApplyResponse
+  | LspStatusRequest
+  | LspStatusResponse
+  | LspRunRequest
+  | LspRunResponse
+  | LspDiagnosticsRequest
+  | LspDiagnosticsResponse
   | FsStatRequest
   | FsStatResponse
   | FsReadRequest
@@ -1078,6 +1085,11 @@ export type Item =
         [k: string]: unknown;
       };
       /**
+       * The files the call changed through Core (an `LSP` rename, code action or file
+       * move, ADR-0148), each with its diff, in `item/completed`.
+       */
+      changes?: FileDiff[];
+      /**
        * The item's identifier: the tool call id.
        */
       itemId: ItemId;
@@ -1275,6 +1287,11 @@ export type MemoryAction = 'read' | 'save' | 'delete';
  * What a memory document is besides an ordinary memory file (T47).
  */
 export type MemoryKind = 'managed' | 'autoMemory';
+/**
+ * The state of one language server for a workspace.
+ */
+export type LspServerState =
+  'idle' | 'starting' | 'indexing' | 'ready' | 'failed' | 'missing' | 'disabled' | 'untrusted';
 /**
  * What a path names.
  */
@@ -7108,6 +7125,203 @@ export interface MemoryFile {
   paths?: string[] | null;
 }
 /**
+ * Request for `lsp/status`.
+ */
+export interface LspStatusRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'lsp/status';
+  params: LspStatusParams;
+}
+/**
+ * `lsp/status`: what code intelligence a session's workspace has.
+ */
+export interface LspStatusParams {
+  /**
+   * The session.
+   */
+  sessionId: string;
+}
+/**
+ * Successful response to `lsp/status`.
+ */
+export interface LspStatusResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: LspStatusResult;
+}
+/**
+ * The answer of `lsp/status`.
+ */
+export interface LspStatusResult {
+  /**
+   * Whether the session offers the `LSP` tool: code intelligence is on and the workspace
+   * has a language PiArc has a server for.
+   */
+  available: boolean;
+  /**
+   * The servers for the workspace's languages.
+   */
+  servers: LspServerStatus[];
+}
+/**
+ * One language server as the status lists it.
+ */
+export interface LspServerStatus {
+  /**
+   * Whether the user added the server (not built in).
+   */
+  custom?: boolean;
+  /**
+   * What it is doing or why it failed.
+   */
+  detail?: string | null;
+  /**
+   * The server's id in the settings (`rust-analyzer`, `typescript`, …).
+   */
+  id: string;
+  /**
+   * How to install it (a command), when it is missing.
+   */
+  install?: string | null;
+  /**
+   * The languages it handles (`languageId`s).
+   */
+  languages: string[];
+  /**
+   * Its name.
+   */
+  name: string;
+  /**
+   * The program that runs, once resolved.
+   */
+  program?: string | null;
+  /**
+   * The project roots it runs for, relative to the workspace (`.` for the root).
+   */
+  roots?: string[];
+  /**
+   * Its state.
+   */
+  state: LspServerState;
+  /**
+   * The server's name and version, once it started.
+   */
+  version?: string | null;
+}
+/**
+ * Request for `lsp/run`.
+ */
+export interface LspRunRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'lsp/run';
+  params: LspRunParams;
+}
+/**
+ * `lsp/run`: one allowed `LSP` call.
+ */
+export interface LspRunParams {
+  /**
+   * The call's input, as allowed ([`LspInput`]).
+   */
+  input: {
+    [k: string]: unknown;
+  };
+  /**
+   * The session.
+   */
+  sessionId: string;
+  /**
+   * The `LSP` call whose permission this consumes.
+   */
+  toolCallId: string;
+  /**
+   * The turn the call belongs to: its checkpoint keeps what an edit replaced.
+   */
+  turnId?: TurnId | null;
+}
+/**
+ * Successful response to `lsp/run`.
+ */
+export interface LspRunResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: LspRunResult;
+}
+/**
+ * The answer of `lsp/run`.
+ */
+export interface LspRunResult {
+  /**
+   * The files an edit changed, in order, each with its diff.
+   */
+  changes?: FileDiff[];
+  /**
+   * The call failed or found nothing it could act on.
+   */
+  isError?: boolean;
+  /**
+   * The tool result for the model.
+   */
+  text: string;
+}
+/**
+ * Request for `lsp/diagnostics`.
+ */
+export interface LspDiagnosticsRequest {
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  method: 'lsp/diagnostics';
+  params: LspDiagnosticsParams;
+}
+/**
+ * `lsp/diagnostics`: new problems in a file the session just wrote.
+ */
+export interface LspDiagnosticsParams {
+  /**
+   * The file, as the write named it.
+   */
+  path: string;
+  /**
+   * The session.
+   */
+  sessionId: string;
+  /**
+   * How long to wait for the server, at most (default and cap 3,000).
+   */
+  timeoutMs?: number | null;
+}
+/**
+ * Successful response to `lsp/diagnostics`.
+ */
+export interface LspDiagnosticsResponse {
+  error?: never;
+  id: RequestId;
+  jsonrpc: JsonRpcVersion;
+  result: LspDiagnosticsResult;
+}
+/**
+ * The answer of `lsp/diagnostics`.
+ */
+export interface LspDiagnosticsResult {
+  /**
+   * Errors reported.
+   */
+  errors?: number | null;
+  /**
+   * The errors (and the count of warnings) for the model; absent when the file has none,
+   * no server handles it, or the server did not answer in time.
+   */
+  text?: string | null;
+  /**
+   * Warnings reported.
+   */
+  warnings?: number | null;
+}
+/**
  * Request for `fs/stat`.
  */
 export interface FsStatRequest {
@@ -12695,6 +12909,11 @@ export interface ApprovalRequest {
    */
   elicitation?: Elicitation | null;
   /**
+   * Every file of a change that spans several files (an `LSP` rename, code action or file
+   * move, ADR-0148), each with its diff; `diff` repeats the first.
+   */
+  files?: FileDiff[];
+  /**
    * Which card to show.
    */
   kind: ApprovalKind;
@@ -13810,6 +14029,32 @@ export interface SubagentUsage {
    * The tokens.
    */
   tokens: UsageTokens;
+}
+/**
+ * Code intelligence of one workspace, for the desktop (Core API `lspStatus`, route
+ * `core/lsp`).
+ */
+export interface LspWorkspaceStatus {
+  /**
+   * Whether code intelligence is on (user setting `lsp.enabled`).
+   */
+  enabled: boolean;
+  /**
+   * Problems in the `lsp` setting.
+   */
+  issues?: string[];
+  /**
+   * The servers for the workspace's languages and the ones running for it.
+   */
+  servers: LspServerStatus[];
+  /**
+   * Whether the project is trusted.
+   */
+  trusted: boolean;
+  /**
+   * The workspace.
+   */
+  workspace: string;
 }
 export interface AutomationRecord {
   generation: number;

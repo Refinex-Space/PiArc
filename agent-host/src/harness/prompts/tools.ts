@@ -3,6 +3,7 @@
 import type { CanonicalTool, ToolPresentation } from '../../tools/profile.js';
 import { MEMORY_GUIDANCE } from './auto-memory.js';
 import { BROWSER_GUIDANCE } from './browser.js';
+import { LSP_GUIDANCE } from './lsp.js';
 
 export const TOOL_GUIDANCE = {
   Read: {
@@ -128,6 +129,7 @@ export const TOOL_GUIDANCE = {
     ],
   },
   PublishSkill: { snippet: 'PublishSkill: install a staged Agent Skill directory', guidelines: [] },
+  LSP: LSP_GUIDANCE,
   Memory: MEMORY_GUIDANCE,
 } satisfies Record<CanonicalTool, Pick<ToolPresentation, 'snippet' | 'guidelines'>>;
 

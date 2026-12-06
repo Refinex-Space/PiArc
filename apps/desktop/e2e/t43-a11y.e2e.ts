@@ -532,6 +532,7 @@ test('windows, the trust dialog, a first conversation, palettes, rail cards and 
     'memory',
     'environments',
     'mcp',
+    'lsp',
     'usage',
     'data',
     'diagnostics',

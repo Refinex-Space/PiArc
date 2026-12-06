@@ -146,3 +146,5 @@ Bash 的 `verification_inputs` 说明和模型可见的用例计数依据 PiArc 
 2026-12-05，复核 Edit 的行锚点与补丁格式说明、行锚点格式下 Read 的说明与编辑格式变化提醒（ADR-0146）。3,533 份参考文件，13,779 个受检词，连续 10 词匹配 0。[编辑格式说明](../../agent-host/src/tools/edit-presentations.ts)
 
 2026-12-05，复核视觉回退的提示词（ADR-0147）：视觉模型请求的 system 文本与提问、会话模型在图片位置读到的描述标注与未描述说明，脚本新增 `prompts/vision.ts` 的这些文本。3,533 份参考文件，13,942 个受检词，连续 10 词匹配 0。[视觉回退提示词](../../agent-host/src/harness/prompts/vision.ts)
+
+2026-12-06，复核代码智能 `LSP` 工具的说明、系统提示里的指引与参数说明（ADR-0148），脚本新增 `prompts/lsp.ts` 的参数说明。3,533 份参考文件，14,240 个受检词，连续 10 词匹配 0。[LSP 提示](../../agent-host/src/harness/prompts/lsp.ts)

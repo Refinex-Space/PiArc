@@ -38,6 +38,7 @@ function render() {
         import { PREDICTION_SYSTEM, PREDICTION_EXAMPLES } from './agent-host/src/harness/prompts/prompt-prediction.ts';
         import { SESSION_TITLE_SYSTEM } from './agent-host/src/harness/prompts/session-title.ts';
         import * as vision from './agent-host/src/harness/prompts/vision.ts';
+        import { LSP_PARAMETERS } from './agent-host/src/harness/prompts/lsp.ts';
         import { withEditFormat } from './agent-host/src/tools/edit-presentations.ts';
         import { editFormatChanged } from './agent-host/src/harness/prompts/edit-format.ts';
         const system = assembleSystem(CANONICAL_TOOLS, DEFAULT_PROFILE, [],
@@ -72,6 +73,9 @@ function render() {
           // T29: the task list nudge of the conservative profile and WebFetch's extraction.
           notice.startListNotice(0), web.EXTRACT_SYSTEM, web.extractionPrompt('', '', '', true),
           web.crossHostRedirect('', '', 301),
+          // ADR-0148: the LSP tool's parameter descriptions (its description and guidance come with
+          // the profile above).
+          ...Object.values(LSP_PARAMETERS),
           // ADR-0147: the vision model's request and what replaces an image for the session's model.
           vision.VISION_SYSTEM, vision.visionPrompt(vision.IMAGE_SOURCE.user),
           vision.visionPrompt(vision.IMAGE_SOURCE.tool('')), vision.describedImage('', ''),

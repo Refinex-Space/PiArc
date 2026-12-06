@@ -1,0 +1,26 @@
+id: lsp-untrusted
+description: An untrusted project starts no language server and its session is offered no LSP tool at all (ADR-0148).
+capabilities: [CAP-LSP-TRUST-001]
+workspace:
+  files:
+    demo.toml: ''
+    src/math.demo: "def addNumbers\n"
+    src/app.demo: "use addNumbers\n"
+  fixtures:
+    tools/demo-ls.mjs: lsp/server.mjs.txt
+  run_files:
+    data 数据/settings.json: '{"lsp":{"servers":{"demo":{"name":"Demo Language Server","command":"{{workspace}}/tools/demo-ls.mjs","extensions":["demo"],"rootMarkers":["demo.toml"]}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - text: No code intelligence here.
+actions:
+  - prompt: { text: What tools do you have?, turn: one }
+expect:
+  request_counts: { main: 1 }
+  requests:
+    - index: 0
+      tools_exclude: [LSP]
+  files:
+    src/math.demo: "def addNumbers\n"

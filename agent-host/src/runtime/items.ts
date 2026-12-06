@@ -270,7 +270,20 @@ export function toolItem(
         tool === 'TodoWrite' && status === 'completed' && isObject(details)
           ? readTodos(details.todos)
           : undefined;
-      return { type: 'dynamicToolCall', ...common, ...(todos === undefined ? {} : { todos }) };
+      // An `LSP` edit's files (ADR-0148): each with the diff Core wrote.
+      const changes =
+        tool === 'LSP' &&
+        status === 'completed' &&
+        isObject(details) &&
+        Array.isArray(details.fileDiffs)
+          ? (details.fileDiffs as unknown[]).flatMap((d) => parseDiff(d) ?? [])
+          : [];
+      return {
+        type: 'dynamicToolCall',
+        ...common,
+        ...(todos === undefined ? {} : { todos }),
+        ...(changes.length === 0 ? {} : { changes }),
+      };
     }
   }
 }

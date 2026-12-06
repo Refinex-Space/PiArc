@@ -1,0 +1,60 @@
+id: lsp-rename-approval
+description: A rename the language server plans across files opens one card listing every file; after the user allows it once, Core writes all of them and records an lsp audit row (ADR-0148).
+capabilities: [CAP-LSP-EDIT-001]
+workspace:
+  trusted: true
+  files:
+    demo.toml: ''
+    src/math.demo: "def addNumbers\n"
+    src/app.demo: "use addNumbers\nuse addNumbers\n"
+  fixtures:
+    tools/demo-ls.mjs: lsp/server.mjs.txt
+  run_files:
+    data 数据/settings.json: '{"lsp":{"servers":{"demo":{"name":"Demo Language Server","command":"{{workspace}}/tools/demo-ls.mjs","extensions":["demo"],"rootMarkers":["demo.toml"]}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            {
+              id: rename,
+              name: LSP,
+              input:
+                {
+                  operation: rename,
+                  path: src/math.demo,
+                  line: 1,
+                  symbol: addNumbers,
+                  newName: sumNumbers,
+                },
+            },
+          ]
+      - text: Renamed everywhere.
+actions:
+  - prompt: { text: Rename addNumbers to sumNumbers., turn: one }
+approvals:
+  # Every call is reviewed again: a planned edit never offers "always allow".
+  - { tool: LSP, kind: fileChange, decision: allow, rules: [] }
+expect:
+  request_counts: { main: 2 }
+  core_io:
+    - { call: rename, method: lsp/run }
+  requests:
+    - index: 1
+      tool_results:
+        - { id: rename, is_error: false, contains: 'Renamed `addNumbers` to `sumNumbers`' }
+  files:
+    src/math.demo: "def sumNumbers\n"
+    src/app.demo: "use sumNumbers\nuse sumNumbers\n"
+  audit:
+    - kind: permission
+      detail:
+        {
+          tool: LSP,
+          decision: approved,
+          step: user,
+          summary: 'Renamed `addNumbers` to `sumNumbers` (2 files)',
+          files: [src/app.demo, src/math.demo],
+        }
+      count: 1

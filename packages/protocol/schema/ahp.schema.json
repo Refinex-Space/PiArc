@@ -681,6 +681,13 @@
           ],
           "description": "An MCP elicitation. The server is named by `tool`."
         },
+        "files": {
+          "description": "Every file of a change that spans several files (an `LSP` rename, code action or file\nmove, ADR-0148), each with its diff; `diff` repeats the first.",
+          "items": {
+            "$ref": "#/$defs/FileDiff"
+          },
+          "type": "array"
+        },
         "kind": {
           "$ref": "#/$defs/ApprovalKind",
           "description": "Which card to show."
@@ -13678,6 +13685,13 @@
               "description": "The arguments the tool was called with.",
               "type": "object"
             },
+            "changes": {
+              "description": "The files the call changed through Core (an `LSP` rename, code action or file\nmove, ADR-0148), each with its diff, in `item/completed`.",
+              "items": {
+                "$ref": "#/$defs/FileDiff"
+              },
+              "type": "array"
+            },
             "itemId": {
               "$ref": "#/$defs/ItemId",
               "description": "The item's identifier: the tool call id."
@@ -14512,6 +14526,373 @@
         }
       },
       "required": ["provider"],
+      "type": "object"
+    },
+    "LspDiagnosticsParams": {
+      "description": "`lsp/diagnostics`: new problems in a file the session just wrote.",
+      "properties": {
+        "path": {
+          "description": "The file, as the write named it.",
+          "type": "string"
+        },
+        "sessionId": {
+          "description": "The session.",
+          "type": "string"
+        },
+        "timeoutMs": {
+          "description": "How long to wait for the server, at most (default and cap 3,000).",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "required": ["sessionId", "path"],
+      "type": "object"
+    },
+    "LspDiagnosticsRequest": {
+      "description": "Request for `lsp/diagnostics`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "lsp/diagnostics",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LspDiagnosticsParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "LspDiagnosticsResponse": {
+      "description": "Successful response to `lsp/diagnostics`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/LspDiagnosticsResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "LspDiagnosticsResult": {
+      "description": "The answer of `lsp/diagnostics`.",
+      "properties": {
+        "errors": {
+          "description": "Errors reported.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        },
+        "text": {
+          "description": "The errors (and the count of warnings) for the model; absent when the file has none,\nno server handles it, or the server did not answer in time.",
+          "type": ["string", "null"]
+        },
+        "warnings": {
+          "description": "Warnings reported.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": ["integer", "null"]
+        }
+      },
+      "type": "object"
+    },
+    "LspRunParams": {
+      "description": "`lsp/run`: one allowed `LSP` call.",
+      "properties": {
+        "input": {
+          "additionalProperties": true,
+          "description": "The call's input, as allowed ([`LspInput`]).",
+          "type": "object"
+        },
+        "sessionId": {
+          "description": "The session.",
+          "type": "string"
+        },
+        "toolCallId": {
+          "description": "The `LSP` call whose permission this consumes.",
+          "type": "string"
+        },
+        "turnId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TurnId"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The turn the call belongs to: its checkpoint keeps what an edit replaced."
+        }
+      },
+      "required": ["sessionId", "toolCallId", "input"],
+      "type": "object"
+    },
+    "LspRunRequest": {
+      "description": "Request for `lsp/run`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "lsp/run",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LspRunParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "LspRunResponse": {
+      "description": "Successful response to `lsp/run`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/LspRunResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "LspRunResult": {
+      "description": "The answer of `lsp/run`.",
+      "properties": {
+        "changes": {
+          "description": "The files an edit changed, in order, each with its diff.",
+          "items": {
+            "$ref": "#/$defs/FileDiff"
+          },
+          "type": "array"
+        },
+        "isError": {
+          "description": "The call failed or found nothing it could act on.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "The tool result for the model.",
+          "type": "string"
+        }
+      },
+      "required": ["text"],
+      "type": "object"
+    },
+    "LspServerState": {
+      "description": "The state of one language server for a workspace.",
+      "oneOf": [
+        {
+          "const": "idle",
+          "description": "Installed, not running: it starts on the first query.",
+          "type": "string"
+        },
+        {
+          "const": "starting",
+          "description": "Starting or loading the project.",
+          "type": "string"
+        },
+        {
+          "const": "indexing",
+          "description": "Running, still indexing or importing.",
+          "type": "string"
+        },
+        {
+          "const": "ready",
+          "description": "Running and ready.",
+          "type": "string"
+        },
+        {
+          "const": "failed",
+          "description": "It failed to start or stopped unexpectedly too often; `detail` says why.",
+          "type": "string"
+        },
+        {
+          "const": "missing",
+          "description": "Its program was not found; `install` says how to get it.",
+          "type": "string"
+        },
+        {
+          "const": "disabled",
+          "description": "Turned off in the settings.",
+          "type": "string"
+        },
+        {
+          "const": "untrusted",
+          "description": "The project is not trusted: language servers run its build scripts.",
+          "type": "string"
+        }
+      ]
+    },
+    "LspServerStatus": {
+      "description": "One language server as the status lists it.",
+      "properties": {
+        "custom": {
+          "description": "Whether the user added the server (not built in).",
+          "type": "boolean"
+        },
+        "detail": {
+          "description": "What it is doing or why it failed.",
+          "type": ["string", "null"]
+        },
+        "id": {
+          "description": "The server's id in the settings (`rust-analyzer`, `typescript`, …).",
+          "type": "string"
+        },
+        "install": {
+          "description": "How to install it (a command), when it is missing.",
+          "type": ["string", "null"]
+        },
+        "languages": {
+          "description": "The languages it handles (`languageId`s).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Its name.",
+          "type": "string"
+        },
+        "program": {
+          "description": "The program that runs, once resolved.",
+          "type": ["string", "null"]
+        },
+        "roots": {
+          "description": "The project roots it runs for, relative to the workspace (`.` for the root).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "state": {
+          "$ref": "#/$defs/LspServerState",
+          "description": "Its state."
+        },
+        "version": {
+          "description": "The server's name and version, once it started.",
+          "type": ["string", "null"]
+        }
+      },
+      "required": ["id", "name", "languages", "state"],
+      "type": "object"
+    },
+    "LspStatusParams": {
+      "description": "`lsp/status`: what code intelligence a session's workspace has.",
+      "properties": {
+        "sessionId": {
+          "description": "The session.",
+          "type": "string"
+        }
+      },
+      "required": ["sessionId"],
+      "type": "object"
+    },
+    "LspStatusRequest": {
+      "description": "Request for `lsp/status`.",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "method": {
+          "const": "lsp/status",
+          "type": "string"
+        },
+        "params": {
+          "$ref": "#/$defs/LspStatusParams"
+        }
+      },
+      "required": ["jsonrpc", "id", "method", "params"],
+      "type": "object"
+    },
+    "LspStatusResponse": {
+      "description": "Successful response to `lsp/status`.",
+      "properties": {
+        "error": false,
+        "id": {
+          "$ref": "#/$defs/RequestId"
+        },
+        "jsonrpc": {
+          "$ref": "#/$defs/JsonRpcVersion"
+        },
+        "result": {
+          "$ref": "#/$defs/LspStatusResult"
+        }
+      },
+      "required": ["jsonrpc", "id", "result"],
+      "type": "object"
+    },
+    "LspStatusResult": {
+      "description": "The answer of `lsp/status`.",
+      "properties": {
+        "available": {
+          "description": "Whether the session offers the `LSP` tool: code intelligence is on and the workspace\nhas a language PiArc has a server for.",
+          "type": "boolean"
+        },
+        "servers": {
+          "description": "The servers for the workspace's languages.",
+          "items": {
+            "$ref": "#/$defs/LspServerStatus"
+          },
+          "type": "array"
+        }
+      },
+      "required": ["available", "servers"],
+      "type": "object"
+    },
+    "LspWorkspaceStatus": {
+      "description": "Code intelligence of one workspace, for the desktop (Core API `lspStatus`, route\n`core/lsp`).",
+      "properties": {
+        "enabled": {
+          "description": "Whether code intelligence is on (user setting `lsp.enabled`).",
+          "type": "boolean"
+        },
+        "issues": {
+          "description": "Problems in the `lsp` setting.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "servers": {
+          "description": "The servers for the workspace's languages and the ones running for it.",
+          "items": {
+            "$ref": "#/$defs/LspServerStatus"
+          },
+          "type": "array"
+        },
+        "trusted": {
+          "description": "Whether the project is trusted.",
+          "type": "boolean"
+        },
+        "workspace": {
+          "description": "The workspace.",
+          "type": "string"
+        }
+      },
+      "required": ["workspace", "enabled", "trusted", "servers"],
       "type": "object"
     },
     "MarketCategory": {
@@ -28117,6 +28498,24 @@
     },
     {
       "$ref": "#/$defs/MemoryApplyResponse"
+    },
+    {
+      "$ref": "#/$defs/LspStatusRequest"
+    },
+    {
+      "$ref": "#/$defs/LspStatusResponse"
+    },
+    {
+      "$ref": "#/$defs/LspRunRequest"
+    },
+    {
+      "$ref": "#/$defs/LspRunResponse"
+    },
+    {
+      "$ref": "#/$defs/LspDiagnosticsRequest"
+    },
+    {
+      "$ref": "#/$defs/LspDiagnosticsResponse"
     },
     {
       "$ref": "#/$defs/FsStatRequest"

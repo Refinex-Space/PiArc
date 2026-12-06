@@ -113,6 +113,9 @@ pub enum IgnoreReason {
     ProjectAutoMode,
     /// The Git panel's settings apply from the user's own file only (ADR-0085).
     ProjectGit,
+    /// Code intelligence (`lsp`: which language servers run, with which commands) applies from
+    /// the user's own file only (ADR-0148).
+    ProjectLsp,
     /// The built-in browser's settings apply from the user's own file only (B5.5).
     ProjectBrowser,
     /// Desktop control requires explicit local-user consent.
@@ -332,6 +335,8 @@ impl Settings {
             let memory = self.ignored_memory.contains(&spec.id) && pointer == "/autoMemoryEnabled";
             let project_git = self.ignored_git.contains(&spec.id)
                 && (pointer == "/git" || pointer.starts_with("/git/"));
+            let project_lsp = self.ignored_lsp.contains(&spec.id)
+                && (pointer == "/lsp" || pointer.starts_with("/lsp/"));
             let project_browser = self.ignored_browser.contains(&spec.id)
                 && (pointer == "/browser" || pointer.starts_with("/browser/"));
             let project_voice = self.ignored_voice.contains(&spec.id)
@@ -350,6 +355,8 @@ impl Settings {
                 IgnoreReason::ProjectAutoMode
             } else if project_git {
                 IgnoreReason::ProjectGit
+            } else if project_lsp {
+                IgnoreReason::ProjectLsp
             } else if project_browser {
                 IgnoreReason::ProjectBrowser
             } else if project_voice {

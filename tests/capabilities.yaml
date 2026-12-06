@@ -1416,6 +1416,31 @@ capabilities:
     refs: [ARCH-10.1]
     task: T51
     status: active
+  # Code intelligence (ADR-0148)
+  - id: CAP-LSP-QUERY-001
+    title: '受信任项目的语言服务器由 Core 启动，跨文件的定义、引用与诊断经 LSP 工具交给模型'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-6.1.4]
+    task: CodeIntelligence
+    status: active
+  - id: CAP-LSP-EDIT-001
+    title: '服务器计划的跨文件重命名逐文件裁决，用户批准后由 Core 写入并记入审计'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-6.1.2]
+    task: CodeIntelligence
+    status: active
+  - id: CAP-LSP-EDIT-DENY-001
+    title: '计划中任一文件被 Edit 拒绝规则命中时整个重构被拒，一个文件都不写'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-10.2]
+    task: CodeIntelligence
+    status: active
+  - id: CAP-LSP-TRUST-001
+    title: '未信任的项目不启动语言服务器，会话也不提供 LSP 工具'
+    milestone: M5
+    refs: [ARCH-6.0, ARCH-10.2]
+    task: CodeIntelligence
+    status: active
 client_only:
   - ref: FR-CH-05
     reason: 三档视图只改变客户端的展示

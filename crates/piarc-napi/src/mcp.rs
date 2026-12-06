@@ -78,4 +78,44 @@ impl CoreRuntime {
             core.mcp_login(workspace.into(), name, done)
         })
     }
+
+    /// The language servers of `workspace` with their state, as JSON text
+    /// (`LspWorkspaceStatus`, ADR-0148). Changes arrive on the `core/lsp` route.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn lsp_status<'env>(
+        &self,
+        env: &'env Env,
+        workspace: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.lspStatus", |core, done| {
+            core.lsp_status(workspace.into(), done)
+        })
+    }
+
+    /// Restarts language server `id` of `workspace`; the status as JSON text.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn lsp_restart<'env>(
+        &self,
+        env: &'env Env,
+        workspace: String,
+        id: String,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.lspRestart", |core, done| {
+            core.lsp_restart(workspace.into(), id, done)
+        })
+    }
+
+    /// Turns code intelligence (`server` absent) or one language server on or off in the
+    /// user's settings.
+    #[napi(ts_return_type = "Promise<string>", catch_unwind)]
+    pub fn lsp_set_enabled<'env>(
+        &self,
+        env: &'env Env,
+        server: Option<String>,
+        enabled: bool,
+    ) -> napi::Result<Object<'env>> {
+        self.queue(env, "CoreRuntime.lspSetEnabled", |core, done| {
+            core.lsp_set_enabled(server, enabled, done)
+        })
+    }
 }

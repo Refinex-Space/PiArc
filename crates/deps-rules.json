@@ -36,6 +36,7 @@
         "piarc-store",
         "piarc-diff",
         "piarc-edit",
+        "piarc-lsp",
         "piarc-git",
         "piarc-secrets",
         "piarc-telemetry",

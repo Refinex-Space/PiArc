@@ -14,6 +14,9 @@ import type {
   BrowserImage,
   BrowserRunResult,
   BrowserScriptError,
+  LspDiagnosticsResult,
+  LspRunResult,
+  LspStatusResult,
   MemoryApplyParams,
   MemoryApplyResult,
   MemoryStatusResult,
@@ -671,6 +674,46 @@ export class CoreIo {
     return this.#request('memory/apply', { ...params }, parseMemoryApply, signal);
   }
 
+  /** What code intelligence this session's workspace has (`lsp/status`, ADR-0148). */
+  async lspStatus(signal?: AbortSignal): Promise<LspStatusResult> {
+    return this.#request('lsp/status', {}, parseLspStatus, signal);
+  }
+
+  /**
+   * Runs one `LSP` call in Core (`lsp/run`, ADR-0148): Core consumes the call's permission,
+   * starts the language server when needed and, for an edit, decides and writes the planned
+   * files. No deadline: starting a server, its indexing and an edit's card take as long as
+   * they take; the call's signal still ends it.
+   */
+  async lspRun(
+    input: Record<string, unknown>,
+    toolCallId: string,
+    signal?: AbortSignal,
+  ): Promise<LspRunResult> {
+    const turnId = this.#options.turn?.();
+    // A planned edit is decided by the user: Core's policy/pending for this call must suspend
+    // the wait, not look stale (an unknown call makes the Host cancel the card).
+    return this.#request(
+      'lsp/run',
+      { toolCallId, input, ...(turnId === undefined ? {} : { turnId }) },
+      parseLspRun,
+      signal,
+      null,
+      toolCallId,
+    );
+  }
+
+  /** The language-server errors of a file this session just wrote (`lsp/diagnostics`). */
+  async lspDiagnostics(path: string, signal?: AbortSignal): Promise<LspDiagnosticsResult> {
+    return this.#request(
+      'lsp/diagnostics',
+      { path, timeoutMs: 3000 },
+      parseLspDiagnostics,
+      signal,
+      10_000,
+    );
+  }
+
   /** The third-party search backend Core can use now (`web/searchBackend`, T38). */
   async searchBackend(signal?: AbortSignal): Promise<WebSearchBackendResult> {
     return this.#options.bridge.requestTyped('web/searchBackend', {}, parseSearchBackend, {
@@ -684,9 +727,11 @@ export class CoreIo {
     parse: (result: unknown) => T | undefined,
     signal?: AbortSignal,
     timeoutMs?: number | null,
+    /** The call Core may ask the user about while this request waits (`policy/pending`). */
+    approvalCallId?: string,
   ): Promise<T> {
     try {
-      return await this.#send(method, params, parse, signal, timeoutMs);
+      return await this.#send(method, params, parse, signal, timeoutMs, approvalCallId);
     } catch (error) {
       throw forModel(error, method);
     }
@@ -698,15 +743,20 @@ export class CoreIo {
     parse: (result: unknown) => T | undefined,
     signal?: AbortSignal,
     timeoutMs?: number | null,
+    approvalCallId?: string,
   ): Promise<T> {
+    const sessionId = this.#options.sessionId;
     return this.#options.bridge.requestTyped(
       method,
       // Paths, patterns, commands and contents come from the model.
-      wellFormedJson({ sessionId: this.#options.sessionId, ...params }),
+      wellFormedJson({ sessionId, ...params }),
       parse,
       {
         ...(signal === undefined ? {} : { signal }),
         ...(timeoutMs === undefined ? {} : { timeoutMs }),
+        ...(approvalCallId === undefined
+          ? {}
+          : { approval: { sessionId, toolCallId: approvalCallId } }),
       },
     );
   }
@@ -1186,6 +1236,44 @@ export function parseMemoryStatus(v: unknown): MemoryStatusResult | undefined {
     return undefined;
   }
   return { enabled: v.enabled, tool: v.tool };
+}
+
+/** An `lsp/status` result, or undefined when it is malformed. */
+export function parseLspStatus(v: unknown): LspStatusResult | undefined {
+  if (!isRecord(v) || typeof v.available !== 'boolean' || !Array.isArray(v.servers)) {
+    return undefined;
+  }
+  return { available: v.available, servers: v.servers as LspStatusResult['servers'] };
+}
+
+/** An `lsp/run` result, or undefined when it is malformed. */
+export function parseLspRun(v: unknown): LspRunResult | undefined {
+  if (!isRecord(v) || typeof v.text !== 'string') return undefined;
+  const changes: FileDiff[] = [];
+  if (v.changes !== undefined) {
+    if (!Array.isArray(v.changes)) return undefined;
+    for (const change of v.changes as unknown[]) {
+      const diff = parseDiff(change);
+      if (diff === undefined) return undefined;
+      changes.push(diff);
+    }
+  }
+  return {
+    text: v.text,
+    ...(v.isError === true ? { isError: true } : {}),
+    ...(changes.length === 0 ? {} : { changes }),
+  } satisfies LspRunResult;
+}
+
+/** An `lsp/diagnostics` result, or undefined when it is malformed. */
+export function parseLspDiagnostics(v: unknown): LspDiagnosticsResult | undefined {
+  if (!isRecord(v)) return undefined;
+  if (v.text !== undefined && typeof v.text !== 'string') return undefined;
+  return {
+    ...(typeof v.text === 'string' ? { text: v.text } : {}),
+    ...(isCount(v.errors) ? { errors: v.errors } : {}),
+    ...(isCount(v.warnings) ? { warnings: v.warnings } : {}),
+  };
 }
 
 /** A `memory/apply` result, or undefined when it is malformed. */

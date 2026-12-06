@@ -12,7 +12,7 @@
 | M2 | 46 | 46 | 0 | 0 |
 | M3 | 51 | 51 | 0 | 0 |
 | M4 | 31 | 31 | 0 | 0 |
-| M5 | 37 | 37 | 0 | 0 |
+| M5 | 41 | 41 | 0 | 0 |
 
 ## M1
 
@@ -250,6 +250,10 @@
 | CAP-HOOK-POSTMODELSWITCH-001 | PostModelSwitch 的补充上下文随下一次模型请求送达 | FR-HN-05、ARCH-6.3.2、ARCH-6.13 | T48 | `hooks-m5-model-switch` | 已实现 |
 | CAP-HOOK-PREMODELSWITCH-001 | PreModelSwitch 提供模型、上下文与缓存成本，可允许、拒绝或询问 | FR-HN-05、ARCH-6.3.2、ARCH-6.13 | T48 | `hooks-m5-model-switch` | 已实现 |
 | CAP-HOOK-WORKTREE-001 | WorktreeCreate 与 WorktreeRemove 接管受管理 worktree 的创建和移除，失败时保留原因 | FR-HN-05、ARCH-6.3.2、ARCH-6.12 | T48 | `hooks-m5-worktree` | 已实现 |
+| CAP-LSP-EDIT-001 | 服务器计划的跨文件重命名逐文件裁决，用户批准后由 Core 写入并记入审计 | ARCH-6.0、ARCH-6.1.2 | CodeIntelligence | `lsp-rename-approval` | 已实现 |
+| CAP-LSP-EDIT-DENY-001 | 计划中任一文件被 Edit 拒绝规则命中时整个重构被拒，一个文件都不写 | ARCH-6.0、ARCH-10.2 | CodeIntelligence | `lsp-edit-denied` | 已实现 |
+| CAP-LSP-QUERY-001 | 受信任项目的语言服务器由 Core 启动，跨文件的定义、引用与诊断经 LSP 工具交给模型 | ARCH-6.0、ARCH-6.1.4 | CodeIntelligence | `lsp-navigate` | 已实现 |
+| CAP-LSP-TRUST-001 | 未信任的项目不启动语言服务器，会话也不提供 LSP 工具 | ARCH-6.0、ARCH-10.2 | CodeIntelligence | `lsp-untrusted` | 已实现 |
 | CAP-MCP-ELICITATION-001 | MCP 表单与 URL 请求从所属会话接收接受、拒绝、取消结果，打开 URL 需原生确认 | FR-EX-03、ARCH-6.8 | T48 | `mcp-elicitation`<br>`mcp-elicitation-hooks` | 已实现 |
 | CAP-MEM-AUTO-001 | 自动记忆：模型经 `Memory` 工具由 Core 保存笔记并审计，新会话第 4 段带索引，笔记正文读取后才进上下文，压缩后恢复 | FR-CX-05、ARCH-6.6.2 | T47 | `memory-auto-compact`<br>`memory-auto-save` | 已实现 |
 | CAP-MEM-AUTO-OFF-001 | 自动记忆关闭或项目未受信任时没有 `Memory` 工具（关闭时也没有索引）；项目文件只能关闭自动记忆 | FR-CX-05、ARCH-10.2 | T47 | `memory-auto-off`<br>`memory-auto-untrusted` | 已实现 |

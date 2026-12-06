@@ -1,0 +1,53 @@
+id: lsp-edit-denied
+description: An Edit deny rule on one of the files a rename would touch refuses the whole refactor without asking, and no file on disk changes (ADR-0148).
+capabilities: [CAP-LSP-EDIT-DENY-001]
+workspace:
+  trusted: true
+  files:
+    demo.toml: ''
+    .piarc/settings.json: '{"permissions":{"deny":["Edit(generated/**)"]}}'
+    src/math.demo: "def addNumbers\n"
+    generated/api.demo: "use addNumbers\n"
+  fixtures:
+    tools/demo-ls.mjs: lsp/server.mjs.txt
+  run_files:
+    data 数据/settings.json: '{"lsp":{"servers":{"demo":{"name":"Demo Language Server","command":"{{workspace}}/tools/demo-ls.mjs","extensions":["demo"],"rootMarkers":["demo.toml"]}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            {
+              id: rename,
+              name: LSP,
+              input:
+                {
+                  operation: rename,
+                  path: src/math.demo,
+                  line: 1,
+                  symbol: addNumbers,
+                  newName: sumNumbers,
+                },
+            },
+          ]
+      - text: It was refused.
+actions:
+  - prompt: { text: Rename addNumbers to sumNumbers., turn: one }
+expect:
+  request_counts: { main: 2 }
+  requests:
+    - index: 1
+      tool_results:
+        - {
+            id: rename,
+            is_error: true,
+            contains: 'Permission rules deny editing generated/api.demo. Nothing was changed.',
+          }
+  files:
+    src/math.demo: "def addNumbers\n"
+    generated/api.demo: "use addNumbers\n"
+  audit:
+    - kind: permission
+      detail: { tool: LSP, decision: denied }
+      count: 1

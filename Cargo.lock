@@ -2448,6 +2448,7 @@ dependencies = [
  "piarc-git",
  "piarc-hooks",
  "piarc-host",
+ "piarc-lsp",
  "piarc-policy",
  "piarc-ports",
  "piarc-protocol",
@@ -2605,6 +2606,18 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "piarc-lsp"
+version = "0.0.0"
+dependencies = [
+ "piarc-ports",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "tracing",
+ "url",
 ]
 
 [[package]]

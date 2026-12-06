@@ -135,6 +135,7 @@ impl HostConfig {
                 Capability::new("sessionTitle"),
                 Capability::new("promptPredictions"),
                 Capability::new("editEngine"),
+                Capability::new("lsp"),
             ],
             allow_model_network: None,
             model_preferences: None,

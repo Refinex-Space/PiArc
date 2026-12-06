@@ -371,6 +371,7 @@ async fn ask_file(
         cwd: None,
         path: Some(piarc_fs::display(path)),
         diff: None,
+        files: Vec::new(),
         rules: Vec::new(),
         directory: None,
         protected_path: protected.then_some(true),

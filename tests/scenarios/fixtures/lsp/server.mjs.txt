@@ -1,0 +1,258 @@
+// A scripted language server for L2 scenarios (ADR-0148); not a real server.
+//
+// It serves a toy language in `.demo` files, the same one `piarc-core`'s in-process fixture
+// uses, so a scenario can drive Core's whole path (start, handshake, sync, query, planned edit,
+// approval, write) against a real process over stdio:
+//
+//   def NAME      defines NAME; any whole-word NAME elsewhere refers to it
+//   ERROR         a line containing it gets an error diagnostic
+//
+// Scenarios copy it into the workspace from `fixtures/lsp/server.mjs.txt` and point the
+// user-level setting `lsp.servers.demo.command` at the copy. Positions are UTF-16, the
+// protocol's default, so Core's conversion is exercised. It writes nothing.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+/** Open documents, by the path the client named them with. */
+const open = new Map();
+/** The workspace root, from `initialize`. */
+let root = process.cwd();
+
+const send = (message) => {
+  const body = JSON.stringify({ jsonrpc: '2.0', ...message });
+  process.stdout.write(`Content-Length: ${Buffer.byteLength(body)}\r\n\r\n${body}`);
+};
+
+const toPath = (uri) => {
+  try {
+    return path.normalize(fileURLToPath(uri));
+  } catch {
+    return undefined;
+  }
+};
+const toUri = (file) => pathToFileURL(file).href;
+const key = (file) => (process.platform === 'win32' ? file.toLowerCase() : file);
+
+/** Every `.demo` file of the workspace, with the open copy winning over the one on disk. */
+function documents() {
+  const found = new Map();
+  const walk = (dir) => {
+    let entries = [];
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!entry.name.startsWith('.') && entry.name !== 'node_modules') walk(full);
+      } else if (entry.name.endsWith('.demo')) {
+        try {
+          found.set(key(full), { file: full, text: readFileSync(full, 'utf8') });
+        } catch {
+          /* unreadable files simply do not take part */
+        }
+      }
+    }
+  };
+  walk(root);
+  for (const [id, doc] of open) found.set(id, doc);
+  return [...found.values()].sort((a, b) => (a.file < b.file ? -1 : 1));
+}
+
+const lines = (text) => text.split('\n');
+const isWord = (c) => /[A-Za-z0-9_]/.test(c);
+const range = (line, start, end) => ({
+  start: { line, character: start },
+  end: { line, character: end },
+});
+
+/** The identifier at a position, with its range. */
+function wordAt(params) {
+  const file = toPath(params.textDocument?.uri);
+  if (file === undefined) return undefined;
+  const text = open.get(key(file))?.text ?? readText(file);
+  if (text === undefined) return undefined;
+  const line = lines(text)[params.position?.line ?? 0] ?? '';
+  let start = Math.min(params.position?.character ?? 0, line.length);
+  while (start > 0 && isWord(line[start - 1])) start -= 1;
+  let end = start;
+  while (end < line.length && isWord(line[end])) end += 1;
+  if (end === start) return undefined;
+  return { word: line.slice(start, end), range: range(params.position.line, start, end) };
+}
+
+function readText(file) {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch {
+    return undefined;
+  }
+}
+
+/** Every whole-word occurrence of `word`, as locations. */
+function occurrences(word) {
+  const out = [];
+  const pattern = new RegExp(`(?<![A-Za-z0-9_])${word}(?![A-Za-z0-9_])`, 'g');
+  for (const { file, text } of documents()) {
+    lines(text).forEach((line, number) => {
+      for (const match of line.matchAll(pattern)) {
+        out.push({
+          uri: toUri(file),
+          range: range(number, match.index, match.index + word.length),
+        });
+      }
+    });
+  }
+  return out;
+}
+
+function diagnosticsOf(text) {
+  const out = [];
+  lines(text).forEach((line, number) => {
+    const at = line.indexOf('ERROR');
+    if (at >= 0) {
+      out.push({
+        range: range(number, at, at + 5),
+        severity: 1,
+        source: 'demo',
+        message: 'ERROR is not allowed',
+      });
+    }
+  });
+  return out;
+}
+
+function publish(uri, text, version) {
+  send({
+    method: 'textDocument/publishDiagnostics',
+    params: { uri, version, diagnostics: diagnosticsOf(text) },
+  });
+}
+
+function answer(method, params) {
+  switch (method) {
+    case 'initialize': {
+      const folder = params.workspaceFolders?.[0]?.uri ?? params.rootUri;
+      const named = folder === undefined || folder === null ? undefined : toPath(folder);
+      if (named !== undefined) root = named;
+      return {
+        capabilities: {
+          positionEncoding: 'utf-16',
+          textDocumentSync: { openClose: true, change: 1, save: { includeText: false } },
+          definitionProvider: true,
+          referencesProvider: true,
+          hoverProvider: true,
+          documentSymbolProvider: true,
+          workspaceSymbolProvider: true,
+          renameProvider: { prepareProvider: true },
+        },
+        serverInfo: { name: 'demo-ls', version: '1.0.0' },
+      };
+    }
+    case 'shutdown':
+      return null;
+    case 'textDocument/definition': {
+      const found = wordAt(params);
+      if (found === undefined) return null;
+      const definition = occurrences(found.word).find((location) => {
+        const file = toPath(location.uri);
+        const text = open.get(key(file))?.text ?? readText(file) ?? '';
+        return (lines(text)[location.range.start.line] ?? '')
+          .trimStart()
+          .startsWith(`def ${found.word}`);
+      });
+      return definition ?? null;
+    }
+    case 'textDocument/references': {
+      const found = wordAt(params);
+      return found === undefined ? [] : occurrences(found.word);
+    }
+    case 'textDocument/hover': {
+      const found = wordAt(params);
+      return found === undefined
+        ? null
+        : { contents: { kind: 'markdown', value: `demo symbol \`${found.word}\`` } };
+    }
+    case 'textDocument/documentSymbol': {
+      const file = toPath(params.textDocument?.uri);
+      const text = open.get(key(file))?.text ?? readText(file) ?? '';
+      const out = [];
+      lines(text).forEach((line, number) => {
+        const name = line.trimStart().startsWith('def ') ? line.trim().split(/\s+/)[1] : undefined;
+        if (name !== undefined) {
+          const at = range(number, 0, line.length);
+          out.push({ name, kind: 12, range: at, selectionRange: at });
+        }
+      });
+      return out;
+    }
+    case 'textDocument/prepareRename': {
+      const found = wordAt(params);
+      return found === undefined ? null : found.range;
+    }
+    case 'textDocument/rename': {
+      const found = wordAt(params);
+      if (found === undefined) return null;
+      const changes = {};
+      for (const location of occurrences(found.word)) {
+        (changes[location.uri] ??= []).push({
+          range: location.range,
+          newText: params.newName ?? '',
+        });
+      }
+      return { changes };
+    }
+    default:
+      return null;
+  }
+}
+
+function notify(method, params) {
+  switch (method) {
+    case 'textDocument/didOpen': {
+      const file = toPath(params.textDocument.uri);
+      const text = params.textDocument.text ?? '';
+      open.set(key(file), { file, text });
+      publish(params.textDocument.uri, text, params.textDocument.version);
+      break;
+    }
+    case 'textDocument/didChange': {
+      const file = toPath(params.textDocument.uri);
+      const text = params.contentChanges?.[0]?.text ?? '';
+      open.set(key(file), { file, text });
+      publish(params.textDocument.uri, text, params.textDocument.version);
+      break;
+    }
+    case 'textDocument/didClose':
+      open.delete(key(toPath(params.textDocument.uri)));
+      break;
+    case 'exit':
+      process.exit(0);
+      break;
+    default:
+      break;
+  }
+}
+
+let buffer = Buffer.alloc(0);
+process.stdin.on('data', (chunk) => {
+  buffer = Buffer.concat([buffer, chunk]);
+  for (;;) {
+    const head = buffer.indexOf('\r\n\r\n');
+    if (head < 0) return;
+    const length = Number(/content-length:\s*(\d+)/i.exec(buffer.subarray(0, head).toString())?.[1]);
+    if (!Number.isFinite(length) || buffer.length < head + 4 + length) return;
+    const message = JSON.parse(buffer.subarray(head + 4, head + 4 + length).toString('utf8'));
+    buffer = buffer.subarray(head + 4 + length);
+    if (message.method === undefined) continue;
+    if (message.id === undefined || message.id === null) {
+      notify(message.method, message.params ?? {});
+    } else {
+      send({ id: message.id, result: answer(message.method, message.params ?? {}) });
+    }
+  }
+});
+process.stdin.on('end', () => process.exit(0));

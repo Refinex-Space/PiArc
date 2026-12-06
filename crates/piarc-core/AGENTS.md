@@ -126,6 +126,12 @@ Core 的运行时门面：tokio 多线程运行时、事件队列与合并器、
 - 源码树运行时 Agent Host 的 node 是裸名 `node`：npm 经 `plugins::fetch::locate_npm` 在命令环境的 `PATH` 里找同目录的 `npm-cli.js`（发布构建用内置 node）。卸载的审计行带 `removed`（删除的前缀、克隆与数据目录）与 `declarations`。
 - 测试：`cargo test -p piarc-core --lib market` 与 `--lib plugins`；端到端 `cargo test -p piarc-testkit --test market`（假 npm registry 与 CONNECT 代理，真实 npm）。开发构建的 `createForTests` 读 `PIARC_TEST_MARKET_REGISTRY`（没设时指向 `https://registry.invalid`）、`PIARC_TEST_MARKET_CA`、`PIARC_TEST_MARKET_HOSTS`。
 
+## 代码智能（`lsp`，ADR-0148，设计增补 `lsp-code-intelligence.md`）
+
+- `LspService`（`lsp/mod.rs`，`ToolIo` 持有一份）：实例按服务器 id 与项目根（`uri::key`）索引，首次查询时经 `ProcessTreeSpawner` 启动，空闲 `LspLimits::idle` 后、工作区关闭（`Hub::close_open_workspace`）与 Core 关闭（`Hub::shutdown`，先于工作区）时 `shutdown`/`exit`/kill；意外退出由 `watch` 记为崩溃，下次使用重启，`restart_window` 内超过 `restarts` 次即保持失败，`reset`（NAPI `lspRestart`）清除。每次状态变化发 `core/lsp`（`LspWorkspaceStatus`）。限值只在 `LspLimits`。
+- `lsp/launch.rs` 决定程序、参数、环境与初始化选项：命令环境加 `EXTRA_ENV` 与生效代理；TypeScript 按项目或全局 TypeScript 的主版本选原生 `tsc --lsp` 或 `typescript-language-server`；jdtls 以 Java 启动（`installed_jdk_programs` 与 `JAVA_HOME` 中版本最高且 ≥ 21）；Vue 用 `--tsdk` 指向 TypeScript ≤ 6，伴随实例 `typescript-vue` 是同一个 TypeScript 上的 `typescript-language-server` 加 `@vue/typescript-plugin`（`vue_companion`，设计增补第 5 节）。新增环境变量要按 ADR-0035 写理由。
+- 测试：`--lib lsp::` 与 `--lib tool_io::policy::tests::lsp`（`lsp/mock.rs` 的玩具语言服务器经 `ToolIo::with_lsp` 注入，不起进程）；真实服务器在 `tool_io::policy::tests::lsp_servers`（`PIARC_LSP_REAL`）。
+
 ## 全局指令（`global_instructions`，ADR-0145）
 
 - `file(data)` 是 `<数据目录>/AGENTS.md`，memory 发现与设置页共用，不读 `~/.pi/agent`；数据目录根不在 Agent Host 的可写范围内，不要把它移到 `<数据目录>/pi/`。`migrate` 在启动时（`runtime.rs` 建好目录之后）把 T22 的 `MEMORY.md` 改名为 `AGENTS.md`，两者都在时不动、只记警告，失败不阻止启动。`view`、`save` 是"指令"页的读写（`sessions/instructions.rs`，NAPI `piInstructions`、`savePiInstructions`）：保存核对读取时的 SHA-256（不符为 `fileModified`），按 `piarc_fs::encoding` 保持编码、BOM 与主要换行，符号链接写到目标，上限 `MAX_BYTES`（与 memory 读取同为 4 MiB）。测试一律用临时目录。

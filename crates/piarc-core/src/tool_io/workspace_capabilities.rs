@@ -1,6 +1,13 @@
 //! Observations requested by a running task. Command execution remains in exec/run.
 mod declarations;
 mod installed;
+
+/// The `java` programs of the JDKs installed in the system locations (Program Files on
+/// Windows, `/Library/Java/JavaVirtualMachines` on macOS): code intelligence picks a runtime
+/// for jdtls among them (ADR-0148).
+pub(crate) fn installed_jdk_programs() -> Vec<PathBuf> {
+    installed::jdk_programs()
+}
 mod manager;
 pub(super) mod versions;
 

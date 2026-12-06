@@ -269,6 +269,7 @@ fn site_card(request: &BrowserSiteRequest, hosts: &[String]) -> ApprovalRequest 
         cwd: None,
         path: None,
         diff: None,
+        files: Vec::new(),
         rules,
         directory: None,
         protected_path: None,

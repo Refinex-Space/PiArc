@@ -94,6 +94,7 @@ pub(crate) mod hooks;
 pub mod host_probe;
 pub mod identity;
 pub mod keychain_probe;
+pub mod lsp;
 pub mod managed;
 mod markdown_images;
 pub mod market;

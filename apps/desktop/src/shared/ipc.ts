@@ -210,6 +210,9 @@ export const IPC_CHANNELS = {
   sessionSearch: 'piarc:session.search',
   sessionOpenWindow: 'piarc:session.openWindow',
   launchTargets: 'piarc:app.launchTargets',
+  lspStatus: 'piarc:lsp.status',
+  lspRestart: 'piarc:lsp.restart',
+  lspSetEnabled: 'piarc:lsp.setEnabled',
   mcpStatus: 'piarc:mcp.status',
   mcpReconnect: 'piarc:mcp.reconnect',
   mcpSetEnabled: 'piarc:mcp.setEnabled',
@@ -1396,6 +1399,15 @@ export interface PiarcApi {
   takeLaunchTargets(): Promise<readonly LaunchTarget[]>;
   pathForFile(file: object): string;
 
+  /**
+   * The language servers of a workspace (ADR-0148): state, version, project roots and how to
+   * install a missing one, as `LspWorkspaceStatus` JSON; changes arrive on `core/lsp`.
+   */
+  lspStatus(workspace: string): Promise<string>;
+  /** Restarts a language server of the workspace; the status as JSON. */
+  lspRestart(workspace: string, server: string): Promise<string>;
+  /** Turns code intelligence (`server` null) or one language server on or off. */
+  lspSetEnabled(server: string | null, enabled: boolean): Promise<string>;
   /**
    * The MCP servers of a workspace (T36): source, transport, state, tools and the last error,
    * as `McpStatus` JSON; changes arrive on `core/mcp`.

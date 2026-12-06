@@ -1,0 +1,56 @@
+id: lsp-navigate
+description: Core starts the project's language server on the first LSP call and answers definition, references and diagnostics across files; the tool runs through Core, not the Agent Host (ADR-0148).
+capabilities: [CAP-LSP-QUERY-001]
+workspace:
+  trusted: true
+  files:
+    demo.toml: ''
+    src/math.demo: "def addNumbers\n"
+    src/app.demo: "use addNumbers\nuse addNumbers\n"
+    src/broken.demo: "use addNumbers\nERROR here\n"
+  fixtures:
+    tools/demo-ls.mjs: lsp/server.mjs.txt
+  run_files:
+    data 数据/settings.json: '{"lsp":{"servers":{"demo":{"name":"Demo Language Server","command":"{{workspace}}/tools/demo-ls.mjs","extensions":["demo"],"rootMarkers":["demo.toml"]}}}}'
+providers:
+  main:
+    wire: anthropic
+    steps:
+      - tool_calls:
+          [
+            {
+              id: def,
+              name: LSP,
+              input: { operation: definition, path: src/app.demo, line: 1, symbol: addNumbers },
+            },
+          ]
+      - tool_calls:
+          [
+            {
+              id: refs,
+              name: LSP,
+              input: { operation: references, path: src/app.demo, line: 1, symbol: addNumbers },
+            },
+          ]
+      - tool_calls:
+          [{ id: diag, name: LSP, input: { operation: diagnostics, path: src/broken.demo } }]
+      - text: Looked around.
+actions:
+  - prompt: { text: Find where addNumbers comes from., turn: one }
+expect:
+  request_counts: { main: 4 }
+  core_io:
+    - { call: def, method: lsp/run }
+    - { call: refs, method: lsp/run }
+    - { call: diag, method: lsp/run }
+  requests:
+    - index: 0
+      tools_include: [LSP]
+    - index: 3
+      tool_results:
+        - { id: def, is_error: false, contains: 'src/math.demo' }
+        - { id: refs, is_error: false, contains: '4 references in 3 files for `addNumbers`' }
+        - { id: diag, is_error: false, contains: '[demo] ERROR is not allowed' }
+  files:
+    src/math.demo: "def addNumbers\n"
+    src/app.demo: "use addNumbers\nuse addNumbers\n"

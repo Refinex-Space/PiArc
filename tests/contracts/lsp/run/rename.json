@@ -1,0 +1,11 @@
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "method": "lsp/run",
+  "params": {
+    "sessionId": "session-a",
+    "toolCallId": "call-2",
+    "input": { "operation": "rename", "path": "src/lib.rs", "line": 2, "symbol": "add_numbers", "newName": "sum" },
+    "turnId": "turn-3"
+  }
+}

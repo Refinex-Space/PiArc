@@ -1,0 +1,5 @@
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "result": { "text": "2 references in 2 files for `add_numbers` (main.rs:4:34):\nsrc/lib.rs\n  2:8  pub fn add_numbers(a: i32, b: i32) -> i32 {\nsrc/main.rs\n  4:34  let c = add_numbers(1, 2);" }
+}

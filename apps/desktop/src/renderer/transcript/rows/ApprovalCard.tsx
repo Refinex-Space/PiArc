@@ -14,7 +14,7 @@ import { reason } from '../../shell/errors.js';
 import { useApprovalKeys } from '../../approvals/use-approval-keys.js';
 import { canAlwaysAllow } from './approval-keys.js';
 import { DiffView } from './tools.js';
-import { CommandText } from './parts.js';
+import { CommandText, DiffPill } from './parts.js';
 import { ApprovalOrigin } from '../../approvals/ApprovalOrigin.js';
 import { Button } from '../../app/Button.js';
 import { Keycaps } from '../../app/Keycaps.js';
@@ -118,9 +118,11 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
               ? t('computer.confirmAction')
               : request.kind === 'command'
                 ? t('approval.title.command')
-                : request.kind === 'fileChange' && request.path
-                  ? t('approval.title.edit', { name: revealBidi(baseName(request.path)) })
-                  : t(`approval.kind.${request.kind}`);
+                : request.tool === 'LSP' && request.files !== undefined && request.files.length > 1
+                  ? t('approval.title.lsp', { count: request.files.length })
+                  : request.kind === 'fileChange' && request.path
+                    ? t('approval.title.edit', { name: revealBidi(baseName(request.path)) })
+                    : t(`approval.kind.${request.kind}`);
   return (
     <section
       ref={card}
@@ -201,7 +203,33 @@ export function ApprovalCard({ request }: { readonly request: ApprovalRequest })
                     <CommandText text={revealBidi(request.command)} />
                   </pre>
                 )}
-                {request.diff &&
+                {request.files !== undefined && request.files.length > 1 ? (
+                  <div className="approval-files" data-testid="approval-files">
+                    {request.files.map((file) => (
+                      <div key={file.path} className="approval-file">
+                        <div className="approval-file-head">
+                          <span className="approval-file-path">{revealBidi(file.path)}</span>
+                          <DiffPill added={file.added} removed={file.removed} />
+                        </div>
+                        {file.hunks.length ? (
+                          <DiffView
+                            hunks={file.hunks}
+                            limit={expanded ? Infinity : 12}
+                            onShowAll={() => {
+                              setExpanded(true);
+                            }}
+                          />
+                        ) : (
+                          <pre className="bash-command approval-value">
+                            {revealBidi(file.unified) || t('transcript.file.noDiff')}
+                          </pre>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+                {(request.files === undefined || request.files.length <= 1) &&
+                  request.diff &&
                   (request.diff.hunks.length ? (
                     <DiffView
                       hunks={request.diff.hunks}

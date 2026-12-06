@@ -26,3 +26,5 @@ PiArc 的设计与决策文档都在这里。动手写代码前先读架构设�
 [定时任务使用指南](product/scheduled-tasks.md) · [授权与恢复](security/automations.md) · [模型与验收记录](research/scheduled-tasks.md)
 
 [自适应编辑引擎的设计](architecture/addenda/adaptive-edit.md) · [ADR-0146](adr/0146-adaptive-edit-formats.md) · [参考实现调研与离线基准](research/2026-12-adaptive-edit.md)
+
+[代码智能（LSP）的设计与验收](architecture/addenda/lsp-code-intelligence.md) · [ADR-0148](adr/0148-lsp-code-intelligence.md) · [参考实现的行为调研](research/2026-12-lsp-reference.md)

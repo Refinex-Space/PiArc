@@ -82,6 +82,7 @@ export const HOST_CAPABILITIES: readonly string[] = [
   'sessionTitle',
   'promptPredictions',
   'editEngine',
+  'lsp',
 ];
 
 /** Exit codes, for Core's log and restart decisions. */
@@ -992,6 +993,7 @@ export function runHost(input: FrameSource, output: FrameSink, options: HostOpti
           skills: welcome.enabled.includes('skills'),
           plugins: welcome.enabled.includes('plugins'),
           autoMemory: welcome.enabled.includes('autoMemory'),
+          lsp: welcome.enabled.includes('lsp'),
         },
         log,
         sinkFor: (sessionId) => ({

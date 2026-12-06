@@ -18,6 +18,7 @@ members = [
     "crates/piarc-store",
     "crates/piarc-diff",
     "crates/piarc-edit",
+    "crates/piarc-lsp",
     "crates/piarc-git",
     "crates/piarc-secrets",
     "crates/piarc-telemetry",
@@ -59,6 +60,7 @@ piarc-sandbox     = { path = "crates/piarc-sandbox" }
 piarc-store       = { path = "crates/piarc-store" }
 piarc-diff        = { path = "crates/piarc-diff" }
 piarc-edit        = { path = "crates/piarc-edit" }
+piarc-lsp         = { path = "crates/piarc-lsp" }
 piarc-git         = { path = "crates/piarc-git" }
 piarc-secrets     = { path = "crates/piarc-secrets" }
 piarc-telemetry   = { path = "crates/piarc-telemetry" }

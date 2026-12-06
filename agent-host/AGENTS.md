@@ -97,6 +97,10 @@ Agent Host：一个 Node 进程，用 Pi SDK 托管一个工作区的多个会�
 - `harness/auto-review.ts` 的 `reviewCall`：审查模型不在目录、没有凭据或不满足 `providers/catalog.ts` 的 `meetsReviewerBar`（工具调用 `verified`、窗口 ≥ 64K、输出 ≥ 1,024，`models/list` 的 `reviewer` 用同一函数）时答 `unknownModel`/`belowBar`、不发请求；否则经辅助通道发一次请求（system 为 `prompts/auto-review.ts` 的 A 段加用户策略 B 段，唯一的 user 消息是 C–G 的 JSON，只声明 `record_review`，`cacheRetention: short`，`maxTokens` 1,024），原样交回参数，或答 `timeout`、`providerError`、`unparsable`。`inputHash` 是 system 与 user 全文的 SHA-256，`promptId` 是 A 段哈希的前 12 位。
 - 结论回到 `policy/evaluate` 的 `review` 时，`harness/policy.ts` 写分支条目 `piarc.autoReview`（`REVIEW_ENTRY`）并让投影器给该调用的条目加 `review`（`Projector.markReviewed`，历史经 `history.ts` 读同一条目）。
 
+## 代码智能（ADR-0148）
+
+- `harness/lsp.ts`：宿主工具 `LSP`（`SessionHarness.prepareLsp` 在会话打开时按 Core 的 `lsp/status` 决定，主会话与子会话都调用；执行原样经 `CoreIo.lspRun` 交给 Core，没有期限、并声明 `approval`（编辑要等用户，Core 为这个调用发的 `policy/pending` 必须停表；没声明的话 `host.ts` 会把它当成过期通知回 `policy/cancel`，卡片被撤掉、重构永远做不成），编辑的逐文件 diff 放在 `details.fileDiffs`，`items.ts` 投影为 `dynamicToolCall.changes`）与 `lspDiagnosticsExtension`（Write、Edit、NotebookEdit 成功后经 `lsp/diagnostics` 取错误并附在结果后，失败只记日志）。不在这里读文件、起服务器或应用编辑。模型可见文字只在 `prompts/lsp.ts`（改后跑原创性检查）。
+
 ## 自动记忆与托管说明（T47，设计增补 `docs/architecture/addenda/T47-auto-memory-and-managed-settings.md`）
 
 - `Memory` 工具在 `harness/auto-memory.ts`：会话打开时按 Core 的 `memory/status` 决定是否给（能力 `autoMemory`、受信任项目、主会话；子 agent 的工具过滤去掉它），每次调用原样经 `memory/apply` 交给 Core，不碰文件；本会话的保存或删除经 `changed` 记进会话 memory 的基线，下一轮不把索引当作新变化提醒。模型可见的文字只在 `prompts/auto-memory.ts`（工具描述、指引、索引前的说明、托管 `CLAUDE.md` 的来源标注、压缩后恢复的笔记开头），改动后跑原创性检查。

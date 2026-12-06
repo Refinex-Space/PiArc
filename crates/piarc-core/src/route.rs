@@ -79,6 +79,13 @@ impl RouteKey {
         Self(Arc::from(crate::mcp::MCP_ROUTE))
     }
 
+    /// The route of code intelligence status (`core/lsp`, ADR-0148): a workspace's language
+    /// servers whenever one starts, becomes ready, fails or stops.
+    #[must_use]
+    pub fn lsp() -> Self {
+        Self(Arc::from(crate::lsp::LSP_ROUTE))
+    }
+
     /// The route of the Pi package market's sync, kinds and installs (`core/market`,
     /// ADR-0102).
     #[must_use]

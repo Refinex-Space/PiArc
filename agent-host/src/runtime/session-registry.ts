@@ -1099,6 +1099,7 @@ export class SessionRegistry {
     else harness.webSearchOffered = offerWebSearch;
     // And Memory when auto memory is on for a trusted project (T47).
     await harness.prepareMemory();
+    await harness.prepareLsp();
     // The packages' Pi extensions (T40), as Core confirmed them for this directory.
     const { hostTools } = this.#options;
     const extensions =

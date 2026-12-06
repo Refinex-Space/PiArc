@@ -1,0 +1,27 @@
+{
+  "jsonrpc": "2.0",
+  "id": 9,
+  "result": {
+    "text": "Renamed `add_numbers` to `sum`: 1 file changed.\n  src/lib.rs +1 -1",
+    "changes": [
+      {
+        "path": "src/lib.rs",
+        "added": 1,
+        "removed": 1,
+        "unified": "--- a/src/lib.rs\n+++ b/src/lib.rs\n@@ -2 +2 @@\n-pub fn add_numbers(a: i32, b: i32) -> i32 {\n+pub fn sum(a: i32, b: i32) -> i32 {\n",
+        "hunks": [
+          {
+            "oldStart": 2,
+            "oldLines": 1,
+            "newStart": 2,
+            "newLines": 1,
+            "lines": [
+              { "kind": "removed", "text": "pub fn add_numbers(a: i32, b: i32) -> i32 {" },
+              { "kind": "added", "text": "pub fn sum(a: i32, b: i32) -> i32 {" }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

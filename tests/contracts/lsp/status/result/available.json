@@ -1,0 +1,26 @@
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {
+    "available": true,
+    "servers": [
+      {
+        "id": "rust-analyzer",
+        "name": "rust-analyzer",
+        "languages": ["rust"],
+        "state": "ready",
+        "roots": ["."],
+        "version": "rust-analyzer 0.3.3138",
+        "program": "rust-analyzer"
+      },
+      {
+        "id": "gopls",
+        "name": "gopls",
+        "languages": ["go"],
+        "state": "missing",
+        "detail": "`gopls` was not found on PATH",
+        "install": "go install golang.org/x/tools/gopls@latest"
+      }
+    ]
+  }
+}

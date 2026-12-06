@@ -4560,3 +4560,31 @@
   min-width: 0;
   box-sizing: border-box;
 }
+
+/* An LSP edit (ADR-0148): one block per changed file, the same head and diff as a file change. */
+.changed-files {
+  display: grid;
+  gap: var(--piarc-space-3);
+}
+.approval-files {
+  display: grid;
+  gap: var(--piarc-space-3);
+  max-height: 420px;
+  overflow: auto;
+}
+.approval-file-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--piarc-space-2);
+  margin-block-end: var(--piarc-space-1);
+  min-width: 0;
+}
+.approval-file-path {
+  overflow: hidden;
+  color: var(--piarc-text-primary);
+  font-family: var(--piarc-font-mono);
+  font-size: var(--piarc-session-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

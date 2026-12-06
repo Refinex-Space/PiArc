@@ -22,6 +22,9 @@ export type ToolVerb =
   | 'memoryRead'
   | 'memoryIndex'
   | 'memoryDelete'
+  | 'lookup'
+  | 'diagnose'
+  | 'refactor'
   | 'other';
 
 export interface ToolPart {
@@ -57,6 +60,9 @@ const VERB_ORDER: readonly ToolVerb[] = [
   'memoryRead',
   'memoryIndex',
   'memoryDelete',
+  'lookup',
+  'diagnose',
+  'refactor',
   'other',
 ];
 
@@ -102,8 +108,24 @@ export function verbOf(item: Item, compact = false): ToolVerb {
       return 'find';
     case 'Memory':
       return memoryVerb(item);
+    case 'LSP':
+      return lspVerb(item);
     default:
       return 'other';
+  }
+}
+
+/** What an `LSP` call does (ADR-0148): a lookup, a file's problems, or an edit. */
+function lspVerb(item: Item): ToolVerb {
+  switch (argument(item, 'operation')) {
+    case 'diagnostics':
+      return 'diagnose';
+    case 'rename':
+    case 'applyCodeAction':
+    case 'moveFile':
+      return 'refactor';
+    default:
+      return 'lookup';
   }
 }
 
@@ -214,6 +236,16 @@ export function targetOf(item: Item): string {
     case 'memoryRead':
     case 'memoryDelete':
       return argument(item, 'name')?.trim() ?? toolOf(item);
+    case 'lookup':
+    case 'diagnose':
+    case 'refactor': {
+      const path = argument(item, 'path');
+      return (
+        argument(item, 'symbol') ??
+        argument(item, 'query') ??
+        (path === undefined ? toolOf(item) : baseName(path))
+      );
+    }
     default:
       return toolOf(item);
   }
@@ -243,6 +275,13 @@ export function summarize(items: readonly Item[], compact = false): GroupSummary
     if (item.type === 'fileChange' && item.diff !== undefined && item.diff !== null) {
       added += item.diff.added;
       removed += item.diff.removed;
+    }
+    // An `LSP` edit changes several files (ADR-0148).
+    if (item.type === 'dynamicToolCall') {
+      for (const change of item.changes ?? []) {
+        added += change.added;
+        removed += change.removed;
+      }
     }
     if (STATUS_RANK[item.status] > STATUS_RANK[status]) {
       status = item.status;
@@ -295,6 +334,9 @@ export const VERB_MESSAGE: Record<ToolVerb, MessageId> = {
   memoryRead: 'transcript.tool.memoryRead',
   memoryIndex: 'transcript.tool.memoryIndex',
   memoryDelete: 'transcript.tool.memoryDelete',
+  lookup: 'transcript.tool.lookup',
+  diagnose: 'transcript.tool.diagnose',
+  refactor: 'transcript.tool.refactor',
   other: 'transcript.tool.other',
 };
 

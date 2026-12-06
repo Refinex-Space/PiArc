@@ -9,6 +9,7 @@
 // (Pi's tool implementations behind Core's I/O), not Claude Code's.
 
 import { MEMORY_DESCRIPTION } from '../harness/prompts/auto-memory.js';
+import { LSP_DESCRIPTION } from '../harness/prompts/lsp.js';
 import { BROWSER_DESCRIPTION } from '../harness/prompts/browser.js';
 import { SKILL_DESCRIPTION } from '../harness/prompts/skills.js';
 import { AGENT_DESCRIPTION } from '../harness/prompts/subagents.js';
@@ -52,6 +53,9 @@ export const AGENT_TOOLS = ['Agent'] as const;
 /** The skill tool (T37, `harness/skills/skill-tool.ts`): Core loads the skill. */
 export const SKILL_TOOLS = ['Skill', 'PublishSkill'] as const;
 
+/** Code intelligence (ADR-0148, `harness/lsp.ts`): Core runs the language servers. */
+export const CODE_TOOLS = ['LSP'] as const;
+
 /** The auto memory tool (T47, `harness/auto-memory.ts`): Core keeps the notes. */
 export const MEMORY_TOOLS = ['Memory'] as const;
 
@@ -67,6 +71,7 @@ export const CANONICAL_TOOLS = [
   ...HOST_TOOLS,
   ...AGENT_TOOLS,
   ...SKILL_TOOLS,
+  ...CODE_TOOLS,
   ...MEMORY_TOOLS,
 ] as const;
 
@@ -342,6 +347,11 @@ export const DEFAULT_PROFILE: ToolProfile = {
     description:
       'Publish a complete staged skill directory to the PiArc user catalog or the requested parent directory. Core verifies its files and shows changes that require confirmation.',
     ...TOOL_GUIDANCE.PublishSkill,
+  },
+  LSP: {
+    name: 'LSP',
+    description: LSP_DESCRIPTION,
+    ...TOOL_GUIDANCE.LSP,
   },
   Memory: {
     name: 'Memory',

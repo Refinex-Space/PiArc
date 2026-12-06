@@ -260,6 +260,7 @@ export class ChildSession {
     // system prompt matches the tools (T37). Core registered the child above.
     await parts.skills?.catalog();
     await parts.harness.prepareWebSearch(spec.model);
+    await parts.harness.prepareLsp();
     const { runtime } = await createSessionRuntime({
       editFormat,
       options: childOptions,

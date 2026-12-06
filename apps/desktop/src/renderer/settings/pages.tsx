@@ -45,6 +45,7 @@ import { ManagedBadge, useIsManaged } from './managed.js';
 import { registerSettingsPage } from './registry.js';
 import { AgentsPage } from './AgentsPage.js';
 import { McpPage } from './McpPage.js';
+import { LspPage } from './LspPage.js';
 import { MarkdownPage } from './MarkdownPage.js';
 import { MemoryPage } from './MemoryPage.js';
 import { InstructionsPage } from './InstructionsPage.js';
@@ -884,6 +885,15 @@ export function registerBuiltInSettingsPages(): void {
     title: 'settings.mcp',
     order: 50,
     component: McpPage,
+  });
+  registerSettingsPage({
+    id: 'lsp',
+    group: 'agents',
+    description: 'settings.description.lsp',
+    scoped: true,
+    title: 'settings.lsp',
+    order: 52,
+    component: LspPage,
   });
   registerSettingsPage({
     id: 'usage',

@@ -1,0 +1,22 @@
+[package]
+name = "piarc-lsp"
+description = "Language Server Protocol client for code intelligence: framing, server catalog, project roots, document sync, diagnostics, positions and workspace edits."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+piarc-ports.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["io-util", "rt", "sync", "time", "macros"] }
+tracing.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["io-util", "rt", "sync", "time", "macros", "process", "rt-multi-thread"] }
+
+[lints]
+workspace = true

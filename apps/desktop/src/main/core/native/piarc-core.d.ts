@@ -197,6 +197,18 @@ export declare class CoreRuntime {
    */
   mcpLogin(workspace: string, name: string): Promise<string>;
   /**
+   * The language servers of `workspace` with their state, as JSON text
+   * (`LspWorkspaceStatus`, ADR-0148). Changes arrive on the `core/lsp` route.
+   */
+  lspStatus(workspace: string): Promise<string>;
+  /** Restarts language server `id` of `workspace`; the status as JSON text. */
+  lspRestart(workspace: string, id: string): Promise<string>;
+  /**
+   * Turns code intelligence (`server` absent) or one language server on or off in the
+   * user's settings.
+   */
+  lspSetEnabled(server: string | undefined | null, enabled: boolean): Promise<string>;
+  /**
    * The installed packages as `workspace` (or, when null, the user settings) sees them, as
    * JSON text (`PackagesList`).
    */

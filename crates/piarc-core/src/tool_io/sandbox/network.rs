@@ -54,6 +54,7 @@ pub(super) async fn ask(a: &Ask<'_>) -> bool {
         cwd: None,
         path: None,
         diff: None,
+        files: Vec::new(),
         rules: Vec::new(),
         directory: None,
         protected_path: None,

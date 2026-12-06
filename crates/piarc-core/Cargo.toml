@@ -28,6 +28,7 @@ piarc-config.workspace = true
 piarc-diff.workspace = true
 piarc-edit.workspace = true
 piarc-exec.workspace = true
+piarc-lsp.workspace = true
 piarc-fs.workspace = true
 piarc-git.workspace = true
 piarc-host.workspace = true

@@ -78,6 +78,7 @@ pub mod hooks;
 pub mod host;
 pub mod input;
 pub mod jsonrpc;
+pub mod lsp;
 pub mod market;
 pub mod mcp;
 pub mod media;

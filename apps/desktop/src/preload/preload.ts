@@ -716,6 +716,18 @@ const api: PiarcApi = {
     ipcRenderer
       .invoke(IPC_CHANNELS.taskOutput, taskId, offset, length)
       .then((value: unknown) => expectString(value)),
+  lspStatus: (workspace) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.lspStatus, workspace)
+      .then((value: unknown) => expectString(value)),
+  lspRestart: (workspace, server) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.lspRestart, workspace, server)
+      .then((value: unknown) => expectString(value)),
+  lspSetEnabled: (server, enabled) =>
+    ipcRenderer
+      .invoke(IPC_CHANNELS.lspSetEnabled, server, enabled)
+      .then((value: unknown) => expectString(value)),
   mcpStatus: (workspace) =>
     ipcRenderer
       .invoke(IPC_CHANNELS.mcpStatus, workspace)

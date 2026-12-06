@@ -164,6 +164,7 @@ async function buildFiles() {
       'MarketInstallRequest',
       'MarketEvent',
       'UsageReport',
+      'LspWorkspaceStatus',
       'AutomationRecord',
       'AutomationRun',
       'UpdateStatus',

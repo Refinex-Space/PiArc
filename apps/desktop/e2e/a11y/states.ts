@@ -218,6 +218,12 @@ export const A11Y_STATES = [
     note: 'Workspace environment catalog',
   },
   { id: 'settings:mcp', area: 'settings', page: 'mcp', note: 'MCP servers' },
+  {
+    id: 'settings:lsp',
+    area: 'settings',
+    page: 'lsp',
+    note: 'Code intelligence (language servers)',
+  },
   { id: 'settings:usage', area: 'settings', page: 'usage', note: 'Usage' },
   {
     id: 'settings:diagnostics',

@@ -52,6 +52,7 @@ import { registerMarketHandlers } from './core/market-ipc.js';
 import { UpdateScheduler, registerUpdateHandlers } from './core/updates-ipc.js';
 import { aboutInfo, createInstaller } from './platform/update-installer.js';
 import { registerMcpHandlers } from './core/mcp-ipc.js';
+import { registerLspHandlers } from './core/lsp-ipc.js';
 import { NativeConfirm, registerPackageHandlers } from './core/plugins-ipc.js';
 import { registerGitHandlers } from './core/git-ipc.js';
 import {
@@ -553,6 +554,7 @@ function start(dirs: DataDirs): void {
     });
     registerProxyHandlers(registerHandler, systemProxy);
     registerMcpHandlers(registerHandler, core.runtime, () => appShell.t(), nativeConfirm);
+    registerLspHandlers(registerHandler, core.runtime);
     registerPackageHandlers(registerHandler, core.runtime, () => appShell.t(), nativeConfirm);
     registerMarketHandlers(registerHandler, core.runtime);
     // ADR-0111: in-app updates. Core checks, downloads and verifies; the main process installs.

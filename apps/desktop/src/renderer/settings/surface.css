@@ -2094,3 +2094,28 @@ body:has(.settings-layer[data-phase='in']) .shell > .workspace-area {
   flex-wrap: wrap;
   margin-block-start: var(--piarc-space-3);
 }
+
+/* Code intelligence (ADR-0148): the master switch above the server list, a missing server's
+   install command, an LSP edit's files in the transcript and on its approval card. */
+.lsp-master {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--piarc-settings-row-height);
+  border-bottom: 1px solid var(--piarc-session-line);
+  color: var(--piarc-text-primary);
+}
+.lsp-install {
+  display: flex;
+  align-items: center;
+  gap: var(--piarc-space-2);
+  margin-block-start: var(--piarc-space-1);
+  min-width: 0;
+}
+.lsp-install > code {
+  overflow: hidden;
+  color: var(--piarc-text-secondary);
+  font-size: var(--piarc-session-footnote);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

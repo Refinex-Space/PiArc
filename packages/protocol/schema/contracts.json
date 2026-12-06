@@ -591,6 +591,42 @@
     },
     {
       "kind": "request",
+      "method": "lsp/status",
+      "name": "lsp/status",
+      "schema": "LspStatusRequest"
+    },
+    {
+      "kind": "response",
+      "method": "lsp/status",
+      "name": "lsp/status/result",
+      "schema": "LspStatusResponse"
+    },
+    {
+      "kind": "request",
+      "method": "lsp/run",
+      "name": "lsp/run",
+      "schema": "LspRunRequest"
+    },
+    {
+      "kind": "response",
+      "method": "lsp/run",
+      "name": "lsp/run/result",
+      "schema": "LspRunResponse"
+    },
+    {
+      "kind": "request",
+      "method": "lsp/diagnostics",
+      "name": "lsp/diagnostics",
+      "schema": "LspDiagnosticsRequest"
+    },
+    {
+      "kind": "response",
+      "method": "lsp/diagnostics",
+      "name": "lsp/diagnostics/result",
+      "schema": "LspDiagnosticsResponse"
+    },
+    {
+      "kind": "request",
       "method": "fs/stat",
       "name": "fs/stat",
       "schema": "FsStatRequest"

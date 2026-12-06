@@ -1,0 +1,9 @@
+{
+  "jsonrpc": "2.0",
+  "id": 10,
+  "result": {
+    "text": "TypeScript Language Server reports 1 error in src/main.ts:\n3:7 error [ts 2322] Type 'string' is not assignable to type 'number'.",
+    "errors": 1,
+    "warnings": 0
+  }
+}

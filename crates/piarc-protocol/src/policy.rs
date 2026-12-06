@@ -199,6 +199,10 @@ pub struct ApprovalRequest {
     /// Preview of the file change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub diff: Option<FileDiff>,
+    /// Every file of a change that spans several files (an `LSP` rename, code action or file
+    /// move, ADR-0148), each with its diff; `diff` repeats the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub files: Vec<FileDiff>,
     /// Rules "always allow" would save, one per subcommand that needed approval; editable
     /// before saving. Empty when the call cannot be allowed permanently (a critical deletion,
     /// a command that cannot be analyzed).

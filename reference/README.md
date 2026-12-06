@@ -23,6 +23,7 @@
 | `reference/dockview` | https://github.com/dockview/dockview | Web 停靠布局引擎（标签、分组、网格与分栏） |
 | `reference/ego-lite` | https://github.com/citrolabs/ego-lite | 智能体浏览器 SDK；内置浏览器移植来源（ADR-0091） |
 | `reference/mini-swe-agent` | https://github.com/SWE-agent/mini-swe-agent | 简单编码智能体和试验预算；Harness 专项的复杂度对照 |
+| `reference/oh-my-pi` | https://github.com/can1357/oh-my-pi | Pi 的 fork（omp），MIT；内置工具、LSP / DAP 集成与多服务商扩展对照 |
 | `reference/oh-my-ralph` | https://github.com/team-attention/oh-my-ralph | `4516b7b9ca38`，MIT；工程目标细化与外部进程时间上限，对照 `.ralph/run.sh` |
 | `reference/open-claude-ui` | https://github.com/Caho1/open-claude-ui | Claude 设计系统与交互物理（令牌、动效、滚动、IME） |
 | `reference/open-claudex-computer-use` | https://github.com/OpenCodexLabs/open-codex-computer-use | macOS 后台电脑操控（Swift MCP、虚拟光标） |

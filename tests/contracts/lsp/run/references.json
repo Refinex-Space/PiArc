@@ -1,0 +1,10 @@
+{
+  "jsonrpc": "2.0",
+  "id": 8,
+  "method": "lsp/run",
+  "params": {
+    "sessionId": "session-a",
+    "toolCallId": "call-1",
+    "input": { "operation": "references", "path": "src/main.rs", "line": 4, "symbol": "add_numbers" }
+  }
+}

@@ -106,6 +106,7 @@ impl ToolIo {
             cwd: Some(environment.into()),
             path: None,
             diff: None,
+            files: Vec::new(),
             rules: Vec::new(),
             directory: None,
             protected_path: Some(true),

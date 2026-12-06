@@ -125,6 +125,7 @@ impl ToolIo {
             cwd: None,
             path: None,
             diff: None,
+            files: Vec::new(),
             rules: Vec::new(),
             directory: None,
             protected_path: None,

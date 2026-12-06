@@ -44,6 +44,7 @@ mod git_files;
 mod git_status;
 mod hooks;
 mod hooks_m4;
+mod lsp;
 mod memory;
 mod memory_reader;
 mod model_switch;
@@ -62,6 +63,7 @@ mod verification;
 mod web;
 mod web_search;
 mod workspace_capabilities;
+pub(crate) use workspace_capabilities::installed_jdk_programs;
 mod worktree_hooks;
 pub(crate) use web_search::chosen_backend as chosen_search_backend;
 
@@ -324,6 +326,8 @@ pub struct ToolIo {
     dev_servers: Arc<dev_servers::DevServers>,
     /// Whether the sandbox failed to start in this Core (T39, R10).
     sandbox_health: Arc<sandbox::Health>,
+    /// The language servers of code intelligence (ADR-0148).
+    lsp: Arc<crate::lsp::LspService>,
 }
 
 impl std::fmt::Debug for ToolIo {
@@ -343,6 +347,8 @@ impl ToolIo {
 
     /// Like [`ToolIo::new`], with notices for the user (`core/notices`) going to `notices`.
     pub(crate) fn with_notices(config: ToolIoConfig, notices: Option<EventSender>) -> Self {
+        let config_data_dir = config.data_dir.clone();
+        let lsp_events = notices.clone();
         let exec = exec::Exec::new(
             config.exec_limits,
             config.command_env.clone(),
@@ -377,6 +383,12 @@ impl ToolIo {
             browser: Arc::default(),
             dev_servers: Arc::default(),
             sandbox_health: Arc::default(),
+            lsp: Arc::new(crate::lsp::LspService::new(
+                Arc::new(piarc_exec::ProcessTreeSpawner),
+                config_data_dir,
+                lsp_events,
+                crate::lsp::LspLimits::default(),
+            )),
         }
     }
 
@@ -444,6 +456,9 @@ impl ToolIo {
                     | "browser/run"
                     | "web/search"
                     | "web/searchBackend"
+                    | "lsp/status"
+                    | "lsp/run"
+                    | "lsp/diagnostics"
             )
     }
 
@@ -925,9 +940,12 @@ impl ToolIo {
                 .get("origin")
                 .and_then(|origin| origin.get("toolCallId"))
                 .or_else(|| {
-                    matches!(method, "workspace/capabilities" | "workspace/prepare")
-                        .then(|| params.get("toolCallId"))
-                        .flatten()
+                    matches!(
+                        method,
+                        "workspace/capabilities" | "workspace/prepare" | "lsp/run"
+                    )
+                    .then(|| params.get("toolCallId"))
+                    .flatten()
                 })
                 .and_then(Value::as_str);
             observer.before(text("sessionId"), method, call).await;
@@ -961,6 +979,9 @@ impl ToolIo {
             "browser/run" => return self.browser_run(parse(method, params)?, peer).await,
             "web/search" => return self.web_search(parse(method, params)?, peer).await,
             "web/searchBackend" => return to_value(&self.search_backend().await),
+            "lsp/status" => return self.lsp_status(parse(method, params)?).await,
+            "lsp/run" => return self.lsp_run(parse(method, params)?, &peer).await,
+            "lsp/diagnostics" => return self.lsp_diagnostics(parse(method, params)?).await,
             "context/settings" => return self.context_settings(&parse(method, params)?).await,
             "fs/changes" => return self.external_changes(&parse(method, params)?).await,
             "fs/forgetReads" => return self.forget_reads(&parse(method, params)?),
@@ -1084,6 +1105,8 @@ impl ToolIo {
         if result.is_ok() {
             // ADR-0092 rule 6: the agent changed a running server's front end.
             self.dev_file_written(&written.0, &session, &written.1);
+            // ADR-0148: language servers with the file open get its new text.
+            self.lsp_file_written(&session, &written.1);
         }
         result
     }
@@ -1107,6 +1130,7 @@ impl ToolIo {
         {
             // ADR-0092 rule 6: the agent changed a running server's front end.
             self.dev_file_written(&edited.0, &session, &edited.1);
+            self.lsp_file_written(&session, &edited.1);
         }
         result
     }
@@ -1121,7 +1145,13 @@ impl ToolIo {
             "exec/run" => {
                 let p: ExecRunParams = parse(method, params)?;
                 let call = p.origin.as_ref().map(|o| o.tool_call_id.clone());
-                let result = self.exec_run(p, peer).await?;
+                let session = self.session(&p.session_id.0).ok();
+                let result = self.exec_run(p, peer).await;
+                // ADR-0148: the command may have changed files the language servers know.
+                if let Some(session) = &session {
+                    self.lsp_command_ran(session);
+                }
+                let result = result?;
                 if let (Some(observer), Some(call)) = (&self.config.observer, call.as_deref()) {
                     observer.before_exec_reply(call).await;
                 }

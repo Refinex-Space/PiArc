@@ -137,6 +137,7 @@ fn server_card(ask: &ServerAsk<'_>) -> ApprovalRequest {
         cwd: Some(ask.cwd.to_owned()),
         path: None,
         diff: None,
+        files: Vec::new(),
         rules: Vec::new(),
         directory: None,
         // Outside the sandbox: only "Allow once" and "Deny" (T39); allowing covers the session.

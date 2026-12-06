@@ -31,6 +31,7 @@ use crate::history::{HarnessEntry, SessionGetEntries, SessionHistory};
 use crate::hooks::{HooksMcpTool, HooksPrompt, HooksRun};
 use crate::host::{HostPing, HostShutdown};
 use crate::jsonrpc::{ErrorResponse, Notification, Request, SuccessResponse};
+use crate::lsp::{LspDiagnostics, LspRun, LspStatus};
 use crate::mcp::{
     McpCancelElicitation, McpElicit, McpLogin, McpReconnect, McpServersMethod, McpSetEnabled,
     McpStatusChanged, McpStatusMethod,
@@ -278,6 +279,12 @@ pub static CONTRACTS: &[Contract] = &[
     response::<MemoryStatus>("memory/status/result"),
     request::<MemoryApply>(MemoryApply::NAME),
     response::<MemoryApply>("memory/apply/result"),
+    request::<LspStatus>(LspStatus::NAME),
+    response::<LspStatus>("lsp/status/result"),
+    request::<LspRun>(LspRun::NAME),
+    response::<LspRun>("lsp/run/result"),
+    request::<LspDiagnostics>(LspDiagnostics::NAME),
+    response::<LspDiagnostics>("lsp/diagnostics/result"),
     request::<FsStat>(FsStat::NAME),
     response::<FsStat>("fs/stat/result"),
     request::<FsRead>(FsRead::NAME),

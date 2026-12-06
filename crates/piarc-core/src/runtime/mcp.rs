@@ -90,4 +90,51 @@ impl CoreRuntime {
             hub.mcp_login(workspace, name).await
         })
     }
+
+    /// The language servers of `workspace` with their state (`LspWorkspaceStatus`, ADR-0148).
+    ///
+    /// # Errors
+    ///
+    /// As [`open_workspace`](Self::open_workspace).
+    pub fn lsp_status(
+        &self,
+        workspace: PathBuf,
+        on_done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(on_done, move |hub| async move {
+            hub.lsp_status(workspace).await
+        })
+    }
+
+    /// Restarts language server `id` of `workspace`; answers the status.
+    ///
+    /// # Errors
+    ///
+    /// As [`open_workspace`](Self::open_workspace).
+    pub fn lsp_restart(
+        &self,
+        workspace: PathBuf,
+        id: String,
+        on_done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(on_done, move |hub| async move {
+            hub.lsp_restart(workspace, id).await
+        })
+    }
+
+    /// Turns code intelligence (`server` absent) or one language server on or off.
+    ///
+    /// # Errors
+    ///
+    /// As [`open_workspace`](Self::open_workspace).
+    pub fn lsp_set_enabled(
+        &self,
+        server: Option<String>,
+        enabled: bool,
+        on_done: impl FnOnce(Result<serde_json::Value>) + Send + 'static,
+    ) -> Result<()> {
+        self.on_sessions(on_done, move |hub| async move {
+            hub.lsp_set_enabled(server, enabled).await
+        })
+    }
 }

@@ -41,6 +41,7 @@ const REASONS = [
   'projectSandbox',
   'projectAutoMode',
   'projectGit',
+  'projectLsp',
   'projectBrowser',
   'computerConsent',
   'projectVoice',

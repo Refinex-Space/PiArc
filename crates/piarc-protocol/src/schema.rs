@@ -60,6 +60,7 @@ pub fn export_schema() -> Vec<(&'static str, Value)> {
     generator.subschema_for::<crate::market::MarketInstallRequest>();
     generator.subschema_for::<crate::market::MarketEvent>();
     generator.subschema_for::<crate::usage::UsageReport>();
+    generator.subschema_for::<crate::lsp::LspWorkspaceStatus>();
     generator.subschema_for::<crate::verification::TranscriptWindow>();
     generator.subschema_for::<crate::automation::AutomationSpec>();
     generator.subschema_for::<crate::automation::AutomationRecord>();

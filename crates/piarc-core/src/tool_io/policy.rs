@@ -51,6 +51,7 @@ pub(crate) mod environment;
 mod grants;
 pub(crate) mod hooks;
 mod inputs;
+pub(super) mod lsp;
 pub(super) mod memory;
 mod modes;
 mod notebook;

@@ -1,0 +1,8 @@
+{
+  "jsonrpc": "2.0",
+  "id": 7,
+  "result": {
+    "available": false,
+    "servers": [ { "id": "x", "name": "x", "languages": [], "state": "sleeping" } ]
+  }
+}
